@@ -213,3 +213,44 @@ base 48.07/diff 0.0046 · embed_only 47.99/0.0189 · **pfwd_only 33.22/0.0217** 
 
 > Phase III commits：`91699fd`(§4 core+§2.1) → `4d092ec`(§4/5 compiler+selector+AI module) →
 > `9295d0e`(IR kwarg fix) → `6c67c5c`(AI plans)。测试：strategy 4 + plan 5 + region 4 + ai_strategy 7 = 20 全绿。
+
+
+---
+
+# 八、Phase IV（2026-11-29）：多级联合编译特化
+
+## 8.1 P1 重新剖析当前最优（30.2ms，p_dynamo_prefill 配置）— 真实数据
+region 墙时间分解（CUDA event，B=1，10 步）：
+
+| region | ms | 占比 | 状态 |
+|---|---|---|---|
+| denoise loop（10 步） | **13.647** | 45% | 已 cudagraph（1.37ms/步）|
+| **embed_prefix（视觉编码器）** | **12.594** | 42% | **EAGER，未编译** ← 最大可优化目标 |
+| prefill VLM forward | 3.366 | 11% | 已编译（inductor default）|
+| wall | 30.204 | 100% | |
+
+profiler：cpu_self 108ms / cuda_self 184ms（30 iters）；cudagraph replay 33 次/59ms；
+top kernel：cudagraph_replay（denoise）、bf16 cutlass GEMM、`aten::addmm`、
+`aten::_flash_attention_forward`、`cudnn_convolution`（视觉）。**结论：视觉编码器是 eager、
+launch-bound（大量小 cutlass/cudnn kernel），是下一步首要目标；denoise 已 cudagraph 化。**
+输出 `results/profile_best.json`。
+
+## 8.2 P2 联合编译区域（进行中）
+- `plan.py`：`prefill.scope` ∈ {eager, embed, prefill, full, layerwise, selective}
+  （default→prefill 兼容旧计划）；`denoise.cudagraph_scope` ∈ {per-unit, grouped, full-loop,
+  full-chunk}，**与 granularity(1/2/5/10) 正交**（编译区域 vs CG 捕获范围，两个维度）。
+- `chunk_euler.py`：monkeypatch `euler_integrate` 为编译的 G 步 chunk 循环——**真正多步/整环
+  CUDA Graph**（完整复刻 `1+k·dt, dt=-1/10` 时间步，调用同一 denoise_fn；RTC/time-grid/
+  hard-prefix/step-aware 路径原样回退，不改数学）。
+- `compiler.py`：`_install_prefill_scope`（可编译 embed 视觉编码器 + prefill VLM + layerwise）+
+  scope 驱动的 denoise。
+- `run_phase4_regions.py`：7 配置（baseline/embed/full/full+fullloop/prefill+fullloop/
+  grouped5/layerwise）联合实验，job **28244**。
+- 20/20 登录测试通过。
+
+## 8.3 P4 TileLang 后端（进行中）
+- tilelang 0.1.16 已装；API 探测：`T.Tensor/T.empty/T.Kernel/T.gemm/T.Pipelined/
+  T.alloc_fragment/T.copy/out_idx`。
+- `tilelang_gemm_smoke.py`：3 个真实 SmolVLA GEMM 形状（denoise MLP 50×2048×720、
+  prefill qkv 1176×2304×768、mlp 1176×5120×768），vs PyTorch matmul，sm_120 go/no-go，
+  job **28245**。
