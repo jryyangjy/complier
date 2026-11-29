@@ -80,3 +80,31 @@ P7 profiling 将给出真实的每步时间分解，据此修正 P10 的 pass �
 
 **进行中**：job 28195 (eager 50 iters) / 28196 (compile/inductor/reduce-overhead) /
 28197 (torch.profiler eager) 在 GPU 节点运行。
+
+---
+
+## 六 · Phase II — 编译优化阶段（2026-11-29 晚）
+
+### ✅ 核心任务一：Static Cache / IR Functionalization（数值无损）
+`ai_compiler/passes/static_cache.py`：把 `transformers.DynamicCache` 替换为
+**固定 buffer + Python 长度指针** 的 drop-in。`update()` 写固定切片（无 `torch.cat`
+resize），`crop()/get_seq_length()` 只移动指针（无张量操作、无 data-dependent GPU 形状），
+完整镜像 DynamicCache API。通过 `smolvlm_with_expert.DynamicCache -> 工厂` 注入，
+buffer pool 跨调用复用（warm-up 后形状稳定 → CUDA-graph 友好）。
+**已验证（job 28205）**：static-cache 输出与官方 eager **逐位一致**
+（max_abs_diff=0.0, allclose, finite, shape [1,50,6]）。已提交 `008c3c7`。
+
+**根因确认（CUDA graph 崩溃）**：`denoise_step` 每步对 self-attn 层做
+`update`（cat resize 到 [prefix;suffix]）+ `crop(prefix_len - get_seq_length())`
+（data-dependent 形状），cross-attn 层 `crop(0)`。DynamicCache 的 in-place 动态
+resize 违反 CUDA-graph 捕获前提 → max-autotune/reduce-overhead 崩溃。
+Static Cache 消除了所有动态形状 → 应可捕获。
+
+### 🔄 进行中：Static Cache 四模式基准（job 28206）
+static-{eager, inductor, cudagraph(reduce-overhead), maxautotune-no-cudagraphs}，
+iters=40，含 kernel-launch 计数（确认 CUDA graph 真的 capture/replay，而非静默回退）。
+关键验证点：**static-cudagraph 是否不再崩溃 + 延迟是否 < 42.56ms (inductor default)**。
+
+### P8 真实 IR
+官方 denoise_step 因 DynamicCache mutation **无法直接 export/trace**（= 需要函数化的
+直接证据）。Static Cache 落地后，将用它重新 export 得到干净的单步 IR + op 直方图。

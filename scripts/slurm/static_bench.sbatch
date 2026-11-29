@@ -13,4 +13,4 @@ source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/co
 conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
 cd /cluster/home/yjy/FlowSpec
 python benchmarks/run_smolvla_static.py --warmup 5 --iters 40 \
-  --out /cluster/data/users/yjy/FlowSpec/results/static_cache/bench.json
+  --out /cluster/data/users/yjy/FlowSpec/results/static_cache/bench_catcache.json
