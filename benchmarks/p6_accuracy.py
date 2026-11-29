@@ -48,11 +48,13 @@ def measure(policy, batch, noise, plan, ref, warm=4, iters=30):
         s, e = torch.cuda.Event(True), torch.cuda.Event(True); s.record()
         out = run_fn(); e.record(); torch.cuda.synchronize()
         ts.append(s.elapsed_time(e))
-    o = (out.float() - ref.float()).abs()
+    finite = bool(torch.isfinite(out).all())
+    outc = out.detach().cpu().float()
+    o = (outc - ref.float()).abs()
     res = {"p50": round(sorted(ts)[len(ts)//2], 3), "p95": round(sorted(ts)[int(0.95*len(ts))], 3),
            "max_abs": round(float(o.max()), 6), "mae": round(float(o.mean()), 6),
-           "rmse": round(float(torch.sqrt((out.float()-ref.float())**2).mean()), 6),
-           "finite": bool(torch.isfinite(out).all()),
+           "rmse": round(float(torch.sqrt((outc-ref.float())**2).mean()), 6),
+           "finite": finite,
            "peak_mem_mb": round(torch.cuda.max_memory_allocated()/1e6, 1),
            "report": {k: report[k] for k in ("regions",) if k in report}}
     cleanup(); torch.cuda.empty_cache(); return res
