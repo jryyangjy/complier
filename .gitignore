@@ -1,0 +1,39 @@
+# --- Large / generated artifacts (live on Data disk, never in git) ---
+# (absolute data lives under /cluster/data; keep git lean)
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.safetensors
+*.trace.json
+*.json.gz
+
+# --- Caches & scratch ---
+cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.qwen/
+
+# --- Python envs ---
+environments/
+.venv/
+envs/
+
+# --- Third-party checkouts are vendored, not tracked (cloned separately) ---
+third_party/lerobot/.git/
+third_party/tilelang/.git/
+third_party/*/
+
+# --- Editor / OS ---
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# --- Profiling & results (data disk) ---
+results/
+profiling/
+logs/
+artifacts/

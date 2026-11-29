@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "FlowSpec one-shot compilation strategy",
+  "description": "AI produces this JSON ONCE, offline. A deterministic compiler executes it. No agentic loop.",
+  "type": "object",
+  "required": ["graph_passes", "compilation_granularity", "kernel_schedule"],
+  "properties": {
+    "graph_passes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "loop_invariant_hoisting",
+          "temporal_partial_evaluation",
+          "mask_position_specialization",
+          "static_buffer_planning",
+          "pattern_rewrite"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "compilation_granularity": {
+      "type": "integer",
+      "description": "Number of denoising steps to unroll/compile as one region. 1=step-wise, 10=full loop (default model uses 10).",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "kernel_schedule": {
+      "type": "object",
+      "required": ["block_M", "block_N", "block_K", "threads", "num_stages"],
+      "properties": {
+        "block_M": { "type": "integer", "minimum": 8, "maximum": 256 },
+        "block_N": { "type": "integer", "minimum": 8, "maximum": 256 },
+        "block_K": { "type": "integer", "minimum": 8, "maximum": 256 },
+        "threads": { "type": "integer", "minimum": 32, "maximum": 1024 },
+        "num_stages": { "type": "integer", "minimum": 1, "maximum": 8 }
+      }
+    }
+  }
+}
