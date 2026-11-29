@@ -303,3 +303,18 @@ launch-bound（大量小 cutlass/cudnn kernel），是下一步首要目标；de
     **说明：正确性预算是真实的、非硬编码的选择驱动**（不是所有 workload 都 default-best）。
   - cold_start(n=1) → full_per-unit（注：P2 driver 把 cold-compile 吸收进 warmup，cold≈0；
     隔离 per-scope 的 cold-compile + CG-capture 需 P6 的 cold-start 独立 harness）。
+
+## 8.7 P5 AI 跨层泛化实验（calibration 完成, job 28249；test 进行中 job 28250）
+- **calibration（B=1, 10 步，真实）**：eager 161.5 / dynamo_base 39.7 / **prefill_perunit 30.7(最优)**
+  / full_perunit 39.2（本次 embed 编译回归）/ prefill_fullloop 40.2 / ir_hoist 51.9。
+  注：full 编译 run-to-run 波动（P2 30.19 / 本次 39.2），prefill_perunit 稳健。
+- **实验设计**：Default Compiler = 激进"全开"默认（full scope + full-loop CG + 应用 hoist pass）；
+  单级 AI arm 只改自己层级 → 被未处理层级拖累；ai_full（跨层）应恢复最优。
+  arms：default / ai-graph(拒 hoist) / ai-region(prefill+per-unit, 保留 hoist) /
+  ai-kernel(仅 kernel) / ai-full(全层, 拒 hoist) / profile_guided(auto_select, 同 AI 信息) /
+  fixed_best_cal / best_measured(oracle)。AI 一次性离线、只见 calibration、不见 test；
+  每 arm 只改自己层级；存 model-id + rationale（configs/p5_plans/_ai_provenance.json）。
+- **预期（待 test 实测验证）**：ai_full ≈ profile_guided ≈ fixed_best（~30.7）< ai-graph < ai-region
+  ≈ ai-kernel ≈ default（~50+，被负 hoist / suboptimal region 拖累）→ 证明**跨层(全)AI 优于单级 arm**。
+- test workloads：B=2/10, B=1/5, B=1/20；指标 E2E + gap-to-best-in-candidate-space + numerics。
+- `p6_accuracy.py` 已备好（P6，max-abs/MAE/RMSE latency-accuracy Pareto，同 dtype 同 10 步，无不公平加速）。
