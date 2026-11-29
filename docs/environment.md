@@ -45,5 +45,19 @@ Cluster-confirmed facts (probed 2026-11-29). Do not assume; re-verify if things 
   `source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh`
   `conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec`
 
-## Versions actually used
-_(filled after env build completes — torch/cuda/triton/lerobot/tilelang exact pins)_
+## Versions actually used (env `flowspec`, confirmed 2026-11-29)
+| Package | Version |
+|---|---|
+| Python | 3.12.16 (LeRobot 0.7.1 hard-requires >=3.12; 3.11 rejected) |
+| torch | 2.9.1+cu128 |
+| CUDA (torch build) | 12.8 |
+| triton | 3.5.1 |
+| lerobot | 0.7.1 (vendored @ `712d75a8`) |
+| transformers | 5.22.2 |
+| huggingface-hub | 2.5.0 |
+| numpy | 2.2.6 |
+| TileLang | _(not installed yet — Phase 9)_ |
+
+Conda base: `miniconda3` (conda 26.9.4). Env built on login node via tuna
+conda-forge (`--override-channels`; `defaults` is ToS-gated here), then used from
+the compute node by absolute path.

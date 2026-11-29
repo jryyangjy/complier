@@ -31,6 +31,9 @@ def parse_args():
 
 def build_batch(policy, device, generator):
     """Build one fixed, legal input batch from the checkpoint's feature specs."""
+    from lerobot.utils.constants import (
+        OBS_LANGUAGE_ATTENTION_MASK, OBS_LANGUAGE_TOKENS, OBS_STATE,
+    )
     cfg = policy.config
     B = 1
     batch = {}
@@ -42,19 +45,27 @@ def build_batch(policy, device, generator):
         batch[key] = img.to(device=device)
 
     # Language: fixed tokens, padded to tokenizer_max_length with a real mask.
+    # Token ids MUST be < the VLM embedding size, else the embedding gather is OOB.
+    # Read the real vocab from the model (robust); fallback confirmed 49280.
     max_len = int(getattr(cfg, "tokenizer_max_length", 48))
-    vocab = 256000  # SmolVLM2 tokenizer; tokens below this are safe ids
+    try:
+        vocab = int(policy.model.vlm_with_expert.vlm.model.get_input_embeddings().num_embeddings)
+    except Exception:
+        vocab = 49280  # SmolVLM2-500M text_config.vocab_size (confirmed)
     n_real = 8
     tokens = torch.zeros(B, max_len, dtype=torch.long)
-    mask = torch.zeros(B, max_len, dtype=torch.long)
-    toks = torch.randint(1000, vocab, (B, n_real), generator=generator)
+    # The language attention mask MUST be bool: SmolVLA cats it with the bool
+    # image/state masks, and a Long mask makes make_att_2d_masks return Long,
+    # which breaks torch.where() in eager_attention_forward.
+    mask = torch.zeros(B, max_len, dtype=torch.bool)
+    toks = torch.randint(0, vocab, (B, n_real), generator=generator)
     tokens[:, :n_real] = toks
-    mask[:, :n_real] = 1
-    batch["observation.language_tokens"] = tokens.to(device)
-    batch["observation.language_attention_mask"] = mask.to(device)
+    mask[:, :n_real] = True
+    batch[OBS_LANGUAGE_TOKENS] = tokens.to(device)
+    batch[OBS_LANGUAGE_ATTENTION_MASK] = mask.to(device)
 
     # State: from config state feature dim (padded to max_state_dim internally).
-    state_feat = cfg.input_features.get("observation.state")
+    state_feat = cfg.input_features.get(OBS_STATE)
     sd = int(state_feat.shape[0]) if state_feat is not None else int(cfg.max_state_dim)
     batch["observation.state"] = torch.rand(B, 1, sd, generator=generator, device="cpu").to(device)
 

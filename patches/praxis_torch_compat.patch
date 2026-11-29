@@ -1,0 +1,33 @@
+diff --git a/src/lerobot/policies/praxis/praxis_core/layers.py b/src/lerobot/policies/praxis/praxis_core/layers.py
+index 5b721d3..6341460 100644
+--- a/src/lerobot/policies/praxis/praxis_core/layers.py
++++ b/src/lerobot/policies/praxis/praxis_core/layers.py
+@@ -56,11 +56,23 @@ _compiled_flex_attention = torch.compile(flex_attention)
+ # so two processes can give outputs that differ in the last bits. The option
+ # below makes inductor pick one fixed config by a rule (no benchmark). The
+ # original implementation runs with the same option.
+-_compiled_flex_attention_dynamic = torch.compile(
+-    flex_attention,
+-    dynamic=True,
+-    options={"test_configs.force_filter_reduction_configs": True},
+-)
++# [FlowSpec compat patch] `test_configs.force_filter_reduction_configs` is an
++# inductor option present only in newer torch. LeRobot pins torch>=2.7,<2.16 but
++# this option is not in 2.9.1, and importing lerobot.policies eagerly loads this
++# (unused-for-us) module. Guard the option so older torch can import it. This is
++# the only deviation from baseline commit 712d75a8; see patches/praxis_torch_compat.patch.
++def _flex_dyn_compile():
++    try:
++        return torch.compile(
++            flex_attention,
++            dynamic=True,
++            options={"test_configs.force_filter_reduction_configs": True},
++        )
++    except RuntimeError:  # option unknown in this torch version
++        return torch.compile(flex_attention, dynamic=True)
++
++
++_compiled_flex_attention_dynamic = _flex_dyn_compile()
+ _FLEX_ATTENTION_COMPILED = _compiled_flex_attention
+ 
+ 

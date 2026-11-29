@@ -12,7 +12,7 @@ export FLOWSPEC_CHECKPOINTS="$FLOWSPEC_DATA/checkpoints"
 
 # --- Cache / scratch redirection (keep Home clean) ----------------------------
 export HF_HOME="$FLOWSPEC_DATA/cache/huggingface"
-export HF_HUB_CACHE="$FLOWSPEC_DATA/cache/huggingface"
+export HF_HUB_CACHE="$FLOWSPEC_DATA/cache/huggingface/hub"   # HF_HOME/hub (standard layout)
 export HF_DATASETS_CACHE="$FLOWSPEC_DATA/datasets"
 export HF_HUB_DOWNLOAD_TIMEOUT=60
 
