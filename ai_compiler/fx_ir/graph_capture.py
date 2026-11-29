@@ -17,8 +17,9 @@ from collections import Counter
 from pathlib import Path
 import torch, torch.fx as fx
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "..", "..", "benchmarks"))
+_here = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(_here, "..", "..", "benchmarks"))
+sys.path.insert(0, os.path.join(_here, "..", ".."))   # project root (ai_compiler/)
 from run_smolvla import build_batch
 
 CAPTURED = {}
@@ -38,6 +39,11 @@ def main():
     policy = SmolVLAPolicy.from_pretrained(args.ckpt).to(device).eval()
     model = policy.model  # VLAFlowMatching: has denoise_step / vlm_with_expert
     batch, noise = build_batch(policy, device, g)
+
+    # Install the Static Cache functionalization so denoise_step's KV handling has
+    # no in-place / data-dependent mutation -> the per-step subgraph becomes exportable.
+    from ai_compiler.passes.static_cache import install_static_cache
+    _si, _uninstall_sc = install_static_cache(policy.config.num_vlm_layers)
 
     # --- capture real denoise_step context via a hook --------------------------
     # denoise_step is invoked as self.denoise_step(x_t=, prefix_pad_masks=, ...).
@@ -62,9 +68,16 @@ def main():
     print(f"[captured] pfx_pad={tuple(ctx['pfx_pad'].shape)} "
           f"x_t={tuple(ctx['x_t'].shape)} timestep={float(ctx['timestep'].item()):.4f}")
 
-    # --- build a traceable per-step function over (x_t, timestep) -------------
-    def step(x_t, timestep):
-        return model.denoise_step(ctx["pfx_pad"], ctx["pkv"], x_t, timestep)
+    # --- wrap the per-step compute as an nn.Module (export/trace require it) ---
+    class _Step(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self._model = model
+            self._pfx_pad = ctx["pfx_pad"]
+            self._pkv = ctx["pkv"]
+        def forward(self, x_t, timestep):
+            return self._model.denoise_step(self._pfx_pad, self._pkv, x_t, timestep)
+    step = _Step()
 
     x0 = ctx["x_t"].clone()
     t0 = ctx["timestep"].clone()
