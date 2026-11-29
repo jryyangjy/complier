@@ -85,26 +85,50 @@ P7 profiling 将给出真实的每步时间分解，据此修正 P10 的 pass �
 
 ## 六 · Phase II — 编译优化阶段（2026-11-29 晚）
 
-### ✅ 核心任务一：Static Cache / IR Functionalization（数值无损）
-`ai_compiler/passes/static_cache.py`：把 `transformers.DynamicCache` 替换为
-**固定 buffer + Python 长度指针** 的 drop-in。`update()` 写固定切片（无 `torch.cat`
-resize），`crop()/get_seq_length()` 只移动指针（无张量操作、无 data-dependent GPU 形状），
-完整镜像 DynamicCache API。通过 `smolvlm_with_expert.DynamicCache -> 工厂` 注入，
-buffer pool 跨调用复用（warm-up 后形状稳定 → CUDA-graph 友好）。
-**已验证（job 28205）**：static-cache 输出与官方 eager **逐位一致**
-（max_abs_diff=0.0, allclose, finite, shape [1,50,6]）。已提交 `008c3c7`。
+### ✅ 核心任务一：Static Cache / IR Functionalization（数值无损，已验证）
+`ai_compiler/passes/static_cache.py`（v2，cat-based）：把 `transformers.DynamicCache`
+替换为 **不可变 prefix KV + `torch.cat` 固定形状** 的 drop-in。`update()` 返回
+`torch.cat([prefix, suffix])`（新张量、形状恒定、**无 in-place buffer 写**），
+`crop(n)/get_seq_length()` 只反映 prefix 长度（`n>0` 报错）。通过
+`smolvlm_with_expert.DynamicCache -> 工厂` 注入。**已验证（job 28205）**：
+static-cache 输出与官方 eager **逐位一致**（max_abs_diff=0.0）。提交 `008c3c7`/`fcba234`。
 
-**根因确认（CUDA graph 崩溃）**：`denoise_step` 每步对 self-attn 层做
-`update`（cat resize 到 [prefix;suffix]）+ `crop(prefix_len - get_seq_length())`
-（data-dependent 形状），cross-attn 层 `crop(0)`。DynamicCache 的 in-place 动态
-resize 违反 CUDA-graph 捕获前提 → max-autotune/reduce-overhead 崩溃。
-Static Cache 消除了所有动态形状 → 应可捕获。
+**根因确认（CUDA graph 崩溃）**：`denoise_step` 每步对 self-attn 层做 `update`（动态
+resize 到 [prefix;suffix]）+ `crop(prefix_len - get_seq_length())`（data-dependent 形状），
+cross-attn 层 `crop(0)`。DynamicCache 的 in-place 动态 resize + 跨区读取 prefix 违反
+CUDA-graph 捕获前提 → 官方 max-autotune/reduce-overhead 崩溃（inductor "mutated inputs"）。
+Static Cache 消除 in-place mutation；**单独编译 `denoise_step`（reduce-overhead）** 使
+prefix 成为稳定常量 → 捕获成功。
 
-### 🔄 进行中：Static Cache 四模式基准（job 28206）
-static-{eager, inductor, cudagraph(reduce-overhead), maxautotune-no-cudagraphs}，
-iters=40，含 kernel-launch 计数（确认 CUDA graph 真的 capture/replay，而非静默回退）。
-关键验证点：**static-cudagraph 是否不再崩溃 + 延迟是否 < 42.56ms (inductor default)**。
+### ✅ Static Cache 四模式基准（jobs 28206/28207）
+static-{eager 150.6 / inductor 39.34 / maxautotune-no-cudagraphs 39.52 / **cudagraph
+(reduce-overhead) 38.91**} ms，均 < 官方 inductor 42.56。详见 baseline_report §5。
 
-### P8 真实 IR
-官方 denoise_step 因 DynamicCache mutation **无法直接 export/trace**（= 需要函数化的
-直接证据）。Static Cache 落地后，将用它重新 export 得到干净的单步 IR + op 直方图。
+### ✅ CUDA Graph 真实 capture/replay（非静默回退）— job 28211
+单独编译 `denoise_step` 的 reduce-overhead：p50 **38.91 ms**（3.89× vs eager 151.3）、
+diff 0.0046、finite、peak 938 MB、5946 kernels/call。`TORCH_LOGS` 确认
+`recording cudagraph tree for graph without symints`，**0 次 "skipping cudagraphs"**。
+**当前最优配置 = Static Cache + CUDA Graph（denoise_step reduce-overhead）= 38.91 ms。**
+
+### ✅ P8 真实 IR（torch.export）
+官方 `denoise_step` 因 DynamicCache mutation **无法直接 export**（= 需函数化的直接证据）。
+Static Cache 落地后，用 `torch.export.export` 捕获单步子图 → **2592 节点**
+（`results`… 实际 `artifacts/fx_ir/denoise_step_graph.py` + `denoise_step_ops.csv`）。
+这是真实模型导出的 IR（非手工示意 IR），Core Task 2 的 pass 在其上实现/验证。
+
+### ✅ Core Task 2 · Pass A — Cross-Attention KV Projection Hoisting（数值无损，已验证）
+`ai_compiler/passes/kv_hoisting.py`：8 个 cross 层（奇数层 1,3,…,15）的
+`k_proj/v_proj(prefix)` 是 loop-invariant（prefix 固定 + 权重冻结），从 10 次/块降为
+1 次/块。GPU probe（job 28220）确认 cross 层 `k_proj.in_features=320`（=prefix H·D），
+self-attn 层为 720（不可提升）。**验证（job 28223）**：eager **diff=0.0（逐位一致）**、
+inductor diff 0.0042、新增 cache **4.9 MB**。**局限**：闭包常量张量形态下编译快路径退化
+（inductor host-bound、cudagraph capture 的 inference-tensor copy 失败）；要拿编译收益需把
+hoisted K/V 暴露为显式静态图输入/module buffer。详见 baseline_report §5.1。
+
+### 待办（Core Task 2 其余 + 组合）
+- [ ] Pass B（mask/position hoisting）、Pass C（temporal partial eval）、Pass D（redundant
+      copy/cast）——在 P8 真实 IR 上实现 + 数值验证。
+- [ ] 组合优化全表（§6）：official eager / inductor / max-autotune / static / static+cudagraph /
+      static+KV-hoist（需静态图输入 lowering）/ … vs official eager。
+- [ ] 编译粒度（1/2/5/10 步）+ Compilation Region Selector。
+- [ ] TileLang GEMM smoke（仅 smoke，attention 占比 3.3% 暂缓新 kernel）。AI 模块仅留接口。

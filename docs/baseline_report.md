@@ -98,6 +98,37 @@ eager 同输入/噪声/步数比较（diff = 输出最大绝对误差）。
 | Static-maxautotune-no-cudagraphs | 39.52 | 3.83× | 0.026 | ✅ |
 | **Static + CUDA Graph（denoise_step reduce-overhead）** | **38.91** | **3.89×** | 0.0046 | ✅ **最优** |
 
+### 5.1 · Core Task 2 · Pass A — Cross-Attention KV Projection Hoisting（LICM）
+
+`ai_compiler/passes/kv_hoisting.py`。denoise 循环里每个 cross-attn 层每步都重算
+`expert_K = k_proj(prefix_K)` / `expert_V = v_proj(prefix_V)`；但 `prefix_K/V` 在整个
+action chunk 内不变、expert 权重冻结 → 该投影 **loop-invariant**，本应从 10 次/步降为 1 次/块。
+
+**逐层确认（job 28220，GPU probe）**：16 层中奇数层（1,3,…,15）为 cross-attn，其
+expert `k_proj/v_proj` 的 `in_features = 320`（= VLM prefix 的 H·D = 5×64），与固定
+prefix 维度一致 → **可提升**；偶数层（self-attn）`in_features = 720`（expert hidden），
+读的是 suffix 而非 prefix，**不可提升**（Pass 只作用于 8 个 cross 层）。
+
+**测量（RTX 5090，job 28223，同官方 eager 输入/噪声/步数）：**
+| 指标 | 结果 |
+|---|---|
+| 投影调用次数 | 每 cross 层 10 次/块 → **1 次/块**（8 层合计 80 → 8） |
+| 新增 cache 显存 | **4.9 MB**（8 层 × K/V，320→expert kv 维） |
+| 数值正确性（eager） | **diff = 0.0（逐位一致）** |
+| 数值正确性（inductor） | diff = 0.0042 |
+| kernel 数（inductor） | 4865（vs 未提升 static-inductor 4324） |
+
+**结论 / 局限（如实记录）**：Pass A 的 **优化语义正确且数值无损**（eager diff=0.0）。
+但以「monkeypatch + 闭包按 `layer_idx` 索引常量张量」这一形态接入后，**编译快路径反而退化**：
+inductor 变 host-bound（~600 ms，图被闭包常量访问切碎），CUDA-graph capture 因闭包常量张量被
+当作图输入、`copy_` 到 inference tensor 而失败。根因是**闭包常量张量的访问形态**（而非优化本身）：
+要拿到编译下的收益，需把 hoisted K/V 暴露为**显式静态图输入 / module buffer**（更大的 lowering 改动），
+而非闭包捕获常量。当前阶段的可落地加速仍来自 **Static Cache + CUDA Graph（38.91 ms）**；
+Pass A 作为「正确、可度量、待 lowering 集成」的 pass 保留。
+
+> 说明：eager 下 8 次小 GEMM（320 维 @ 241 token）提升的绝对量很小，不足以显著改变端到端延迟；
+> 其价值在「正确消除冗余计算 + 为 cudagraph 提供更静态的图」。
+
 **核心结论：**
 1. **Static Cache / IR 函数化 = 数值无损**：static-eager 与官方 eager 逐位一致
    （diff=0.0）。它把 `DynamicCache` 的 in-place resize + data-dependent crop 改写为
