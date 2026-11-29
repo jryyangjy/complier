@@ -1,0 +1,7 @@
+{
+  "source": "rules",
+  "graph_passes": ["loop_invariant_hoisting"],
+  "prefill": {"compile": false, "mode": "default"},
+  "denoise": {"compile": true, "mode": "reduce-overhead", "cudagraph": true, "granularity": 1},
+  "reasoning": "TRADITIONAL rule-based (not AI). Apply the standard loop-invariant-code-motion pass (hoist the cross-attn k/v projections out of the denoise loop) and compile the iterative denoise with reduce-overhead. It does not analyze region times, so the prefill (the largest region) is left uncompiled. Expect: applies the 'right' textbook pass but misses the real bottleneck."
+}

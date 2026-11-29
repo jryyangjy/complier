@@ -1,0 +1,5 @@
+{
+  "source": "ai-kernel",
+  "kernel_schedule": {"block_M": 16, "block_N": 64, "block_K": 32, "threads": 128, "num_stages": 2},
+  "reasoning": "ONE-SHOT AI decision over the TileLang GEMM tile only. Calibration GEMMs are skinny (B=1, hidden~512, K up to 720); a 128x128 tile wastes SMs on 1-batch GEMMs, so choose a small-M tile (16x64x32, 128 threads, 2 stages). NOTE (honest): the TileLang backend is not yet wired into the deterministic compiler (sec 6 pending), so this schedule is recorded/validated but not applied to E2E latency yet; it is the input to the sec-6 parameterized template."
+}

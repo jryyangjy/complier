@@ -1,0 +1,24 @@
+{
+  "workload": "calibration", "batch": 1, "denoise_steps": 10, "chunk": 50, "action_dim": 6,
+  "hardware": {"gpu": "NVIDIA RTX 5090", "sm": "12.0", "mem_gb": 32, "dtype": "bfloat16"},
+  "ir": {"denoise_step_nodes": 2592,
+         "note": "exported via torch.export after Static Cache functionalization; launch-bound (~5946 kernels/call at B=1)"},
+  "region_times_ms": {"prefill_embed": 11.4, "prefill_vlmf": 14.4, "denoise_10steps": 16.3,
+                      "prefill_share": 0.61,
+                      "note": "prefill (embed + 16-layer VLM forward @241 token) was UNCOMPILED and is the largest region"},
+  "historical_perf": {
+    "p_eager":          {"p50_ms": 168.8, "diff": 0.0,    "kernels": 14438},
+    "p_dynamo_base":    {"p50_ms": 47.54, "diff": 0.0046, "kernels": 5946,  "note": "denoise reduce-overhead, prefill eager"},
+    "p_dynamo_prefill": {"p50_ms": 33.62, "diff": 0.0217, "kernels": 4963,  "note": "BEST: + compiled prefill VLM forward"},
+    "p_ir_hoist_base":  {"p50_ms": 45.03, "diff": 0.0046, "kernels": 5606,  "note": "IR + KV-hoist, prefill eager"},
+    "p_ir_hoist":       {"p50_ms": 33.16, "diff": 0.0217, "kernels": 4623,  "note": "IR + KV-hoist + compiled prefill"}
+  },
+  "legal_passes": {
+    "loop_invariant_hoisting": {"benefit_class": "negative", "note": "legal + lossless; E2E negative in eager-prefill (~+7ms), ~neutral with compiled prefill"},
+    "temporal_partial_evaluation": {"benefit_class": "unknown", "note": "not implemented"},
+    "mask_position_specialization": {"benefit_class": "unknown", "note": "not implemented"},
+    "static_buffer_planning": {"benefit_class": "unknown", "note": "not implemented"},
+    "redundant_cast_elimination": {"benefit_class": "unknown", "note": "not implemented"},
+    "pattern_rewrite": {"benefit_class": "unknown", "note": "not implemented"}
+  }
+}

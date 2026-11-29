@@ -1,0 +1,5 @@
+{
+  "source": "ai-graph",
+  "graph_passes": [],
+  "reasoning": "ONE-SHOT AI decision over graph passes only. Calibration shows loop_invariant_hoisting is LEGAL and lossless but measured NEGATIVE in the eager-prefill regime (p_ir_hoist_base 45.03 vs p_dynamo_base 47.54 only marginally better, and 45.84 vs 38.91 in Phase II) — the 16 hoisted 320-dim GEMMs are negligible in the launch-bound ~5946-kernel denoise. All other registered passes are not implemented. => Apply NO graph passes; keep the baseline regions (prefill compiled + denoise reduce-overhead). The AI's value over a naive rule: it READS the measured benefit_class and rejects the negative pass instead of blindly applying it."
+}

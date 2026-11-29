@@ -1,0 +1,8 @@
+{
+  "source": "ai-full",
+  "graph_passes": [],
+  "prefill": {"compile": true, "mode": "default"},
+  "denoise": {"compile": true, "mode": "reduce-overhead", "cudagraph": true, "granularity": 1},
+  "kernel_schedule": {"block_M": 16, "block_N": 64, "block_K": 32, "threads": 128, "num_stages": 2},
+  "reasoning": "ONE-SHOT coherent plan from the full context. (1) graph passes: reject loop_invariant_hoisting (measured negative). (2) prefill: compile the 61%-of-time VLM forward (inductor default); keep embed eager (no gain). (3) denoise: reduce-overhead + CUDA graph (launch-bound ~4963 kernels). (4) granularity=1 (fixed step shape; grouping adds no benefit and granularity>1 is not yet implemented). (5) kernel: small-M TileLang tile for the skinny B=1 GEMMs (applied once the sec-6 backend lands)."
+}

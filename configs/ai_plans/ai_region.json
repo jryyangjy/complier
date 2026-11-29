@@ -1,0 +1,6 @@
+{
+  "source": "ai-region",
+  "prefill": {"compile": true, "mode": "default"},
+  "denoise": {"compile": true, "mode": "reduce-overhead", "cudagraph": true, "granularity": 1},
+  "reasoning": "ONE-SHOT AI decision over region partitioning only. Calibration region times: prefill (embed 11.4 + vlmf 14.4) = 61% of the call and was UNCOMPILED; denoise = 39%. The single largest lever is compiling the prefill VLM forward (16 layers @ 241 token, inductor default bf16 fusion). embed_prefix alone gave NO speed (vision encoder doesn't fuse) so it stays eager. Keep denoise on reduce-overhead + CUDA graph (launch-bound). granularity=1 (denoise-step shape is fixed). Accepted numerics cost 0.0046 -> ~0.02 (bf16 reassociation over 16 layers, localized in sec 2.1)."
+}
