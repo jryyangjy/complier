@@ -116,22 +116,29 @@ Static Cache 落地后，用 `torch.export.export` 捕获单步子图 → **2592
 （`results`… 实际 `artifacts/fx_ir/denoise_step_graph.py` + `denoise_step_ops.csv`）。
 这是真实模型导出的 IR（非手工示意 IR），Core Task 2 的 pass 在其上实现/验证。
 
-### ✅ Core Task 2 · Pass A — Cross-Attention KV Projection Hoisting（已实现+验证，负/中性结果）
-`ai_compiler/passes/kv_hoisting.py`：8 个 cross 层（奇数层 1,3,…,15）的
-`k_proj/v_proj(prefix)` 是 loop-invariant（prefix 固定 + 权重冻结），从 10 次/块降为 1 次/块。
-GPU probe（job 28220）确认 cross 层 `k_proj.in_features=320`（=prefix H·D），self-attn 层 720
-（不可提升）。**验证（job 28225，no_grad）**：static+hoist eager **diff=0.0（逐位一致）**、
-inductor 64.92ms（diff 0.0046）、**cudagraph 46.99ms**（diff 0.0046），新增 cache **4.9 MB**。
-**结论（如实）**：Pass A **数值无损**但**无端到端收益**——cudagraph 46.99ms **> 未提升 38.91ms**
-（被提升的 8 个小 GEMM 占比极小 + 源码 monkeypatch 路径不如原路径优化）。工程上本场景不做
-Pass A 提升；若需落地为净收益，应在 P8 真实 IR 上做成**图级 pass**。附带发现：编译快路径的
-cudagraph `inference tensor inplace` 报错根因是 `inference_mode`，改 `no_grad` 即正常。详见
-baseline_report §5.1。
+### ✅ Core Task 2 · Pass A — Cross-Attention KV Projection Hoisting（已闭环，负/中性结论）
+8 个 cross 层（奇数 1,3,…,15）的 `k_proj/v_proj(prefix)` 是 loop-invariant（prefix 固定 +
+权重冻结），从 10 次/块降为 1 次/块。probe（28220）确认 cross 层 `k_proj.in=320`、self-attn 层 720。
+**两种接入形态均实现+验证（全部 diff≈0，数值无损）**：
+- 源码 monkeypatch `ai_compiler/passes/kv_hoisting.py`（job 28225，no_grad）：eager **diff=0.0**、
+  cudagraph **46.99ms**、+4.9MB cache。
+- **IR 图级 pass** `ai_compiler/passes/ir_kv_hoist.py`（job 28233）：在 P8 真实 2592 节点 FX 图上
+  替换 8×2 个 `linear→view(prefix)` 子图为常量，**图节点 2592→2169（−423）**，cudagraph **45.84ms**
+  （diff 0.0 eager / 0.0046 cg）、5125 kernels。
+**结论（如实，三种形态一致）**：Pass A **数值无损但无端到端加速**（cudagraph 46.99/45.84 均
+**> 未提升 38.91ms**）。根因：被移除的 16 个小 GEMM 在 launch-bound 的 ~5946-kernel/次 denoise 里
+占比可忽略，transform 载体本身开销更大。**工程结论**：本场景 Pass A 非有效杠杆；真正方向是
+**降 denoise 单步 kernel 数（~594/步）+ prefill（VLM forward，当前 eager 未入图）**。
+附带发现：cudagraph `inference tensor inplace` 报错根因是 `inference_mode`，改 `no_grad` 即正常。
+详见 baseline_report §5.1。
 
-### 待办（Core Task 2 其余 + 组合）
-- [ ] Pass B（mask/position hoisting）、Pass C（temporal partial eval）、Pass D（redundant
-      copy/cast）——在 P8 真实 IR 上实现 + 数值验证。
-- [ ] 组合优化全表（§6）：official eager / inductor / max-autotune / static / static+cudagraph /
-      static+KV-hoist（需静态图输入 lowering）/ … vs official eager。
-- [ ] 编译粒度（1/2/5/10 步）+ Compilation Region Selector。
-- [ ] TileLang GEMM smoke（仅 smoke，attention 占比 3.3% 暂缓新 kernel）。AI 模块仅留接口。
+### 待办（按 Pass A 给出的判据重排优先级）
+Pass A 的闭环结论：**「跨迭代小 GEMM 提升」在 launch-bound 场景无收益**。据此重排：
+- [ ] **降 denoise 单步 kernel 数**（~594/步，launch-bound 主因）：在 P8 真实 IR 上做 Pass D
+      （redundant copy/cast 消除）+ 算子融合机会分析 —— 这才是能压低 38.91ms 的杠杆。
+- [ ] **prefill（VLM forward）加速**：当前 static+cudagraph 38.91ms 中 prefill 是 eager 未入图；
+      分析 prefill 占比，尝试把 prefill 也纳入编译/CUDA-graph。
+- [ ] Pass B（mask/position hoisting）/ Pass C（temporal PE）：用 `ir_kv_hoist` 的 IR 模板实现，
+      但**先度量其移除的算子/时间在单步里的占比**，占比小则不做（沿用 Pass A 判据）。
+- [ ] 组合优化全表（§6）+ 编译粒度（1/2/5/10 步）+ Compilation Region Selector。
+- [ ] TileLang GEMM smoke（仅 smoke）。AI 模块仅留接口。

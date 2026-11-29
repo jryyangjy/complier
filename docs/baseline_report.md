@@ -120,22 +120,32 @@ prefix 维度一致 → **可提升**；偶数层（self-attn）`in_features = 7
 
 对照（未提升，job 28206/28211）：static eager 150.6 / inductor **39.34** / cudagraph **38.91** ms。
 
-**结论（如实记录，负/中性结果）**：
-1. **Pass A 数值无损**：static+hoist eager **diff=0.0**（逐位一致）——优化语义正确，
-   确实把 8 个 loop-invariant 投影从 10 次/块降为 1 次/块。
-2. **但性能不划算**：hoist 后 cudagraph **46.99 ms > 未提升 38.91 ms**（inductor 64.9 > 39.34）。
-   原因有二：(a) 被提升的 8 个 expert K/V 投影（320 维 @ 241 token）在端到端里占比极小
-   （P7：attention 仅 ~3.3%），省下的绝对量可忽略；(b) 以**源码 monkeypatch** 形态接入，
-   patched 函数读非注册 module attr，编译图不如原路径优化 → 反而更慢。
-3. **工程含义**：在本模型 B=1/chunk=50 的 launch-bound 场景下，Pass A 属「正确但无收益」的
-   优化；真正的主加速来自 **Static Cache + CUDA Graph（38.91 ms，−8.7% vs inductor 42.56）**。
-   若要把 Pass A 落地为净收益，应在 **P8 导出的真实 IR 上做成图级 pass**（把 k_proj 子图直接
-   替换为常量，无 Python monkeypatch 开销），而非源码 patch。
-4. **附带发现**：编译快路径下 CUDA-graph 的 `Inference tensor inplace update` 报错，根因是
-   `inference_mode` 产生的 inference 张量；改用 `no_grad` 后 capture 正常（见 28225）。
+**IR 级 pass（job 28232/28233，`ai_compiler/passes/ir_kv_hoist.py`）**：在 P8 导出的真实
+2592 节点 FX 图上，把 8×2 个 `linear(k/v_proj(prefix))→view` 子图替换为预计算常量：
+**图节点 2592 → 2169（−423）**。测量：
+| 形态 | cudagraph p50 (ms) | diff | kernels/call | 图节点 |
+|---|---|---|---|---|
+| static（未提升，28211） | **38.91** | 0.0046 | 5946 | 2592 |
+| 源码 monkeypatch（28225） | 46.99 | 0.0046 | 5306 | — |
+| **IR 图级 pass（28233）** | **45.84** | **0.0（eager）/ 0.0046（cg）** | 5125 | **2169** |
 
-> 说明：eager 下 8 次小 GEMM 提升的绝对量很小，不足以显著改变端到端延迟；Pass A 的价值在
-> 「验证了一类可提升冗余 + 为 IR 级 pass 提供正确性参照」，本场景下不构成端到端加速。
+**结论（如实记录，负/中性结果，三种接入形态一致）**：
+1. **Pass A 数值无损（三种形态全部 diff≈0）**：eager 逐位一致（monkeypatch 0.0 / IR 0.0），
+   确实把 8 个 loop-invariant 投影从 10 次/块降为 1 次/块，并把它们彻底移出编译图（IR 级
+   −423 节点、cudagraph −821 kernels）。
+2. **但端到端无加速**：三种形态 cudagraph 均 **> 38.91 ms**（46.99 / 45.84）。根因明确：
+   被移除的 16 个 GEMM（320 维 @ 241 token，P7 中 attention 仅 ~3.3%）在 launch-bound 的
+   ~5946-kernel/次 denoise 里占比可忽略；而 **transform 载体本身引入的开销**（export→改图→
+   重编译的图不如 dynamo 直接 trace 的 eager denoise_step 优化得好）反而更大。
+3. **工程结论**：本模型 B=1/chunk=50 场景下，**Pass A 不是有效优化杠杆**（正确但无收益）。
+   主加速来自 **Static Cache + CUDA Graph（38.91 ms，−8.7% vs inductor 42.56）**。真正值得
+   投入的方向是**降低 denoise 单步 kernel 数（~594/步，launch-bound）**与**prefill（VLM
+   forward，当前 eager 未入图）**，而非跨迭代 KV 投影提升。
+4. **附带发现（可复用）**：编译快路径的 cudagraph `Inference tensor inplace update` 报错根因
+   是 `inference_mode` 产生的 inference 张量；改用 `no_grad` 后 capture 正常（28225）。
+
+> 价值定位：Pass A 作为「在真实 IR 上验证的一类可提升冗余」已完成闭环（正确性 + 度量 +
+> 根因），为后续 pass（B/C/D）提供了 IR 级 pass 的实现模板与「何时有收益」的判据。
 
 **核心结论：**
 1. **Static Cache / IR 函数化 = 数值无损**：static-eager 与官方 eager 逐位一致
