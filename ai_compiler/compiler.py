@@ -128,7 +128,8 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         report["stale_cache_caveat"] = True
         mode = "reduce-overhead" if plan.denoise.cudagraph else plan.denoise.mode
         cgm = torch.compile(gm, mode=mode) if plan.denoise.compile and mode != "eager" else gm
-        model.denoise_step = (lambda pfm, pkv, x_t, ts: cgm(x_t, ts))
+        model.denoise_step = (lambda prefix_pad_masks, past_key_values, x_t, timestep:
+                              cgm(x_t, timestep))
         report["regions"]["denoise"] = {"strategy": "ir", "mode": mode,
                                         "cudagraph": plan.denoise.cudagraph,
                                         "granularity": plan.denoise.granularity}
