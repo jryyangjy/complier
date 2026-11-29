@@ -287,3 +287,19 @@ launch-bound（大量小 cutlass/cudnn kernel），是下一步首要目标；de
   单 op 移植对 30ms E2E 无意义。
 - **结论**：TileLang 保留为**跨层后端实验/已记录的硬件-工具链 blocker**（需 CUDA 12.9+ 或
   让 TileLang 退回 `sm_120`），不接入生产路径、不无限调参（遵循用户 P4 指示）。
+
+## 8.6 P3 Performance-aware Region Selector（真实可执行 cost model）
+- `region.py`：`Candidate` 增 `capture_s`（CG 捕获时间，与 cold-compile 分离）；新增
+  `Scenario`（n_runs / max_diff / w_lat / w_comp / w_cap / w_mem / mem_scale）+ 预置
+  `latency_bound` / `cold_start` / `memory_bound`；`auto_select(cands, scenario)`：
+  cost = w_comp·compile_s + w_cap·capture_s + w_lat·(p50_ms/1000)·n_runs + w_mem·(peak/mem_scale)，
+  过 correctness gate（finite 且 diff≤max_diff）。`select()` 向后兼容。
+- 测试：`test_region.py` 4→7（capture 代价、**场景改变选择**、预置合法），全过。
+- **真实数据验证**（`select_regions.py`，读 P2 实测候选 + eager 基线，job 见 results/phase3_selector.json）：
+  - latency_bound(n=1000, diff≤0.03) → **full_per-unit 30.19ms**（最优）。
+  - memory_bound(n=100) → full_per-unit（peak 976MB 低于 full-loop 1056MB）。
+  - **latency_strict(diff≤0.01) → eager_baseline**：所有编译配置 diff 0.017–0.022（bf16 prefill
+    重结合），全部被 correctness gate 剔除 → 选择器正确回退到 eager（diff 0.0）。
+    **说明：正确性预算是真实的、非硬编码的选择驱动**（不是所有 workload 都 default-best）。
+  - cold_start(n=1) → full_per-unit（注：P2 driver 把 cold-compile 吸收进 warmup，cold≈0；
+    隔离 per-scope 的 cold-compile + CG-capture 需 P6 的 cold-start 独立 harness）。
