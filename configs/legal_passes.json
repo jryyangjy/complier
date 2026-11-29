@@ -1,0 +1,11 @@
+{
+  "loop_invariant_hoisting": {
+    "legal": true, "benefit_class": "negative",
+    "note": "measured Phase III: regresses unless prefill is also compiled (regime-dependent); keeps stale-cache caveat"
+  },
+  "temporal_partial_evaluation": {"legal": true, "benefit_class": "unknown", "note": "pattern matches; benefit not measured"},
+  "mask_position_specialization": {"legal": true, "benefit_class": "unknown", "note": "pattern matches; benefit not measured"},
+  "static_buffer_planning": {"legal": true, "benefit_class": "unknown", "note": "pattern matches; benefit not measured"},
+  "redundant_cast_elimination": {"legal": true, "benefit_class": "unknown", "note": "pattern matches; benefit not measured"},
+  "pattern_rewrite": {"legal": true, "benefit_class": "unknown", "note": "pattern matches; benefit not measured"}
+}
