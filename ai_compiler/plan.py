@@ -1,0 +1,128 @@
+"""FlowSpec Phase III sec 4/5: CompilePlan — the one-shot plan the AI (or rules)
+emit; the deterministic compiler (ai_compiler.compiler) then executes it.
+
+Design contract (AGENTS.md): the AI produces this JSON *once*, offline, from the real
+FX IR + shapes + data-deps + hardware + historical perf + the legal pass set. No agentic
+loop. A deterministic compiler executes the plan and verifies correctness + perf.
+
+CompilePlan = region partitioning (prefill / denoise, incl. granularity + CUDA-graph
+scope)  +  graph passes (ordered)  +  cache functionalization  +  kernel schedule.
+
+Stdlib-only so it runs on the login node and in unit tests without GPU/torch.
+"""
+from __future__ import annotations
+from dataclasses import dataclass, field, asdict
+from typing import Any
+from .strategy import KernelSchedule, DEFAULT_DENOISE_STEPS
+
+COMPILE_MODES = {"eager", "default", "reduce-overhead",
+                 "max-autotune", "max-autotune-no-cudagraphs"}
+CACHE_FUNC = {"none", "static_cache", "fixed_buffer"}
+PLAN_SOURCES = {"rules", "ai-graph", "ai-region", "ai-kernel", "ai-full", "autotune"}
+
+
+@dataclass
+class RegionSpec:
+    """How one compilation region (prefill or the denoise loop) is compiled."""
+    compile: bool = True
+    mode: str = "default"            # torch.compile mode for this region
+    cudagraph: bool = False          # capture this region in a CUDA graph (needs RO/MT)
+    granularity: int = 1             # denoise only: denoise steps per compiled region
+    def to_dict(self): return asdict(self)
+    @classmethod
+    def from_dict(cls, d):
+        d = d or {}
+        return cls(compile=bool(d.get("compile", True)),
+                   mode=str(d.get("mode", "default")),
+                   cudagraph=bool(d.get("cudagraph", False)),
+                   granularity=int(d.get("granularity", 1)))
+
+
+@dataclass
+class CacheSpec:
+    functionalize: str = "static_cache"   # none | static_cache | fixed_buffer
+
+
+
+
+def _kernel_from_dict(d):
+    """Accept a nested {"kernel_schedule": {...}} or flat block_* keys."""
+    ks = d.get("kernel_schedule")
+    src = ks if isinstance(ks, dict) else d
+    if src.get("block_M") is None:
+        return KernelSchedule()
+    return KernelSchedule(block_M=int(src.get("block_M", 128)),
+                          block_N=int(src.get("block_N", 128)),
+                          block_K=int(src.get("block_K", 32)),
+                          threads=int(src.get("threads", 256)),
+                          num_stages=int(src.get("num_stages", 2)))
+
+
+@dataclass
+class CompilePlan:
+    graph_passes: list = field(default_factory=list)
+    prefill: RegionSpec = field(default_factory=RegionSpec)
+    denoise: RegionSpec = field(default_factory=lambda: RegionSpec(
+        compile=True, mode="reduce-overhead", cudagraph=True, granularity=1))
+    cache: CacheSpec = field(default_factory=CacheSpec)
+    kernel_schedule: KernelSchedule = field(default_factory=KernelSchedule)
+    source: str = "rules"
+
+    @classmethod
+    def from_dict(cls, d, source=None):
+        d = d or {}
+        return cls(
+            graph_passes=list(d.get("graph_passes", [])),
+            prefill=RegionSpec.from_dict(d.get("prefill")),
+            denoise=RegionSpec.from_dict(d.get("denoise")),
+            cache=CacheSpec(functionalize=str(d.get("cache", "static_cache")
+                                              if isinstance(d.get("cache", "static_cache"), str)
+                                              else (d.get("cache") or {}).get("functionalize", "static_cache"))),
+            kernel_schedule=_kernel_from_dict(d),
+            source=str(source or d.get("source", "rules")),
+        )
+
+    def to_dict(self):
+        return {"graph_passes": list(self.graph_passes),
+                "prefill": self.prefill.to_dict(), "denoise": self.denoise.to_dict(),
+                "cache": self.cache.functionalize, "source": self.source,
+                "kernel_schedule": self.kernel_schedule.to_dict()}
+
+    def validate(self, hardware=None) -> list:
+        """Return a list of problems (empty == legal). Stdlib-only."""
+        problems = []
+        try:
+            from .passes import REGISTERED_PASS_NAMES
+        except Exception:
+            REGISTERED_PASS_NAMES = None
+        if REGISTERED_PASS_NAMES is not None:
+            unknown = [p for p in self.graph_passes if p not in REGISTERED_PASS_NAMES]
+            if unknown:
+                problems.append(f"unregistered graph_passes: {unknown}")
+        if self.source not in PLAN_SOURCES:
+            problems.append(f"unknown source: {self.source}")
+        for rname in ("prefill", "denoise"):
+            r = getattr(self, rname)
+            if r.mode not in COMPILE_MODES:
+                problems.append(f"{rname}.mode={r.mode} not in {sorted(COMPILE_MODES)}")
+            if r.cudagraph and r.mode not in ("reduce-overhead", "max-autotune"):
+                problems.append(
+                    f"{rname}.cudagraph=True requires mode reduce-overhead/max-autotune "
+                    f"(got {r.mode}); the compiler will force reduce-overhead")
+        if not 1 <= self.denoise.granularity <= DEFAULT_DENOISE_STEPS:
+            problems.append(f"denoise.granularity {self.denoise.granularity} outside "
+                            f"[1, {DEFAULT_DENOISE_STEPS}]")
+        if self.cache.functionalize not in CACHE_FUNC:
+            problems.append(f"cache.functionalize={self.cache.functionalize} not in "
+                            f"{sorted(CACHE_FUNC)}")
+        # reuse kernel-schedule checks from strategy.validate
+        ks = self.kernel_schedule
+        for name in ("block_M", "block_N", "block_K"):
+            v = getattr(ks, name)
+            if v < 8 or v > 256 or (v & (v - 1)) != 0:
+                problems.append(f"kernel_schedule.{name}={v} must be power-of-two in [8,256]")
+        if ks.threads < 32 or ks.threads > 1024 or (ks.threads & (ks.threads - 1)) != 0:
+            problems.append(f"kernel_schedule.threads={ks.threads} must be power-of-two in [32,1024]")
+        if not 1 <= ks.num_stages <= 8:
+            problems.append(f"kernel_schedule.num_stages={ks.num_stages} must be in [1,8]")
+        return problems
