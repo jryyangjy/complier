@@ -18,7 +18,7 @@ def make_gemm(M, N, K, block_M, block_N, block_K, threads, stages, dtype="bfloat
     import tilelang
     from tilelang import language as T
 
-    @tilelang.jit(out_idx=[2])
+    @tilelang.jit
     def matmul(M_, N_, K_):
         A = T.Tensor((M_, K_), dtype)
         B = T.Tensor((K_, N_), dtype)
