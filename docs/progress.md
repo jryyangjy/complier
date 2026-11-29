@@ -273,3 +273,17 @@ launch-bound（大量小 cutlass/cudnn kernel），是下一步首要目标；de
 3. **full（embed+prefill 都编译，30.19）边际优于仅 prefill（30.54）**：视觉编码器编译带来 ~0.35ms 收益；但单独编译 embed（41.6）反而更慢，因为 prefill 仍是 eager。
 4. **grouped（G<10）暴露真实限制**：多 chunk 图共享 x_t 静态缓冲，replay 覆盖输入 → 需 chunk 间 clone（或仅用 full-loop）。这是 CG 捕获范围的真实约束，已记录。
 5. KV-hoist（IR 路径）与 CG-scope 的交互、以及为何其收益随 region 配置变化，已在 Phase III 记录（regime-dependent）。
+
+## 8.5 P4 TileLang 后端 — 结论（真实 go/no-go，job 28245/28246/28247/28248）
+- tilelang 0.1.16 已装、可 import（API：`T.Tensor`/`T.empty`/`T.Kernel`/`T.gemm`/`T.Pipelined`/
+  `T.alloc_fragment`/`T.copy`，eager 模式 input 用类型标注参数、output 用 `T.empty`、不传 out_idx）。
+- **根因（精确）**：TileLang 0.1.16 对 Blackwell 生成 `-arch=sm_120a`；本环境 nvcc（CUDA 12.8
+  / cu128）**只定义 `sm_120`（base），不定义 `sm_120a`**（`a`/tcgen05 变体需 CUDA 12.9+）。
+  → `nvcc fatal: Value 'sm_120a' is not defined for option 'gpu-architecture'`。
+- **诊断证明**：连最平凡的 elementwise `add` kernel 都在 `device_codegen` 失败（非 GEMM/mma 问题）
+  → **TileLang 0.1.16 在本机 sm_120 上无法编译/执行任何 kernel**。
+- 真实 GEMM 形状耗时（PyTorch matmul，参考）：denoise_mlp 50×2048×720 = 0.016ms、
+  prefill_qkv 1176×2304×768 = 0.056ms、prefill_mlp 1176×5120×768 = 0.11ms —— 都极小，
+  单 op 移植对 30ms E2E 无意义。
+- **结论**：TileLang 保留为**跨层后端实验/已记录的硬件-工具链 blocker**（需 CUDA 12.9+ 或
+  让 TileLang 退回 `sm_120`），不接入生产路径、不无限调参（遵循用户 P4 指示）。
