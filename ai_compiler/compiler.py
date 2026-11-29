@@ -36,11 +36,23 @@ def _install_prefill_scope(model, spec, report):
     if not spec.compile or scope == "eager" or mode == "eager":
         return
     if scope == "layerwise":
-        nvl = int(getattr(model.config, "num_vlm_layers", 16))
-        for i in range(nvl):
-            L = model.vlm_with_expert.vlm_layers[i]
+        layers = None
+        ve = model.vlm_with_expert
+        for path in (("vlm", "model", "layers"), ("vlm", "layers"), ("lm_expert", "layers")):
+            obj = ve
+            for a in path:
+                obj = getattr(obj, a, None)
+                if obj is None:
+                    break
+            if obj is not None:
+                layers = list(obj)
+                break
+        if not layers:
+            report["regions"]["prefill"]["layerwise_error"] = "no VLM layer list found"
+            return
+        for L in layers:
             L.forward = torch.compile(L.forward, mode=mode)
-        report["regions"]["prefill"]["layerwise"] = True
+        report["regions"]["prefill"]["layerwise"] = len(layers)
         return
     if scope in ("embed", "full"):
         model.embed_prefix = torch.compile(model.embed_prefix, mode=mode)

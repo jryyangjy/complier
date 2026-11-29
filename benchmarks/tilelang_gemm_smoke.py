@@ -19,14 +19,12 @@ def make_gemm(M, N, K, block_M, block_N, block_K, threads, stages, dtype="bfloat
     from tilelang import language as T
 
     @tilelang.jit
-    def matmul(M_, N_, K_):
-        A = T.Tensor((M_, K_), dtype)
-        B = T.Tensor((K_, N_), dtype)
-        C = T.empty((M_, N_), dtype)
-        with T.Kernel(T.ceildiv(N_, block_N), T.ceildiv(M_, block_M), threads=threads) as (bx, by):
+    def matmul(A: T.Tensor((M, K), dtype), B: T.Tensor((K, N), dtype)):
+        C = T.empty((M, N), dtype)
+        with T.Kernel(T.ceildiv(N, block_N), T.ceildiv(M, block_M), threads=threads) as (bx, by):
             accum = T.alloc_fragment((block_M, block_N), "float32")
             T.clear(accum)
-            for ko in T.Pipelined(T.ceildiv(K_, block_K), num_stages=stages):
+            for ko in T.Pipelined(T.ceildiv(K, block_K), num_stages=stages):
                 A_frag = T.alloc_fragment((block_M, block_K), dtype)
                 B_frag = T.alloc_fragment((block_K, block_N), dtype)
                 T.copy(A[by * block_M, ko * block_K], A_frag)
@@ -34,7 +32,7 @@ def make_gemm(M, N, K, block_M, block_N, block_K, threads, stages, dtype="bfloat
                 T.gemm(A_frag, B_frag, accum)
             T.copy(accum, C[by * block_M, bx * block_N])
         return C
-    return matmul(M, N, K)
+    return matmul
 
 
 def bench(fn, a, b, iters=50, warm=10):

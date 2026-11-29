@@ -254,3 +254,22 @@ launch-bound（大量小 cutlass/cudnn kernel），是下一步首要目标；de
 - `tilelang_gemm_smoke.py`：3 个真实 SmolVLA GEMM 形状（denoise MLP 50×2048×720、
   prefill qkv 1176×2304×768、mlp 1176×5120×768），vs PyTorch matmul，sm_120 go/no-go，
   job **28245**。
+
+## 8.4 P2 联合区域实验结果（job 28244，真实数据，B=1，10 步，RTX 5090）
+
+| 配置（prefill.scope / denoise.cudagraph_scope） | p50 ms | max_abs_diff | 结果 |
+|---|---|---|---|
+| prefill / per-unit（基线，即 p_dynamo_prefill）| 30.54 | 0.0217 | 复现 |
+| embed / per-unit | 41.61 | 0.0189 | 更慢（prefill 仍 eager）|
+| **full / per-unit** | **30.19** | 0.0183 | **边际最优**（embed 视觉 + prefill 都编译）|
+| prefill / full-loop | 31.25 | 0.0206 | 整环 CG 比 per-unit 略慢 |
+| full / full-loop | 31.34 | 0.0173 | |
+| prefill / grouped(G=5) | ERR | | CUDAGraph 静态缓冲被后续 replay 覆盖（chunk 间 x_t 需 clone）|
+| layerwise / per-unit | ERR | | `vlm_layers` 属性名不对（已改健壮查找，待复测）|
+
+**结论（真实）**：
+1. **真正多步/整环 CUDA Graph 已实现并可用**（full-loop 31.2ms，通过 monkeypatch euler_integrate）。
+2. **per-unit denoise CG（30.5）优于 full-loop CG（31.2）**：10 个逐步图 replay 比单个 10 步大图更高效（cudagraph tree/内存复用）。
+3. **full（embed+prefill 都编译，30.19）边际优于仅 prefill（30.54）**：视觉编码器编译带来 ~0.35ms 收益；但单独编译 embed（41.6）反而更慢，因为 prefill 仍是 eager。
+4. **grouped（G<10）暴露真实限制**：多 chunk 图共享 x_t 静态缓冲，replay 覆盖输入 → 需 chunk 间 clone（或仅用 full-loop）。这是 CG 捕获范围的真实约束，已记录。
+5. KV-hoist（IR 路径）与 CG-scope 的交互、以及为何其收益随 region 配置变化，已在 Phase III 记录（regime-dependent）。
