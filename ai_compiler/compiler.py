@@ -23,20 +23,38 @@ import torch
 from .plan import CompilePlan, RegionSpec
 
 
-def _install_prefill(model, plan, orig_vlmf):
-    """Compile the prefill VLM forward per plan.prefill; suffix calls stay eager."""
-    r = plan.prefill
-    if not r.compile:
-        return None
-    mode = "reduce-overhead" if r.cudagraph else r.mode
-    if mode == "eager":
-        return None
-    cfn = torch.compile(orig_vlmf, mode=mode)
-    def router(*a, **k):
-        prefill = k.get("past_key_values") is None
-        return (cfn if (prefill and r.compile) else orig_vlmf)(*a, **k)
-    model.vlm_with_expert.forward = router
-    return mode
+def _install_prefill_scope(model, spec, report):
+    """Prefill scope: eager / embed / prefill / full / layerwise / selective.
+
+    prefill signal: the VLM forward is called with past_key_values=None (prefill)
+    vs a cache (suffix); suffix stays eager, prefill is compiled per scope."""
+    mode = spec.mode
+    scope = spec.scope
+    if scope == "default":
+        scope = "prefill"
+    report["regions"]["prefill"] = {"compile": spec.compile, "scope": scope, "mode": mode}
+    if not spec.compile or scope == "eager" or mode == "eager":
+        return
+    if scope == "layerwise":
+        nvl = int(getattr(model.config, "num_vlm_layers", 16))
+        for i in range(nvl):
+            L = model.vlm_with_expert.vlm_layers[i]
+            L.forward = torch.compile(L.forward, mode=mode)
+        report["regions"]["prefill"]["layerwise"] = True
+        return
+    if scope in ("embed", "full"):
+        model.embed_prefix = torch.compile(model.embed_prefix, mode=mode)
+        report["regions"]["prefill"]["embed_compiled"] = True
+    if scope in ("prefill", "full", "selective"):
+        vlmf = model.vlm_with_expert.forward
+        cfn = torch.compile(vlmf, mode=mode)
+
+        def router(*a, **k):
+            prefill = k.get("past_key_values") is None
+            return (cfn if prefill else vlmf)(*a, **k)
+
+        model.vlm_with_expert.forward = router
+        report["regions"]["prefill"]["prefill_compiled"] = True
 
 
 def _capture_ir(policy, batch, noise):
@@ -97,14 +115,17 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
 
     orig_denoise = model.denoise_step
     orig_vlmf = model.vlm_with_expert.forward
+    orig_embed = model.embed_prefix
+    uninstall_chunk = None
+    _saved_layers = {}
 
-    # 2) prefill region
-    prefill_mode = _install_prefill(model, plan, orig_vlmf)
-    report["regions"]["prefill"] = {"compile": plan.prefill.compile,
-                                    "mode": prefill_mode, "cudagraph": plan.prefill.cudagraph}
+    # 2) prefill region (scope: eager/embed/prefill/full/layerwise/selective)
+    _install_prefill_scope(model, plan.prefill, report)
 
-    # 3) denoise region (dynamo or IR+passes)
+    # 3) denoise region: (a) optional IR graph passes, then (b) CUDA-graph scope
+    den = plan.denoise
     ctx = {"model": model}
+    used_ir = False
     if plan.graph_passes:
         gm, pk_by, pv_by = _capture_ir(policy, batch, noise)
         ctx["prefix_k_by_layer"] = pk_by
@@ -115,7 +136,6 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
             p = get_pass(pname, ctx)
             legal, reason = p.is_legal(gm, ctx)
             if legal:
-                t0 = time.perf_counter()
                 gm, rep = p.apply(gm, ctx)
                 rep.legality_reason = reason
                 report["passes"].append(rep.to_dict())
@@ -123,23 +143,33 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                 rep = TransformReport(name=pname, legal=False, legality_reason=reason,
                                       benefit_class=p.benefit_class)
                 report["passes"].append(rep.to_dict())
-        na = len(list(gm.graph.nodes))
-        report["fx_nodes_after"] = na
-        report["stale_cache_caveat"] = True
-        mode = "reduce-overhead" if plan.denoise.cudagraph else plan.denoise.mode
-        cgm = torch.compile(gm, mode=mode) if plan.denoise.compile and mode != "eager" else gm
+        report["fx_nodes_after"] = len(list(gm.graph.nodes))
+        cgm = torch.compile(gm, mode="default") if den.compile else gm
         model.denoise_step = (lambda prefix_pad_masks, past_key_values, x_t, timestep:
                               cgm(x_t, timestep))
-        report["regions"]["denoise"] = {"strategy": "ir", "mode": mode,
-                                        "cudagraph": plan.denoise.cudagraph,
-                                        "granularity": plan.denoise.granularity}
-    else:
-        mode = "reduce-overhead" if plan.denoise.cudagraph else plan.denoise.mode
+        used_ir = True
+        report["ir_graph"] = True
+        report["stale_cache_caveat"] = True
+
+    # (b) CUDA-graph capture scope: a separate axis from the compile region
+    if den.cudagraph_scope in ("grouped", "full-loop", "full-chunk"):
+        mode = den.mode if den.mode in ("reduce-overhead", "max-autotune") else "reduce-overhead"
+        G = den.granularity if den.cudagraph_scope == "grouped" else int(policy.config.num_steps)
+        from .chunk_euler import install_chunk_euler
+        uninstall_chunk = install_chunk_euler(mode, G)
+        report["regions"]["denoise"] = {"strategy": "chunk-euler", "mode": mode,
+                                        "cudagraph_scope": den.cudagraph_scope,
+                                        "granularity": G, "ir": used_ir}
+    elif den.compile and den.cudagraph_scope == "per-unit" and not used_ir:
+        mode = "reduce-overhead" if den.cudagraph else den.mode
         model.denoise_step = (torch.compile(orig_denoise, mode=mode)
-                              if plan.denoise.compile and mode != "eager" else orig_denoise)
+                              if mode != "eager" else orig_denoise)
         report["regions"]["denoise"] = {"strategy": "dynamo", "mode": mode,
-                                        "cudagraph": plan.denoise.cudagraph,
-                                        "granularity": plan.denoise.granularity}
+                                        "cudagraph_scope": "per-unit",
+                                        "granularity": den.granularity}
+    else:
+        report["regions"]["denoise"] = {"strategy": "ir" if used_ir else "none",
+                                        "cudagraph_scope": den.cudagraph_scope, "ir": used_ir}
 
     def run_fn():
         with torch.no_grad():
@@ -149,6 +179,9 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         torch._dynamo.reset()
         model.denoise_step = orig_denoise
         model.vlm_with_expert.forward = orig_vlmf
+        model.embed_prefix = orig_embed
+        if uninstall_chunk is not None:
+            uninstall_chunk()
         if uninstall_cache is not None:
             uninstall_cache()
     return run_fn, report, cleanup

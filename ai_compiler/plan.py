@@ -15,6 +15,8 @@ from dataclasses import dataclass, field, asdict
 from typing import Any
 from .strategy import KernelSchedule, DEFAULT_DENOISE_STEPS
 
+PREFILL_SCOPES = {"default", "eager", "embed", "prefill", "full", "layerwise", "selective"}
+DENOISE_CG_SCOPES = {"per-unit", "grouped", "full-loop", "full-chunk"}
 COMPILE_MODES = {"eager", "default", "reduce-overhead",
                  "max-autotune", "max-autotune-no-cudagraphs"}
 CACHE_FUNC = {"none", "static_cache", "fixed_buffer"}
@@ -28,6 +30,8 @@ class RegionSpec:
     mode: str = "default"            # torch.compile mode for this region
     cudagraph: bool = False          # capture this region in a CUDA graph (needs RO/MT)
     granularity: int = 1             # denoise only: denoise steps per compiled region
+    scope: str = "default"           # prefill only: which sub-parts to compile (PREFILL_SCOPES)
+    cudagraph_scope: str = "per-unit"  # denoise only: CUDA-graph capture scope (DENOISE_CG_SCOPES), a separate axis from granularity
     def to_dict(self): return asdict(self)
     @classmethod
     def from_dict(cls, d):
@@ -35,7 +39,9 @@ class RegionSpec:
         return cls(compile=bool(d.get("compile", True)),
                    mode=str(d.get("mode", "default")),
                    cudagraph=bool(d.get("cudagraph", False)),
-                   granularity=int(d.get("granularity", 1)))
+                   granularity=int(d.get("granularity", 1)),
+                   scope=str(d.get("scope", "default")),
+                   cudagraph_scope=str(d.get("cudagraph_scope", "per-unit")))
 
 
 @dataclass
@@ -109,6 +115,12 @@ class CompilePlan:
                 problems.append(
                     f"{rname}.cudagraph=True requires mode reduce-overhead/max-autotune "
                     f"(got {r.mode}); the compiler will force reduce-overhead")
+        if self.prefill.compile and self.prefill.scope not in PREFILL_SCOPES:
+            problems.append(f"prefill.scope={self.prefill.scope!r} not in {sorted(PREFILL_SCOPES)}")
+        if self.denoise.cudagraph_scope not in DENOISE_CG_SCOPES:
+            problems.append(f"denoise.cudagraph_scope={self.denoise.cudagraph_scope!r} not in {sorted(DENOISE_CG_SCOPES)}")
+        if self.denoise.cudagraph_scope in ("grouped", "full-loop", "full-chunk") and self.denoise.mode not in ("reduce-overhead", "max-autotune"):
+            problems.append("denoise.cudagraph_scope in {grouped,full-loop,full-chunk} requires reduce-overhead/max-autotune")
         if not 1 <= self.denoise.granularity <= DEFAULT_DENOISE_STEPS:
             problems.append(f"denoise.granularity {self.denoise.granularity} outside "
                             f"[1, {DEFAULT_DENOISE_STEPS}]")
