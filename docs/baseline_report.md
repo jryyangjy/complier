@@ -79,3 +79,38 @@ in-place crop/append 改写成对固定形状静态 buffer 的**非 in-place 读
 - B4 step-wise（每去噪步分别计时/分别编译）的分解，确认 10 步内哪几步最贵。
 - `max-autotune-no-cudagraphs` 变体（非图、带 GEMM 自调优）的稳态延迟，验证其 ≥ B2。
 - P10 pass 落地后，重跑 reduce-overhead：预期能捕获 CUDA graph 且延迟进一步下降。
+
+---
+
+## 5 · Phase II — Static Cache / 编译优化 结果（真实测量，RTX 5090）
+
+B=1，10 步去噪，chunk=50，action_dim=6（内部 denoise 空间 32）。所有配置与官方
+eager 同输入/噪声/步数比较（diff = 输出最大绝对误差）。
+
+| 配置 | p50 (ms) | 相对 eager 加速 | diff vs eager | 状态 |
+|---|---|---|---|---|
+| B0 官方 eager | 151.3 | 1.00× | — | ✅ |
+| B2 官方 inductor (default) | 42.56 | 3.56× | ~0 | ✅ |
+| B1 官方 max-autotune | — | — | — | ❌ CUDA-graph 崩溃 |
+| B3 官方 reduce-overhead | — | — | — | ❌ CUDA-graph 崩溃 |
+| Static-eager | 150.6–153.8 | ~1.0× | **0.0（逐位一致）** | ✅ |
+| Static-inductor | **39.34** | 3.85× | 0.016 | ✅ |
+| Static-maxautotune-no-cudagraphs | 39.52 | 3.83× | 0.026 | ✅ |
+| **Static + CUDA Graph（denoise_step reduce-overhead）** | **38.91** | **3.89×** | 0.0046 | ✅ **最优** |
+
+**核心结论：**
+1. **Static Cache / IR 函数化 = 数值无损**：static-eager 与官方 eager 逐位一致
+   （diff=0.0）。它把 `DynamicCache` 的 in-place resize + data-dependent crop 改写为
+   「不可变 prefix KV + `torch.cat` 固定形状」，消除所有动态形状。
+2. **CUDA Graph 崩溃被修复并确认**：官方 max-autotune/reduce-overhead 因 in-cache
+   突变（inductor 报 "mutated inputs"）崩溃；Static Cache 后，单独编译 `denoise_step`
+   的 reduce-overhead **成功记录 cudagraph tree**（`recording cudagraph tree for graph
+   without symints`，无 "skipping cudagraphs"）→ 非静默回退。p50 38.91 ms（最优）。
+3. **进一步加速空间**：当前 38.91 ms 中 prefill（eager，未入图）占一部分。Core Task 2
+   的 pass（KV hoisting / mask·pos hoisting / temporal partial eval / redundant
+   copy·cast）将在真实 IR（P8 已导出 2592 节点单步子图）上继续压低 denoise 部分时间。
+
+> 数据来源：官方 B0/B1/B2/B3 = jobs 28195/28196；Static 系列 = jobs 28206/28207；
+> Static+CUDA-Graph = job 28211（`results/static_cache/*.json`）。
+> 说明：kernel 计数为 profiler 统计的 kernel 执行数（CUDA graph 降低的是 launch/
+> 同步开销，不改变 GPU kernel 数量），故不与加速比直接线性对应。
