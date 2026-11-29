@@ -164,6 +164,38 @@ prefix 维度一致 → **可提升**；偶数层（self-attn）`in_features = 7
 可证明冗余」的保守子集并实测，而非整体删除。真正更大的杠杆仍是 **prefill（VLM forward，当前
 eager 未入图）** 与 cudagraph 下**小 kernel 的 GPU 执行时间本身**。
 
+### 5.3 · prefill 加速 — 新的最优配置（job 28236/28238）
+
+**先度量（28236，Static+CUDA-Graph 配置下 prefill vs denoise 分解）**：
+| 区域 | 时间 | 占比 |
+|---|---|---|
+| embed_prefix（vision 编码器 + 词嵌入 + state 投影） | 11.37 ms | 27% |
+| prefill VLM forward（16 层，241 token，填 KV cache） | 14.45 ms | 34% |
+| **prefill 合计（当前 eager 未入图）** | **25.82 ms** | **61%** |
+| denoise 区域（10 步，已 reduce-overhead 编译） | 16.25 ms | 39% |
+
+→ prefill 是最大的一块，且完全 eager。把 prefill 也编译进去：
+
+| 配置 | p50 (ms) | diff vs 官方 eager | 状态 |
+|---|---|---|---|
+| base（仅 denoise reduce-overhead） | 41.65 | 0.0046 | 对照（≈38.91，含 run 间方差） |
+| + 编译 embed_prefix | 41.71 | 0.0189 | 无提升（vision 编码器主导，难融合） |
+| **+ 编译 prefill VLM forward** | **30.22** | 0.0183 | ✅ **新最优** |
+
+**核心结论**：
+1. **编译 prefill VLM forward（16 层 @ 241 token）带来 −27%（41.65→30.22 ms，同 run 内测量）**，
+   新的端到端最优 **30.22 ms**：−29% vs 官方 inductor 42.56、5.0× vs eager 151.3。
+   之前「38.91 ms 已是最优」是因为**只编译了 denoise_step、prefill 仍是 eager**；把 prefill 纳入
+   编译后还有 ~11 ms 空间。
+2. **embed_prefix 单独编译无收益**（11.37ms 里 vision 编码器占主导，inductor 难显著融合）。
+3. **数值权衡（如实）**：编译 prefill 后 diff 从 0.0046 升到 **~0.018**（bf16 inductor 融合 prefill
+   的 VLM forward 引入的小数值差，传导到 6 维 action 输出）。这是「更多入图 → 更大融合 → 更小
+   数值保真」的正常权衡；若需更低 diff，可用更高精度 inductor 设置或仅编译 prefill 的
+   attention/FFN 子段（后续可做）。
+
+> 最优配置更新为：**Static Cache + 编译 prefill VLM forward + denoise_step reduce-overhead
+> = 30.22 ms**（`benchmarks/run_smolvla_prefill_opt.py`，job 28238）。
+
 **核心结论：**
 1. **Static Cache / IR 函数化 = 数值无损**：static-eager 与官方 eager 逐位一致
    （diff=0.0）。它把 `DynamicCache` 的 in-place resize + data-dependent crop 改写为

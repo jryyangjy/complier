@@ -3,7 +3,11 @@
 > This is the single source of truth for "where are we". Update after every step.
 > Any agent (human or AI) should be able to resume from here without other context.
 
-## Status: Phase 0 (environment) — in progress
+## Status: **Phase II — 编译优化**（2026-11-29）。当前最优 **30.22 ms**（Static Cache + 编译
+prefill VLM forward + denoise_step reduce-overhead），−29% vs 官方 inductor 42.56、5.0× vs eager
+151.3。详见「六 · Phase II」与 baseline_report §5.（下方 Phase 0 起为历史时间线。）
+
+## Status (history): Phase 0 (environment)
 
 ### Done
 - [x] P0 Cluster recon: confirmed paths, Slurm partition `compute`, node `gpu5090`,
@@ -108,7 +112,7 @@ static-{eager 150.6 / inductor 39.34 / maxautotune-no-cudagraphs 39.52 / **cudag
 单独编译 `denoise_step` 的 reduce-overhead：p50 **38.91 ms**（3.89× vs eager 151.3）、
 diff 0.0046、finite、peak 938 MB、5946 kernels/call。`TORCH_LOGS` 确认
 `recording cudagraph tree for graph without symints`，**0 次 "skipping cudagraphs"**。
-**当前最优配置 = Static Cache + CUDA Graph（denoise_step reduce-overhead）= 38.91 ms。**
+**（denoise 单独编译）最优 = 38.91 ms。** 纳入 prefill 编译后进一步降到 **30.22 ms**（见下）。
 
 ### ✅ P8 真实 IR（torch.export）
 官方 `denoise_step` 因 DynamicCache mutation **无法直接 export**（= 需函数化的直接证据）。
@@ -132,13 +136,29 @@ Static Cache 落地后，用 `torch.export.export` 捕获单步子图 → **2592
 附带发现：cudagraph `inference tensor inplace` 报错根因是 `inference_mode`，改 `no_grad` 即正常。
 详见 baseline_report §5.1。
 
-### 待办（按 Pass A 给出的判据重排优先级）
-Pass A 的闭环结论：**「跨迭代小 GEMM 提升」在 launch-bound 场景无收益**。据此重排：
-- [ ] **降 denoise 单步 kernel 数**（~594/步，launch-bound 主因）：在 P8 真实 IR 上做 Pass D
-      （redundant copy/cast 消除）+ 算子融合机会分析 —— 这才是能压低 38.91ms 的杠杆。
-- [ ] **prefill（VLM forward）加速**：当前 static+cudagraph 38.91ms 中 prefill 是 eager 未入图；
-      分析 prefill 占比，尝试把 prefill 也纳入编译/CUDA-graph。
-- [ ] Pass B（mask/position hoisting）/ Pass C（temporal PE）：用 `ir_kv_hoist` 的 IR 模板实现，
-      但**先度量其移除的算子/时间在单步里的占比**，占比小则不做（沿用 Pass A 判据）。
+### ✅ prefill 加速 — 新最优 30.22 ms（jobs 28236/28238）
+先度量（28236）：static+cudagraph 的 ~38.91ms 中 **prefill（embed_prefix 11.37 + prefill VLM
+forward 14.45）合计 25.8ms = 61%**，且完全 eager 未入图；denoise 区域仅 39%。把 prefill 纳入编译
+（28238）：
+| 配置 | p50 (ms) | diff vs 官方 eager |
+|---|---|---|
+| base（仅 denoise reduce-overhead） | 41.65 | 0.0046 |
+| + 编译 embed_prefix | 41.71 | 0.0189 |
+| **+ 编译 prefill VLM forward** | **30.22** | 0.0183 |
+
+**结论**：**编译 prefill VLM forward 使端到端 41.65→30.22ms（同 run −27%），新最优 30.22 ms
+= −29% vs 官方 inductor 42.56、5.0× vs eager 151.3**。embed_prefix 单独编译无收益（vision 编码器
+主导）。数值权衡（如实）：编译 prefill 后 diff 0.0046→~0.018（bf16 inductor 融合 prefill VLM
+forward 的小数值差，传到 6 维 action）；如需更低 diff 可换更高精度 inductor 设置或只编 prefill
+子段。`benchmarks/run_smolvla_prefill_opt.py`。详见 baseline_report §5.3。
+
+### 待办（按 Pass A + prefill 结果重排优先级）
+Pass A 闭环：「跨迭代小 GEMM 提升」在 launch-bound 场景无收益；prefill 编译已给出最大单点收益。据此：
+- [ ] **降低 prefill 编译的数值差**（当前 0.018）：试更高精度 inductor 模式 / 仅编译 prefill
+      的 attention·FFN 子段，看能否在保 30.2ms 加速的同时把 diff 压回 ~0.005。
+- [ ] **prefill 的 CUDA graph / 与 denoise 统一图**：prefill 每调用一次、形状固定（B=1，241 token），
+      能否也纳入 cudagraph（当前用 inductor default，非图）以进一步降 launch。
+- [ ] 降 denoise 单步 kernel 数（~594/步）：P8 真实 IR 上做 Pass D 保守子集 + 融合分析。
+- [ ] Pass B/C：先用 IR 模板度量占比，占比小则不做（沿用 Pass A 判据）。
 - [ ] 组合优化全表（§6）+ 编译粒度（1/2/5/10 步）+ Compilation Region Selector。
 - [ ] TileLang GEMM smoke（仅 smoke）。AI 模块仅留接口。
