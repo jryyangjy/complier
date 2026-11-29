@@ -1,0 +1,13 @@
+{
+  "model_id": "qwen3-coder (Qwen Code agent, the one-shot offline AI planner)",
+  "one_shot": true,
+  "context_used": "configs/p5_plans/_calibration_context_summary.json (B=1/10 only; NO test-workload results)",
+  "fairness": "AI and profile_guided receive the SAME calibration perf-info; AI never sees test results; each arm modifies only its own level.",
+  "arms": {
+    "default":     {"scope": "n/a (compiler out-of-box plan)", "rationale": "Compile the prefill VLM (main region win) + per-unit denoise CG + static cache; no graph passes; default kernel. The fixed default the compiler ships with."},
+    "ai_graph":    {"scope": "graph_passes", "rationale": "Legal set shows loop_invariant_hoisting has measured benefit_class=negative (calibration ir_hoist 51.9ms vs 30.7ms without it); the other passes are unproven (benefit unknown). Decision: reject the known-negative hoist and add nothing without positive evidence -> graph_passes=[]."},
+    "ai_region":   {"scope": "prefill + denoise", "rationale": "Region times: denoise 13.6ms > embed 12.6ms > prefill 3.4ms. But empirically: compiling the prefill VLM (prefill_perunit 30.7) is the robust win; ALSO compiling the vision encoder (full_perunit 39.2) REGRESSED this calibration run, and full-loop CG (prefill_fullloop 40.2) is worse than per-unit (30.7). Decision: prefill.scope=prefill (not full), denoise per-unit reduce-overhead (not full-loop)."},
+    "ai_kernel":   {"scope": "kernel_schedule", "rationale": "P1: the model is launch-bound with tiny GEMMs (0.016-0.11ms), so the kernel level has little E2E leverage. Pick a Triton-friendly schedule (128x128x32, 256 threads, 3 stages -> num_warps 8) as a representative kernel decision; expect negligible E2E change (recorded honestly)."},
+    "ai_full":     {"scope": "all levels", "rationale": "Combines the AI decisions across layers: prefill.scope=prefill (full regressed), denoise per-unit RO (full-loop regressed), graph_passes=[] (hoist negative), and a Triton kernel schedule. Cross-layer: the region analysis (denoise/embed dominate but embed-compile is not robust) drives the region choice, the measured negative pass drives the graph choice."}
+  }
+}

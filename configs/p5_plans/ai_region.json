@@ -1,0 +1,4 @@
+{"source": "ai-region", "graph_passes": ["loop_invariant_hoisting"],
+ "prefill": {"scope": "prefill", "mode": "default"},
+ "denoise": {"compile": true, "cudagraph": true, "mode": "reduce-overhead", "cudagraph_scope": "per-unit", "granularity": 1},
+ "cache": {"functionalize": "static_cache"}}

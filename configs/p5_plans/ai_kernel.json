@@ -1,0 +1,5 @@
+{"source": "ai-kernel", "graph_passes": ["loop_invariant_hoisting"],
+ "prefill": {"scope": "full", "mode": "default"},
+ "denoise": {"compile": true, "cudagraph": true, "mode": "reduce-overhead", "cudagraph_scope": "full-loop", "granularity": 10},
+ "cache": {"functionalize": "static_cache"},
+ "kernel_schedule": {"block_M": 128, "block_N": 128, "block_K": 32, "threads": 256, "num_stages": 3}}

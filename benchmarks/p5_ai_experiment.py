@@ -112,7 +112,7 @@ def do_calibration(args):
 def do_test(args):
     plans_dir = Path(args.plans_dir)
     arm_plans = {}
-    for f in sorted(plans_dir.glob("*.json")) if plans_dir.exists() else []:
+    for f in sorted([x for x in plans_dir.glob("*.json") if not x.name.startswith("_")]) if plans_dir.exists() else []:
         frag = json.loads(f.read_text())
         arm_plans[f.stem] = CompilePlan.from_dict(frag, source=frag.get("source"))
     workloads = [tuple(map(int, w.split("/"))) for w in args.workloads.split(",")]

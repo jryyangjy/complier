@@ -1,0 +1,4 @@
+{"source": "rules", "graph_passes": ["loop_invariant_hoisting"],
+ "prefill": {"scope": "full", "mode": "default"},
+ "denoise": {"compile": true, "cudagraph": true, "mode": "reduce-overhead", "cudagraph_scope": "full-loop", "granularity": 10},
+ "cache": {"functionalize": "static_cache"}}

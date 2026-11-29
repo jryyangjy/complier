@@ -1,0 +1,7 @@
+{
+  "workload": "calibration B=1 steps=10",
+  "region_times_ms": {"embed_prefix": 12.594, "prefill_vlmf": 3.366, "denoise": 13.647},
+  "historical_perf_p50_ms": {"eager": 161.49, "dynamo_base": 39.728, "prefill_perunit": 30.712, "full_perunit": 39.164, "prefill_fullloop": 40.193, "ir_hoist": 51.887},
+  "legal_passes": {"loop_invariant_hoisting": "negative", "temporal_partial_evaluation": "unknown", "mask_position_specialization": "unknown", "static_buffer_planning": "unknown", "redundant_cast_elimination": "unknown", "pattern_rewrite": "unknown"},
+  "hw": {"device": "NVIDIA GeForce RTX 5090", "capability": [12, 0]}
+}

@@ -1,0 +1,5 @@
+{"source": "ai-full", "graph_passes": [],
+ "prefill": {"scope": "prefill", "mode": "default"},
+ "denoise": {"compile": true, "cudagraph": true, "mode": "reduce-overhead", "cudagraph_scope": "per-unit", "granularity": 1},
+ "cache": {"functionalize": "static_cache"},
+ "kernel_schedule": {"block_M": 128, "block_N": 128, "block_K": 32, "threads": 256, "num_stages": 3}}
