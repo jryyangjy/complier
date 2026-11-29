@@ -109,25 +109,33 @@ expert `k_proj/v_proj` 的 `in_features = 320`（= VLM prefix 的 H·D = 5×64�
 prefix 维度一致 → **可提升**；偶数层（self-attn）`in_features = 720`（expert hidden），
 读的是 suffix 而非 prefix，**不可提升**（Pass 只作用于 8 个 cross 层）。
 
-**测量（RTX 5090，job 28223，同官方 eager 输入/噪声/步数）：**
+**测量（RTX 5090，job 28225，`no_grad`，同官方 eager 输入/噪声/步数）：**
 | 指标 | 结果 |
 |---|---|
 | 投影调用次数 | 每 cross 层 10 次/块 → **1 次/块**（8 层合计 80 → 8） |
-| 新增 cache 显存 | **4.9 MB**（8 层 × K/V，320→expert kv 维） |
-| 数值正确性（eager） | **diff = 0.0（逐位一致）** |
-| 数值正确性（inductor） | diff = 0.0042 |
-| kernel 数（inductor） | 4865（vs 未提升 static-inductor 4324） |
+| 新增 cache 显存 | **4.9 MB**（8 层 × K/V） |
+| static+hoist eager | 192.3 ms，**diff = 0.0（逐位一致）**，13766 kernels |
+| static+hoist inductor | 64.92 ms，diff 0.0046，4866 kernels |
+| **static+hoist cudagraph** | **46.99 ms**，diff 0.0046，5306 kernels |
 
-**结论 / 局限（如实记录）**：Pass A 的 **优化语义正确且数值无损**（eager diff=0.0）。
-但以「monkeypatch + 闭包按 `layer_idx` 索引常量张量」这一形态接入后，**编译快路径反而退化**：
-inductor 变 host-bound（~600 ms，图被闭包常量访问切碎），CUDA-graph capture 因闭包常量张量被
-当作图输入、`copy_` 到 inference tensor 而失败。根因是**闭包常量张量的访问形态**（而非优化本身）：
-要拿到编译下的收益，需把 hoisted K/V 暴露为**显式静态图输入 / module buffer**（更大的 lowering 改动），
-而非闭包捕获常量。当前阶段的可落地加速仍来自 **Static Cache + CUDA Graph（38.91 ms）**；
-Pass A 作为「正确、可度量、待 lowering 集成」的 pass 保留。
+对照（未提升，job 28206/28211）：static eager 150.6 / inductor **39.34** / cudagraph **38.91** ms。
 
-> 说明：eager 下 8 次小 GEMM（320 维 @ 241 token）提升的绝对量很小，不足以显著改变端到端延迟；
-> 其价值在「正确消除冗余计算 + 为 cudagraph 提供更静态的图」。
+**结论（如实记录，负/中性结果）**：
+1. **Pass A 数值无损**：static+hoist eager **diff=0.0**（逐位一致）——优化语义正确，
+   确实把 8 个 loop-invariant 投影从 10 次/块降为 1 次/块。
+2. **但性能不划算**：hoist 后 cudagraph **46.99 ms > 未提升 38.91 ms**（inductor 64.9 > 39.34）。
+   原因有二：(a) 被提升的 8 个 expert K/V 投影（320 维 @ 241 token）在端到端里占比极小
+   （P7：attention 仅 ~3.3%），省下的绝对量可忽略；(b) 以**源码 monkeypatch** 形态接入，
+   patched 函数读非注册 module attr，编译图不如原路径优化 → 反而更慢。
+3. **工程含义**：在本模型 B=1/chunk=50 的 launch-bound 场景下，Pass A 属「正确但无收益」的
+   优化；真正的主加速来自 **Static Cache + CUDA Graph（38.91 ms，−8.7% vs inductor 42.56）**。
+   若要把 Pass A 落地为净收益，应在 **P8 导出的真实 IR 上做成图级 pass**（把 k_proj 子图直接
+   替换为常量，无 Python monkeypatch 开销），而非源码 patch。
+4. **附带发现**：编译快路径下 CUDA-graph 的 `Inference tensor inplace update` 报错，根因是
+   `inference_mode` 产生的 inference 张量；改用 `no_grad` 后 capture 正常（见 28225）。
+
+> 说明：eager 下 8 次小 GEMM 提升的绝对量很小，不足以显著改变端到端延迟；Pass A 的价值在
+> 「验证了一类可提升冗余 + 为 IR 级 pass 提供正确性参照」，本场景下不构成端到端加速。
 
 **核心结论：**
 1. **Static Cache / IR 函数化 = 数值无损**：static-eager 与官方 eager 逐位一致

@@ -70,7 +70,15 @@ def install_kv_hoisting(model, ekey, evals):
     CLS = m.SmolVLMWithExpertModel
     apply_rope = m.apply_rope
     original = CLS.forward_cross_attn_layer
-    EKEY, EVALS = ekey, evals  # tuples len(num_layers)
+    # Store hoisted K/V as module attributes on each cross expert layer's self_attn,
+    # mirroring how weights are read (stable constants under CUDA-graph capture).
+    vlm = _vlm(model)
+    models = [vlm.get_vlm_model().text_model, vlm.lm_expert]
+    model_layers = vlm.get_model_layers(models)
+    for li in _cross_layer_indices(model):
+        sa = model_layers[1][li].self_attn
+        sa._flowspec_hoisted_k = ekey[li]
+        sa._flowspec_hoisted_v = evals[li]
 
     def patched(self, model_layers, inputs_embeds, layer_idx, position_ids,
                 attention_mask, batch_size, head_dim, use_cache=True,
@@ -108,8 +116,9 @@ def install_kv_hoisting(model, ekey, evals):
                 dtype=expert_layer.self_attn.q_proj.weight.dtype)
             expert_query_state = expert_layer.self_attn.q_proj(expert_hidden_states).view(expert_hidden_shape)
             # ===== HOISTED: precomputed expert K/V (was k_proj/v_proj per step) =====
-            expert_key_states = EKEY[layer_idx]
-            expert_value_states = EVALS[layer_idx]
+            # Read from the layer module (stable constant under CUDA-graph capture).
+            expert_key_states = expert_layer.self_attn._flowspec_hoisted_k
+            expert_value_states = expert_layer.self_attn._flowspec_hoisted_v
             expert_position_id = expert_position_id - torch.min(expert_position_id, dim=1, keepdim=True).values
             expert_attention_mask = attention_mask[:, -inputs_embeds[1].shape[1]:, :expert_key_states.shape[1]:]
             expert_query_states = apply_rope(expert_query_state, expert_position_id)
@@ -124,4 +133,8 @@ def install_kv_hoisting(model, ekey, evals):
 
     def uninstall():
         CLS.forward_cross_attn_layer = original
+        for li in _cross_layer_indices(model):
+            sa = model_layers[1][li].self_attn
+            sa.__dict__.pop("_flowspec_hoisted_k", None)
+            sa.__dict__.pop("_flowspec_hoisted_v", None)
     return uninstall

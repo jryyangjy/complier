@@ -56,7 +56,7 @@ def main():
     batch, noise = build_batch(policy, device, g)
 
     # ---- official eager reference (all transforms OFF) -----------------------
-    with torch.inference_mode():
+    with torch.no_grad():
         ref = policy.predict_action_chunk(batch, noise=noise).float().cpu()
     print(f"[ref] official eager {tuple(ref.shape)} finite={torch.isfinite(ref).all().item()}")
 
@@ -67,7 +67,7 @@ def main():
         cap.setdefault("pkv", past_key_values)
         return orig(prefix_pad_masks, past_key_values, x_t, timestep)
     model.denoise_step = hook
-    with torch.inference_mode():
+    with torch.no_grad():
         policy.predict_action_chunk(batch, noise=noise)
     model.denoise_step = orig
     pkv = cap["pkv"]; N = len(pkv.layers)
@@ -76,12 +76,8 @@ def main():
     print(f"[prefix] {N} layers; L0 K={tuple(prefix_k[0].shape)} V={tuple(prefix_v[0].shape)}")
 
     # ---- Pass A: precompute + install (matches this sample's prefix) ---------
-    with torch.inference_mode():
+    with torch.no_grad():
         ekey, evals = P.prepare_kv_hoisting(model, prefix_k, prefix_v)
-    # promote inference tensors -> normal tensors (clone OUTSIDE inference mode) so
-    # CUDA-graph's static-buffer copy_ (inplace) is allowed on them.
-    def _n(t): return None if t is None else t.clone()
-    ekey = tuple(_n(t) for t in ekey); evals = tuple(_n(t) for t in evals)
     uninstall_hoist = P.install_kv_hoisting(model, ekey, evals)
     _tensors = [t for t in list(ekey)+list(evals) if t is not None]
     extra_mb = sum(t.numel()*t.element_size() for t in _tensors)/1e6
@@ -96,7 +92,7 @@ def main():
         elif "cudagraph" in name:
             model.denoise_step = torch.compile(orig, mode="reduce-overhead")
         for _ in range(args.warmup):
-            with torch.inference_mode(): policy.predict_action_chunk(batch, noise=noise)
+            with torch.no_grad(): policy.predict_action_chunk(batch, noise=noise)
         torch.cuda.synchronize()
         times, cnts = [], []
         for _ in range(args.iters):
@@ -104,9 +100,9 @@ def main():
                                         warmup=0, iters=1)["p50"])
             if args.static_graphs:
                 with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA]) as prof:
-                    with torch.inference_mode(): policy.predict_action_chunk(batch, noise=noise)
+                    with torch.no_grad(): policy.predict_action_chunk(batch, noise=noise)
                 cnts.append(count_kernels(prof))
-        with torch.inference_mode():
+        with torch.no_grad():
             out = policy.predict_action_chunk(batch, noise=noise).float().cpu()
         diff = (out - ref).abs().max().item()
         res[name] = {"p50_ms": round(sum(times)/len(times), 3),

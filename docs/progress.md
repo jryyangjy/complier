@@ -116,14 +116,17 @@ Static Cache 落地后，用 `torch.export.export` 捕获单步子图 → **2592
 （`results`… 实际 `artifacts/fx_ir/denoise_step_graph.py` + `denoise_step_ops.csv`）。
 这是真实模型导出的 IR（非手工示意 IR），Core Task 2 的 pass 在其上实现/验证。
 
-### ✅ Core Task 2 · Pass A — Cross-Attention KV Projection Hoisting（数值无损，已验证）
+### ✅ Core Task 2 · Pass A — Cross-Attention KV Projection Hoisting（已实现+验证，负/中性结果）
 `ai_compiler/passes/kv_hoisting.py`：8 个 cross 层（奇数层 1,3,…,15）的
-`k_proj/v_proj(prefix)` 是 loop-invariant（prefix 固定 + 权重冻结），从 10 次/块降为
-1 次/块。GPU probe（job 28220）确认 cross 层 `k_proj.in_features=320`（=prefix H·D），
-self-attn 层为 720（不可提升）。**验证（job 28223）**：eager **diff=0.0（逐位一致）**、
-inductor diff 0.0042、新增 cache **4.9 MB**。**局限**：闭包常量张量形态下编译快路径退化
-（inductor host-bound、cudagraph capture 的 inference-tensor copy 失败）；要拿编译收益需把
-hoisted K/V 暴露为显式静态图输入/module buffer。详见 baseline_report §5.1。
+`k_proj/v_proj(prefix)` 是 loop-invariant（prefix 固定 + 权重冻结），从 10 次/块降为 1 次/块。
+GPU probe（job 28220）确认 cross 层 `k_proj.in_features=320`（=prefix H·D），self-attn 层 720
+（不可提升）。**验证（job 28225，no_grad）**：static+hoist eager **diff=0.0（逐位一致）**、
+inductor 64.92ms（diff 0.0046）、**cudagraph 46.99ms**（diff 0.0046），新增 cache **4.9 MB**。
+**结论（如实）**：Pass A **数值无损**但**无端到端收益**——cudagraph 46.99ms **> 未提升 38.91ms**
+（被提升的 8 个小 GEMM 占比极小 + 源码 monkeypatch 路径不如原路径优化）。工程上本场景不做
+Pass A 提升；若需落地为净收益，应在 P8 真实 IR 上做成**图级 pass**。附带发现：编译快路径的
+cudagraph `inference tensor inplace` 报错根因是 `inference_mode`，改 `no_grad` 即正常。详见
+baseline_report §5.1。
 
 ### 待办（Core Task 2 其余 + 组合）
 - [ ] Pass B（mask/position hoisting）、Pass C（temporal partial eval）、Pass D（redundant
