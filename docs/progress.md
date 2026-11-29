@@ -344,3 +344,23 @@ launch-bound（大量小 cutlass/cudnn kernel），是下一步首要目标；de
    Inductor 无全局 schedule 覆盖）→ 该 arm ≈ default；kernel 层在此 launch-bound 模型上本就无杠杆（P1）。
 - 指标完整：E2E p50/p95 + gap-to-best + max_abs_diff（各 arm 0.012~0.024，同 dtype 同步数，无精度/步数/层数降低）。
 - 产物：`results/p5_test.json` + `configs/p5_plans/_ai_provenance.json`（model-id + 各 arm rationale + 公平性）。
+
+### 8.9 P6 最终性能 + 精度验证（Pareto）—— 全部真实（results/p6_accuracy.json）
+B=1、10 步、**同 bf16 dtype、同 16 层、同权重、同输入**（无降精度/减步数/减层/改权重等不公平加速）。
+相对 eager 的数值误差（max-abs / MAE）与延迟的 **Pareto**：
+
+| 配置 | p50 ms | max-abs | MAE | 峰值MB |
+|---|---|---|---|---|
+| eager | 200.6 | **0.0** | 0.0 | 974 |
+| inductor_denoise（只编译 denoise） | 39.5 | **0.0046** | 0.0011 | 974 |
+| selective_prefill | 29.4 | 0.0217 | 0.0045 | 974 |
+| **flowspec_prefill**（编译 prefill+denoise） | **29.2** | 0.0217 | 0.0045 | 979 |
+| flowspec_full（embed+prefill+denoise） | 30.7 | 0.0183 | 0.0048 | 979 |
+
+**真实结论（精度-延迟前沿）**：
+1. **存在真实的精度/速度权衡**：eager 精确（diff 0）但 200ms；只编译 denoise（inductor_denoise，prefill 保持 eager）得 diff 0.0046 @ 39.5ms；把 prefill 也编译（flowspec_prefill）把 max-abs 抬到 0.0217（~4.7×）换来 29.2ms（最快）。
+2. **误差来源是 Inductor 的数值重排（reassociation），不是降精度**：全程同 bf16 dtype，误差只来自被编译区域（主要是 prefill 的 attention/GEMM 融合重排）；max-abs 是单个最坏元素，MAE 更稳（denoise-only 0.0011 vs prefill+denoise 0.0045，动作量级 O(1)，仍很小）。
+3. **precision 策略杠杆**：若要进一步压 diff，可把 prefill 的 attention 保留更高精度 / 降低 prefill 融合（precision strategy），代价是回退部分 prefill 加速——这是本 Pareto 上可继续移动的维度（未在本轮展开，标注 TBD）。
+4. **30.22ms 历史最优保留**：本 harness 的 flowspec_prefill=29.2ms 与既有 30.22ms 同源（同配置，跨机/噪声），未覆盖。
+
+**无不公平加速声明**：所有对比同 dtype/步数/层数/权重/输入；唯一变量是"哪些区域被编译"（编译本身合法加速），误差为编译重排的固有数值代价。
