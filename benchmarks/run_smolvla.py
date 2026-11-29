@@ -29,13 +29,12 @@ def parse_args():
     return p.parse_args()
 
 
-def build_batch(policy, device, generator):
-    """Build one fixed, legal input batch from the checkpoint's feature specs."""
+def build_batch(policy, device, generator, B=1):
+    """Build one fixed, legal input batch (batch size B) from the feature specs."""
     from lerobot.utils.constants import (
         OBS_LANGUAGE_ATTENTION_MASK, OBS_LANGUAGE_TOKENS, OBS_STATE,
     )
     cfg = policy.config
-    B = 1
     batch = {}
 
     # Images: one tensor per camera feature, shape [B, 1, 3, H, W] in [0,1].
