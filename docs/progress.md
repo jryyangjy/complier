@@ -162,3 +162,54 @@ Pass A 闭环：「跨迭代小 GEMM 提升」在 launch-bound 场景无收益�
 - [ ] Pass B/C：先用 IR 模板度量占比，占比小则不做（沿用 Pass A 判据）。
 - [ ] 组合优化全表（§6）+ 编译粒度（1/2/5/10 步）+ Compilation Region Selector。
 - [ ] TileLang GEMM smoke（仅 smoke）。AI 模块仅留接口。
+
+---
+
+## 七 · Phase III — Performance-Aware + AI-Assisted 编译（2026-11-29 晚）
+
+### §2.1 prefill 编译数值差定位（job 28239，4 种 prefill 组合 vs 官方 eager）
+base 48.07/diff 0.0046 · embed_only 47.99/0.0189 · **pfwd_only 33.22/0.0217** · embed_plus_pfwd 38.15/0.0183
+（绝对 p50 因 hot-loop 边界捕获 `.cpu()` 同步偏高 ~5-8ms，相对排序与 diff 有效）。
+**结论**：0.02 误差来自 prefill VLM forward（16 层）bf16 inductor 融合的重结合，~0.25 在 prefill hidden
+边界、部分被下游 layernorm/attention 归一化吸收，**非单点 bug**；embed 的 16.0 中间误差也被吸收。
+**速度/精度无免费午餐**：加速必须编译 prefill，而编译 prefill 正引入该误差。→ 待做：更高精度 prefill 编译。
+
+### §3/§4 统一 Pass Manager + 确定性编译器（login-node 20 项单测全绿）
+- `ai_compiler/plan.py` `CompilePlan`：region 划分(prefill/denoise, mode/cudagraph/granularity) + cache
+  函数化 + 有序 graph passes + TileLang kernel 调度 + `validate()`。
+- `ai_compiler/passes/base.py` `GraphPass`+`TransformReport`+registry：**合法性 vs 实测收益分离**；
+  KV-hoist = 合法但实测负收益的候选（保留）。
+- `ai_compiler/compiler.py` `execute_plan(plan)`：cache 函数化 → (IR 捕获 + passes[合法性+收益报告] **或**
+  dynamo) → prefill/denoise 区域编译 + cudagraph 作用域。**由 plan 自动生成特化路径，无手工改模型**。
+- `ai_compiler/region.py` Region Selector（cost = compile + n*latency + 显存项，正确性门）。
+- `ai_compiler/ai_strategy.py` AI 模块：真实 context 构建 + scoped prompt + **scope-masked** plan 解析
+  （ai-graph/region/kernel/full 各臂只可改自己维度，越界拒绝）。
+
+### §4/§5 集成验证（jobs 28240/28241/28242，RTX 5090，B=1，10 步，calibration）
+| plan | p50 ms | diff | kernels | strategy |
+|---|---|---|---|---|
+| p_eager | 168.8 | 0.0 | 14438 | dynamo |
+| p_dynamo_base | 47.54 | 0.0046 | 5946 | dynamo |
+| **p_dynamo_prefill** | **33.62** | 0.0217 | 4963 | dynamo（最优）|
+| p_ir_hoist_base | 45.03 | 0.0046 | 5606 | ir |
+| p_ir_hoist | 33.16 | 0.0217 | 4623 | ir |
+**新发现**：KV-hoist pass 收益**依 region 配置而变**——eager-prefill 下负收益，compiled-prefill 下~中性
+（33.16 vs 33.62）。印证 §4「合法性 ≠ 收益」。
+
+### §5 AI-Assisted Compiler（calibration 结果）
+`configs/calibration_context.json`（真实 context）+ `configs/ai_plans/*`（一次性 LLM 决策，scoped，含 rationale）：
+- **rules（传统）**：套 LICM(hoist) + 编 denoise，不分析 region 时间 → **45.0ms**（漏掉 prefill 瓶颈）。
+- **ai-graph/ai-region/ai-kernel/ai-full**：读 region 时间→编 prefill；读 benefit_class→拒 hoist →
+  **33.6ms = calibration 最优**。
+- **AI 比 rules 快 ~34%**（数据驱动 vs 规则驱动）。ai-kernel 定 TileLang tile=16x64x32（待 §6 后端接入）。
+
+### 待办
+- [ ] §5 **test workloads**（B=2 / 5 步 / 20 步）：AI plan 泛化性 + gap-to-best-in-candidate-space。
+- [ ] §6 TileLang GEMM smoke + 一类热点算子参数化模板（4 方对比）。
+- [ ] §3 编译粒度 1/2/5/10（compiler 里 granularity>1 待实现）+ 区分编译区域 vs cudagraph 作用域。
+- [ ] §2.2 对 ~30ms 版本重新 profiling（真实剩余瓶颈，替代 eager 时代 P7 占比）。
+- [ ] §2.1 更高精度 prefill 编译（保 30ms 速度、降 0.02 diff）。
+- [ ] 组合对比全表 + 最终报告。
+
+> Phase III commits：`91699fd`(§4 core+§2.1) → `4d092ec`(§4/5 compiler+selector+AI module) →
+> `9295d0e`(IR kwarg fix) → `6c67c5c`(AI plans)。测试：strategy 4 + plan 5 + region 4 + ai_strategy 7 = 20 全绿。
