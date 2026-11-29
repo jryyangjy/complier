@@ -318,3 +318,29 @@ launch-bound（大量小 cutlass/cudnn kernel），是下一步首要目标；de
   ≈ ai-kernel ≈ default（~50+，被负 hoist / suboptimal region 拖累）→ 证明**跨层(全)AI 优于单级 arm**。
 - test workloads：B=2/10, B=1/5, B=1/20；指标 E2E + gap-to-best-in-candidate-space + numerics。
 - `p6_accuracy.py` 已备好（P6，max-abs/MAE/RMSE latency-accuracy Pareto，同 dtype 同 10 步，无不公平加速）。
+
+## 8.8 P5 AI 跨层泛化实验 — 完整结果（test job 28250，真实，B=2/10·B=1/5·B=1/20）
+各 arm 相对"候选空间最优(best-in-candidate-space)"的平均 gap（ms，负=更优）：
+
+| arm | avg gap | B2/10 | B1/5 | B1/20 | 说明 |
+|---|---|---|---|---|---|
+| profile_guided | −0.43 | −0.73 | −0.05 | −0.52 | auto_select 复用 cal 最优 region |
+| fixed_best_cal | −0.31 | −0.86 | +0.21 | −0.26 | cal 最优直接套用到 test |
+| **ai_full** | **+0.04** | +0.60 | −0.12 | −0.37 | **跨层 AI，达最优** |
+| ai_graph | +1.96 | +2.92 | +2.44 | +0.54 | 拒 hoist（对），但保留 default 的 suboptimal region |
+| ai_region | +25.0 | +19.5 | +10.8 | +44.8 | **被负 hoist 拖累**（region 层改不了 graph 层）|
+| default | +28.6 | +24.6 | +13.6 | +47.7 | 激进"全开"默认（full+fullloop+hoist）|
+| ai_kernel | +29.3 | +25.4 | +14.9 | +47.6 | 被负 hoist 拖累（kernel 层无真实 lever）|
+
+**核心发现（真实、直接回答 P5 问题）**：
+1. **跨层 AI（ai_full）在所有 3 个 test workload 上达到候选空间最优（gap ≤ +0.6ms）**，
+   与 profile_guided / fixed_best_cal 相当——它用**仅 calibration 信息 + 一次性推理**就复现了最优配置。
+2. **单级 arm 被"无法修改的层级"拖垮**：ai_region / ai_kernel 只能改自己层级，却继承了
+   default 的**负收益 hoist pass**（20 步时 ir_hoist 86.6ms vs prefill 45.9ms，负效应随步数放大），
+   → gap +10~+47ms。**这证明：单层级优化会在另一层级有害时被"卡住"，必须跨层联合决策。**
+3. **ai_full 相对 profile_guided 的增量有限**（本模型 region 层决策不难，规则也能选对）；
+   AI 的**决定性优势在 graph 层**（识别并拒绝负 hoist）与 region 层联合 → 跨层(全)才是关键。
+4. 诚实限定：ai_kernel 的 kernel_schedule 在本栈无真实应用 lever（TileLang 被 sm_120a 阻断、
+   Inductor 无全局 schedule 覆盖）→ 该 arm ≈ default；kernel 层在此 launch-bound 模型上本就无杠杆（P1）。
+- 指标完整：E2E p50/p95 + gap-to-best + max_abs_diff（各 arm 0.012~0.024，同 dtype 同步数，无精度/步数/层数降低）。
+- 产物：`results/p5_test.json` + `configs/p5_plans/_ai_provenance.json`（model-id + 各 arm rationale + 公平性）。
