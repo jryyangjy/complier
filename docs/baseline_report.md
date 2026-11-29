@@ -147,6 +147,23 @@ prefix 维度一致 → **可提升**；偶数层（self-attn）`in_features = 7
 > 价值定位：Pass A 作为「在真实 IR 上验证的一类可提升冗余」已完成闭环（正确性 + 度量 +
 > 根因），为后续 pass（B/C/D）提供了 IR 级 pass 的实现模板与「何时有收益」的判据。
 
+### 5.2 · Pass D sizing — 真实 IR 冗余 copy/cast 度量（job 28235）
+对单步 denoise_step（2592 节点）的 aten 算子直方图（call_function）：
+| 类别 | 算子（单步计数） |
+|---|---|
+| dtype cast | **`to.dtype` 268**（bf16↔fp32 为主） |
+| in-place copy | `copy_` 48、`clone` 16 |
+| 拼接 | `cat` 45（static cache 每步 append） |
+| shape（多为无算法开销，inductor 已融合） | `unsqueeze` 153、`transpose` 96、`reshape` 64、`view` 48、`expand` 34、`permute` 32 |
+| 计算 | `linear` 116、`matmul` 32、`mul` 208、`add` 58、`silu` 17 … |
+
+**读法**：5946 kernel/次的 denoise 里，绝大多数 shape 算子是「无算法开销」的元数据操作
+（inductor + cudagraph 已融合/摊薄，很少单独成 kernel）；真正可省的**冗余 copy/cast 空间有限**——
+268 个 `to.dtype` 大多是 RMSNorm/attention 周围**数值上必要**的 bf16↔fp32 往返，直接删除会改变
+数值（风险高）。因此 **Pass D 安全可得的加速幅度预计较小**，需先做「相邻同 dtype 双 cast /
+可证明冗余」的保守子集并实测，而非整体删除。真正更大的杠杆仍是 **prefill（VLM forward，当前
+eager 未入图）** 与 cudagraph 下**小 kernel 的 GPU 执行时间本身**。
+
 **核心结论：**
 1. **Static Cache / IR 函数化 = 数值无损**：static-eager 与官方 eager 逐位一致
    （diff=0.0）。它把 `DynamicCache` 的 in-place resize + data-dependent crop 改写为
