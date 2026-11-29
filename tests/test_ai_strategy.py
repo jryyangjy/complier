@@ -1,0 +1,94 @@
+"""CPU-only tests for the AI-assisted strategy module (no torch/GPU)."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ai_compiler import ai_strategy as ai
+from ai_compiler.plan import CompilePlan
+
+
+def _baseline():
+    return CompilePlan.from_dict({
+        "cache": "static_cache",
+        "prefill": {"compile": True, "mode": "default"},
+        "denoise": {"compile": True, "mode": "reduce-overhead", "cudagraph": True,
+                    "granularity": 1},
+        "graph_passes": []})
+
+
+def test_ai_graph_applies_passes_only():
+    b = _baseline()
+    p = ai.parse_plan({"graph_passes": ["loop_invariant_hoisting"]}, "ai-graph", b)
+    assert p.graph_passes == ["loop_invariant_hoisting"]
+    assert p.prefill.mode == "default"          # baseline kept (out of scope)
+    assert p.validate() == []
+
+
+def test_scope_mask_rejects_out_of_scope():
+    b = _baseline()
+    try:
+        ai.parse_plan({"prefill": {"compile": False}}, "ai-graph", b)
+        raise SystemExit("expected out-of-scope rejection")
+    except ValueError as e:
+        assert "may only set" in str(e)
+
+
+def test_ai_region_sets_regions():
+    b = _baseline()
+    p = ai.parse_plan({"denoise": {"granularity": 5},
+                       "prefill": {"mode": "max-autotune-no-cudagraphs"}},
+                      "ai-region", b)
+    assert p.denoise.granularity == 5
+    assert p.prefill.mode == "max-autotune-no-cudagraphs"
+    assert p.graph_passes == []                 # passes out of scope for ai-region
+    assert p.validate() == []
+
+
+def test_ai_kernel_sets_schedule():
+    b = _baseline()
+    p = ai.parse_plan({"kernel_schedule": {"block_M": 64, "block_N": 64,
+                                           "block_K": 64, "threads": 128, "num_stages": 3}},
+                      "ai-kernel", b)
+    assert p.kernel_schedule.block_M == 64 and p.kernel_schedule.num_stages == 3
+    assert p.validate() == []
+
+
+def test_ai_full_sets_everything():
+    b = _baseline()
+    p = ai.parse_plan({"graph_passes": ["loop_invariant_hoisting"],
+                       "denoise": {"granularity": 10},
+                       "kernel_schedule": {"block_M": 256, "block_N": 256}},
+                      "ai-full", b)
+    assert p.graph_passes and p.denoise.granularity == 10 and p.kernel_schedule.block_M == 256
+
+
+def test_illegal_plan_rejected():
+    b = _baseline()
+    try:
+        ai.parse_plan({"graph_passes": ["not_a_real_pass"]}, "ai-graph", b)
+        raise SystemExit("expected illegal-pass rejection")
+    except ValueError as e:
+        assert "illegal plan" in str(e)
+
+
+def test_prompt_scoped():
+    b = _baseline()
+    ctx = {"ir": {"nodes": 2592}, "legal_passes": {"loop_invariant_hoisting": {"benefit_class": "negative"}}}
+    prompt = ai.render_prompt(ctx, "ai-graph", b)
+    assert "ARM = ai-graph" in prompt
+    assert "You may ONLY set: ['graph_passes']" in prompt
+    assert "2592" in prompt and "negative" in prompt
+
+
+if __name__ == "__main__":
+    fails = 0
+    names = ["test_ai_graph_applies_passes_only", "test_scope_mask_rejects_out_of_scope",
+             "test_ai_region_sets_regions", "test_ai_kernel_sets_schedule",
+             "test_ai_full_sets_everything", "test_illegal_plan_rejected",
+             "test_prompt_scoped"]
+    for name in names:
+        try:
+            globals()[name](); print("PASS", name)
+        except Exception as e:
+            fails += 1; print("FAIL", name, "->", repr(e))
+    print(f"\n{len(names) - fails}/{len(names)} passed")
+    sys.exit(1 if fails else 0)
