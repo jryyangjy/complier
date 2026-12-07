@@ -3,7 +3,12 @@
 > This is the single source of truth for "where are we". Update after every step.
 > Any agent (human or AI) should be able to resume from here without other context.
 
-## Status: **Phase II — 编译优化**（2026-11-29）。当前最优 **30.22 ms**（Static Cache + 编译
+## Status: **Phase V — kernel 级优化 + 多层 AI + 反馈搜索**（2026-12-07 立项，基准 `5038b1f`）
+Phase 0–IV 已完成（P1–P6 见第八节）；当前最优 **29.2–30.2 ms**（flowspec_prefill / full_perunit，
+vs 官方 inductor 42.56、5.0× vs eager）。Phase V 计划与协议见 `docs/phase5_plan.md`
+（P1 真实 kernel 优化 / P2 三层 AI 联合 / P3 反馈式 AI 搜索 / P4 统一最终 benchmark）。
+
+## Status (history): Phase II — 编译优化（2026-11-29）。当前最优 **30.22 ms**（Static Cache + 编译
 prefill VLM forward + denoise_step reduce-overhead），−29% vs 官方 inductor 42.56、5.0× vs eager
 151.3。详见「六 · Phase II」与 baseline_report §5.（下方 Phase 0 起为历史时间线。）
 
@@ -364,3 +369,19 @@ B=1、10 步、**同 bf16 dtype、同 16 层、同权重、同输入**（无降�
 4. **30.22ms 历史最优保留**：本 harness 的 flowspec_prefill=29.2ms 与既有 30.22ms 同源（同配置，跨机/噪声），未覆盖。
 
 **无不公平加速声明**：所有对比同 dtype/步数/层数/权重/输入；唯一变量是"哪些区域被编译"（编译本身合法加速），误差为编译重排的固有数值代价。
+
+---
+
+# 九、Phase V（2026-12-07）：kernel 级优化 + 多层 AI + 反馈搜索
+
+计划与协议：`docs/phase5_plan.md`。基准提交 `5038b1f`（Phase IV P6 完成，工作区干净）。
+
+## 9.0 立项调研（2026-12-07，login node）
+- 环境核实：torch 2.9.1+cu128 / triton 3.5.1 / tilelang 0.1.16；env 内无独立 nvcc pip 包；
+  flowspec env 为路径式（`conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec`，python3.12）。
+- **TileLang blocker 新线索**：`tilelang/env.py` 支持 `TILELANG_DEFAULT_TARGET` 环境变量覆盖
+  auto 检测（auto 对 Blackwell 生成 sm_120a，nvcc 12.8 不认）→ 拟以
+  `{"kind":"cuda","arch":"sm_120"}` 覆盖后实测（P1.2 probe）；失败则主路径 Triton。
+- 当前最优配置的 kernel 画像（P1 profile_best.json，30 iters）：gemm 类 8232 次/64.2ms cuda_self，
+  其中 cutlass_80_wmma bf16 32x32 小 GEMM 2601 次/15.1ms、addmm 651 次/11.7ms、
+  relu-fused 128x64 588 次/9.2ms、**fp32 magma sgemm 768 次/~5.8ms**（来源待 P1.1 shape 清单定位）。
