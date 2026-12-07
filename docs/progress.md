@@ -385,3 +385,35 @@ B=1、10 步、**同 bf16 dtype、同 16 层、同权重、同输入**（无降�
 - 当前最优配置的 kernel 画像（P1 profile_best.json，30 iters）：gemm 类 8232 次/64.2ms cuda_self，
   其中 cutlass_80_wmma bf16 32x32 小 GEMM 2601 次/15.1ms、addmm 651 次/11.7ms、
   relu-fused 128x64 588 次/9.2ms、**fp32 magma sgemm 768 次/~5.8ms**（来源待 P1.1 shape 清单定位）。
+
+## 9.1 P1.1 kernel 级重剖析（job 28389，2026-12-07，真实结果）
+
+配置复现：flowspec_prefill wall **30.63ms**（embed 13.04 / prefill 3.31 / denoise 13.68）。
+region 隔离剖析（各 20 iters，`results/p1_kernel_profile.json`）揭示真实热点：
+
+**视觉塔（embed_prefix，eager，43% wall）= GEMM 主导**（8.53ms GEMM/call）：
+- addmm [1024,768]@[768,768]+bias **×144/call**（attn qkv/out proj）
+- addmm [1024,768]@[768,3072] ×36/call（MLP up）、[1024,3072]@[3072,768] ×36/call（MLP down）
+- SDPA [1,12,1024,64] ×36/call；conv2d 512×512→768 patch-embed ×3/call
+- 当前由 **cutlass_80 wmma 32x32 兼容内核**承接（sm_80 代际内核跑在 5090 上）
+
+**VLM prefill（已编译）**：mm [241,960]@[960,960] ×32、[241,960]@[960,320] ×32、
+[241,960]@[960,2560] ×32、[241,2560]@[2560,960] ×16 /call。
+**denoise（CG 内）**：M=50 小 GEMM（[50,720]@[720,2048] ×32/step 等）——launch-bound，
+无单算子杠杆（Phase III Pass A 教训），**不作为 kernel 优化目标**（理由记录在案）。
+
+**dtype 构成**（checkpoint safetensors 元数据）：BF16×474 / F32×38——动作专家部分层
+（如 lm_expert.layers.1.self_attn.k_proj）与 action_in_proj/state_proj 为 **fp32**，
+即 E2E 中 magma_sgemmEx/simt_sgemm_align1（~45 launches/iter）的来源；属官方计算，不改。
+
+**P1.3 目标锁定**（真实 bf16 热点）：vision_attn_proj 1024×768×768、vision_mlp_up
+1024×3072×768、vision_mlp_down 1024×768×3072、vlm_prefill_proj 241×960×960。
+
+## 9.2 P1.2 TileLang 探测（job 28390，真实结果：部分突破）
+
+`TILELANG_DEFAULT_TARGET='{"kind":"cuda","arch":"sm_120"}'` 覆盖**生效**——nvcc 命令
+已变为 `-arch=sm_120`（不再是 sm_120a）。**新根因**：tilelang 实际调用的
+`/usr/local/cuda/bin/nvcc`（CUDA_HOME=/usr/local/cuda）版本过旧，**连 sm_120 都不认识**
+（`nvcc fatal: Value 'sm_120' is not defined`）。修复路径：提供 CUDA 12.8 nvcc
+（pip nvidia-cuda-nvcc-cu12==12.8.93，与 torch cu128 同代际）+ CUDA_HOME 指向它。
+Triton 3.5.1 为主路径不受影响；此项 timebox 内再试一次。

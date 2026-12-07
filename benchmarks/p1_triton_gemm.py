@@ -25,11 +25,19 @@ import triton.language as tl
 ROOT = Path(__file__).resolve().parents[1]
 ART = Path(os.environ.get("FLOWSPEC_ARTIFACTS", "/cluster/data/users/yjy/FlowSpec/artifacts")) / "p1_kernels"
 
-# Real shapes measured in Phase IV P4 (torch.matmul reference times in parentheses).
+# Real hot bf16 GEMM shapes from the P1.1 re-profile (results/p1_kernel_profile.json,
+# per-region isolated shape inventories). Counts = GEMM launches per region call.
+#   vision tower (embed_prefix, EAGER in the best config, 43% of wall):
+#     addmm [1024,768]@[768,768]  x144/call ; [1024,768]@[768,3072] x36 ; [1024,3072]@[3072,768] x36
+#   VLM prefill (compiled region): mm [241,960]@[960,960] x32/call
+# Denoise-region GEMMs (M=50, expert, partly fp32) are deliberately EXCLUDED: that region
+# is already CUDA-graphed/launch-bound (P1 rationale, Phase IV P1); single-op kernel swaps
+# there have no E2E lever (Phase III Pass A lesson).
 SHAPES = {
-    "denoise_mlp": (50, 2048, 720),    # 0.017 ms
-    "prefill_qkv": (1176, 2304, 768),  # 0.058 ms
-    "prefill_mlp": (1176, 5120, 768),  # 0.113 ms
+    "vision_attn_proj": (1024, 768, 768),
+    "vision_mlp_up":    (1024, 3072, 768),
+    "vision_mlp_down":  (1024, 768, 3072),
+    "vlm_prefill_proj": (241, 960, 960),
 }
 TOPK_BIAS = 6
 
