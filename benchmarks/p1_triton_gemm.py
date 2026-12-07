@@ -264,10 +264,10 @@ def run_shape(name, M, N, K, out_rows):
                     (d / "kernel_best.cubin").write_bytes(
                         data if isinstance(data, bytes) else data.encode())
                     saved.append("cubin")
-                row["best"]["artifacts_dir"] = str(d)
-                row["best"]["saved"] = saved
+                best["artifacts_dir"] = str(d)
+                best["saved"] = saved
             except Exception as ex:
-                row["best"]["artifact_error"] = f"{type(ex).__name__}: {ex}"[:150]
+                best["artifact_error"] = f"{type(ex).__name__}: {ex}"[:150]
     row["best"] = best
     return row
 
@@ -282,18 +282,30 @@ def main():
           "cap", torch.cuda.get_device_capability(0), "triton", triton.__version__, flush=True)
     ART.mkdir(parents=True, exist_ok=True)
     rows, summary = [], {}
+    out_path = Path(args.out)
+
+    def save():
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(
+            {"device": torch.cuda.get_device_name(0),
+             "capability": list(torch.cuda.get_device_capability(0)),
+             "triton": triton.__version__, "summary": summary, "sweep": rows},
+            indent=2))
+
     for name in args.shapes.split(","):
         M, N, K = SHAPES[name]
         print(f"=== {name} {M}x{N}x{K} ===", flush=True)
-        row = run_shape(name, M, N, K, rows)
+        try:
+            row = run_shape(name, M, N, K, rows)
+        except Exception as ex:
+            row = {"shape": name, "error": f"{type(ex).__name__}: {ex}"[:300]}
+            import traceback
+            traceback.print_exc()
         summary[name] = row
+        save()          # incremental: a later shape crash never loses earlier results
         print(json.dumps(row, indent=2), flush=True)
-    out = {"device": torch.cuda.get_device_name(0),
-           "capability": list(torch.cuda.get_device_capability(0)),
-           "triton": triton.__version__, "summary": summary, "sweep": rows}
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(out, indent=2))
-    print("wrote", args.out)
+    save()
+    print("wrote", out_path)
 
 
 if __name__ == "__main__":
