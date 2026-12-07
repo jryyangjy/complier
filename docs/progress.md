@@ -427,3 +427,17 @@ Triton 3.5.1 为主路径不受影响；此项 timebox 内再试一次。
 - tilelang `_find_cuda_home()` 优先读 `CUDA_HOME` env → sbatch 中 `CUDA_HOME=<cuda129 prefix>` 即可切换。
 - 待 GPU 验证（job **28392**）：auto（sm_120a）与强制 sm_120 两种 target 下 add/GEMM 是否编译+数值正确。
 - **P1.3 主路径不受影响**：Triton 3.5.1 原生 sm_120（job **28391** 运行中）。
+
+## 9.4 P1.2 结论：TileLang 工具链 blocker **已解决**（job 28392，真实结果）
+
+`CUDA_HOME=<cuda129 prefix>`（conda cuda-nvcc 12.9.86）后，tilelang 0.1.16 在 RTX 5090 上：
+- **auto target（sm_120a）与强制 sm_120 均编译+运行成功**（add + 3 个真实 GEMM 形状）
+- 数值：vision_mlp_up / vlm_prefill_proj 与 fp32 参考 **diff=0.0**；vision_attn_proj
+  max_abs=1.0/0.5 但 **rel=0.0075/0.0038**（bf16 在 64–128 量级 1-ulp=0.5–1.0，属正常舍入）
+- 性能（默认单配置 128×128×32/t256/s2，未 autotune）：tl 0.030/0.058/0.037ms vs
+  cuBLAS 0.0145/0.033/0.014ms → **约 2× 慢于 cuBLAS**
+- **结论**：blocker 根因 = 计算节点 `/usr/local/cuda` 的 nvcc 过旧（连 sm_120 都不认）；
+  修复 = 独立 conda prefix 提供 12.9 nvcc + CUDA_HOME 指向（flowspec env 零改动）。
+  TileLang 保留为**可用的次级后端**（需 autotune 才有竞争力）；**P1.3 主路径 = Triton**（job 28391 因
+  脚本 bug 丢结果 → 已修复 + 增量保存，重提为 job **28393**）。
+- 产物：`results/tilelang_fix_probe_{auto,sm120}.json`
