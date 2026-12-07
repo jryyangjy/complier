@@ -417,3 +417,13 @@ region 隔离剖析（各 20 iters，`results/p1_kernel_profile.json`）揭示�
 （`nvcc fatal: Value 'sm_120' is not defined`）。修复路径：提供 CUDA 12.8 nvcc
 （pip nvidia-cuda-nvcc-cu12==12.8.93，与 torch cu128 同代际）+ CUDA_HOME 指向它。
 Triton 3.5.1 为主路径不受影响；此项 timebox 内再试一次。
+
+## 9.3 P1.2 TileLang 修复推进（2026-12-07，login node 真实操作）
+
+- pip `nvidia-cuda-nvcc-cu12`（12.8.93/12.9.86 wheel）**均不含 nvcc 驱动二进制**（仅 ptxas+libnvvm+头文件）→ 已卸载，flowspec env 恢复原状。
+- conda `cuda-nvcc=12.9.86` 装入**独立 prefix** `/cluster/data/users/yjy/FlowSpec/environments/cuda129`
+  （--override-channels -c nvidia -c conda-forge；flowspec env 零改动）。
+  验证：`nvcc --version` = release 12.9；`--list-gpu-code` 含 sm_120（compute_120/sm_120）。
+- tilelang `_find_cuda_home()` 优先读 `CUDA_HOME` env → sbatch 中 `CUDA_HOME=<cuda129 prefix>` 即可切换。
+- 待 GPU 验证（job **28392**）：auto（sm_120a）与强制 sm_120 两种 target 下 add/GEMM 是否编译+数值正确。
+- **P1.3 主路径不受影响**：Triton 3.5.1 原生 sm_120（job **28391** 运行中）。
