@@ -12,19 +12,28 @@ Output: results/tilelang_fix_probe.json. GPU-only. Timeboxed: if this fails, the
 kernel path switches to Triton (P1.3) and TileLang stays a recorded blocker.
 """
 from __future__ import annotations
-import json, os, shutil, subprocess, sys, time, traceback
+import argparse, json, os, shutil, subprocess, sys, time, traceback
 from pathlib import Path
 
-# MUST be set before tilelang import (env.py reads os.environ at access time).
-os.environ["TILELANG_DEFAULT_TARGET"] = '{"kind": "cuda", "arch": "sm_120"}'
-
 ROOT = Path(__file__).resolve().parents[1]
-SHAPES = [("denoise_mlp", 50, 2048, 720), ("prefill_qkv", 1176, 2304, 768),
-          ("prefill_mlp", 1176, 5120, 768)]
+# Real hot bf16 GEMM shapes from the P1.1 re-profile (results/p1_kernel_profile.json).
+SHAPES = [("vision_attn_proj", 1024, 768, 768), ("vision_mlp_up", 1024, 3072, 768),
+          ("vlm_prefill_proj", 241, 960, 960)]
 
 
 def main():
-    out = {"override": os.environ["TILELANG_DEFAULT_TARGET"], "steps": []}
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(ROOT / "results" / "tilelang_fix_probe.json"))
+    ap.add_argument("--override-target", default="none",
+                    choices=["none", "sm_120", "sm_120a"],
+                    help="none = tilelang auto target; sm_120/sm_120a = force arch")
+    args = ap.parse_args()
+    # MUST be set before tilelang import (env.py reads os.environ at access time).
+    if args.override_target != "none":
+        os.environ["TILELANG_DEFAULT_TARGET"] = json.dumps(
+            {"kind": "cuda", "arch": args.override_target})
+    out = {"override": os.environ.get("TILELANG_DEFAULT_TARGET", "(auto)"),
+           "cuda_home_env": os.environ.get("CUDA_HOME"), "steps": []}
     import torch
     print("device", torch.cuda.get_device_name(0),
           "cap", torch.cuda.get_device_capability(0), flush=True)
@@ -132,7 +141,8 @@ def main():
                              if gemms_ok else
                              "PARTIAL: add works but GEMM templates fail -> inspect templates or use Triton")
 
-    p = ROOT / "results" / "tilelang_fix_probe.json"
+    p = Path(args.out)
+    p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(out, indent=2, ensure_ascii=False))
     print("wrote", p)
 
