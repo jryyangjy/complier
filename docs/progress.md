@@ -441,3 +441,25 @@ Triton 3.5.1 为主路径不受影响；此项 timebox 内再试一次。
   TileLang 保留为**可用的次级后端**（需 autotune 才有竞争力）；**P1.3 主路径 = Triton**（job 28391 因
   脚本 bug 丢结果 → 已修复 + 增量保存，重提为 job **28393**）。
 - 产物：`results/tilelang_fix_probe_{auto,sm120}.json`
+
+## 9.5 P1.3 结果：Triton GEMM 真实调优（job 28393，1356 configs，真实数据）
+
+4 个真实 bf16 热点形状 × {tile size × warps × stages} × {kn/nk layout} × {plain/bias-fusion}，
+数值全部验证（rel 0.003–0.004 = bf16 舍入级）。**产物**：`results/p1_triton_gemm.json` +
+每形状最优 kernel 的 ttir/ttgir/ptx/cubin（`$FLOWSPEC_ARTIFACTS/p1_kernels/`）。
+
+| shape | cuBLAS ms | Triton 最优 ms | vs cuBLAS | vs addmm(bias) | 最优 config [BM,BN,BK,nw,ns] |
+|---|---|---|---|---|---|
+| vision_attn_proj 1024×768×768 | 0.0146 | 0.0217 | 0.67× | **0.53×** | [128,32,32,8,3] kn |
+| vision_mlp_up 1024×3072×768 | 0.0330 | 0.0272 | **1.21×** | **1.15×** | [64,64,32,4,3] kn |
+| vision_mlp_down 1024×768×3072 | 0.0317 | 0.0394 | 0.80× | 1.00× | [64,32,64,4,3] kn |
+| vlm_prefill_proj 241×960×960 | 0.0104 | 0.0161 | 0.64× | 0.65× | [128,32,32,2,2] kn |
+
+**结论（真实）**：(1) 手写 Triton GEMM 仅在 vision_mlp_up 上赢 cuBLAS/addmm（1.15–1.21×），
+其余形状更慢——与 launch-bound/小 GEMM 场景的既有判断一致（Phase III Pass A 教训的 kernel 级印证）；
+(2) 所有胜出配置均为 **kn layout**（B 按 (K,N) 行主序；nk/trans 变体普遍更慢）；
+(3) bias epilogue 融合对 Triton 中性偏正（mlp_up 1.21→1.15 vs addmm 仍胜），cuBLASLt 的
+gemm_and_bias 本身很快（attn_proj addmm 0.0119 < mm 0.0146）；
+(4) kernel_schedule 维度（tile/warps/stages）确有实测最优差异（如 mlp_up [64,64,32,4,3] vs
+attn_proj [128,32,32,8,3]）→ **kernel 层作为可执行 lever 成立**，最优配置回填 CompilePlan。
+P1.4 集成（job 已提交）：selective（只 patch 赢的形状=MLP up/down）vs all（盲目全 patch）vs 不 patch。
