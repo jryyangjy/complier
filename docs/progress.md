@@ -596,3 +596,26 @@ triton@full_perunit plan 5 次测量：B2/10 ∈ [42.46, 49.28]（散布 6.8ms�
 graph-break 后退回 eager launch，CPU 时间线敏感）。→ 单rep arm 表只能看方向
 （default 明显最差、cal-best 系明显更好），精确排序需 **多rep 轮转协议**（P2 test v2，
 driver 即将加 --reps）；该方差问题与 §9.9 跨会话漂移一并进入 P4 统一协议（锚点+重复+交错）。
+
+### 9.10 续：B1/20（job 28398 完成，29:30，exit 0）
+
+| arm | B1/20 p50 | gap |
+|---|---|---|
+| default | 53.053 | +3.377 |
+| fixed_best_cal / profile_guided | 53.319 / 52.359 | +3.64 / +2.68 |
+| ai_graph | 47.718 | −1.958 |
+| ai_region | 51.313 | +1.637 |
+| ai_kernel / ai_hybrid | 54.110 / 52.919 | +4.43 / +3.24 |
+| oracle (arm 重测) | 54.092 | +4.416 |
+
+空间最优 = no_hoist__prefill_perunit__default (49.676)——s20 下 region/kernel 排序再次
+漂移（s5: full_perunit__triton；B2: prefill_perunit__triton；s20: prefill_perunit__default）。
+数值全部正确（max_abs ≤ 0.0229 < 0.03）。
+
+**方差修正与定性**：同 plan 散布在 B1/20 出现在 **default 计划上更大**（space 56.92 /
+arm default 53.05 / ai_graph 47.72 → 9.2ms），triton 计划反而较稳（1.75ms）；oracle arm
+重测同 plan 差 4.4ms。→ §9.10 上文"triton 方差更大"仅为部分 workload 现象；正确结论是
+**单rep E2E p50 噪声普遍达 ±2–9ms，超过全部 lever 效应**，任何单rep arm 排序（包括
+"ai_graph 在 s20 反超"）都不可信。**P2 最终 arm 表以 v2 多rep轮转协议（--reps 3，中位数+
+极差）为准**；v1 三 workload 数据保留作噪声标定。GPU 已提交 v2（P2_REPS=3, P2_TAG=v2，
+预计 ~90min）。

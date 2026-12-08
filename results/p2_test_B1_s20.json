@@ -1,0 +1,338 @@
+{
+  "workload": "B1_s20",
+  "best_in_space": "no_hoist__prefill_perunit__default",
+  "best_in_space_ms": 49.676,
+  "cal_best": "no_hoist__full_perunit__triton_vision",
+  "candidate_space": {
+    "no_hoist__eager_all__default": {
+      "p50": 357.19,
+      "p95": 398.92,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__eager_all__triton_vision": {
+      "p50": 358.756,
+      "p95": 424.753,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "no_hoist__denoise_only__default": {
+      "p50": 68.252,
+      "p95": 102.763,
+      "finite": true,
+      "max_abs_diff": 0.003441,
+      "mae": 0.000901,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__denoise_only__triton_vision": {
+      "p50": 79.446,
+      "p95": 107.667,
+      "finite": true,
+      "max_abs_diff": 0.003441,
+      "mae": 0.000901,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "no_hoist__prefill_perunit__default": {
+      "p50": 49.676,
+      "p95": 140.232,
+      "finite": true,
+      "max_abs_diff": 0.02132,
+      "mae": 0.004258,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__prefill_perunit__triton_vision": {
+      "p50": 63.144,
+      "p95": 92.011,
+      "finite": true,
+      "max_abs_diff": 0.02132,
+      "mae": 0.004258,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "no_hoist__full_perunit__default": {
+      "p50": 56.923,
+      "p95": 114.231,
+      "finite": true,
+      "max_abs_diff": 0.018819,
+      "mae": 0.004762,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__full_perunit__triton_vision": {
+      "p50": 53.44,
+      "p95": 109.796,
+      "finite": true,
+      "max_abs_diff": 0.022947,
+      "mae": 0.004731,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "no_hoist__prefill_fullloop__default": {
+      "p50": 57.232,
+      "p95": 116.597,
+      "finite": true,
+      "max_abs_diff": 0.020041,
+      "mae": 0.004174,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__prefill_fullloop__triton_vision": {
+      "p50": 58.824,
+      "p95": 96.49,
+      "finite": true,
+      "max_abs_diff": 0.020041,
+      "mae": 0.004174,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "no_hoist__full_fullloop__default": {
+      "p50": 56.664,
+      "p95": 98.781,
+      "finite": true,
+      "max_abs_diff": 0.019171,
+      "mae": 0.004807,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__full_fullloop__triton_vision": {
+      "p50": 51.381,
+      "p95": 100.932,
+      "finite": true,
+      "max_abs_diff": 0.021005,
+      "mae": 0.004675,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__eager_all__default": {
+      "p50": 476.703,
+      "p95": 573.048,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__eager_all__triton_vision": {
+      "p50": 508.151,
+      "p95": 574.852,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__denoise_only__default": {
+      "p50": 144.663,
+      "p95": 165.75,
+      "finite": true,
+      "max_abs_diff": 0.003441,
+      "mae": 0.000901,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__denoise_only__triton_vision": {
+      "p50": 147.433,
+      "p95": 179.349,
+      "finite": true,
+      "max_abs_diff": 0.003441,
+      "mae": 0.000901,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__prefill_perunit__default": {
+      "p50": 130.319,
+      "p95": 157.121,
+      "finite": true,
+      "max_abs_diff": 0.02132,
+      "mae": 0.004258,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__prefill_perunit__triton_vision": {
+      "p50": 132.053,
+      "p95": 151.61,
+      "finite": true,
+      "max_abs_diff": 0.02132,
+      "mae": 0.004258,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__full_perunit__default": {
+      "p50": 119.579,
+      "p95": 148.86,
+      "finite": true,
+      "max_abs_diff": 0.018819,
+      "mae": 0.004762,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__full_perunit__triton_vision": {
+      "p50": 138.924,
+      "p95": 161.308,
+      "finite": true,
+      "max_abs_diff": 0.022947,
+      "mae": 0.004731,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__prefill_fullloop__default": {
+      "p50": 136.907,
+      "p95": 175.143,
+      "finite": true,
+      "max_abs_diff": 0.02132,
+      "mae": 0.004258,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__prefill_fullloop__triton_vision": {
+      "p50": 147.006,
+      "p95": 169.913,
+      "finite": true,
+      "max_abs_diff": 0.02132,
+      "mae": 0.004258,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__full_fullloop__default": {
+      "p50": 110.813,
+      "p95": 135.594,
+      "finite": true,
+      "max_abs_diff": 0.018819,
+      "mae": 0.004762,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__full_fullloop__triton_vision": {
+      "p50": 131.467,
+      "p95": 162.624,
+      "finite": true,
+      "max_abs_diff": 0.022947,
+      "mae": 0.004731,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    }
+  },
+  "arms": {
+    "default": {
+      "p50": 53.053,
+      "p95": 88.46,
+      "finite": true,
+      "max_abs_diff": 0.018819,
+      "mae": 0.004762,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "gap_to_best_ms": 3.377
+    },
+    "fixed_best_cal": {
+      "p50": 53.319,
+      "p95": 93.115,
+      "finite": true,
+      "max_abs_diff": 0.022947,
+      "mae": 0.004731,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "gap_to_best_ms": 3.643
+    },
+    "profile_guided": {
+      "p50": 52.359,
+      "p95": 121.288,
+      "finite": true,
+      "max_abs_diff": 0.022947,
+      "mae": 0.004731,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "gap_to_best_ms": 2.683
+    },
+    "ai_graph": {
+      "p50": 47.718,
+      "p95": 84.813,
+      "finite": true,
+      "max_abs_diff": 0.018819,
+      "mae": 0.004762,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "gap_to_best_ms": -1.958
+    },
+    "ai_hybrid": {
+      "p50": 52.919,
+      "p95": 82.299,
+      "finite": true,
+      "max_abs_diff": 0.022947,
+      "mae": 0.004731,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "gap_to_best_ms": 3.243
+    },
+    "ai_kernel": {
+      "p50": 54.11,
+      "p95": 93.291,
+      "finite": true,
+      "max_abs_diff": 0.022947,
+      "mae": 0.004731,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "gap_to_best_ms": 4.434
+    },
+    "ai_region": {
+      "p50": 51.313,
+      "p95": 86.209,
+      "finite": true,
+      "max_abs_diff": 0.018819,
+      "mae": 0.004762,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "gap_to_best_ms": 1.637
+    },
+    "oracle": {
+      "p50": 54.092,
+      "p95": 98.327,
+      "finite": true,
+      "max_abs_diff": 0.02132,
+      "mae": 0.004258,
+      "peak_mem_mb": 1242.9,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "gap_to_best_ms": 4.416
+    }
+  }
+}
