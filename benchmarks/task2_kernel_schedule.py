@@ -1734,14 +1734,15 @@ def do_licm_combo(args):
                                                obs[(0, "A")][1], plan)
             bo = report.get("boundary_ownership")
             bov = report.get("boundary_ownership_vision")
+            # Task 7 recording fix: the ownership registries are LIVE objects the router
+            # updates per request; snapshot them AFTER the measurement predicts below
+            # (an earlier snapshot taken here captured only install-time clones — 0 for
+            # non-LICM arms — which also starved the clone-overhead microbench).
             rec = {"install_s": round(time.perf_counter() - t0, 2),
                    "fingerprint": plan.execution_fingerprint(),
                    "regions_installed": report.get("regions", {}),
                    "passes": report.get("passes", []),
-                   "boundary_ownership": {
-                       "kv": bo.to_dict() if hasattr(bo, "to_dict") else bo,
-                       "vision": bov.to_dict() if hasattr(bov, "to_dict")
-                       else bov}}
+                   "boundary_ownership": None}
             try:
                 with torch.inference_mode():
                     worst_stale = worst_ref = 0.0
@@ -1786,6 +1787,11 @@ def do_licm_combo(args):
             except Exception as e:
                 import traceback; traceback.print_exc()
                 rec["error"] = f"{type(e).__name__}: {str(e)[:200]}"
+            # snapshot boundary ownership AFTER the measurement predicts so the router's
+            # per-request KV clones (and any vision boundary clones) are recorded.
+            rec["boundary_ownership"] = {
+                "kv": bo.to_dict() if hasattr(bo, "to_dict") else bo,
+                "vision": bov.to_dict() if hasattr(bov, "to_dict") else bov}
             cleanup()
             gc.collect(); torch.cuda.empty_cache()
             rrec["arms"][aname] = rec
