@@ -461,17 +461,17 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
         # torch.compile(gm, "reduce-overhead") as ONE captured region. Task 10
         # showed this path has no index_put_ capture blocker (Task 5's
         # dynamo scope=full failure was path-specific).
-        # Boundary ownership (job-29330 round-1 evidence): prefix_embs flows
-        # DIRECTLY into the vlmf CG region (inputs_embeds=[prefix_embs, None])
-        # — a CG-output-to-CG-input static-buffer chain that trips
-        # cudagraph_trees' "accessing tensor output of CUDAGraphs that has been
-        # overwritten by a subsequent run" check (the Task 4 failure mode).
-        # FIX: clone prefix_embs eagerly OUTSIDE the capture — the Task-4b
-        # mechanism that fixed the KV boundary (prefix_embs ~30KB vs KV
-        # 4.71MB). pad_masks/att_masks are consumed by EAGER ops only
-        # (make_att_2d_masks/cumsum) — eager consumption needs no clone
-        # (cg_consolidated precedent). The KV boundary below keeps its
-        # Task-4b clone (vlmf stays CG-captured).
+        # Boundary ownership (jobs 29330/29331 evidence): the 3-tuple outputs
+        # are CG static buffers whose consumers outlive the graph's current
+        # generation — embs feeds the vlmf CG region (inputs_embeds), pad_masks
+        # feeds the denoise CG region's explicit LICM input plus eager reads,
+        # att_masks feeds eager make_att_2d_masks. cudagraph_trees sets a
+        # storage-access error on every still-referenced output when a new
+        # generation starts ("accessing tensor output of CUDAGraphs that has
+        # been overwritten by a subsequent run" — the Task 4 failure family).
+        # FIX: clone the ENTIRE output tuple eagerly OUTSIDE the capture — the
+        # Task-4b mechanism that fixed the KV boundary (~31KB vs KV 4.71MB).
+        # The KV boundary below keeps its Task-4b clone (vlmf stays CG-captured).
         if batch is None or noise is None or policy is None:
             report["regions"]["prefill"]["embed_export_error"] = (
                 "embed_export needs (policy, batch, noise) to capture the "
@@ -576,30 +576,34 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
                          state=None, **kw):
             embs, pad_masks, att_masks = compiled(
                 images, img_masks, lang_tokens, lang_masks, state)
-            # clone the CG-output boundary tensor that feeds the vlmf CG region
-            # (Task 4b mechanism); the mask outputs stay as-is (eager-only).
-            return embs.clone(), pad_masks, att_masks
+            # Clone the ENTIRE output tuple outside the capture (Task 4b
+            # mechanism). Every element is touched AFTER the graph's next
+            # generation begins: embs feeds the vlmf CG region (inputs_embeds),
+            # pad_masks feeds the denoise CG region's explicit LICM input AND
+            # eager reads (cumsum / denoise_step), att_masks feeds eager
+            # make_att_2d_masks. cudagraph_trees sets a storage-access error on
+            # every still-referenced output when a new generation starts —
+            # job 29330 (no clone: vlmf-input failure) and job 29331 (embs-only
+            # clone: still failed on the eager pad_masks read in denoise_step)
+            # pin the mechanism. With all three cloned, user code never touches
+            # a static buffer; the clones cost ~31KB D2D per request.
+            return embs.clone(), pad_masks.clone(), att_masks.clone()
 
         model.embed_prefix = embed_export
 
         from .ownership import OwnershipRegistry
         reg = OwnershipRegistry()
         reg.register(
-            tensor="embed_prefix_region_output.prefix_embs",
+            tensor="embed_prefix_region_output (prefix_embs/pad_masks/att_masks)",
             producer="embed_prefix_fused_cudagraph",
-            consumer="vlmf_region_cudagraph (inputs_embeds)",
+            consumer="vlmf CG (inputs_embeds) + denoise CG explicit LICM input "
+                     "(pad_masks) + eager assembly (make_att_2d_masks/cumsum)",
             policy="clone_outside_capture",
-            why="prefix_embs is a CG static buffer fed directly into the vlmf "
-                "CG region; without the clone cudagraph_trees raises 'output "
-                "overwritten by a subsequent run' (job 29330 r1 — the Task 4 "
-                "failure mode). Clone = Task 4b mechanism; ~30KB D2D per req.")
-        reg.register(
-            tensor="embed_prefix_region_output.pad_masks/att_masks",
-            producer="embed_prefix_fused_cudagraph",
-            consumer="eager_att_mask_assembly (make_att_2d_masks/cumsum)",
-            policy="none",
-            why="consumed by EAGER ops only; eager consumption of CG outputs "
-                "is safe (cg_consolidated precedent, copies=0)")
+            why="CG static-buffer outputs touched after the next generation "
+                "begins trip cudagraph_trees' storage-access error ('overwritten "
+                "by a subsequent run'): job 29330 (no clone) and 29331 (embs-only "
+                "clone, failed on the eager pad_masks read). Clone = Task 4b "
+                "mechanism applied to the whole 3-tuple; ~31KB D2D per request.")
         report["boundary_ownership_embed"] = reg
         report["regions"]["prefill"]["embed_export_compiled"] = {
             "mode": "reduce-overhead", "layout": "fused_embed_region",

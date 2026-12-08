@@ -24,11 +24,12 @@ frozen baseline:
                lang/state embeddings) exported to one FX graph,
                functionalize_index_put applied, captured with reduce-overhead
                (the Task-10-proven export path). vlmf keeps its CG + KV clone.
-               Boundary: prefix_embs feeds the vlmf CG region directly (a CG-
-               to-CG static-buffer chain, the Task 4 failure mode — measured
-               in job 29330 r1 before the fix), so it is cloned eagerly
-               OUTSIDE the capture (Task 4b mechanism, ~30KB); the mask
-               outputs are eager-only. Keeps the prefill CG win AND captures
+               Boundary: the 3-tuple outputs are CG static buffers consumed
+               across generations (embs -> vlmf CG; pad_masks -> denoise CG
+               LICM input + eager reads) — trees' storage-access-error family
+               (jobs 29330 no-clone / 29331 embs-only-clone both failed), so
+               the ENTIRE tuple is cloned eagerly OUTSIDE the capture (Task
+               4b mechanism, ~31KB). Keeps the prefill CG win AND captures
                the embeddings region.
 
 Paired protocol (Task 9/10): rotated arm order per round, same job/policy/
