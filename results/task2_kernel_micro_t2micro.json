@@ -1,0 +1,1444 @@
+{
+  "protocol": {
+    "phase": "micro"
+  },
+  "captured_shapes": {
+    "vlm.model.vision_model.encoder.layers.0.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.0.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.0.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.0.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.0.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.0.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ],
+    "vlm.model.vision_model.encoder.layers.1.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.1.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.1.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.1.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.1.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.1.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ],
+    "vlm.model.vision_model.encoder.layers.2.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.2.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.2.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.2.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.2.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.2.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ],
+    "vlm.model.vision_model.encoder.layers.3.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.3.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.3.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.3.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.3.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.3.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ],
+    "vlm.model.vision_model.encoder.layers.4.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.4.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.4.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.4.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.4.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.4.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ],
+    "vlm.model.vision_model.encoder.layers.5.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.5.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.5.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.5.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.5.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.5.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ],
+    "vlm.model.vision_model.encoder.layers.6.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.6.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.6.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.6.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.6.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.6.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ],
+    "vlm.model.vision_model.encoder.layers.7.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.7.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.7.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.7.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.7.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.7.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ],
+    "vlm.model.vision_model.encoder.layers.8.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.8.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.8.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.8.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.8.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.8.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ],
+    "vlm.model.vision_model.encoder.layers.9.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.9.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.9.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.9.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.9.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.9.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ],
+    "vlm.model.vision_model.encoder.layers.10.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.10.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.10.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.10.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.10.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.10.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ],
+    "vlm.model.vision_model.encoder.layers.11.self_attn.q_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.11.self_attn.k_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.11.self_attn.v_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.11.self_attn.out_proj": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.11.mlp.fc1": [
+      1,
+      1024,
+      768
+    ],
+    "vlm.model.vision_model.encoder.layers.11.mlp.fc2": [
+      1,
+      1024,
+      3072
+    ]
+  },
+  "q3a_bit_identity_real_activations": [
+    {
+      "module": "vlm.model.vision_model.encoder.layers.0.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.0.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.0.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.0.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.0.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.0.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.1.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.1.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.1.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.1.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.1.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.1.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.10.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.10.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.10.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.10.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.10.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.10.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.11.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.11.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.11.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.11.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.11.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.11.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.2.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.2.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.2.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.2.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.2.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.2.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.3.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.3.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.3.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.3.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.3.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.3.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.4.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.4.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.4.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.4.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.4.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.4.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.5.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.5.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.5.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.5.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.5.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.5.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.6.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.6.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.6.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.6.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.6.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.6.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.7.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.7.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.7.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.7.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.7.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.7.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.8.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.8.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.8.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.8.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.8.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.8.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.9.mlp.fc1",
+      "shape": "3072x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.9.mlp.fc2",
+      "shape": "768x3072",
+      "x_shape": [
+        1,
+        1024,
+        3072
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "cfg": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "bit_identical": true,
+      "max_abs_diff": 0.0
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.9.self_attn.k_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.9.self_attn.out_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.9.self_attn.q_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    },
+    {
+      "module": "vlm.model.vision_model.encoder.layers.9.self_attn.v_proj",
+      "shape": "768x768",
+      "x_shape": [
+        1,
+        1024,
+        768
+      ],
+      "x_dtype": "torch.bfloat16",
+      "x_contig": true,
+      "decision": "skip: backend=cublas (stock addmm kept) (source=schedule_ops)"
+    }
+  ],
+  "q3b_path_counts": {
+    "patched": 24,
+    "triton": 72,
+    "fallback": 0
+  },
+  "q3c_launch_overhead": {
+    "cfg": [
+      64,
+      64,
+      32,
+      4,
+      3
+    ],
+    "M": 1024,
+    "iters": 200,
+    "wall_ms_per_launch": 0.0268,
+    "gpu_ms_per_launch": 0.0268,
+    "projected_72_launch_wall_ms": 1.927
+  }
+}

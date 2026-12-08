@@ -681,10 +681,119 @@ def do_micro(args):
     print("wrote", op)
 
 
+def do_paired(args):
+    """Paired interleaved re-test of the t2acc regression claim (triton arms
+    +4.4-6.8ms slower than stock under the shared compiled region).
+
+    t2acc ran arms SEQUENTIALLY in one job; legacy and ai_kernel are behaviorally
+    IDENTICAL (same 24 patches, same configs, attn_proj stock in both) yet differed
+    by 2.4ms — so the within-job noise floor is ~2-3ms and the sequential-arm
+    regression needs a paired design. Here: R rounds, arm order ROTATED per round,
+    per round per arm 4 seeds x A,B,A',C numerics + latency. The legacy-vs-ai
+    within-round spread calibrates the noise; default-vs-triton paired diffs are
+    reported per round and as a median across rounds."""
+    assert torch.cuda.is_available(), "GPU node required"
+    torch.manual_seed(0); torch.cuda.manual_seed_all(0)
+    policy = load_policy()
+    seeds, rounds = args.seeds, args.rounds
+    obs = {}
+    for s in range(seeds):
+        for name, off in (("A", 0), ("B", 101), ("C", 202)):
+            g = torch.Generator().manual_seed(1000 * s + off)
+            obs[(s, name)] = build_batch(policy, "cuda", g, B=1)
+
+    ai_raw = json.loads((ROOT / "configs" / "task2_plans" / "ai_kernel.json").read_text())
+    ai_plan = ai_strategy.parse_plan(
+        {k: v for k, v in ai_raw.items() if k != "_provenance"}, "ai-kernel",
+        CompilePlan.from_dict(_region_base()))
+    arm_defs = [("kernel_default", _plan("default")),
+                ("kernel_legacy", _plan("triton_vision")),
+                ("ai_kernel", ai_plan)]
+    names = [n for n, _ in arm_defs]
+    plan_of = dict(arm_defs)
+
+    out = {"protocol": {"phase": "paired", "seeds": seeds, "rounds": rounds,
+                        "iters": args.iters, "warmup": args.warmup,
+                        "design": "arm order rotated per round; legacy==ai behaviorally "
+                                  "(noise calibration pair)",
+                        "region": "prefill-scope-prefill(default) + denoise RO per-unit"},
+           "rounds": [], "analysis": {}}
+
+    for rnd in range(rounds):
+        order = names[rnd % 3:] + names[:rnd % 3]     # rotate
+        rrec = {"order": order, "arms": {}}
+        for aname in order:
+            plan = plan_of[aname]
+            t0 = time.perf_counter()
+            _s, report, cleanup = execute_plan(policy, obs[(0, "A")][0],
+                                               obs[(0, "A")][1], plan)
+            rec = {"install_s": round(time.perf_counter() - t0, 2),
+                   "regions": report.get("regions", {}),
+                   "kernel_report": report.get("kernel_tier"),
+                   "fingerprint": plan.execution_fingerprint()}
+            try:
+                with torch.inference_mode():
+                    worst_stale = 0.0
+                    for s in range(seeds):
+                        seq = {}
+                        for rq in ("A", "B", "A2", "C"):
+                            key = (s, "A" if rq.startswith("A") else rq)
+                            b, n = obs[key]
+                            seq[rq] = policy.predict_action_chunk(b, noise=n)
+                        worst_stale = max(worst_stale, round(
+                            (seq["A"].float() - seq["A2"].float()).abs().max().item(), 6))
+                    rec["worst_stale_max_abs"] = worst_stale
+                    lat = {}
+                    for oname in ("A", "B", "C"):
+                        b, n = obs[(0, oname)]
+                        p50, raw = _time_predict(policy, b, n, args.iters, args.warmup)
+                        lat[oname] = {"p50_ms": p50, "raw_ms": raw}
+                    rec["latency"] = lat
+            except Exception as e:
+                rec["error"] = f"{type(e).__name__}: {str(e)[:200]}"
+            cleanup()
+            gc.collect(); torch.cuda.empty_cache()
+            rrec["arms"][aname] = rec
+            print(f"[paired r{rnd}] {aname:16s} p50A="
+                  f"{rec['latency']['A']['p50_ms'] if 'latency' in rec else 'ERR'} "
+                  f"stale={rec.get('worst_stale_max_abs')}", flush=True)
+        out["rounds"].append(rrec)
+
+    # ---- analysis: per-round paired diffs vs kernel_default + noise calibration
+    ana = {"paired_diff_vs_default_ms": {}, "noise_calibration_legacy_vs_ai_ms": {}}
+    for rrec in out["rounds"]:
+        rnd = rrec.get("round_index")
+        base = rrec["arms"].get("kernel_default", {}).get("latency", {}).get("A", {}).get("p50_ms")
+        for aname in ("kernel_legacy", "ai_kernel"):
+            v = rrec["arms"].get(aname, {}).get("latency", {}).get("A", {}).get("p50_ms")
+            if base is not None and v is not None:
+                ana["paired_diff_vs_default_ms"].setdefault(aname, []).append(round(v - base, 3))
+        lv = rrec["arms"].get("kernel_legacy", {}).get("latency", {}).get("A", {}).get("p50_ms")
+        av = rrec["arms"].get("ai_kernel", {}).get("latency", {}).get("A", {}).get("p50_ms")
+        if lv is not None and av is not None:
+            ana["noise_calibration_legacy_vs_ai_ms"].append(round(av - lv, 3))
+    import statistics as _st
+    ana["summary"] = {
+        k: {"values": v, "median": round(_st.median(v), 3)}
+        for k, v in ana["paired_diff_vs_default_ms"].items()}
+    ana["noise_summary"] = {
+        "values": ana["noise_calibration_legacy_vs_ai_ms"],
+        "median_abs": round(_st.median([abs(x) for x in
+                                        ana["noise_calibration_legacy_vs_ai_ms"]]), 3)
+        if ana["noise_calibration_legacy_vs_ai_ms"] else None}
+    out["analysis"] = ana
+
+    op = ROOT / "results" / f"task2_kernel_paired_{args.tag}.json"
+    op.write_text(json.dumps(out, indent=2))
+    print("wrote", op)
+    print("analysis:", json.dumps(ana["summary"]), json.dumps(ana["noise_summary"]))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--phase", required=True,
-                    choices=["context", "accept", "diag", "micro"])
+                    choices=["context", "accept", "diag", "micro", "paired"])
+    ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--seeds", type=int, default=8)
     ap.add_argument("--iters", type=int, default=15)
     ap.add_argument("--warmup", type=int, default=3)
@@ -694,7 +803,7 @@ def main():
     if args.tag is None:
         args.tag = args.phase
     {"context": do_context, "accept": do_accept, "diag": do_diag,
-     "micro": do_micro}[args.phase](args)
+     "micro": do_micro, "paired": do_paired}[args.phase](args)
 
 
 if __name__ == "__main__":
