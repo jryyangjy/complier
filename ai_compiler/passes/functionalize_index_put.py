@@ -14,11 +14,15 @@ exact functional equivalent:
     x[m] = y[m]   ≡   torch.where(m, y, x)        (m a boolean mask)
 
 Semantics: entries where m is True take y's values, entries where m is False keep
-x's — precisely what the masked in-place assignment does. Boolean-mask indexing
-has no duplicate-index ordering concerns (unlike integer-tensor indices), so the
-rewrite is exact for ANY mask, not just the all-ones mask this workload uses.
-No weights, dtype, resolution or mask semantics change; the op count is unchanged
-(index_put_ + its masked-select RHS collapse into one where).
+x's — precisely what the masked in-place assignment does. The rewrite consumes
+the FULL source tensor y (not the compressed y[m] selection, which becomes dead
+code and is eliminated), so torch.where(m, y, x) is shape-exact and the rewrite
+is valid for ANY boolean mask, not just the all-ones mask this workload uses
+(the compressed-selection form where(m, y[m], x) would NOT be: y[m] shrinks to
+[num_true] and cannot broadcast against x). Boolean-mask indexing has no
+duplicate-index ordering concerns (unlike integer-tensor indices).
+No weights, dtype, resolution or mask semantics change; the op count drops by
+one (index_put_ + its masked-select RHS collapse into a single where).
 
 Conservative legality (anything else -> reject with reason):
   * target ends with "index_put_", accumulate=False constant;
@@ -67,6 +71,24 @@ def _mask_source(n, depth=0):
 
 def _same_mask(a, b):
     return a is b or _mask_source(a) is _mask_source(b)
+
+
+def _broadcastable_to(ms, xs):
+    """True when a mask of shape ms can broadcast elementwise onto the LHS shape
+    xs (torch.where requires it). The real SmolVLM pattern has mask [1,1024]
+    against full [1,1024]; a row-mask ([4] against [4,8]) is NOT elementwise
+    and must be rejected (conservative)."""
+    if ms is None or xs is None:
+        return False
+    ms, xs = tuple(ms), tuple(xs)
+    if len(ms) > len(xs):
+        return False
+    pad = len(xs) - len(ms)
+    for i, (m, x) in enumerate(zip((None,) * pad + ms, xs)):
+        if m is None or m == x or m == 1 or x == 1:
+            continue
+        return False
+    return True
 
 
 def _rhs_is_masked_select(n, mask):
@@ -121,6 +143,13 @@ def _index_put_info(n):
     # in-place mutation; a functional rewrite must not change observable state.
     if len(list(lhs.users)) != 1:
         return None
+    # torch.where(mask, src, lhs) requires the mask to broadcast elementwise onto
+    # the LHS (a row-mask x[m] with m shorter than x is NOT elementwise — reject).
+    mval = getattr(mask, "meta", {}).get("val")
+    lval = getattr(lhs, "meta", {}).get("val")
+    if not _broadcastable_to(getattr(mval, "shape", None),
+                             getattr(lval, "shape", None)):
+        return None
     return lhs, mask, values, src
 
 
@@ -156,10 +185,15 @@ class FunctionalizeIndexPutPass(GraphPass):
             if info is None:
                 continue
             lhs, mask, values, src = info
-            where = gm.graph.call_function(torch.ops.aten.where.self, (src, lhs),
-                                           {"condition": mask})
-            for arg in where.args:
-                arg.meta["val"] = lhs.meta.get("val", arg.meta.get("val"))
+            # aten::where.self schema is (condition, self, other) -> condition ? self : other;
+            # x[m] = y[m]  ==  where(m, y, x) with the FULL y (job 29199 step-0 bug: the
+            # first version passed (src, lhs, condition=mask) — wrong binding — and
+            # appended the node at the graph END, after its consumers, tripping
+            # "used before it has been defined"; inserting_before(n) keeps the
+            # topological order).
+            with gm.graph.inserting_before(n):
+                where = gm.graph.call_function(torch.ops.aten.where.self,
+                                               (mask, src, lhs))
             where.meta["val"] = lhs.meta.get("val")
             n.replace_all_uses_with(where)
             gm.graph.erase_node(n)

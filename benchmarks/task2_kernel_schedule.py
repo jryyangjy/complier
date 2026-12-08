@@ -1404,6 +1404,25 @@ def _cg_evidence(policy, b, n, trace_path):
             "kernel_gpu_time_ms": round(sum(e.get("dur", 0) for e in kernels) / 1000.0, 3)}
 
 
+def do_task6pass(args):
+    """Phase VI Task 6 step-0 ONLY: prove the (fixed) functionalize_index_put graph
+    pass on the REAL vision-embedding module with the REAL checkpoint weights in
+    bf16 on GPU. Job 29199's step-0 hit the graph-ordering bug (where.self arg
+    order + end-append); this re-runs the demo in isolation for a clean record."""
+    assert torch.cuda.is_available(), "GPU node required"
+    policy = load_policy()
+    out = {"index_put_pass": {}}
+    _index_put_pass_demo(policy, out)
+    rec = out["index_put_pass"]
+    op = ROOT / "results" / f"task6_index_put_{args.tag}.json"
+    op.write_text(json.dumps({"index_put_pass": rec}, indent=2))
+    print("[t6pass]", json.dumps({k: rec.get(k) for k in
+          ("module", "legal", "legality_reason", "index_put_nodes_before",
+           "index_put_nodes_after", "max_abs_vs_eager", "bit_identical",
+           "ir_dir", "error")}, indent=1))
+    print("wrote", op)
+
+
 def do_vision(args):
     """Phase VI Task 6: FINE-GRAINED vision-tower region partitioning.
 
@@ -1872,7 +1891,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--phase", required=True,
                     choices=["context", "accept", "diag", "micro", "paired",
-                             "task3", "task4", "task5", "task6", "task7"])
+                             "task3", "task4", "task5", "task6", "task6pass",
+                             "task7"])
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--seeds", type=int, default=8)
     ap.add_argument("--iters", type=int, default=15)
@@ -1885,7 +1905,8 @@ def main():
     {"context": do_context, "accept": do_accept, "diag": do_diag,
      "micro": do_micro, "paired": do_paired, "task3": do_task3,
      "task4": do_prefillcg, "task5": do_fullscope,
-     "task6": do_vision, "task7": do_licm_combo}[args.phase](args)
+     "task6": do_vision, "task6pass": do_task6pass,
+     "task7": do_licm_combo}[args.phase](args)
 
 
 if __name__ == "__main__":

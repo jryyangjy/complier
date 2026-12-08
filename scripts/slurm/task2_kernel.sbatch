@@ -23,7 +23,7 @@ TAG=${TASK2_TAG:-$PHASE}
 case "$PHASE" in
     task6probe)
         python benchmarks/task6_probe.py ;;
-    accept|diag|micro|paired|task3|task4|task5|task6|task7)
+    accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
         python benchmarks/task2_kernel_schedule.py --phase "$PHASE" \
