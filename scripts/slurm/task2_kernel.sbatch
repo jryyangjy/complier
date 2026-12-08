@@ -62,6 +62,17 @@ case "$PHASE" in
             --round "${TASK8_ROUND:-0}" \
             --total-budget "${TASK8_TOTAL_BUDGET:-16}" \
             --reps "${TASK8_REPS:-3}" --iters "${TASK8_ITERS:-30}" ;;
+    task15)
+        # Phase VI Task 15: extended-space leak-free AI search
+        # (benchmarks/task15_search.py; execution-model axes msb/kv/vision).
+        # TASK15_SUBPHASE: oracle|search|ai_prompt|ai_eval|report.
+        python benchmarks/task15_search.py --phase "${TASK15_SUBPHASE:-oracle}" \
+            --workload "${TASK15_WORKLOAD:-1/10}" \
+            --strategy "${TASK15_STRATEGY:-random}" \
+            --budget "${TASK15_BUDGET:-16}" \
+            --round "${TASK15_ROUND:-oneshot}" \
+            --total-budget "${TASK15_TOTAL_BUDGET:-16}" \
+            --reps "${TASK15_REPS:-2}" --iters "${TASK15_ITERS:-30}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
