@@ -230,10 +230,13 @@ def main():
                         r_comp = _max_abs(
                             a, cross["compiled_outputs"].get((s, "A"), a))
                         worst_comp = max(worst_comp or 0.0, r_comp)
-                    # compile-count reuse: requests 2..4 deltas vs request 1
-                    later = sum(sum(val for ck, val in d.items()
-                                    if "frames" in ck or "graph" in ck.lower())
-                                for d in seq_deltas[1:])
+                    # compile-count reuse: EXACT integer compile counters only —
+                    # same-shape calls produce zero delta on these (verified on
+                    # torch 2.9); float averages like "stats.graph cover" move on
+                    # every call and would false-positive.
+                    later = sum(d.get(k, 0) for d in seq_deltas[1:]
+                                for k in ("frames.ok", "frames.total",
+                                          "stats.unique_graphs", "aot_autograd.ok"))
                     reuse_deltas.append(later)
                     per_seed.append({"seed": s, "stale_max_abs": stale,
                                      "vs_eager_A": r_a, "vs_eager_B": r_b,
