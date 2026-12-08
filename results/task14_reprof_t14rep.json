@@ -1,0 +1,747 @@
+{
+  "protocol": {
+    "phase": "task14_reprof_best",
+    "predicts": 5,
+    "iters": 30,
+    "warmup": 5,
+    "plan": "fs_msB_nokv (frozen fs_ai + kv_clone=False + mark_step_begin wrapper per predict)",
+    "design": "Task-11-style re-profiling of the NEW BEST system + launch forensics for the remaining 4 graph launches"
+  },
+  "wall": {
+    "p50_ms": 23.327,
+    "raw_ms": [
+      23.201,
+      23.226,
+      23.24,
+      23.245,
+      23.254,
+      23.278,
+      23.288,
+      23.292,
+      23.301,
+      23.304,
+      23.31,
+      23.312,
+      23.313,
+      23.321,
+      23.325,
+      23.327,
+      23.328,
+      23.341,
+      23.344,
+      23.348,
+      23.368,
+      23.394,
+      23.396,
+      23.412,
+      23.434,
+      23.439,
+      23.443,
+      23.448,
+      23.611,
+      26.177
+    ],
+    "note": "no profiler; CUDA-event timing, msB wrapper active (part of the arm)"
+  },
+  "trace_analysis": {
+    "n_kernels_total": 20475,
+    "kernel_gpu_time_ms_per_predict": 18.125,
+    "device_span_ms_per_predict": 25.245,
+    "device_busy_ms_per_predict": 18.124,
+    "device_idle_ms_per_predict": 7.121,
+    "device_idle_pct": 28.21,
+    "n_idle_gaps": 20474,
+    "idle_gap_total_ms_per_predict": 7.121,
+    "top_idle_gaps": [
+      {
+        "gap_us": 2401.6,
+        "after_busy_end_us": 5912394489872.3,
+        "host_ops_covering": [
+          {
+            "name": "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yywdr5jh ##",
+            "cat": "user_annotation",
+            "dur_us": 2710.9
+          },
+          {
+            "name": "Torch-Compiled Region: 2/0",
+            "cat": "cpu_op",
+            "dur_us": 2822.9
+          }
+        ]
+      },
+      {
+        "gap_us": 1169.1,
+        "after_busy_end_us": 5912394389249.6,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 660.0,
+        "after_busy_end_us": 5912394414409.1,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 631.1,
+        "after_busy_end_us": 5912394438777.3,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 626.1,
+        "after_busy_end_us": 5912394463115.9,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 612.9,
+        "after_busy_end_us": 5912394487396.6,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 559.6,
+        "after_busy_end_us": 5912394379593.1,
+        "host_ops_covering": [
+          {
+            "name": "aten::all",
+            "cat": "cpu_op",
+            "dur_us": 22.0
+          }
+        ]
+      },
+      {
+        "gap_us": 511.1,
+        "after_busy_end_us": 5912394392281.5,
+        "host_ops_covering": [
+          {
+            "name": "aten::copy_",
+            "cat": "cpu_op",
+            "dur_us": 23.6
+          },
+          {
+            "name": "aten::_foreach_copy_",
+            "cat": "cpu_op",
+            "dur_us": 141.4
+          },
+          {
+            "name": "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yywdr5jh ##",
+            "cat": "user_annotation",
+            "dur_us": 648.2
+          },
+          {
+            "name": "Torch-Compiled Region: 2/0",
+            "cat": "cpu_op",
+            "dur_us": 819.4
+          }
+        ]
+      },
+      {
+        "gap_us": 424.3,
+        "after_busy_end_us": 5912394380158.9,
+        "host_ops_covering": [
+          {
+            "name": "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpzhz7prj ##",
+            "cat": "user_annotation",
+            "dur_us": 624.2
+          },
+          {
+            "name": "Torch-Compiled Region: 0/0",
+            "cat": "cpu_op",
+            "dur_us": 750.3
+          }
+        ]
+      },
+      {
+        "gap_us": 319.4,
+        "after_busy_end_us": 5912394454076.1,
+        "host_ops_covering": [
+          {
+            "name": "aten::is_nonzero",
+            "cat": "cpu_op",
+            "dur_us": 16.3
+          }
+        ]
+      },
+      {
+        "gap_us": 307.1,
+        "after_busy_end_us": 5912394405381.3,
+        "host_ops_covering": [
+          {
+            "name": "aten::is_nonzero",
+            "cat": "cpu_op",
+            "dur_us": 16.0
+          }
+        ]
+      },
+      {
+        "gap_us": 300.3,
+        "after_busy_end_us": 5912394386344.5,
+        "host_ops_covering": [
+          {
+            "name": "aten::is_nonzero",
+            "cat": "cpu_op",
+            "dur_us": 15.2
+          }
+        ]
+      },
+      {
+        "gap_us": 291.0,
+        "after_busy_end_us": 5912394429874.0,
+        "host_ops_covering": [
+          {
+            "name": "aten::is_nonzero",
+            "cat": "cpu_op",
+            "dur_us": 16.3
+          }
+        ]
+      },
+      {
+        "gap_us": 290.6,
+        "after_busy_end_us": 5912394478416.6,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 275.4,
+        "after_busy_end_us": 5912394416930.0,
+        "host_ops_covering": [
+          {
+            "name": "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yywdr5jh ##",
+            "cat": "user_annotation",
+            "dur_us": 541.5
+          },
+          {
+            "name": "Torch-Compiled Region: 2/0",
+            "cat": "cpu_op",
+            "dur_us": 654.9
+          }
+        ]
+      }
+    ],
+    "cuda_graph_launch": {
+      "count": 70,
+      "total_ms": 20.985,
+      "max_ms": 2.465
+    },
+    "sync_stream": {
+      "count": 65,
+      "total_ms": 37.239,
+      "max_ms": 2.932
+    },
+    "sync_device": {
+      "count": 2,
+      "total_ms": 4.369,
+      "max_ms": 4.365
+    },
+    "sync_event": {
+      "count": 0,
+      "total_ms": 0.0,
+      "max_ms": 0.0
+    }
+  },
+  "trace_file": "/cluster/data/users/yjy/FlowSpec/artifacts/task14/best_t14rep.json",
+  "trace_size_mb": 18.4,
+  "launch_forensics": {
+    "n_graph_launches": 70,
+    "distinct_compiled_fx_graphs": 3,
+    "fx_graph_ids": [
+      "fh5d6t5ivaczzadg",
+      "fh7iabjjsjkq7kbu",
+      "flygnuisfxvgmvvs"
+    ],
+    "launches": [
+      {
+        "t_rel_ms": 2.15,
+        "dur_us": 412.9,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 5.525,
+        "dur_us": 140.8,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 8.633,
+        "dur_us": 128.1,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 11.673,
+        "dur_us": 724.9,
+        "covering": [
+          "## Call CompiledFxGraph fh5d6t5ivaczzadgq6stusumw5voglhhwh4pjkat4jwjuj"
+        ]
+      },
+      {
+        "t_rel_ms": 14.401,
+        "dur_us": 370.4,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 15.317,
+        "dur_us": 334.7,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 16.123,
+        "dur_us": 326.6,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 16.917,
+        "dur_us": 329.9,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 17.768,
+        "dur_us": 321.6,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 18.564,
+        "dur_us": 318.4,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 19.354,
+        "dur_us": 321.2,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 20.125,
+        "dur_us": 331.4,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 20.914,
+        "dur_us": 329.9,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 21.696,
+        "dur_us": 320.2,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 27.677,
+        "dur_us": 137.7,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 30.814,
+        "dur_us": 132.5,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 33.857,
+        "dur_us": 129.5,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 36.737,
+        "dur_us": 311.4,
+        "covering": [
+          "## Call CompiledFxGraph fh5d6t5ivaczzadgq6stusumw5voglhhwh4pjkat4jwjuj"
+        ]
+      },
+      {
+        "t_rel_ms": 38.889,
+        "dur_us": 295.3,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 39.673,
+        "dur_us": 276.8,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 40.416,
+        "dur_us": 272.1,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 41.145,
+        "dur_us": 265.9,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 41.862,
+        "dur_us": 263.7,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 42.579,
+        "dur_us": 266.5,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 43.296,
+        "dur_us": 254.9,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 43.993,
+        "dur_us": 271.4,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 44.705,
+        "dur_us": 263.1,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 45.424,
+        "dur_us": 254.4,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 52.155,
+        "dur_us": 158.5,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 55.228,
+        "dur_us": 128.6,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 58.252,
+        "dur_us": 136.7,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 61.074,
+        "dur_us": 313.9,
+        "covering": [
+          "## Call CompiledFxGraph fh5d6t5ivaczzadgq6stusumw5voglhhwh4pjkat4jwjuj"
+        ]
+      },
+      {
+        "t_rel_ms": 63.203,
+        "dur_us": 276.2,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 63.964,
+        "dur_us": 276.1,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 64.698,
+        "dur_us": 258.1,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 65.413,
+        "dur_us": 263.5,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 66.121,
+        "dur_us": 275.5,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 66.837,
+        "dur_us": 264.7,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 67.564,
+        "dur_us": 259.2,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 68.271,
+        "dur_us": 269.6,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 68.98,
+        "dur_us": 269.8,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 69.746,
+        "dur_us": 259.3,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 76.385,
+        "dur_us": 149.8,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 79.471,
+        "dur_us": 132.4,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 82.596,
+        "dur_us": 131.1,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 85.422,
+        "dur_us": 299.2,
+        "covering": [
+          "## Call CompiledFxGraph fh5d6t5ivaczzadgq6stusumw5voglhhwh4pjkat4jwjuj"
+        ]
+      },
+      {
+        "t_rel_ms": 87.522,
+        "dur_us": 282.6,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 88.295,
+        "dur_us": 272.5,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 89.021,
+        "dur_us": 271.2,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 89.805,
+        "dur_us": 260.4,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 90.526,
+        "dur_us": 267.4,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 91.248,
+        "dur_us": 261.9,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 91.95,
+        "dur_us": 265.3,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 92.664,
+        "dur_us": 267.0,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 93.38,
+        "dur_us": 265.1,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 94.089,
+        "dur_us": 283.0,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 100.697,
+        "dur_us": 138.6,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 103.824,
+        "dur_us": 135.4,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 106.844,
+        "dur_us": 139.7,
+        "covering": [
+          "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpz"
+        ]
+      },
+      {
+        "t_rel_ms": 109.682,
+        "dur_us": 306.9,
+        "covering": [
+          "## Call CompiledFxGraph fh5d6t5ivaczzadgq6stusumw5voglhhwh4pjkat4jwjuj"
+        ]
+      },
+      {
+        "t_rel_ms": 111.791,
+        "dur_us": 2464.7,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 114.787,
+        "dur_us": 267.8,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 115.522,
+        "dur_us": 259.6,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 116.249,
+        "dur_us": 268.5,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 116.959,
+        "dur_us": 268.8,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 117.672,
+        "dur_us": 270.5,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 118.393,
+        "dur_us": 266.2,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 119.124,
+        "dur_us": 570.3,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 120.377,
+        "dur_us": 457.2,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      },
+      {
+        "t_rel_ms": 121.44,
+        "dur_us": 246.2,
+        "covering": [
+          "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yy"
+        ]
+      }
+    ]
+  },
+  "reconciliation": {
+    "wall_p50_ms": 23.327,
+    "kernel_gpu_ms_per_predict": 18.125,
+    "device_idle_ms_per_predict": 7.121,
+    "residual_ms": 5.202,
+    "residual_explained_by_device_idle": -1.919
+  }
+}

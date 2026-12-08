@@ -1603,7 +1603,7 @@ GPU 惩罚吃掉 host 节省；(3) "编译更多 prefill" 大方向整体关闭�
 t12pre2.json（29331，Arm B v2）、t12pre3.json（29344，Arm A 复现 + Arm B
 v3 权威版本）；IR：artifacts/task12/。
 
-## 10.20 Task 13：cudagraph_mark_step_begin —— **真实赢，跨 job 确认：−0.64/−0.71ms（msB）/ −0.73/−1.08ms（+去 KV clone）**；Task 4 配置被显式步边界解锁；graph launch 12→4；新最优系统 fs_msB_nokv（jobs 29345/29346）
+## 10.20 Task 13：cudagraph_mark_step_begin —— **真实赢，跨 job 确认：−0.64/−0.71ms（msB）/ −0.73/−1.08ms（+去 KV clone）**；Task 4 配置被显式步边界解锁；新最优系统 fs_msB_nokv（jobs 29345/29346；机制归因见 §10.21 修正）
 
 **动机**：Task 12（§10.19）的 trees 错误消息给出两个修复：clone outside
 （已用）或 **torch.compiler.cudagraph_mark_step_begin()**（未探索——
@@ -1635,19 +1635,24 @@ CPU 测试 tests/test_task13_msb.py 3/3（向后兼容 + nokv 计划 + 指纹分
 去 clone 都不改变任何数值。nokv 臂 clone_kv=False 全轮确认、无 ownership
 登记（无 clone 发生）。
 
-**机制证据（profiler，单 predict census）**：
+**机制证据（profiler，单 predict census）——⚠️ 后被 Task 14 修正**：
 
 | 量 | fs_ai | fs_msB / fs_msB_nokv |
 |---|---|---|
-| cudaGraphLaunch 事件 | 12 | **4（−8）** |
-| aten::_foreach_copy_（staging） | 12 | **4（−8）** |
+| cudaGraphLaunch 事件 | 12 | 4（−8） |
+| aten::_foreach_copy_（staging） | 12 | 4（−8） |
 | stream sync | 13 | 13 |
 | kernel launches / GPU time | 4099 / 18.16 | 4097 / 18.2 |
 
-kernel 数与 GPU 时间不变（计算完全相同），但 **graph launch 与 staging
-copy 从 12 降到 4**——无显式步边界时 trees 因 live-output 压力对每次调用
-做额外录制/staging 工作；显式 mark 后录制的图可安全跨 step 复用。这是
-Task 11 残差（staging ~2.9ms + clone host 开销）中可直接消除的部分。
+**修正（Task 14 稳态取证，§10.21）**：上表是**安装后首个 predict** 的
+census（无 warmup）——msB 臂首 predict 的 denoise 图尚未完成捕获，
+"12→4" 是首 predict 伪影而非稳态机制。稳态（两系统各 5 个 warmup 后
+predict）：graph launch **14/predict = 14/predict（不变）**；真正的机制
+= **staging host 工作变廉价**：_foreach_copy_ p50 0.210→0.126ms（−40%）、
+总时长 2.264→1.404ms/predict（**−0.86ms**，≈ E2E 赢幅）；残差 6.283→
+5.202ms、device idle 7.882→7.121ms。graphlaunch API 总时长 3.26→4.20ms
+是 host 在 launch 内等待设备（与 GPU 工作重叠，非开销）。赢的数值本身
+（−0.7~−1.1ms，10/10 轮，逐位一致）不受影响——受影响的只是机制归因。
 
 **跨 job 复验（job 29346，tag t13msb2）= 确认**：
 
@@ -1672,3 +1677,80 @@ fs_ai **−0.7~−1.1ms**；(4) 方法论收获：cudagraph_trees 的 generation
 
 结果文件：results/task13_msb_t13msb.json（29345）、
 task13_msb_t13msb2.json（29346，复验权威版本）；traces：artifacts/task13/。
+
+## 10.21 Task 14：新最优系统（fs_msB_nokv）再剖析 —— **机制归因修正：Task 13 的"launch 12→4"是首 predict 伪影；真实机制 = staging host 工作 −0.86ms/predict**；残差 6.28→5.20ms，host-overhead 方向进入结构性收益递减（job 29347）
+
+**动机**：Task 11 的残差地图（§10.18）测在旧系统上；Task 13 换掉了执行模型
+（msB + 去 clone）。本任务对新最优系统做只读再剖析（不改系统）：无 profiler
+墙钟 + chrome trace + Task 11 同款 device-idle 分析 + **launch 取证**
+（哪些编译区产生剩余 graph launch、稳态下有几个不同编译 FX 图在跑）。
+
+**协议**（commit 6f60def，job 29347，tag t14rep）：fs_msB_nokv plan
+（frozen + kv_clone=False）+ msB wrapper；assert clone_kv=False 后先做无
+profiler 墙钟（30 iters/5 warmup，p50=**23.327ms**），再 profile 5 个
+predict 导出 trace（18.4MB，artifacts/task14/best_t14rep.json）。
+
+**对账（新系统 vs Task 11 旧系统）**：
+
+| 量 | 旧冻结 fs_ai（29313） | 新最优 fs_msB_nokv（29347） | Δ |
+|---|---|---|---|
+| wall p50（无 profiler） | 24.392 | **23.327** | −1.065* |
+| kernel GPU ms/predict | 18.109 | **18.125** | +0.016（工作不变） |
+| device idle ms/predict | 7.882（30.33%） | **7.121（28.21%）** | −0.761 |
+| 残差 = wall − kernel | 6.283 | **5.202** | −1.081* |
+| 残差 − idle | −1.599 | −1.919 | host 工作与 GPU busy 重叠更深 |
+
+\* 跨 job 墙钟差值仅描述性（方法论规则：跨 job 绝对值不可比）；严格的
+E2E 赢幅结论仍是 Task 13 的 job 内 paired（−0.7~−1.1ms，10/10 轮）。
+kernel GPU 与 trace 内部统计为设备侧量，跨 job 近似可比。
+
+**launch 取证（稳态，两系统各 5 predict 后）**：graph launch **14/predict =
+14/predict（不变）**；3 个不同编译 FX 图：**fh7iab×3/predict**（predict 起始
+prefill/vision 侧，launch 间隔 ~3ms）+ **fh5d6t×1/predict**（prefill→denoise
+过渡）+ **flygnu×10/predict**（denoise 循环，周期 ~0.72ms）；kernel 总数
+90.6ms vs 90.5ms（同一份工作）。Task 13 报的"4 launches"是**安装后首个
+predict 的 census（无 warmup）**——msB 臂首 predict 的 denoise 图尚未完成
+捕获，属首 predict 伪影（§10.20 已加 ⚠️ 修正块）。
+
+**稳态 census（旧 → 新，逐事件统计，本 job 内独立重算验证）**：
+
+| 量 | 旧 fs_ai（t11 trace） | 新 fs_msB_nokv（t14 trace） | Δ |
+|---|---|---|---|
+| cudaGraphLaunch 次数/predict | 14 | 14 | 0 |
+| cudaGraphLaunch API 总时长 ms/predict | 3.262 | 4.197 | **+0.935** |
+| _foreach_copy_（staging）次数/predict | 14 | 14 | 0 |
+| _foreach_copy_ p50 | 0.210ms | **0.126ms** | **−40%** |
+| _foreach_copy_ 总时长 ms/predict | 2.264 | **1.404** | **−0.860** |
+| dynamo Cache Lookup ms/predict | 0.831 | 0.846 | +0.015（不变） |
+| stream sync 次数 / 总时长 | 13 / 7.422 | 13 / 7.448 | 不变 |
+| aten::is_nonzero 次数 / 总时长 | 3 / 0.05ms | 3 / 0.047ms | 不变 |
+
+**真实机制归因**：显式步边界使 trees 的 generation 记账确定性化——图可跨
+step 安全复用，**输入 staging 的 host 工作变廉价**（p50 −40%、总时长
+−0.86ms/predict ≈ E2E 赢幅 −0.7~−1.1ms 的主体）。graphlaunch API 总时长
++0.94ms 不是开销回归：它是 host 在 launch 调用内等待设备槽位，与 GPU 工作
+重叠（kernel GPU 18.109→18.125 不变、device busy 18.124 不变、E2E 反而变
+快即为证）。launch 次数/结构/kernel 工作全部不变——msB 改变的是 trees 的
+host 侧簿记成本，不是图结构。
+
+**idle 结构变化**：Task 11 的 idle 集中于 prefill/vision 阶段（前 5 个
+launch 区间 3.3-4.7ms 大块）；新系统 idle 7.121ms **弥散化**——最大两个
+gap 均为一次性：2.40ms@t≈114（第 5 个 predict 的 flygnu 区，launch API
+host-wait 2.46ms，Torch-Compiled Region 2/0 覆盖 2.82ms）、1.17ms@t≈12.4
+（prefill→denoise 过渡）；其余为 ~0.3-0.6ms 带内 gap（denoise 循环内
+per-launch host 工作未完全隐藏 + is_nonzero 相关 ~0.3ms×4 处）。没有单一
+集中目标可再攻。
+
+**判定**：(1) Task 13 机制归因修正完毕（赢的数值本身不受影响：10/10 轮
+paired、输出逐位一致）；(2) 新残差 5.202ms 的构成 = staging 1.40 + Cache
+Lookup 0.85 + launch 等待（与 GPU 重叠部分不计入残差）+ eager 胶水/mask
+检查 gap——全部为 14 launches × per-launch host 工作与区域间胶水的结构性
+成本；(3) **host-overhead 方向收益递减**：不存在下一个集中式目标，进一步
+收益需要结构改动（合并区域→撞整区 GPU 惩罚定律 §10.19；或减少 launch
+次数→需跨区融合，超出当前区域边界）；(4) 下一步杠杆应转向：AI 搜索空间
+扩展（msB/kv_clone 成为 plan 可表达轴，Task 8 已证 feedback-driven AI ≥
+oracle）或 B=2 扩展性复验。
+
+结果文件：results/task14_reprof_t14rep.json（29347）；trace：
+artifacts/task14/best_t14rep.json（18.4MB）；对照 trace：
+artifacts/task11/frozen_t11ovh.json。
