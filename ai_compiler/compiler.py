@@ -284,7 +284,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                         "FLOWSPEC_ARTIFACTS",
                         "/cluster/data/users/yjy/FlowSpec/artifacts")) / "fx_ir" / "task1"
                     outdir.mkdir(parents=True, exist_ok=True)
-                    (outdir / f"denoise_step_before.py").write_text(ir_before_code or "")
+                    (outdir / "denoise_step_before.py").write_text(ir_before_code or "")
                     (outdir / f"denoise_step_after_{arm}.py").write_text(gm.code)
                     (outdir / f"licm_meta_{arm}.json").write_text(_json.dumps({
                         "hoist_chains": bool(plan.licm.hoist_chains),
@@ -298,6 +298,17 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                     report["fx_ir_dir"] = str(outdir)
                 except OSError:
                     pass
+            elif licm_plan:
+                # FAIL FAST: the export used the explicit-pfm (3-input) signature;
+                # silently falling back to the 2-arg lambda would crash at the
+                # first call with an opaque tree-spec error instead of reporting
+                # WHY the pass was rejected.
+                rejected = [p for p in report["passes"] if not p["legal"]]
+                detail = "; ".join(f"{p['name']}: {p['legality_reason']}"
+                                   for p in rejected) or "no legality reason recorded"
+                raise RuntimeError(
+                    "per_request_licm was rejected; refusing to run the 3-input "
+                    f"export through the 2-arg fallback: {detail}")
             else:
                 cgm = torch.compile(gm, mode="default") if den.compile else gm
                 model.denoise_step = (lambda prefix_pad_masks, past_key_values,

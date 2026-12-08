@@ -82,10 +82,12 @@ def _find_prefix_attr_nodes(gm, prefix_k_by_layer, prefix_v_by_layer):
     by_shape = {}
     for li, k in prefix_k_by_layer.items():
         by_ptr[(k.data_ptr(), tuple(k.shape), k.dtype)] = (li, "k")
-        by_shape.setdefault(tuple(k.shape), []).append((li, "k", k))
+        by_shape.setdefault(tuple(k.shape), []).append(
+            (li, "k", k, k.detach().reshape(-1)[:16].cpu()))
     for li, v in prefix_v_by_layer.items():
         by_ptr[(v.data_ptr(), tuple(v.shape), v.dtype)] = (li, "v")
-        by_shape.setdefault(tuple(v.shape), []).append((li, "v", v))
+        by_shape.setdefault(tuple(v.shape), []).append(
+            (li, "v", v, v.detach().reshape(-1)[:16].cpu()))
     found = {}
     for n in gm.graph.nodes:
         if n.op != "get_attr":
@@ -97,11 +99,16 @@ def _find_prefix_attr_nodes(gm, prefix_k_by_layer, prefix_v_by_layer):
         if key in by_ptr:
             found[n.name] = by_ptr[key]
             continue
-        for li, tag, ref in by_shape.get(tuple(t.shape), ()):
-            if (li, tag) in found.values():
-                continue
-            a, b = t.detach().reshape(-1)[:16], ref.detach().reshape(-1)[:16]
-            if a.shape == b.shape and torch.equal(a, b) \
+        cands = by_shape.get(tuple(t.shape))
+        if not cands:
+            continue
+        # ONE device sync per get_attr (CPU probe sample); full equality only for
+        # candidates whose 16-element sample matches. No "already found" skip: the
+        # SAME prefix tensor may appear as several get_attr clones and EVERY clone
+        # must be promoted; value equality is the sole arbiter.
+        probe = t.detach().reshape(-1)[:16].cpu()
+        for li, tag, ref, ref_probe in cands:
+            if probe.shape == ref_probe.shape and torch.equal(probe, ref_probe) \
                     and torch.equal(t.detach(), ref.detach()):
                 found[n.name] = (li, tag)
                 break
@@ -292,23 +299,22 @@ class PerRequestLicmPass(GraphPass):
             by_name[chains[key]["view"]].replace_all_uses_with(h_nodes[key])
 
         # The exported module carries an input-constraint pre-hook pinned to the
-        # ORIGINAL input tree spec, and its _PyTreeCodeGen keeps the old in/out
-        # specs; recompile() re-attaches them. Clear both or every call with the
-        # new signature is rejected before reaching the regenerated forward.
+        # ORIGINAL input tree spec; recompile() also re-attaches _in_spec/_out_spec
+        # from the (immutable) _PyTreeCodeGen. Remove the hook and delete the stale
+        # spec attributes AFTER recompile or every call with the new signature is
+        # rejected before reaching the regenerated forward.
         for hname in list(gm._forward_pre_hooks):
             if getattr(gm._forward_pre_hooks[hname], "__name__", "") == \
                     "_check_input_constraints_pre_hook":
                 del gm._forward_pre_hooks[hname]
-        pi = getattr(getattr(ng, "_codegen", None), "pytree_info", None)
-        if pi is not None:
-            pi.in_spec = None
-            pi.out_spec = None
 
         ng.eliminate_dead_code()                     # chains + prefix attrs die here
         gm.recompile()
         for attr in ("_in_spec", "_out_spec"):       # stale export specs must not survive
-            if attr in vars(gm):
+            try:
                 delattr(gm, attr)
+            except AttributeError:
+                pass
 
         ctx["licm"] = {
             "prefix_order": prefix_order,            # [(li, tag)] fed from live cache
