@@ -784,4 +784,38 @@ A' 重复 A 做 stale 检测，gate 1e-4；同 inductor backend、default=无 CU
    compiled_unopt（56/60 vs 47ms）。GPU 干得更少但墙钟更高 → 开销在 CPU 侧编排
    （once-per-request preheader 调用 + 32 个显式输入传参/图边界），default 模式逐
    launch CPU 开销主导。**本模式下 LICM 的价值是"保正确性的外提"，不是单请求墙钟
-   提速**；reduce-overhead（CUDA-graph，sbatch 默认）模式能否翻盘待补测。
+   提速**；reduce-overhead（CUDA-graph，sbatch 默认）模式能否翻盘见 §10.5。
+
+## 10.5 Task 1.5 reduce-overhead（CUDA-graph）模式验收（job 28411，tag t1acc_ro）
+
+sbatch 默认模式（per-call CUDA graph）。同协议 8 seeds × A/B/A'/C。结果
+`results/p6_graph_experiment_t1acc_ro.json`。
+
+**正确性与 default 模式逐项一致**（数值与 CG scope 无关）：全部编译臂
+`stale=0`、`same_graph_reuse_ok=True`、`max_later_request_compile_delta=0`；
+LICM 两臂 `vs_compiled=0.0`（逐 seed 精确）；**vs_eager 逐 seed 序列与 default
+模式完全相同**（0.0327/0.0467/0.0215/…/0.0254）——再次证明 vs_eager≤0.047 是
+编译-vs-eager bf16 底噪、与 LICM 及 CG 都无关。
+
+**跨模式墙钟对照（p50，ms）**：
+
+| arm | default A | reduce-overhead A/B/C | GPU kernel ms (ro) | GEMM kernels (ro) | launches (ro) |
+|---|---|---|---|---|---|
+| eager | 154.19 | 156.09 | — | — | — |
+| compiled_unopt | 47.35 | **28.40 / 28.53 / 28.37** | 20.521 | 1968 | 4587 |
+| licm_promote_only | 60.45 | 32.25 / 31.48 / 31.42 | 20.497 | 1968 | 4585 |
+| licm_full | 55.99 | 31.82 / 32.05 / 32.28 | **19.406** | **1824** | **4151** |
+
+**结论（跨两模式一致，全部有数据支撑）**：
+1. **CUDA-graph 大幅压低所有臂墙钟**（compiled_unopt 47→28ms），LICM 相对
+   compiled_unopt 的墙钟差距从 ~8.6ms 收窄到 ~3.4ms，但**compiled_unopt 仍最快**。
+2. **licm_full 仍实打实减少 GPU 工作量**：GEMM kernel 1968→1824（-144）、launch
+   4587→4151、GPU kernel 时间 20.5→**19.4ms**（default 模式同向：20.7→19.6ms）。
+3. **但墙钟不降**：reduce-overhead 下 licm_full（~32ms）≈ licm_promote_only（~31.5ms），
+   GPU 节省被 once-per-request preheader 调用 + 32 个显式输入的传参/图边界编排抵消。
+   （default 模式下 hoisting 对 promote_only 尚有 ~4.5ms 净收益，CG 模式被抹平。）
+4. **诚实总结**：per-request LICM 的可证价值是**保正确性的图复用**——消除 ir_kv_hoist
+   的捕获期 stale 反模式，使同一编译图跨请求服务且数值恒等（vs_compiled=0）。它在本
+   负载上**不是单请求墙钟优化**：被外提的 16 条投影 GEMM 占比太小，不是墙钟瓶颈。
+   LICM 的墙钟收益需在 hoisted GEMM 占比更大的 regime（更长 prefix 序列、或模型不
+   自缓存 prefix 投影）才可能显现——此为后续工作假设，非当前结论。
