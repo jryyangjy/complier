@@ -542,3 +542,30 @@ configs/p2_plans/_provenance.json）**：ai_graph=[]（拒绝负面 pass）；ai
 （与 baseline 相同——region 层在 sane default 上的诚实 null result）；ai_kernel=
 triton_vision（full_perunit 下 −3.675ms）；ai_hybrid=grid best 三维联合。四份 plan 均经
 parse_plan scope-mask 校验通过（含新增 scope/cudagraph_scope 字段传播修复，26/26 测试过）。
+
+## 9.9 P1.4 协议 v2 结果（job 28397，3 reps 轮转交错）+ 跨会话漂移警告
+
+region = prefill_perunit（embed 保持 eager），flowspec_prefill 配置，30 iters/rep：
+
+| mode | p50 median [spread] | embed median | Δp50 vs none |
+|---|---|---|---|
+| none (0 patched) | 36.251 [35.733–37.824] | 16.853 | — |
+| selective (24: fc1 1.153×+fc2 1.003×) | 42.066 [41.264–48.367] | 23.085 | **+5.815** |
+| all (72: 全部匹配形状) | 38.806 [35.074–46.841] | 18.645 | **+2.555** |
+
+数值跨 rep 完全一致（numerics_consistent=True，max_abs=0.021723）；GPU 时钟快照
+2857–2872MHz（max 3105）/50–53°C/250–300W —— 非降频。
+
+**结论（真实）**：在 embed 为 eager 的区域，Triton kernel 层 patch **一致为负**（3/3 reps
+selective 最慢）——单op 1.15× 的优势被 Triton Python launch 开销 + eager launch-bound
+时间线吞没并反转。P1 最终答案：**kernel 层 lever 真实存在但收益条件依赖 region**
+（P2 calibration：full_perunit 下 −3.675ms 为正；本节 prefill_perunit 下 +5.8ms 为负；
+eager_all 的 +9.7ms 为单rep噪声嫌疑，待 P2 test 多 workload 复核）。
+
+**跨会话漂移（P4 必须处理）**：完全相同的配置/驱动/节点：job 28394（12-07 18:12）
+none=29.432ms；job 28395（18:2x）none=38.746；job 28397（12-08 02:35）none∈[35.7,37.8]；
+P2 calibration（02:28）prefill_perunit__default=35.440（与 28397 一致 ✓）。即 12-07 晚
+至今存在 ~20% 的会话级基线漂移（怀疑计算节点 CPU 侧租户干扰——launch-bound 区段敏感；
+GRES 只保证 GPU 独占）。**推论**：跨 job 的绝对值比较不可靠，同 job 内相邻测量
+（P2 test 的 space+arms、P1.4 的 reps）才是有效比较；P4 统一协议需加入漂移检测
+（每 job 内嵌一个固定锚点配置）。
