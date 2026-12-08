@@ -1,0 +1,21 @@
+{
+  "authored": "2026-12-08, one-shot offline by Qwen Code (the P2/P3 'AI' per the Phase V spec)",
+  "input": "results/p2_calibration.json ONLY (job 28396, 24-candidate grid @ B=1 steps=10, RTX 5090, torch 2.9.1+cu128); NO test-workload data was seen",
+  "baseline": "no_hoist__full_perunit__default = 34.135ms p50 (graph=[] / region=full_perunit / kernel=default)",
+  "grid_best_calibration": "no_hoist__full_perunit__triton_vision = 30.460ms p50",
+  "key_evidence": {
+    "hoist_effect_ms": "negative in ALL 12 region x kernel combos (-19.3 .. -97.8ms); the registry benefit_class for loop_invariant_hoisting is also 'negative' (measured in Phase III)",
+    "kernel_effect_ms_no_hoist": {
+      "eager_all": 9.713, "denoise_only": -1.473, "prefill_perunit": -3.21,
+      "full_perunit": 3.675, "prefill_fullloop": 3.685, "full_fullloop": -2.694
+    },
+    "kernel_verdicts_p1_3": "only vision_mlp_up (N3072_K768) beats addmm (1.153x); selective patching applies it + parity fc2 (1.003x)"
+  },
+  "decisions": {
+    "ai_graph": "graph_passes=[] — hoisting measured negative everywhere; applying it would be a known-harmful transform (the AI correctly REJECTS the negative pass rather than being forced onto it)",
+    "ai_region": "prefill scope=full mode=default + denoise RO/cudagraph/per-unit — best region at default kernel (34.135 vs prefill_perunit 35.440, full_fullloop 39.570, prefill_fullloop 41.099). Equals the baseline region: an honest null result for the region tier over a sane default",
+    "ai_kernel": "kernel_tier=triton_vision — at the baseline region full_perunit the kernel tier wins -3.675ms (30.460 vs 34.135), backed by the P1.3 per-shape verdicts; region is out of scope for this arm so the decision is conditional on it",
+    "ai_hybrid": "no_hoist + full_perunit + triton_vision = the calibration grid best (30.460ms); joint choice of all three tiers"
+  },
+  "caveats": "calibration is single-rep p50 (noise ~1-3ms visible in the grid); kernel-effect signs per region should be re-confirmed by the P2 test phase and P1.4 protocol v2 (job 28397)"
+}

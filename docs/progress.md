@@ -503,3 +503,42 @@ P1.4 集成（job 已提交）：selective（只 patch 赢的形状=MLP up/down�
   `full_perunit__triton_vision` **30.46ms** < `full_perunit__default` 34.14（kernel 层在
   embed 被编译时为正收益！）；denoise_only +1.5ms、prefill_perunit +3.2ms（embed 仍 eager
   时 patch 为负 —— 与 §9.6 launch-bound 判断一致）。待全表出齐后分析并撰写 AI arm plans。
+
+## 9.8 P2 calibration 全表（job 28396，24 候选 @ B=1/s10，单rep p50，真实数据）
+
+统一空间 graph{no_hoist, hoist} × region{6} × kernel{default, triton_vision}，全部合法
+（validate==[]）、全部数值正确（max_abs ≤ 0.0218 < 0.03 gate）。**grid best =
+no_hoist__full_perunit__triton_vision = 30.460ms**；default = 34.135ms。
+
+| candidate | p50 ms | max_abs | | candidate | p50 ms | max_abs |
+|---|---|---|---|---|---|---|
+| no_hoist__eager_all__default | 216.988 | 0.0 | | hoist__eager_all__default | 287.918 | 0.0 |
+| no_hoist__eager_all__triton | 207.275 | 0.0 | | hoist__eager_all__triton | 254.471 | 0.0 |
+| no_hoist__denoise_only__default | 52.842 | 0.0046 | | hoist__denoise_only__default | 94.291 | 0.0046 |
+| no_hoist__denoise_only__triton | 54.315 | 0.0046 | | hoist__denoise_only__triton | 96.752 | 0.0046 |
+| no_hoist__prefill_perunit__default | 35.440 | 0.0217 | | hoist__prefill_perunit__default | 133.227 | 0.0217 |
+| no_hoist__prefill_perunit__triton | 38.650 | 0.0217 | | hoist__prefill_perunit__triton | 81.586 | 0.0217 |
+| no_hoist__full_perunit__default | 34.135 | 0.0183 | | hoist__full_perunit__default | 68.795 | 0.0183 |
+| **no_hoist__full_perunit__triton** | **30.460** | 0.0213 | | hoist__full_perunit__triton | 56.607 | 0.0213 |
+| no_hoist__prefill_fullloop__default | 41.099 | 0.0206 | | hoist__prefill_fullloop__default | 60.387 | 0.0217 |
+| no_hoist__prefill_fullloop__triton | 37.414 | 0.0206 | | hoist__prefill_fullloop__triton | 80.553 | 0.0217 |
+| no_hoist__full_fullloop__default | 39.570 | 0.0173 | | hoist__full_fullloop__default | 61.227 | 0.0183 |
+| no_hoist__full_fullloop__triton | 42.264 | 0.0205 | | hoist__full_fullloop__triton | 76.224 | 0.0213 |
+
+**显式 interaction 消融**（正 = 该 lever 有利；kernel 效应 = default − triton）：
+- **hoist 效应在全部 12 个 region×kernel 组合下均为负**（−19.3 … −97.8ms）——IR 路径把
+  prefix 烘进图 + 无 CG 的代价远超 KV hoisting 收益（与 Phase III 测得的 benefit_class=
+  negative 一致）。→ graph 层的真实结论：**拒绝该 pass 就是最优决策**。
+- **kernel 效应依赖 region**（no_hoist 行）：eager_all **+9.7**、full_perunit **+3.7**、
+  prefill_fullloop **+3.7**（有利）；denoise_only −1.5、prefill_perunit −3.2、
+  full_fullloop −2.7（不利）。与 launch-bound 分析自洽但**并不简单**：full_perunit 下
+  embed 被编译，Triton kernel 进入 inductor 图后反而赢；eager_all（纯 eager）下也赢
+  +9.7ms（与 P1.4 前两次噪声运行的"patch 变慢"矛盾 → 待 job 28397 协议 v2 复测裁决）。
+- **单层 vs 联合**：kernel 层单独最大收益 −3.675ms（full_perunit）；graph 层单独收益为
+  负；region 层从 eager(217) 到 full_perunit(34.1) 是最大杠杆。最优联合 = 三者各取其优。
+
+**AI arm plans（一次性离线，仅读 calibration，无测试集信息；provenance 见
+configs/p2_plans/_provenance.json）**：ai_graph=[]（拒绝负面 pass）；ai_region=full_perunit
+（与 baseline 相同——region 层在 sane default 上的诚实 null result）；ai_kernel=
+triton_vision（full_perunit 下 −3.675ms）；ai_hybrid=grid best 三维联合。四份 plan 均经
+parse_plan scope-mask 校验通过（含新增 scope/cudagraph_scope 字段传播修复，26/26 测试过）。
