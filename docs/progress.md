@@ -915,3 +915,35 @@ explore 24 patched（schedule_ops，block_M=128 探索配置）。
    要产生净墙钟收益，必须同时解决 compiled-region 内的 Triton 调用编排问题
    （diag job 28629 正在诊断：Q1 dynamo graph-break 计数；Q2 eager-prefill A/B
    双轮反序，检验无 dynamo 干扰时 kernel lever 是否为正）。
+
+## 10.8 Task 2 机制诊断（job 28629 diag + job 28657 micro）：回退非 graph-break、非启动开销；paired 复核运行中（job 28684）
+
+**diag（job 28629，真实结果）**：
+- **Q1 证伪 graph-break 假设**：compiled prefill + ai_kernel 臂 dynamo 计数器
+  frames.ok=3、unique_graphs=3、**零 break**；稳态 5 次 predict 无任何新编译/帧
+  增长（仅 inductor cudagraph non-static-input 记账 +7/call）。patch 被干净地
+  trace 进编译图——t2acc 的墙钟回退不是 dynamo 编排开销。
+- **Q2 发现设计混杂（诚实记录）**：本意是 eager-prefill A/B，但代码只把 ai 臂
+  改为 prefill scope=eager，default 臂仍是 _region_base() 的 compiled prefill——
+  实为"compiled-default vs eager-triton"混杂对比。其 +10ms 与 0.0216 数值差都是
+  混杂产物（0.0216 恰为 eager-vs-compiled prefill 的数值底噪量级），**不构成
+  kernel lever 在 eager 下为负的证据**。该臂作废，结论以 micro/paired 为准。
+
+**micro（job 28657，真实结果——正确性侧 conclusive）**：
+- **Q3a：24/24 被 patch 的 Linear 在真实捕获激活上 gemm_kn 与 addmm 逐位一致**
+  （max_abs_diff=0.0，含 mlp_up [64,64,32,4,3] 与 mlp_down [64,32,64,4,3]；
+  48 个 768x768 attn 系模块按 ai 决策 backend=cublas 跳过）。x 均为 contiguous
+  bf16，runtime M=1024（x_shape [1,1024,*]）。
+- **Q3b：72/72 调用全走 Triton 路径，0 fallback**——patch 在 eager predict 中
+  完全生效（排除"回退导致与 default 相同"的解释）。
+- **Q3c：孤立启动开销 0.0268ms/launch，wall==GPU 完全流水线**；72 launch 投影
+  仅 1.93ms 墙钟——**启动/CPU dispatch 不是 +4-7ms 回退的来源**。
+
+**关键噪声证据**：t2acc 中 kernel_legacy 与 ai_kernel **行为完全相同**（同 24
+patch、同配置、attn_proj 两臂皆 stock），顺序臂 p50 却差 2.4ms（36.386 vs
+33.974）——顺序臂设计的 job 内噪声底 ~2-3ms，t2acc 的 4.4-6.8ms"回退"中有
+多少是真实效应、多少是漂移，顺序设计无法区分。
+
+**paired 复核（job 28684，tag t2paired，运行中）**：3 轮 × 3 臂
+（kernel_default / kernel_legacy / ai_kernel），轮内臂序旋转消漂移；legacy-vs-ai
+作为行为相同对的噪声标定；逐轮 paired diff + 跨轮中位数。**结果 TBD**。
