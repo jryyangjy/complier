@@ -619,3 +619,32 @@ arm default 53.05 / ai_graph 47.72 → 9.2ms），triton 计划反而较稳（1.
 "ai_graph 在 s20 反超"）都不可信。**P2 最终 arm 表以 v2 多rep轮转协议（--reps 3，中位数+
 极差）为准**；v1 三 workload 数据保留作噪声标定。GPU 已提交 v2（P2_REPS=3, P2_TAG=v2，
 预计 ~90min）。
+
+# 10. Phase VI（2026-12-08 起）：实质性多级编译优化与 AI 搜索
+
+## 10.1 Task 0 实验基础设施修复（完成，登录节点 35/35 测试过）
+
+- **执行指纹**（plan.py）：`execution_dict()`/`execution_fingerprint()` —— 规范化哈希仅含
+  生效参数（graph_passes 有序、prefill/denoise 全字段、cache、kernel_tier、kernel_schedule
+  保守纳入），排除 source 等元数据。default≡ai_graph≡ai_region、
+  fixed_best_cal≡profile_guided≡ai_kernel≡ai_hybrid 现将折叠为同一指纹。
+- **测量共享**（p2_multilevel.py）：`group_by_fingerprint` + `_measure_many(shared=...)` ——
+  相同指纹只测一次；do_test 中 arms 阶段直接复用 space 阶段测量（dry-run 验证：arms 0 次
+  新测量、p50 一致）。
+- **成本三分**（Task 0.3）：ARM_COSTS 元数据 —— generation（离线策略生成描述）/
+  search_evals（运行时候选评测数，P2 one-shot arms=0）/ exec_latency（实测 p50），逐 arm
+  写入结果 JSON。
+- **异常清理**（compiler.py + measure）：execute_plan 重构为 `_rollback()` 统一注册
+  （orig forwards、static cache、chunk euler、kernel patch、**layerwise 层 forward**——
+  原先 cleanup 泄漏）；install 任一步抛异常先回滚再 raise；measure() try/finally 保证
+  cleanup 恰一次（单测覆盖）。
+- **peak memory 每候选独立 reset**（measure 入口 reset_peak_memory_stats）。
+- **正确性取全部 rep 最坏 max_abs_diff**（`_summarize`，不再用第一轮）。
+- **anchor + 轮转 + 原始值**：anchor=default 候选；`per_rep_p50_raw` 保序未排序；
+  `anchor_drift_report` rel_spread>10% → 标记并自动补测一轮。
+- **环境证据**（Task 0.8）：每轮记录 host/CPU affinity/nvidia-smi 时钟温度利用率功率；
+  不再无证据归因。
+- **时间分离**（Task 0.9）：install_s / first_call_s（编译+CG capture 合并，显式标注
+  combined）/ 每迭代 CUDA event + host wall。
+- **P3 预算硬停**：`enforce_budget` 超预算 SystemExit（不再 WARNING）。
+- 新增 tests/test_infra.py 9 项（指纹/分组/最坏正确性/漂移/预算/异常清理），全套 35/35。

@@ -23,11 +23,13 @@ import torch
 from .plan import CompilePlan, RegionSpec
 
 
-def _install_prefill_scope(model, spec, report):
+def _install_prefill_scope(model, spec, report, saved_layers=None):
     """Prefill scope: eager / embed / prefill / full / layerwise / selective.
 
     prefill signal: the VLM forward is called with past_key_values=None (prefill)
-    vs a cache (suffix); suffix stays eager, prefill is compiled per scope."""
+    vs a cache (suffix); suffix stays eager, prefill is compiled per scope.
+    saved_layers: optional list receiving (layer, original_forward) pairs for the
+    layerwise scope so execute_plan's rollback can restore them."""
     mode = spec.mode
     scope = spec.scope
     if scope == "default":
@@ -51,6 +53,8 @@ def _install_prefill_scope(model, spec, report):
             report["regions"]["prefill"]["layerwise_error"] = "no VLM layer list found"
             return
         for L in layers:
+            if saved_layers is not None:
+                saved_layers.append((L, L.forward))
             L.forward = torch.compile(L.forward, mode=mode)
         report["regions"]["prefill"]["layerwise"] = len(layers)
         return
@@ -107,7 +111,12 @@ def _capture_ir(policy, batch, noise):
 
 
 def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
-    """Execute a CompilePlan. Returns (run_fn, PlanReport-as-dict, cleanup_fn)."""
+    """Execute a CompilePlan. Returns (run_fn, PlanReport-as-dict, cleanup_fn).
+
+    Phase VI Task 0.4: every install step is registered for rollback; if any install
+    step raises, everything installed so far is restored before re-raising, and
+    cleanup() restores the full set (including layerwise-compiled layer forwards,
+    which the pre-Phase-VI cleanup silently leaked)."""
     from .passes import get_pass
     from .passes.base import TransformReport
     model = policy.model
@@ -116,103 +125,114 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
     report = {"source": plan.source, "passes": [], "regions": {},
               "stale_cache_caveat": False}
 
-    # 1) cache functionalization
-    uninstall_cache = None
-    if plan.cache.functionalize == "static_cache":
-        from .passes.static_cache import install_static_cache
-        _s, uninstall_cache = install_static_cache(policy.config.num_vlm_layers)
-        report["cache"] = "static_cache"
-    else:
-        report["cache"] = plan.cache.functionalize
-
+    # originals captured BEFORE any install so rollback always has a target
     orig_denoise = model.denoise_step
     orig_vlmf = model.vlm_with_expert.forward
     orig_embed = model.embed_prefix
+    uninstall_cache = None
     uninstall_chunk = None
-    _saved_layers = {}
-
-    # 2) prefill region (scope: eager/embed/prefill/full/layerwise/selective)
-    _install_prefill_scope(model, plan.prefill, report)
-
-    # 2b) kernel tier: swap the hot vision-tower Linears to the P1.3-tuned Triton
-    # GEMM ("triton_vision"); "default" keeps the stock cuBLAS/addmm path.
-    # Degrades to default (recorded in the report) when the P1.3 results are absent.
     restore_kernel = None
-    if plan.kernel_tier == "triton_vision":
-        from .kernel_patch import load_winning_configs, patch_vision_linears
-        winners = load_winning_configs()
-        n_patched, restore_kernel = patch_vision_linears(model, winners, report,
-                                                         mode="selective")
-        report["kernel_tier"] = {"tier": "triton_vision", "mode": "selective",
-                                 "patched": n_patched, "winners": len(winners)}
-    else:
-        report["kernel_tier"] = {"tier": plan.kernel_tier, "patched": 0}
+    _saved_layers = []
 
-    # 3) denoise region: (a) optional IR graph passes, then (b) CUDA-graph scope
-    den = plan.denoise
-    ctx = {"model": model}
-    used_ir = False
-    if plan.graph_passes:
-        gm, pk_by, pv_by = _capture_ir(policy, batch, noise)
-        ctx["prefix_k_by_layer"] = pk_by
-        ctx["prefix_v_by_layer"] = pv_by
-        nb = len(list(gm.graph.nodes))
-        report["fx_nodes_before"] = nb
-        for pname in plan.graph_passes:
-            p = get_pass(pname, ctx)
-            legal, reason = p.is_legal(gm, ctx)
-            if legal:
-                gm, rep = p.apply(gm, ctx)
-                rep.legality_reason = reason
-                report["passes"].append(rep.to_dict())
-            else:
-                rep = TransformReport(name=pname, legal=False, legality_reason=reason,
-                                      benefit_class=p.benefit_class)
-                report["passes"].append(rep.to_dict())
-        report["fx_nodes_after"] = len(list(gm.graph.nodes))
-        cgm = torch.compile(gm, mode="default") if den.compile else gm
-        model.denoise_step = (lambda prefix_pad_masks, past_key_values, x_t, timestep:
-                              cgm(x_t, timestep))
-        used_ir = True
-        report["ir_graph"] = True
-        report["stale_cache_caveat"] = True
-
-    # (b) CUDA-graph capture scope: a separate axis from the compile region
-    if den.cudagraph_scope in ("grouped", "full-loop", "full-chunk"):
-        mode = den.mode if den.mode in ("reduce-overhead", "max-autotune") else "reduce-overhead"
-        G = den.granularity if den.cudagraph_scope == "grouped" else int(policy.config.num_steps)
-        from .chunk_euler import install_chunk_euler
-        uninstall_chunk = install_chunk_euler(mode, G)
-        report["regions"]["denoise"] = {"strategy": "chunk-euler", "mode": mode,
-                                        "cudagraph_scope": den.cudagraph_scope,
-                                        "granularity": G, "ir": used_ir}
-    elif den.compile and den.cudagraph_scope == "per-unit" and not used_ir:
-        mode = "reduce-overhead" if den.cudagraph else den.mode
-        model.denoise_step = (torch.compile(orig_denoise, mode=mode)
-                              if mode != "eager" else orig_denoise)
-        report["regions"]["denoise"] = {"strategy": "dynamo", "mode": mode,
-                                        "cudagraph_scope": "per-unit",
-                                        "granularity": den.granularity}
-    else:
-        report["regions"]["denoise"] = {"strategy": "ir" if used_ir else "none",
-                                        "cudagraph_scope": den.cudagraph_scope, "ir": used_ir}
-
-    def run_fn():
-        with torch.no_grad():
-            return policy.predict_action_chunk(batch, noise=noise)
-
-    def cleanup():
+    def _rollback():
         torch._dynamo.reset()
         model.denoise_step = orig_denoise
         model.vlm_with_expert.forward = orig_vlmf
         model.embed_prefix = orig_embed
+        for L, f in _saved_layers:
+            L.forward = f
         if restore_kernel is not None:
             restore_kernel()
         if uninstall_chunk is not None:
             uninstall_chunk()
         if uninstall_cache is not None:
             uninstall_cache()
-    return run_fn, report, cleanup
+
+    try:
+        # 1) cache functionalization
+        if plan.cache.functionalize == "static_cache":
+            from .passes.static_cache import install_static_cache
+            _s, uninstall_cache = install_static_cache(policy.config.num_vlm_layers)
+            report["cache"] = "static_cache"
+        else:
+            report["cache"] = plan.cache.functionalize
+
+        # 2) prefill region (scope: eager/embed/prefill/full/layerwise/selective)
+        _install_prefill_scope(model, plan.prefill, report, _saved_layers)
+
+        # 2b) kernel tier: swap the hot vision-tower Linears to the P1.3-tuned Triton
+        # GEMM ("triton_vision"); "default" keeps the stock cuBLAS/addmm path.
+        # Degrades to default (recorded in the report) when the P1.3 results are absent.
+        if plan.kernel_tier == "triton_vision":
+            from .kernel_patch import load_winning_configs, patch_vision_linears
+            winners = load_winning_configs()
+            n_patched, restore_kernel = patch_vision_linears(model, winners, report,
+                                                             mode="selective")
+            report["kernel_tier"] = {"tier": "triton_vision", "mode": "selective",
+                                     "patched": n_patched, "winners": len(winners)}
+        else:
+            report["kernel_tier"] = {"tier": plan.kernel_tier, "patched": 0}
+
+        # 3) denoise region: (a) optional IR graph passes, then (b) CUDA-graph scope
+        den = plan.denoise
+        ctx = {"model": model}
+        used_ir = False
+        if plan.graph_passes:
+            gm, pk_by, pv_by = _capture_ir(policy, batch, noise)
+            ctx["prefix_k_by_layer"] = pk_by
+            ctx["prefix_v_by_layer"] = pv_by
+            nb = len(list(gm.graph.nodes))
+            report["fx_nodes_before"] = nb
+            for pname in plan.graph_passes:
+                p = get_pass(pname, ctx)
+                legal, reason = p.is_legal(gm, ctx)
+                if legal:
+                    gm, rep = p.apply(gm, ctx)
+                    rep.legality_reason = reason
+                    report["passes"].append(rep.to_dict())
+                else:
+                    rep = TransformReport(name=pname, legal=False, legality_reason=reason,
+                                          benefit_class=p.benefit_class)
+                    report["passes"].append(rep.to_dict())
+            report["fx_nodes_after"] = len(list(gm.graph.nodes))
+            cgm = torch.compile(gm, mode="default") if den.compile else gm
+            model.denoise_step = (lambda prefix_pad_masks, past_key_values, x_t, timestep:
+                                  cgm(x_t, timestep))
+            used_ir = True
+            report["ir_graph"] = True
+            report["stale_cache_caveat"] = True
+
+        # (b) CUDA-graph capture scope: a separate axis from the compile region
+        if den.cudagraph_scope in ("grouped", "full-loop", "full-chunk"):
+            mode = den.mode if den.mode in ("reduce-overhead", "max-autotune") else "reduce-overhead"
+            G = den.granularity if den.cudagraph_scope == "grouped" else int(policy.config.num_steps)
+            from .chunk_euler import install_chunk_euler
+            uninstall_chunk = install_chunk_euler(mode, G)
+            report["regions"]["denoise"] = {"strategy": "chunk-euler", "mode": mode,
+                                            "cudagraph_scope": den.cudagraph_scope,
+                                            "granularity": G, "ir": used_ir}
+        elif den.compile and den.cudagraph_scope == "per-unit" and not used_ir:
+            mode = "reduce-overhead" if den.cudagraph else den.mode
+            model.denoise_step = (torch.compile(orig_denoise, mode=mode)
+                                  if mode != "eager" else orig_denoise)
+            report["regions"]["denoise"] = {"strategy": "dynamo", "mode": mode,
+                                            "cudagraph_scope": "per-unit",
+                                            "granularity": den.granularity}
+        else:
+            report["regions"]["denoise"] = {"strategy": "ir" if used_ir else "none",
+                                            "cudagraph_scope": den.cudagraph_scope, "ir": used_ir}
+    except Exception:
+        try:
+            _rollback()
+        except Exception:
+            pass                      # rollback must not mask the original error
+        raise
+
+    def run_fn():
+        with torch.no_grad():
+            return policy.predict_action_chunk(batch, noise=noise)
+
+    return run_fn, report, _rollback
 
 
 __all__ = ["execute_plan"]

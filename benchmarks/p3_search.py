@@ -45,6 +45,14 @@ def _load_cal():
     return json.loads((ROOT / "results" / "p2_calibration.json").read_text())
 
 
+def enforce_budget(spent, new, total):
+    """Phase VI: the evaluation budget is a HARD stop, not a warning. Returns the
+    new spent total; raises SystemExit when this round would exceed the budget."""
+    if spent + new > total:
+        raise SystemExit(f"budget exhausted: {spent} spent + {new} new > {total}")
+    return spent + new
+
+
 def _grid_best(cal):
     """Best CORRECT calibration candidate over the full grid (the gap reference)."""
     ok = {n: r["p50"] for n, r in cal["historical_perf"].items()
@@ -166,9 +174,7 @@ def do_ai_eval(args):
     # equal-budget accounting: total evaluated so far across rounds
     prev_files = sorted(fb_dir.glob("round_*.json"))
     spent = sum(len(json.loads(f.read_text()).get("evaluated", [])) for f in prev_files)
-    if spent + len(names) > args.total_budget:
-        print(f"WARNING: budget {args.total_budget} would be exceeded "
-              f"({spent} spent + {len(names)} new)", file=sys.stderr)
+    enforce_budget(spent, len(names), args.total_budget)
     unknown = [n for n in names if n not in space]
     if unknown:
         raise SystemExit(f"unknown candidates in {rfile.name}: {unknown}")

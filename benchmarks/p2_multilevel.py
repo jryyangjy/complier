@@ -100,31 +100,103 @@ def build_space():
 
 DEFAULT_NAME = cand_name("no_hoist", "full_perunit", "default")
 
+# Phase VI Task 0.3: strategy-generation cost vs search cost vs execution latency.
+# P2 arms are one-shot offline decisions: generation cost is the (documented) offline
+# authoring input; search_evals=0 means no runtime candidate evaluations were spent.
+ARM_COSTS = {
+    "default": {"generation": "constant rules baseline (no decisions)", "search_evals": 0},
+    "fixed_best_cal": {"generation": "auto_select over 24 calibration records",
+                       "search_evals": 0},
+    "profile_guided": {"generation": "same info+rule as fixed_best_cal (P5 parity)",
+                       "search_evals": 0},
+    "ai_graph": {"generation": "one-shot offline AI plan from calibration context",
+                 "search_evals": 0},
+    "ai_region": {"generation": "one-shot offline AI plan from calibration context",
+                  "search_evals": 0},
+    "ai_kernel": {"generation": "one-shot offline AI plan from calibration context "
+                                "+ P1.3 kernel verdicts", "search_evals": 0},
+    "ai_hybrid": {"generation": "one-shot offline AI plan, all three tiers",
+                  "search_evals": 0},
+    "oracle": {"generation": "evaluator-only: full space measured at this workload "
+                             "(never visible to any strategy)", "search_evals": None},
+}
+
 
 # ---------------------------------------------------------------- measurement
+import os
+import socket
+import subprocess
+import time as _time
+
+
+def _env_snapshot():
+    """Phase VI Task 0.8: per-round environment record (drift attribution needs
+    evidence, not guesswork): CPU affinity, GPU clocks/temp/util/power."""
+    snap = {"host": socket.gethostname()}
+    try:
+        snap["cpu_affinity"] = len(os.sched_getaffinity(0))
+    except AttributeError:
+        snap["cpu_affinity"] = None
+    try:
+        o = subprocess.run(
+            ["nvidia-smi", "--query-gpu=clocks.sm,clocks.max.sm,temperature.gpu,"
+                           "utilization.gpu,power.draw", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10)
+        snap["gpu_clk_maxC_utilW"] = o.stdout.strip()
+    except Exception as e:
+        snap["gpu_clk_maxC_utilW"] = f"unavailable: {e}"
+    return snap
+
+
 @torch.inference_mode()
 def measure(policy, batch, noise, plan, warm=4, iters=30, ref=None):
+    """One measurement of one plan.
+
+    Phase VI Task 0: cleanup is guaranteed via try/finally (a failed measurement
+    never leaves the model patched); peak-memory stats are reset per call
+    (Task 0.5); timings are separated into install_s (plan application),
+    first_call_s (first call = compile + CUDA-graph capture COMBINED — not
+    separable without backend hooks, marked as such), and the per-iteration
+    CUDA-event latency + host wall time (Task 0.9)."""
+    from ai_compiler.compiler import execute_plan
     torch.cuda.empty_cache(); torch.cuda.synchronize()
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
+    t0 = _time.perf_counter()
     run_fn, report, cleanup = execute_plan(policy, batch, noise, plan)
-    for _ in range(warm):
-        run_fn()
-    torch.cuda.synchronize()
-    ts = []
-    for _ in range(iters):
-        s, e = torch.cuda.Event(True), torch.cuda.Event(True); s.record()
-        out = run_fn(); e.record(); torch.cuda.synchronize()
-        ts.append(s.elapsed_time(e))
-    o = out.detach().cpu().float(); xs = sorted(ts)
-    r = {"p50": round(xs[len(xs) // 2], 3), "p95": round(xs[int(0.95 * len(xs))], 3),
-         "finite": bool(torch.isfinite(o).all()),
-         "max_abs_diff": (round(float((o - ref).abs().max()), 6)
-                          if ref is not None else None),
-         "mae": (round(float((o - ref).abs().mean()), 6) if ref is not None else None),
-         "peak_mem_mb": round(torch.cuda.max_memory_allocated() / 1e6, 1),
-         "kernel_tier": plan.kernel_tier,
-         "patched_linears": (report.get("kernel_tier") or {}).get("patched")}
-    cleanup(); torch.cuda.empty_cache()
-    return r
+    install_s = round(_time.perf_counter() - t0, 2)
+    try:
+        t_first = _time.perf_counter()
+        out = run_fn()                       # first call: compile + CG capture (combined)
+        torch.cuda.synchronize()
+        first_call_s = round(_time.perf_counter() - t_first, 2)
+        for _ in range(max(0, warm - 1)):
+            run_fn()
+        torch.cuda.synchronize()
+        ts, walls = [], []
+        for _ in range(iters):
+            s, e = torch.cuda.Event(True), torch.cuda.Event(True); s.record()
+            tw = _time.perf_counter()
+            out = run_fn(); e.record(); torch.cuda.synchronize()
+            walls.append(_time.perf_counter() - tw)
+            ts.append(s.elapsed_time(e))
+        o = out.detach().cpu().float()
+        xs = sorted(ts)
+        return {"p50": round(xs[len(xs) // 2], 3),
+                "p95": round(xs[int(0.95 * len(xs))], 3),
+                "wall_p50_ms": round(statistics.median(walls) * 1000, 3),
+                "finite": bool(torch.isfinite(o).all()),
+                "max_abs_diff": (round(float((o - ref).abs().max()), 6)
+                                 if ref is not None else None),
+                "mae": (round(float((o - ref).abs().mean()), 6)
+                        if ref is not None else None),
+                "peak_mem_mb": round(torch.cuda.max_memory_allocated() / 1e6, 1),
+                "kernel_tier": plan.kernel_tier,
+                "patched_linears": (report.get("kernel_tier") or {}).get("patched"),
+                "timings": {"install_s": install_s, "first_call_s": first_call_s,
+                            "first_call_note": "compile + CUDA-graph capture, combined"}}
+    finally:
+        cleanup(); torch.cuda.empty_cache()
 
 
 def load_policy():
@@ -132,46 +204,118 @@ def load_policy():
     p = SmolVLAPolicy.from_pretrained(CKPT).to("cuda"); p.eval(); return p
 
 
-def _measure_many(policy, batch, noise, units, ref, reps, iters):
-    """Multi-rep ROTATED measurement of (key, plan) units (P1.4-v2 protocol).
+def group_by_fingerprint(units):
+    """{execution_fingerprint: [keys]} — units whose plans execute the same program
+    (Phase VI Task 0.2: measure once, share the result)."""
+    groups = {}
+    for k, plan in units:
+        groups.setdefault(plan.execution_fingerprint(), []).append(k)
+    return groups
 
-    Job 28398 showed same-plan spreads of 6.8-8.7ms (triton plans) vs 2.0-2.7ms
-    (default plans) with single reps — larger than the lever effects themselves.
-    Each rep walks the units in rotated order (transient node effects hit all units
-    roughly equally); the summary is the per-median with min/max spread."""
-    per = {k: [] for k, _ in units}
+
+def _summarize(rs):
+    """Per-rep records (some may be error dicts) -> one summary. Correctness uses
+    the WORST max_abs_diff across all reps (Task 0.6), never just the first; raw
+    per-rep p50 values are kept in rep order, unsorted (Task 0.7)."""
+    oks = [r for r in rs if "p50" in r]
+    if not oks:
+        return dict(rs[0]) if rs else {"error": "not measured"}
+    worst = max(oks, key=lambda r: r.get("max_abs_diff") or 0.0)
+    raw = [r["p50"] for r in oks]                 # rep order, unsorted
+    srt = sorted(raw)
+    summ = {"p50": statistics.median(raw),
+            "p95": statistics.median([r["p95"] for r in oks]),
+            "p50_min": srt[0], "p50_max": srt[-1],
+            "per_rep_p50_raw": raw,
+            "reps_ok": len(oks), "reps": len(rs),
+            "finite": all(r["finite"] for r in oks),
+            "max_abs_diff": worst.get("max_abs_diff"),
+            "mae": worst.get("mae"),
+            "peak_mem_mb": max(r["peak_mem_mb"] for r in oks),
+            "kernel_tier": oks[0]["kernel_tier"],
+            "patched_linears": oks[0]["patched_linears"],
+            "timings": {
+                "install_s_max": max((r.get("timings") or {}).get("install_s") or 0.0
+                                     for r in oks),
+                "first_call_s_max": max((r.get("timings") or {}).get("first_call_s") or 0.0
+                                        for r in oks)}}
+    if len(oks) < len(rs):
+        summ["errors"] = [r["error"] for r in rs if "error" in r]
+    return summ
+
+
+def anchor_drift_report(values, threshold=0.10):
+    """Fixed-anchor drift check (Task 0.8): relative spread of the anchor's per-rep
+    p50s. flag=True -> the session drifted enough to warrant an extra round."""
+    vals = [v for v in values if v is not None]
+    if len(vals) < 2:
+        return None
+    med = statistics.median(vals)
+    rel = (max(vals) - min(vals)) / med if med else 0.0
+    return {"anchor_p50_raw": vals, "anchor_median": round(med, 3),
+            "rel_spread": round(rel, 4), "flag": bool(rel > threshold)}
+
+
+def _measure_many(policy, batch, noise, units, ref, reps, iters, anchor_fp=None,
+                  shared=None):
+    """Multi-rep ROTATED measurement with fingerprint-level sharing.
+
+    - Units sharing an execution fingerprint are measured ONCE and share the result
+      (Task 0.2). `shared` is a {fp: summary} cache consulted and extended, so a
+      later phase (arms) reuses an earlier phase's (space) measurements for plans
+      that execute the same program.
+    - Each rep walks the distinct fingerprints in rotated order (Task 0.7).
+    - anchor_fp tracks drift; if the anchor's relative spread exceeds the threshold,
+      one extra round is run and the event is flagged (Task 0.8).
+    Returns (per-key summaries, drift report or None, env snapshot list)."""
+    shared = dict(shared) if shared else {}
+    groups = group_by_fingerprint(units)
     umap = dict(units)
+    fp_of = {k: plan.execution_fingerprint() for k, plan in units}
+    todo = [fp for fp in groups if fp not in shared]
+    per = {fp: [] for fp in todo}
+    env = []
     for rep in range(reps):
-        order = units[rep % len(units):] + units[:rep % len(units)]
-        for k, _ in order:
+        if todo:
+            order = todo[rep % len(todo):] + todo[:rep % len(todo)]
+        else:
+            order = []
+        env.append(_env_snapshot())
+        for fp in order:
+            key0 = groups[fp][0]
+            tag = f"{key0}{' (+' + str(len(groups[fp]) - 1) + ' shared)' if len(groups[fp]) > 1 else ''}"
             try:
-                r = measure(policy, batch, noise, umap[k], ref=ref, iters=iters)
-                per[k].append(r)
-                print(f"rep{rep} {k:46s} p50={r['p50']:8.3f}", flush=True)
+                r = measure(policy, batch, noise, umap[key0], ref=ref, iters=iters)
+                r["anchor"] = (fp == anchor_fp)
+                per[fp].append(r)
+                print(f"rep{rep} {tag:56s} p50={r['p50']:8.3f} "
+                      f"first_call={r['timings']['first_call_s']}s", flush=True)
             except Exception as ex:
-                per[k].append({"error": f"{type(ex).__name__}: {str(ex)[:160]}"})
-                print(f"rep{rep} {k:46s} ERR {ex}", flush=True)
+                per[fp].append({"error": f"{type(ex).__name__}: {str(ex)[:160]}"})
+                print(f"rep{rep} {tag:56s} ERR {ex}", flush=True)
+    # drift check on the anchor fingerprint, with one extra round when flagged
+    drift = anchor_drift_report([r.get("p50") for r in per.get(anchor_fp, [])]) if anchor_fp else None
+    if drift and drift["flag"]:
+        print(f"DRIFT FLAG: anchor rel_spread={drift['rel_spread']} -> one extra round",
+              flush=True)
+        env.append(_env_snapshot())
+        for fp in todo:
+            try:
+                per[fp].append(measure(policy, batch, noise, umap[groups[fp][0]],
+                                       ref=ref, iters=iters))
+            except Exception as ex:
+                per[fp].append({"error": f"{type(ex).__name__}: {str(ex)[:160]}"})
+        drift["extra_round_done"] = True
+    for fp in todo:
+        shared[fp] = _summarize(per[fp])
     out = {}
-    for k, rs in per.items():
-        oks = [r for r in rs if "p50" in r]
-        if not oks:
-            out[k] = rs[0] if rs else {"error": "not measured"}
-            continue
-        p50s = sorted(r["p50"] for r in oks)
-        summ = {"p50": statistics.median(p50s),
-                "p95": statistics.median([r["p95"] for r in oks]),
-                "p50_min": p50s[0], "p50_max": p50s[-1],
-                "reps_ok": len(oks), "reps": len(rs),
-                "finite": all(r["finite"] for r in oks),
-                "max_abs_diff": oks[0]["max_abs_diff"], "mae": oks[0]["mae"],
-                "peak_mem_mb": max(r["peak_mem_mb"] for r in oks),
-                "kernel_tier": oks[0]["kernel_tier"],
-                "patched_linears": oks[0]["patched_linears"],
-                "per_rep_p50": p50s}
-        if len(oks) < len(rs):
-            summ["errors"] = [r["error"] for r in rs if "error" in r]
-        out[k] = summ
-    return out
+    for k, _ in units:
+        fp = fp_of[k]
+        rec = dict(shared[fp])
+        if fp in shared and len(groups[fp]) > 1:
+            rec["shared_with"] = [x for x in groups[fp] if x != k]
+        out[k] = rec
+    return out, drift, env
 
 
 def _cal_region_times():
@@ -328,17 +472,26 @@ def do_test(args):
             policy.config.num_steps = steps
         with torch.no_grad():
             ref = policy.predict_action_chunk(batch, noise=noise).cpu()
-        # candidate space at this workload -> measured oracle (multi-rep rotated)
-        space_res = _measure_many(policy, batch, noise, list(space.items()), ref,
-                                  args.reps, args.iters)
+        # candidate space at this workload -> measured oracle (multi-rep rotated,
+        # fingerprint-deduplicated; the default candidate doubles as the drift anchor)
+        anchor_fp = space[DEFAULT_NAME].execution_fingerprint()
+        space_res, drift, env = _measure_many(policy, batch, noise, list(space.items()),
+                                              ref, args.reps, args.iters,
+                                              anchor_fp=anchor_fp)
         ok = {n: r for n, r in space_res.items()
               if "p50" in r and r.get("finite")
               and (r.get("max_abs_diff") or 0) <= MAX_ABS_GATE}
         best = min(ok, key=lambda n: ok[n]["p50"]) if ok else None
         arms["oracle"] = space[best] if best else None
+        # arms REUSE the space measurements for plans with an identical fingerprint
+        # (Task 0.2): default/ai_graph/ai_region and the cal-best family collapse to
+        # their space measurements; only plans absent from the space get measured.
+        shared = {space[n].execution_fingerprint(): space_res[n]
+                  for n in space_res if "p50" in space_res[n]}
         arm_units = [(a, p) for a, p in arms.items() if p is not None]
-        arm_res = _measure_many(policy, batch, noise, arm_units, ref,
-                                args.reps, args.iters)
+        arm_res, _arm_drift, _arm_env = _measure_many(policy, batch, noise, arm_units,
+                                                      ref, args.reps, args.iters,
+                                                      shared=shared)
         for aname, aplan in arms.items():
             if aplan is None:
                 arm_res[aname] = {"error": "no legal candidate to serve as oracle"}
@@ -346,12 +499,21 @@ def do_test(args):
                 arm_res[aname]["gap_to_best_ms"] = (round(arm_res[aname]["p50"]
                                                           - ok[best]["p50"], 3)
                                                     if best else None)
+                c = ARM_COSTS.get(aname, {})
+                arm_res[aname]["costs"] = {
+                    "generation": c.get("generation", "unknown"),
+                    "search_evals": c.get("search_evals"),
+                    "exec_latency_ms": arm_res[aname]["p50"]}
         out = {"workload": f"B{B}_s{steps}",
                "protocol": {"reps": args.reps, "iters": args.iters,
-                            "rotated_order": args.reps > 1},
+                            "rotated_order": args.reps > 1,
+                            "fingerprint_sharing": True,
+                            "anchor": DEFAULT_NAME,
+                            "correctness": "worst max_abs_diff across reps"},
                "best_in_space": best,
                "best_in_space_ms": ok.get(best, {}).get("p50") if best else None,
                "cal_best": best_cal,
+               "anchor_drift": drift, "env": env,
                "candidate_space": space_res, "arms": arm_res}
         op = ROOT / "results" / f"p2_test{tag}_B{B}_s{steps}.json"
         op.parent.mkdir(parents=True, exist_ok=True)

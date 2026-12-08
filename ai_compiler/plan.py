@@ -101,6 +101,27 @@ class CompilePlan:
                 "kernel_tier": self.kernel_tier,
                 "kernel_schedule": self.kernel_schedule.to_dict()}
 
+    def execution_dict(self):
+        """Execution-affecting parameters only — metadata like `source` excluded
+        (Phase VI Task 0.1: two plans that execute the same program must share
+        one measurement)."""
+        return {"graph_passes": list(self.graph_passes),
+                "prefill": self.prefill.to_dict(),
+                "denoise": self.denoise.to_dict(),
+                "cache": self.cache.functionalize,
+                "kernel_tier": self.kernel_tier,
+                # kernel_schedule is included conservatively: today's executor does
+                # not consume it (the kernel tier reads the P1.3 winners), but Task 2
+                # makes it executable; keeping it in the fingerprint errs toward
+                # measuring distinct schedules separately, never merging them.
+                "kernel_schedule": self.kernel_schedule.to_dict()}
+
+    def execution_fingerprint(self):
+        """Canonical 16-hex fingerprint of the execution-relevant parameters."""
+        import hashlib, json
+        blob = json.dumps(self.execution_dict(), sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
     def validate(self, hardware=None) -> list:
         """Return a list of problems (empty == legal). Stdlib-only."""
         problems = []
