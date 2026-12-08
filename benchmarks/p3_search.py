@@ -238,20 +238,25 @@ def _setup_target(args):
 
 
 def _trace_entry(rec, name, cum, trace):
+    # best_so_far_ms = best-so-far AFTER this eval (includes the current rec;
+    # `trace` here holds only the PREVIOUS entries — caller appends after).
     oks = [t["p50"] for t in trace if t["status"] == "ok" and t.get("p50") is not None]
+    if rec.get("status") == "ok" and rec.get("p50") is not None:
+        oks.append(rec["p50"])
     best = min(oks) if oks else None
     return {"candidate": name, "cum_evals": cum, **rec, "best_so_far_ms": best}
 
 
 def _readoff(trace):
-    """best-so-far after eval #k, for k in BUDGETS (read off the SAME trajectory)."""
+    """best-so-far after eval #k, for k in BUDGETS (read off the SAME trajectory).
+    Budget k INCLUDES eval #k. Derived from the raw per-eval data (status/p50),
+    not from the derived best_so_far_ms field, so it stays correct even if a
+    result file was written by an older (off-by-one) version."""
     out = {}
     for b in BUDGETS:
-        if not trace:
-            out[str(b)] = None
-        else:
-            idx = min(b, len(trace)) - 1
-            out[str(b)] = trace[idx]["best_so_far_ms"]
+        oks = [t["p50"] for t in trace[:b]
+               if t.get("status") == "ok" and t.get("p50") is not None]
+        out[str(b)] = round(min(oks), 3) if oks else None
     return out
 
 
@@ -506,7 +511,9 @@ def do_report(args):
                            "is unaffected."),
               "strategies": {}, "ai_oneshot": None, "ai_feedback": {}}
     for strat, d in strategies.items():
-        ro = d["readoff"]
+        # recompute from the raw trace (the stored readoff field may predate the
+        # off-by-one fix in _readoff)
+        ro = _readoff(d["trace"]) if d.get("trace") else d["readoff"]
         report["strategies"][strat] = {
             "readoff_best_ms": ro,
             "gap_to_oracle_ms": {b: (round(ro[b] - oracle_best_ms, 3)

@@ -110,9 +110,22 @@ def test_axis_helpers():
 
 # ------------------------------------------------------------------ readoff
 def test_readoff():
-    trace = [{"best_so_far_ms": v} for v in (40.0, 38.0, 36.0, 35.0, 33.0, 33.0, 33.0)]
+    # readoff derives from the RAW per-eval data (status/p50), budget k INCLUDES
+    # eval #k, and is clamped to the trajectory length.
+    trace = [{"candidate": f"c{i}", "status": "ok", "p50": v}
+             for i, v in enumerate((40.0, 38.0, 36.0, 35.0, 33.0, 33.0, 33.0))]
     ro = p3._readoff(trace)
     assert ro["1"] == 40.0 and ro["4"] == 35.0 and ro["8"] == 33.0   # 8 -> clamped to len
+    # budget k includes eval #k itself (no off-by-one): a new best at eval 2 shows
+    # up at budget 2, not budget 1.
+    trace2 = [{"candidate": "a", "status": "ok", "p50": 50.0},
+              {"candidate": "b", "status": "ok", "p50": 30.0}]
+    ro2 = p3._readoff(trace2)
+    assert ro2["1"] == 50.0 and ro2["4"] == 30.0
+    # non-ok entries never count toward best-so-far
+    trace3 = [{"candidate": "a", "status": "err", "p50": None},
+              {"candidate": "b", "status": "ok", "p50": 30.0}]
+    assert p3._readoff(trace3)["1"] is None and p3._readoff(trace3)["4"] == 30.0
     assert p3._readoff([]) == {str(b): None for b in p3.BUDGETS}
 
 
