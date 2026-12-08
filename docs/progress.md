@@ -1603,7 +1603,7 @@ GPU 惩罚吃掉 host 节省；(3) "编译更多 prefill" 大方向整体关闭�
 t12pre2.json（29331，Arm B v2）、t12pre3.json（29344，Arm A 复现 + Arm B
 v3 权威版本）；IR：artifacts/task12/。
 
-## 10.20 Task 13：cudagraph_mark_step_begin —— **真实赢 −0.64ms（msB）/ −0.73ms（+去 KV clone）**；Task 4 配置被显式步边界解锁；graph launch 12→4（job 29345，tag t13msb）
+## 10.20 Task 13：cudagraph_mark_step_begin —— **真实赢，跨 job 确认：−0.64/−0.71ms（msB）/ −0.73/−1.08ms（+去 KV clone）**；Task 4 配置被显式步边界解锁；graph launch 12→4；新最优系统 fs_msB_nokv（jobs 29345/29346）
 
 **动机**：Task 12（§10.19）的 trees 错误消息给出两个修复：clone outside
 （已用）或 **torch.compiler.cudagraph_mark_step_begin()**（未探索——
@@ -1649,14 +1649,26 @@ copy 从 12 降到 4**——无显式步边界时 trees 因 live-output 压力�
 做额外录制/staging 工作；显式 mark 后录制的图可安全跨 step 复用。这是
 Task 11 残差（staging ~2.9ms + clone host 开销）中可直接消除的部分。
 
-**判定**：(1) **mark_step_begin = 真实赢**（−0.64ms 中位，5/5 同号，
-输出逐位不变，零区域结构改动——Phase VI 首个纯执行模型 lever 赢）；
-(2) **Task 4 配置被解锁**：kv_clone=False 在显式步边界下工作且再省
-~0.15ms（中位；3/5 负，与 4.71MB D2D clone 成本量级一致）——Task 4→4b
-的"硬失败"结论修正为"无显式步边界时硬失败"；(3) **新最优候选 =
-fs_msB_nokv**（冻结 + 每请求 mark_step_begin + 无 KV clone），跨 job
-复验 job 排队中（t13msb2）；(4) 方法论收获：cudagraph_trees 的
-generation 启发式在"同形状重复调用"负载下会过度保守——显式步边界是
-官方修复通道，且与 clone 策略正交可组合。
+**跨 job 复验（job 29346，tag t13msb2）= 确认**：
 
-结果文件：results/task13_msb_t13msb.json；traces：artifacts/task13/。
+| 量 | 29345 | 29346 |
+|---|---|---|
+| msB − ai（中位，同号） | −0.643，5/5 负 | **−0.705，5/5 负**（−0.66~−0.74 紧致） |
+| nokv − ai（中位，同号） | −0.725，5/5 负 | **−1.083，5/5 负**（−1.00~−1.15 紧致） |
+| nokv − msB（clone 增量） | −0.146，3/5 负 | **−0.379，5/5 负**（−0.34~−0.42） |
+| 噪声底（中位） | −0.021 | +0.015 |
+| graphlaunch / staging（msB 臂） | 4 / 4 | **4 / 4（精确复现）** |
+
+**判定**：(1) **mark_step_begin = 真实赢，跨 job 确认**（−0.64/−0.71ms
+中位，10/10 轮同号，输出逐位不变，零区域结构改动——Phase VI 首个纯执行
+模型 lever 赢）；(2) **Task 4 配置被解锁并确认**：kv_clone=False 在显式
+步边界下工作且再省 **−0.34~−0.42ms**（29346 5/5 负）——Task 4→4b 的
+"硬失败"结论修正为"**无显式步边界时**硬失败"；(3) **新最优系统 =
+fs_msB_nokv**（冻结 + 每请求 mark_step_begin + 无 KV clone），相对冻结
+fs_ai **−0.7~−1.1ms**；(4) 方法论收获：cudagraph_trees 的 generation
+启发式在"同形状重复调用"负载下过度保守——显式步边界是官方修复通道，
+与 clone 策略正交可组合；复验 job 的 nokv−msB 增量（−0.379，5/5）大于
+首 job（−0.146，3/5）——clone 成本在低噪声 job 中才完全显现。
+
+结果文件：results/task13_msb_t13msb.json（29345）、
+task13_msb_t13msb2.json（29346，复验权威版本）；traces：artifacts/task13/。
