@@ -70,11 +70,16 @@ def _same_mask(a, b):
 
 
 def _rhs_is_masked_select(n, mask):
-    """True when n computes src[mask] (aten.index / masked_select over `mask`)."""
+    """True when n computes src[mask] (aten.index / masked_select over `mask`).
+    Export lowers boolean-mask getitem to aten.index.Tensor (observed in the real
+    SmolVLMVisionEmbeddings export, task6 probe job 29197) — accept all index
+    overloads plus masked_select and operator.getitem."""
     if n.op != "call_function":
         return False
     t = _full_target(n)
-    if not (t.endswith(".index.default") or t.endswith("masked_select")):
+    if not (t.endswith(".index.default") or t.endswith(".index.Tensor")
+            or ".masked_select" in t or t.endswith("masked_select.default")
+            or t.endswith("operator.getitem")):
         return False
     args = n.args
     if not args or not isinstance(args[0], fx.Node):

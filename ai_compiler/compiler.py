@@ -128,7 +128,24 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
         # the cache tensors HERE — eagerly, outside the captured region — so the
         # denoise region receives ordinary tensors. Numerically identical (same
         # K/V values); costs one D2D copy of the prefix K/V per request.
+        # Phase VI Task 7: the clone is now an EXPLICIT boundary-ownership entry
+        # (ai_compiler.ownership) instead of an implicit mode gate. Behavior is
+        # unchanged from Task 4b; the registry additionally records the boundary
+        # tensors, per-request D2D copy bytes and shape/dtype lifecycle evidence.
         clone_kv = mode in ("reduce-overhead", "max-autotune")
+        ownership = None
+        if clone_kv:
+            from .ownership import OwnershipRegistry
+            ownership = OwnershipRegistry()
+            ownership.register(
+                tensor="StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                producer="prefill_region_cudagraph",
+                consumer="denoise_region_cudagraph",
+                policy="clone_outside_capture",
+                why="prefill CG output KV becomes a cudagraph static buffer; "
+                    "consuming it in the denoise CG region trips cudagraph_trees' "
+                    "'output overwritten by a subsequent run' check (Task 4, 15/15)")
+            report["boundary_ownership"] = ownership
 
         def router(*a, **k):
             prefill = k.get("past_key_values") is None
@@ -136,11 +153,16 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
             if prefill and clone_kv and isinstance(out, tuple) and len(out) > 1:
                 cache = out[1]
                 if cache is not None and hasattr(cache, "layers"):
+                    cloned = []
                     for lay in cache.layers:
                         pk = getattr(lay, "_prefix_k", None)
                         if pk is not None:
                             lay._prefix_k = pk.clone()
                             lay._prefix_v = lay._prefix_v.clone()
+                            cloned.append(lay._prefix_k)
+                            cloned.append(lay._prefix_v)
+                    if ownership is not None and cloned:
+                        ownership.record_clone(ownership.entries[0], cloned)
             return out
 
         model.vlm_with_expert.forward = router

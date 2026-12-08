@@ -1,0 +1,461 @@
+{
+  "protocol": {
+    "phase": "task6_vision",
+    "seeds": 2,
+    "rounds": 1,
+    "iters": 15,
+    "warmup": 3,
+    "design": "paired rounds, rotated arm order; vis_cg_dup is a behaviorally-identical noise pair; denoise per-unit CG + static_cache + prefill scope=prefill CG + clone constant; vision axis compiles the ViT BODY (encoder+post_layernorm+connector) only \u2014 embeddings/index_put_ stay eager",
+    "region_base": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "scope": "default"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "cudagraph_scope": "per-unit"
+      },
+      "cache": "static_cache",
+      "kernel_tier": "default",
+      "source": "rules"
+    }
+  },
+  "index_put_pass": {
+    "module": "SmolVLMVisionEmbeddings",
+    "index_put_nodes_before": 1,
+    "legal": false,
+    "legality_reason": "index_put_ node index_put_ is not the boolean-masked x[m]=y[m] pattern (accumulate/indices/RHS/LHS-use check failed); refusing (conservative)",
+    "error": "pass rejected; IR not rewritten"
+  },
+  "eager_ref": {
+    "p50_ms": 156.516,
+    "ok": true
+  },
+  "rounds": [
+    {
+      "order": [
+        "base",
+        "vis_ind",
+        "vis_cg",
+        "vis_cg_ai",
+        "vis_cg_dup"
+      ],
+      "arms": {
+        "base": {
+          "install_s": 0.0,
+          "fingerprint": "20dd15de2c24c601",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "cg_evidence": {
+            "cuda_graph_launch_events": 11,
+            "kernel_launches": 4587,
+            "triton_gemm_launches": 0,
+            "triton_gemm_gpu_ms": 0.0,
+            "kernel_gpu_time_ms": 21.485
+          },
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 30.195,
+              "raw_ms": [
+                26.82592010498047,
+                28.254976272583008,
+                28.713024139404297,
+                28.731231689453125,
+                28.775583267211914,
+                29.082080841064453,
+                29.227296829223633,
+                30.19513511657715,
+                31.492319107055664,
+                32.37779235839844,
+                32.44371032714844,
+                32.727359771728516,
+                32.73673629760742,
+                32.8807373046875,
+                33.131935119628906
+              ]
+            },
+            "B": {
+              "p50_ms": 30.701,
+              "raw_ms": [
+                27.296640396118164,
+                27.420991897583008,
+                27.728479385375977,
+                27.744735717773438,
+                27.830015182495117,
+                27.946720123291016,
+                28.552160263061523,
+                30.700735092163086,
+                32.519073486328125,
+                32.78998565673828,
+                32.93270492553711,
+                33.26835250854492,
+                33.41241455078125,
+                33.946495056152344,
+                37.98332977294922
+              ]
+            },
+            "C": {
+              "p50_ms": 27.386,
+              "raw_ms": [
+                26.444320678710938,
+                26.456607818603516,
+                26.469951629638672,
+                26.481216430664062,
+                26.544416427612305,
+                26.55289649963379,
+                27.349472045898438,
+                27.385568618774414,
+                27.50383949279785,
+                27.50739288330078,
+                27.699199676513672,
+                27.768415451049805,
+                27.854528427124023,
+                28.264480590820312,
+                28.38105583190918
+              ]
+            }
+          }
+        },
+        "vis_ind": {
+          "install_s": 0.01,
+          "fingerprint": "668ae541a500a252",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "vision_compiled": {
+                "mode": "default",
+                "modules": [
+                  "OptimizedModule.encoder",
+                  "OptimizedModule.post_layernorm",
+                  "OptimizedModule.connector"
+                ]
+              },
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "cg_evidence": {
+            "cuda_graph_launch_events": 11,
+            "kernel_launches": 4529,
+            "triton_gemm_launches": 0,
+            "triton_gemm_gpu_ms": 0.0,
+            "kernel_gpu_time_ms": 19.263
+          },
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.024273,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023391,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.024273,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 26.553,
+              "raw_ms": [
+                26.39414405822754,
+                26.404640197753906,
+                26.456575393676758,
+                26.482784271240234,
+                26.485984802246094,
+                26.511871337890625,
+                26.519968032836914,
+                26.552671432495117,
+                26.558271408081055,
+                27.847360610961914,
+                31.042911529541016,
+                31.09391975402832,
+                31.22742462158203,
+                31.281951904296875,
+                32.92863845825195
+              ]
+            },
+            "B": {
+              "p50_ms": 26.495,
+              "raw_ms": [
+                26.442752838134766,
+                26.45894432067871,
+                26.474943161010742,
+                26.478784561157227,
+                26.479007720947266,
+                26.48726463317871,
+                26.489599227905273,
+                26.494943618774414,
+                26.498720169067383,
+                26.508031845092773,
+                26.508031845092773,
+                26.508384704589844,
+                26.518112182617188,
+                26.545215606689453,
+                26.55721664428711
+              ]
+            },
+            "C": {
+              "p50_ms": 29.574,
+              "raw_ms": [
+                26.45145606994629,
+                26.472576141357422,
+                26.476640701293945,
+                26.49951934814453,
+                26.54819107055664,
+                26.55446434020996,
+                29.09894371032715,
+                29.57369613647461,
+                31.081504821777344,
+                31.41312026977539,
+                31.576704025268555,
+                31.617504119873047,
+                31.814111709594727,
+                31.8687686920166,
+                34.39616012573242
+              ]
+            }
+          }
+        },
+        "vis_cg": {
+          "install_s": 0.01,
+          "fingerprint": "8c3692f337d3fe31",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "vision_compiled": {
+                "mode": "reduce-overhead",
+                "modules": [
+                  "OptimizedModule.encoder",
+                  "OptimizedModule.post_layernorm",
+                  "OptimizedModule.connector"
+                ]
+              },
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/data/users/yjy/FlowSpec/environments/flowspec/lib/python3.12/site-packages/trans"
+        },
+        "vis_cg_ai": {
+          "install_s": 0.05,
+          "fingerprint": "02a9d0528a2d70e9",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "vision_compiled": {
+                "mode": "reduce-overhead",
+                "modules": [
+                  "OptimizedModule.encoder",
+                  "OptimizedModule.post_layernorm",
+                  "OptimizedModule.connector"
+                ]
+              },
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/data/users/yjy/FlowSpec/environments/flowspec/lib/python3.12/site-packages/trans"
+        },
+        "vis_cg_dup": {
+          "install_s": 0.01,
+          "fingerprint": "8c3692f337d3fe31",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "vision_compiled": {
+                "mode": "reduce-overhead",
+                "modules": [
+                  "OptimizedModule.encoder",
+                  "OptimizedModule.post_layernorm",
+                  "OptimizedModule.connector"
+                ]
+              },
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/data/users/yjy/FlowSpec/environments/flowspec/lib/python3.12/site-packages/trans"
+        }
+      }
+    }
+  ],
+  "analysis": {
+    "paired_diff_vs_base_ms": {
+      "vis_ind": [
+        -3.642
+      ],
+      "vis_cg": [],
+      "vis_cg_ai": [],
+      "vis_cg_dup": []
+    },
+    "arms_summary": {
+      "base": {
+        "p50A_per_round": [
+          30.195
+        ],
+        "stale": 0.0,
+        "vs_eager": 0.023503,
+        "reuse_ok": true,
+        "install_s_per_round": [
+          0.0
+        ],
+        "cg_evidence_last": {
+          "cuda_graph_launch_events": 11,
+          "kernel_launches": 4587,
+          "triton_gemm_launches": 0,
+          "triton_gemm_gpu_ms": 0.0,
+          "kernel_gpu_time_ms": 21.485
+        }
+      },
+      "vis_ind": {
+        "p50A_per_round": [
+          26.553
+        ],
+        "stale": 0.0,
+        "vs_eager": 0.024273,
+        "reuse_ok": true,
+        "install_s_per_round": [
+          0.01
+        ],
+        "cg_evidence_last": {
+          "cuda_graph_launch_events": 11,
+          "kernel_launches": 4529,
+          "triton_gemm_launches": 0,
+          "triton_gemm_gpu_ms": 0.0,
+          "kernel_gpu_time_ms": 19.263
+        }
+      },
+      "vis_cg": {
+        "p50A_per_round": [],
+        "stale": null,
+        "vs_eager": null,
+        "reuse_ok": null,
+        "install_s_per_round": [
+          0.01
+        ],
+        "cg_evidence_last": null
+      },
+      "vis_cg_ai": {
+        "p50A_per_round": [],
+        "stale": null,
+        "vs_eager": null,
+        "reuse_ok": null,
+        "install_s_per_round": [
+          0.05
+        ],
+        "cg_evidence_last": null
+      },
+      "vis_cg_dup": {
+        "p50A_per_round": [],
+        "stale": null,
+        "vs_eager": null,
+        "reuse_ok": null,
+        "install_s_per_round": [
+          0.01
+        ],
+        "cg_evidence_last": null
+      }
+    },
+    "medians": {
+      "vis_ind": -3.642
+    },
+    "kernel_lever_under_vision_cg_ms": {
+      "values": [],
+      "median_ms": null
+    },
+    "noise_calibration": {
+      "values": [],
+      "median_ms": null
+    },
+    "error_arms": {
+      "vis_cg": [
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/data/users/yjy/FlowSpec/environments/flowspec/lib/python3.12/site-packages/trans"
+      ],
+      "vis_cg_ai": [
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/data/users/yjy/FlowSpec/environments/flowspec/lib/python3.12/site-packages/trans"
+      ],
+      "vis_cg_dup": [
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/data/users/yjy/FlowSpec/environments/flowspec/lib/python3.12/site-packages/trans"
+      ]
+    }
+  }
+}

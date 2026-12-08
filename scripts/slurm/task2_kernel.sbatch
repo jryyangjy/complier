@@ -21,7 +21,11 @@ PHASE=${TASK2_PHASE:-context}
 SEEDS=${TASK2_SEEDS:-8}
 TAG=${TASK2_TAG:-$PHASE}
 case "$PHASE" in
-    accept|diag|micro|paired|task3|task4|task5|task6)
+    task6probe)
+        python benchmarks/task6_probe.py ;;
+    accept|diag|micro|paired|task3|task4|task5|task6|task7)
+        # TASK7_VISION (if set in the submit environment) is read directly from
+        # os.environ by the task7 phase; no CLI plumbing needed.
         python benchmarks/task2_kernel_schedule.py --phase "$PHASE" \
             --seeds "$SEEDS" --iters 15 --warmup 3 --tag "$TAG" \
             --rounds "${TASK2_ROUNDS:-3}" \
