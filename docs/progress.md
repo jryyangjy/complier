@@ -1465,3 +1465,53 @@ pass 在 full 图上仍 legal + bit-identical（CPU 测试锁定），但**不�
 
 结果文件：results/task10_wholecap_t10cap.json（run 29311，计时有效 +
 门控校准前版本）、results/task10_wholecap_t10cap2.json（run 29312，权威版本）。
+
+## 10.18 Task 11：冻结系统非内核残差剖析 —— **~6.3ms 残差 = host 侧开销，集中于 prefill/vision 阶段**（job 29313，tag t11ovh）
+
+**动机**：Task 9 冻结 fs_ai=23.6ms E2E；Task 10 profiler 测得其 kernel GPU
+time=18.15ms——Phase VI 后最大的未解释缺口（~5-6ms 非内核残差）。本任务只读
+剖析（无模型代码、无系统改动）定位残差构成。
+
+**实现**（commit 4792df4）：benchmarks/task11_overhead.py——(1) 无 profiler
+wall p50（诚实 E2E）；(2) 冻结 plan 下 N=5 profiled predicts 单条 chrome trace
+（19.5MB，artifacts/task11/frozen_t11ovh.json）；(3) 多流安全 merge-interval
+device busy/idle 分析；(4) 最大 idle gap 的 host-op 覆盖归因；(5) launch/sync
+census；(6) wall vs kernel vs idle 对账。
+
+**结果**（job 29313，真实数据）：
+
+| 量 | 值 | 说明 |
+|---|---|---|
+| wall p50（无 profiler） | **24.392ms** | 30 iters，raw 24.266–24.752 |
+| kernel GPU time | **18.109ms/predict** | 与 Task 10 的 18.15 精确复现 |
+| 非内核残差 | **6.283ms** | wall − kernel |
+| device idle | **7.882ms/predict（30.33%）** | span 25.991（profiler 膨胀 ~1.6ms） |
+| cudaGraphLaunch | 14/predict，avg 0.233ms，max 0.71 | vision body + prefill VLM + 10 denoise + ~2 |
+| cudaStreamSynchronize | **13/predict = 7.42ms/predict** | p50=0.004（微小）p75=1.769 max=2.708 |
+| cudaDeviceSynchronize | 2 次共 5.165ms | harness 收尾 drain，非 per-predict |
+
+**残差定位**（merge-interval + gap 归因 + census）：
+
+1. **idle 集中于 prefill/vision 阶段**：每 predict 前 5 个 launch 区间吃掉
+   ~3.3–4.7ms idle；denoise 循环致密（~0.08ms/step，host 跑在前面）。
+2. **大 sync 全部在 prefill 阶段**（denoise 无 sync）：`aten::nonzero`
+   2.4–2.8ms（eager embeddings 布尔 mask 读 `pos_ids[mask]`——cg_consolidated
+   把 embeddings 留 eager 的代价）+ `aten::_foreach_copy_`/`copy_` 1.8ms
+   （CG 输入 staging）。
+3. **最大单一 gap = 2.127ms**：`aten::index_put_`/`nonzero`（eager
+   embeddings 的 mask 赋值）。
+4. **cudagraph-trees 输入 staging**：`_foreach_copy_` 70 次（每次 graph launch
+   1 次）p50=0.210ms——14 launches × 0.21 ≈ 2.9ms/predict。
+5. **idle 期间 host 在做什么**：Torch-Compiled Region wrapper（TorchDynamo
+   Cache Lookup 占 host 时间 17–45%）+ staging copies + eager embeddings
+   Python。
+
+**结论**：残差是 **host 侧开销**（device idle 7.9ms ⊃ 残差 6.3ms，差额为
+profiler 膨胀），不是内核内部低效；且**集中于 prefill/vision 阶段的 eager
+embeddings + 编译区 wrapper + CG staging**，denoise 循环本身致密无浪费。
+直接引出 Task 12：编译 prefill 阶段的 eager 部分（embed_prefix 整区 export
+→ pass → CG）以消除 Python/mask 开销，对照臂测"整个 prefill inductor 编译
+（无 CG）"。
+
+结果文件：results/task11_overhead_t11ovh.json；trace：
+artifacts/task11/frozen_t11ovh.json（共享盘 19.5MB，本地归因分析）。

@@ -1,0 +1,240 @@
+{
+  "protocol": {
+    "phase": "task11_overhead",
+    "predicts": 5,
+    "iters": 30,
+    "warmup": 5,
+    "plan": "frozen fs_ai (scope=prefill CG + KV clone + LICM + vision=cg_consolidated)",
+    "design": "wall p50 without profiler; then N profiled predicts under the same install; device-idle merge-interval analysis + host-op gap attribution + sync/launch census"
+  },
+  "wall": {
+    "p50_ms": 24.392,
+    "raw_ms": [
+      24.266,
+      24.278,
+      24.287,
+      24.293,
+      24.307,
+      24.327,
+      24.328,
+      24.363,
+      24.365,
+      24.376,
+      24.377,
+      24.381,
+      24.382,
+      24.389,
+      24.391,
+      24.392,
+      24.395,
+      24.399,
+      24.402,
+      24.402,
+      24.41,
+      24.41,
+      24.413,
+      24.435,
+      24.439,
+      24.472,
+      24.474,
+      24.517,
+      24.58,
+      24.752
+    ],
+    "note": "no profiler; CUDA-event timing of the full predict_action_chunk call"
+  },
+  "trace_analysis": {
+    "n_kernels_total": 20475,
+    "kernel_gpu_time_ms_per_predict": 18.109,
+    "device_span_ms_per_predict": 25.991,
+    "device_busy_ms_per_predict": 18.109,
+    "device_idle_ms_per_predict": 7.882,
+    "device_idle_pct": 30.33,
+    "n_idle_gaps": 20474,
+    "idle_gap_total_ms_per_predict": 7.882,
+    "top_idle_gaps": [
+      {
+        "gap_us": 2126.9,
+        "after_busy_end_us": 5907056097994.6,
+        "host_ops_covering": [
+          {
+            "name": "aten::view",
+            "cat": "cpu_op",
+            "dur_us": 0.6
+          }
+        ]
+      },
+      {
+        "gap_us": 1104.8,
+        "after_busy_end_us": 5907056000308.7,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 967.7,
+        "after_busy_end_us": 5907056003341.0,
+        "host_ops_covering": [
+          {
+            "name": "Torch-Compiled Region: 2/0",
+            "cat": "cpu_op",
+            "dur_us": 1043.9
+          }
+        ]
+      },
+      {
+        "gap_us": 636.6,
+        "after_busy_end_us": 5907056026141.9,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 619.9,
+        "after_busy_end_us": 5907056051094.5,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 619.9,
+        "after_busy_end_us": 5907056106527.1,
+        "host_ops_covering": [
+          {
+            "name": "Pregraph bytecode",
+            "cat": "cpu_op",
+            "dur_us": 41.9
+          },
+          {
+            "name": "Torch-Compiled Region: 2/0",
+            "cat": "cpu_op",
+            "dur_us": 747.7
+          }
+        ]
+      },
+      {
+        "gap_us": 616.6,
+        "after_busy_end_us": 5907056103984.3,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 598.4,
+        "after_busy_end_us": 5907056076016.6,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 573.6,
+        "after_busy_end_us": 5907056078540.2,
+        "host_ops_covering": [
+          {
+            "name": "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yywdr5jh ##",
+            "cat": "user_annotation",
+            "dur_us": 616.3
+          },
+          {
+            "name": "Torch-Compiled Region: 2/0",
+            "cat": "cpu_op",
+            "dur_us": 719.9
+          }
+        ]
+      },
+      {
+        "gap_us": 551.4,
+        "after_busy_end_us": 5907056028703.3,
+        "host_ops_covering": [
+          {
+            "name": "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yywdr5jh ##",
+            "cat": "user_annotation",
+            "dur_us": 616.1
+          },
+          {
+            "name": "Torch-Compiled Region: 2/0",
+            "cat": "cpu_op",
+            "dur_us": 734.2
+          }
+        ]
+      },
+      {
+        "gap_us": 536.1,
+        "after_busy_end_us": 5907056053643.8,
+        "host_ops_covering": [
+          {
+            "name": "## Call CompiledFxGraph flygnuisfxvgmvvs4fzihoeewvkrrcuzghanpbrchmz3yywdr5jh ##",
+            "cat": "user_annotation",
+            "dur_us": 604.9
+          },
+          {
+            "name": "Torch-Compiled Region: 2/0",
+            "cat": "cpu_op",
+            "dur_us": 708.2
+          }
+        ]
+      },
+      {
+        "gap_us": 499.3,
+        "after_busy_end_us": 5907056103165.3,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 478.9,
+        "after_busy_end_us": 5907055990883.4,
+        "host_ops_covering": []
+      },
+      {
+        "gap_us": 380.0,
+        "after_busy_end_us": 5907055991368.5,
+        "host_ops_covering": [
+          {
+            "name": "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpzhz7prj ##",
+            "cat": "user_annotation",
+            "dur_us": 550.8
+          },
+          {
+            "name": "Torch-Compiled Region: 0/0",
+            "cat": "cpu_op",
+            "dur_us": 665.8
+          }
+        ]
+      },
+      {
+        "gap_us": 366.4,
+        "after_busy_end_us": 5907056100779.5,
+        "host_ops_covering": [
+          {
+            "name": "## Call CompiledFxGraph fh7iabjjsjkq7kbubwhz7tb3bvmbsjdlcgnds3oj2vubpzhz7prj ##",
+            "cat": "user_annotation",
+            "dur_us": 491.8
+          },
+          {
+            "name": "Torch-Compiled Region: 0/0",
+            "cat": "cpu_op",
+            "dur_us": 580.8
+          }
+        ]
+      }
+    ],
+    "cuda_graph_launch": {
+      "count": 70,
+      "total_ms": 16.312,
+      "max_ms": 0.71
+    },
+    "sync_stream": {
+      "count": 65,
+      "total_ms": 37.112,
+      "max_ms": 2.708
+    },
+    "sync_device": {
+      "count": 2,
+      "total_ms": 5.165,
+      "max_ms": 5.162
+    },
+    "sync_event": {
+      "count": 0,
+      "total_ms": 0.0,
+      "max_ms": 0.0
+    }
+  },
+  "trace_file": "/cluster/data/users/yjy/FlowSpec/artifacts/task11/frozen_t11ovh.json",
+  "trace_size_mb": 19.5,
+  "reconciliation": {
+    "wall_p50_ms": 24.392,
+    "kernel_gpu_ms_per_predict": 18.109,
+    "device_idle_ms_per_predict": 7.882,
+    "residual_ms": 6.283,
+    "residual_explained_by_device_idle": -1.599
+  }
+}
