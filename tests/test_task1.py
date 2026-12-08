@@ -181,8 +181,12 @@ def test_per_request_licm_preheader_numerics():
     licm = ctx["licm"]
     with torch.no_grad():
         for (li, tag), pre in licm["pre_gms"].items():
-            src = ref["pk"][li] if tag == "k" else ref["pv"][li]
             w = ref["ws"][(li, tag)]
+            # Feed a tensor DIFFERENT from the one baked at capture time: the preheader
+            # must project its per-request INPUT. A preheader that accidentally baked the
+            # prefix as a buffer would ignore this input and return the stale projection,
+            # which is exactly the regression this guards against.
+            src = torch.randn_like(ref["pk"][li] if tag == "k" else ref["pv"][li])
             got = pre(src)
             expect = F.linear(src.transpose(1, 2).reshape(1, 4, -1), w).reshape(1, 4, 6)
             assert torch.equal(got, expect), f"preheader mismatch at {(li, tag)}"

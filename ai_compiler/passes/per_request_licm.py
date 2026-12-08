@@ -120,19 +120,31 @@ def _find_prefix_attr_nodes(gm, prefix_k_by_layer, prefix_v_by_layer):
     return found
 
 
-def _chain_seed(gm, weight_attr_name):
-    """Model-specific HINT: weight get_attr -> single linear user -> single view user."""
+def _chain_seed(gm, weight_path_suffix):
+    """Model-specific HINT: weight get_attr -> single linear user -> single view user.
+
+    `weight_path_suffix` is the STABLE TAIL of the weight's attribute path
+    (e.g. "vlm_with_expert.lm_expert.layers.1.self_attn.k_proj.weight"), matched by
+    endswith rather than exact equality: the root module attr differs between the
+    synthetic test (_model) and the real torch.export capture (_m), and ModuleList
+    layers serialise as a dotted integer index, so an exact full-path match is too
+    brittle. The dependency validation in _analyze (loop-invariance, purity, exactly
+    one prefix source bound to the expected (layer, k/v)) is the real arbiter, so a
+    loose seed that happens to collide is rejected there, never silently hoisted."""
     wnode = next((n for n in gm.graph.nodes
-                  if n.op == "get_attr" and str(n.target) == weight_attr_name), None)
+                  if n.op == "get_attr" and str(n.target).endswith(weight_path_suffix)),
+                 None)
     if wnode is None:
         return None, "weight get_attr not found"
     linears = [u for u in wnode.users if "linear" in str(u.target)]
     if len(linears) != 1:
-        return None, f"expected 1 linear user of {weight_attr_name}, got {len(linears)}"
+        return None, (f"expected 1 linear user of ...{weight_path_suffix.rsplit('.', 2)[-2:]}, "
+                      f"got {len(linears)}")
     views = [u for u in linears[0].users
              if "view" in str(u.target) or "reshape" in str(u.target)]
     if len(views) != 1:
-        return None, f"expected 1 view user of {weight_attr_name} linear, got {len(views)}"
+        return None, (f"expected 1 view user of ...{weight_path_suffix.rsplit('.', 2)[-2:]} "
+                      f"linear, got {len(views)}")
     return views[0], ""
 
 
@@ -175,9 +187,11 @@ def _analyze(gm, ctx):
     errors = []
     for li in ([] if info["no_hoist"] else _cross_layer_indices(model)):
         for tag in ("k", "v"):
-            wname = (f"_model.vlm_with_expert.lm_expert.layers.{li}"
-                     f".self_attn.{tag}_proj.weight")
-            V, err = _chain_seed(gm, wname)
+            # stable path tail (no root attr): the export root is _m, the synthetic
+            # test root is _model — _chain_seed matches by endswith on this suffix.
+            wsuffix = (f"vlm_with_expert.lm_expert.layers.{li}"
+                       f".self_attn.{tag}_proj.weight")
+            V, err = _chain_seed(gm, wsuffix)
             if V is None:
                 errors.append(f"layer {li} {tag}: {err}")
                 continue
@@ -257,9 +271,16 @@ class PerRequestLicmPass(GraphPass):
             chain_nodes.sort(key=lambda n: list(gm.graph.nodes).index(n))
             root = torch.nn.Module()
             pg = fx.Graph()
-            pmap = {by_name[meta["prefix_attr"]]: pg.placeholder("prefix")}
+            prefix_node = by_name[meta["prefix_attr"]]
+            pmap = {prefix_node: pg.placeholder("prefix")}
             for n in chain_nodes:                    # weights -> shared buffers
                 if n.op == "get_attr":
+                    # The prefix node is the preheader's per-request INPUT (already
+                    # mapped to the placeholder above); baking it as a buffer here
+                    # would freeze the capture-time prefix and resurrect the stale
+                    # cache the pass exists to remove. Only weights are shared.
+                    if n is prefix_node:
+                        continue
                     wname = f"_w_{n.name.replace('.', '_')}"
                     wt = _resolve(gm, attr_map, n.target)
                     root.register_buffer(wname, wt.detach(), persistent=False)
