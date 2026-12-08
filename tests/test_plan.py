@@ -21,6 +21,8 @@ def test_default_plan_is_legal():
     assert p.denoise.mode == "reduce-overhead"
     assert p.denoise.cudagraph is True
     assert p.prefill.mode == "default"
+    assert p.kernel_tier == "default"          # Phase V: kernel tier defaults to cuBLAS
+    assert "triton_vision" in pl.KERNEL_TIERS
 
 
 def test_roundtrip():
@@ -28,15 +30,18 @@ def test_roundtrip():
          "prefill": {"compile": True, "mode": "default", "cudagraph": False},
          "denoise": {"compile": True, "mode": "reduce-overhead", "cudagraph": True,
                      "granularity": 5},
-         "cache": "static_cache", "source": "ai-full"}
+         "cache": "static_cache", "source": "ai-full",
+         "kernel_tier": "triton_vision"}
     p = pl.CompilePlan.from_dict(d)
     assert p.validate() == [], p.validate()
     d2 = p.to_dict()
     assert d2["denoise"]["granularity"] == 5
     assert d2["source"] == "ai-full"
+    assert d2["kernel_tier"] == "triton_vision"
     p2 = pl.CompilePlan.from_dict(d2)          # re-load the serialized plan
     assert p2.validate() == []
     assert p2.denoise.granularity == 5
+    assert p2.kernel_tier == "triton_vision"
 
 
 def test_validate_catches_problems():
@@ -45,6 +50,7 @@ def test_validate_catches_problems():
         "denoise": {"mode": "warp-specialize", "granularity": 99},
         "prefill": {"mode": "default", "cudagraph": True},
         "cache": "quantized", "source": "magic",
+        "kernel_tier": "warp-specialize",
     })
     probs = p.validate()
     assert any("unregistered" in x for x in probs)
@@ -53,6 +59,7 @@ def test_validate_catches_problems():
     assert any("cudagraph" in x for x in probs)           # prefill cg with default mode
     assert any("cache.functionalize" in x for x in probs)
     assert any("source" in x for x in probs)
+    assert any("kernel_tier" in x for x in probs)
 
 
 def test_legal_vs_benefit_separation():

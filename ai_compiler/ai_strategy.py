@@ -13,7 +13,8 @@ Pipeline (ONE-SHOT, no agentic loop):
 Arms (what the AI may decide):
   ai-graph : which graph passes to apply
   ai-region: prefill/denoise region partitioning (mode, cudagraph, granularity)
-  ai-kernel: the TileLang kernel schedule
+  ai-kernel: the kernel tier (default vs P1.3-tuned Triton vision GEMM) +
+             the TileLang kernel schedule
   ai-full  : all of the above
 
 CPU-only (the LLM decision + parsing); the GPU side gathers the context.
@@ -48,8 +49,8 @@ def build_context(ir_summary, shapes, region_times_ms, hw, historical_perf):
 _ARM_SCOPE = {
     "ai-graph":  ["graph_passes"],
     "ai-region": ["prefill", "denoise"],
-    "ai-kernel": ["kernel_schedule"],
-    "ai-full":   ["graph_passes", "prefill", "denoise", "kernel_schedule"],
+    "ai-kernel": ["kernel_schedule", "kernel_tier"],
+    "ai-full":   ["graph_passes", "prefill", "denoise", "kernel_schedule", "kernel_tier"],
 }
 
 
@@ -60,6 +61,10 @@ def render_prompt(ctx, arm, baseline):
         "prefill": "the prefill region spec: {compile, mode, cudagraph}",
         "denoise": "the denoise region spec: {compile, mode, cudagraph, granularity}",
         "kernel_schedule": "the TileLang GEMM tile: {block_M, block_N, block_K, threads, num_stages}",
+        "kernel_tier": ("the low-level kernel choice for the hot vision-tower Linears: "
+                        "'default' (stock cuBLAS/addmm) or 'triton_vision' "
+                        "(P1.3-tuned Triton GEMM; measured per-shape verdicts are in "
+                        "the context's kernel_verdicts when available)"),
     }
     lines = [
         "You are the strategy generator for an application-specific VLA inference compiler.",
@@ -103,6 +108,8 @@ def parse_plan(raw, arm, baseline: CompilePlan) -> CompilePlan:
             for f in ("block_M", "block_N", "block_K", "threads", "num_stages"):
                 if f in v:
                     setattr(ks, f, int(v[f]))
+        elif k == "kernel_tier":
+            plan.kernel_tier = str(v)      # membership checked by plan.validate()
         elif k == "graph_passes":
             plan.graph_passes = list(v)
         elif k in ("prefill", "denoise"):

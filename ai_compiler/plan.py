@@ -21,6 +21,10 @@ COMPILE_MODES = {"eager", "default", "reduce-overhead",
                  "max-autotune", "max-autotune-no-cudagraphs"}
 CACHE_FUNC = {"none", "static_cache", "fixed_buffer"}
 PLAN_SOURCES = {"rules", "ai-graph", "ai-region", "ai-kernel", "ai-full", "autotune"}
+# Phase V kernel tier: which low-level GEMM implementation the hot vision-tower
+# Linears use (measured verdicts in results/p1_triton_gemm.json; executor:
+# ai_compiler/kernel_patch.py). "default" = stock cuBLAS/addmm path.
+KERNEL_TIERS = {"default", "triton_vision"}
 
 
 @dataclass
@@ -72,6 +76,7 @@ class CompilePlan:
         compile=True, mode="reduce-overhead", cudagraph=True, granularity=1))
     cache: CacheSpec = field(default_factory=CacheSpec)
     kernel_schedule: KernelSchedule = field(default_factory=KernelSchedule)
+    kernel_tier: str = "default"   # KERNEL_TIERS; executor: ai_compiler.kernel_patch
     source: str = "rules"
 
     @classmethod
@@ -85,6 +90,7 @@ class CompilePlan:
                                               if isinstance(d.get("cache", "static_cache"), str)
                                               else (d.get("cache") or {}).get("functionalize", "static_cache"))),
             kernel_schedule=_kernel_from_dict(d),
+            kernel_tier=str(d.get("kernel_tier", "default")),
             source=str(source or d.get("source", "rules")),
         )
 
@@ -92,6 +98,7 @@ class CompilePlan:
         return {"graph_passes": list(self.graph_passes),
                 "prefill": self.prefill.to_dict(), "denoise": self.denoise.to_dict(),
                 "cache": self.cache.functionalize, "source": self.source,
+                "kernel_tier": self.kernel_tier,
                 "kernel_schedule": self.kernel_schedule.to_dict()}
 
     def validate(self, hardware=None) -> list:
@@ -107,6 +114,8 @@ class CompilePlan:
                 problems.append(f"unregistered graph_passes: {unknown}")
         if self.source not in PLAN_SOURCES:
             problems.append(f"unknown source: {self.source}")
+        if self.kernel_tier not in KERNEL_TIERS:
+            problems.append(f"kernel_tier={self.kernel_tier!r} not in {sorted(KERNEL_TIERS)}")
         for rname in ("prefill", "denoise"):
             r = getattr(self, rname)
             if r.mode not in COMPILE_MODES:

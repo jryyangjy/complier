@@ -134,6 +134,20 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
     # 2) prefill region (scope: eager/embed/prefill/full/layerwise/selective)
     _install_prefill_scope(model, plan.prefill, report)
 
+    # 2b) kernel tier: swap the hot vision-tower Linears to the P1.3-tuned Triton
+    # GEMM ("triton_vision"); "default" keeps the stock cuBLAS/addmm path.
+    # Degrades to default (recorded in the report) when the P1.3 results are absent.
+    restore_kernel = None
+    if plan.kernel_tier == "triton_vision":
+        from .kernel_patch import load_winning_configs, patch_vision_linears
+        winners = load_winning_configs()
+        n_patched, restore_kernel = patch_vision_linears(model, winners, report,
+                                                         mode="selective")
+        report["kernel_tier"] = {"tier": "triton_vision", "mode": "selective",
+                                 "patched": n_patched, "winners": len(winners)}
+    else:
+        report["kernel_tier"] = {"tier": plan.kernel_tier, "patched": 0}
+
     # 3) denoise region: (a) optional IR graph passes, then (b) CUDA-graph scope
     den = plan.denoise
     ctx = {"model": model}
@@ -192,6 +206,8 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         model.denoise_step = orig_denoise
         model.vlm_with_expert.forward = orig_vlmf
         model.embed_prefix = orig_embed
+        if restore_kernel is not None:
+            restore_kernel()
         if uninstall_chunk is not None:
             uninstall_chunk()
         if uninstall_cache is not None:

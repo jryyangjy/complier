@@ -49,16 +49,45 @@ def test_ai_kernel_sets_schedule():
                                            "block_K": 64, "threads": 128, "num_stages": 3}},
                       "ai-kernel", b)
     assert p.kernel_schedule.block_M == 64 and p.kernel_schedule.num_stages == 3
+    assert p.kernel_tier == "default"          # tier untouched (not in the raw plan)
     assert p.validate() == []
+
+
+def test_ai_kernel_sets_tier():
+    b = _baseline()
+    p = ai.parse_plan({"kernel_tier": "triton_vision"}, "ai-kernel", b)
+    assert p.kernel_tier == "triton_vision"
+    assert p.kernel_schedule.block_M == 128    # schedule untouched
+    assert p.graph_passes == [] and p.validate() == []
+
+
+def test_bad_kernel_tier_rejected():
+    b = _baseline()
+    try:
+        ai.parse_plan({"kernel_tier": "warp-specialize"}, "ai-kernel", b)
+        raise SystemExit("expected bad-tier rejection")
+    except ValueError as e:
+        assert "kernel_tier" in str(e)
+
+
+def test_kernel_tier_out_of_scope_for_region():
+    b = _baseline()
+    try:
+        ai.parse_plan({"kernel_tier": "triton_vision"}, "ai-region", b)
+        raise SystemExit("expected out-of-scope rejection")
+    except ValueError as e:
+        assert "may only set" in str(e)
 
 
 def test_ai_full_sets_everything():
     b = _baseline()
     p = ai.parse_plan({"graph_passes": ["loop_invariant_hoisting"],
                        "denoise": {"granularity": 10},
-                       "kernel_schedule": {"block_M": 256, "block_N": 256}},
+                       "kernel_schedule": {"block_M": 256, "block_N": 256},
+                       "kernel_tier": "triton_vision"},
                       "ai-full", b)
     assert p.graph_passes and p.denoise.granularity == 10 and p.kernel_schedule.block_M == 256
+    assert p.kernel_tier == "triton_vision"
 
 
 def test_illegal_plan_rejected():
@@ -77,12 +106,16 @@ def test_prompt_scoped():
     assert "ARM = ai-graph" in prompt
     assert "You may ONLY set: ['graph_passes']" in prompt
     assert "2592" in prompt and "negative" in prompt
+    prompt2 = ai.render_prompt(ctx, "ai-kernel", b)
+    assert "kernel_schedule" in prompt2 and "kernel_tier" in prompt2
 
 
 if __name__ == "__main__":
     fails = 0
     names = ["test_ai_graph_applies_passes_only", "test_scope_mask_rejects_out_of_scope",
              "test_ai_region_sets_regions", "test_ai_kernel_sets_schedule",
+             "test_ai_kernel_sets_tier", "test_bad_kernel_tier_rejected",
+             "test_kernel_tier_out_of_scope_for_region",
              "test_ai_full_sets_everything", "test_illegal_plan_rejected",
              "test_prompt_scoped"]
     for name in names:
