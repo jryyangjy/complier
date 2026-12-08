@@ -528,9 +528,163 @@ def do_diag(args):
     print("wrote", op)
 
 
+def do_micro(args):
+    """Resolve the t2acc-vs-diag contradiction with direct measurement:
+      Q3a: on REAL captured vision-tower activations, is gemm_kn (ai_kernel cfg)
+           bit-identical to F.linear/addmm, or reassociation-level different?
+      Q3b: during one eager predict with the patch installed, does each patched
+           Linear take the Triton path or the F.linear fallback? (path counter)
+      Q3c: isolated Triton launch overhead — 200 back-to-back gemm_kn launches at
+           the mlp_up winner config: wall-clock per launch (CPU dispatch cost) vs
+           CUDA-event GPU time. If ~140us/launch, 72 launches explain the +10ms.
+    """
+    assert torch.cuda.is_available(), "GPU node required"
+    import torch.nn as nn
+    import torch.nn.functional as F
+    import triton
+    from ai_compiler.kernel_patch import (VISION_SHAPES_NK, load_winning_configs,
+                                          apply_kernel_schedule, resolve_kernel_config,
+                                          _NK_TO_SHAPE)
+    from ai_compiler.triton_kernels import gemm_kn
+    torch.manual_seed(0); torch.cuda.manual_seed_all(0)
+    policy = load_policy()
+    g = torch.Generator().manual_seed(0)
+    batch, noise = build_batch(policy, "cuda", g, B=1)
+    model = policy.model
+    out = {"protocol": {"phase": "micro"}}
+
+    # ---- capture REAL activations hitting the hot Linears (one eager predict) --
+    # keyed by MODULE (12 vision layers share shapes but have distinct weights)
+    cap = {}
+    hooks = []
+    for name, mod in model.vlm_with_expert.named_modules():
+        if (isinstance(mod, nn.Linear)
+                and (mod.out_features, mod.in_features) in VISION_SHAPES_NK):
+            def hk(m, inp, _n=name, _m=mod):
+                cap.setdefault(_n, (inp[0].detach().clone(), _m))
+            hooks.append(mod.register_forward_pre_hook(hk))
+    with torch.inference_mode():
+        policy.predict_action_chunk(batch, noise=noise)
+    for h in hooks:
+        h.remove()
+    out["captured_shapes"] = {n: list(x.shape) for n, (x, _) in cap.items()}
+
+    # ---- Q3a: bit-identity on real activations (ai_kernel schedule) -----------
+    raw = json.loads((ROOT / "configs" / "task2_plans" / "ai_kernel.json").read_text())
+    sched = ai_strategy.parse_plan(
+        {k: v for k, v in raw.items() if k != "_provenance"}, "ai-kernel",
+        CompilePlan()).kernel_schedule
+    winners = load_winning_configs()
+    q3a = []
+    for mod_name, (x, mod) in sorted(cap.items()):
+        N, K = mod.out_features, mod.in_features
+        entry = {"module": mod_name, "shape": f"{N}x{K}", "x_shape": list(x.shape),
+                 "x_dtype": str(x.dtype), "x_contig": bool(x.is_contiguous())}
+        cfg, source, skip = resolve_kernel_config(sched, winners, N, K)
+        if cfg is None:
+            entry["decision"] = f"skip: {skip} (source={source})"
+            q3a.append(entry); continue
+        with torch.inference_mode():
+            y_ref = F.linear(x, mod.weight, mod.bias)
+            Wt = mod.weight.detach().t().contiguous()
+            x2 = x.reshape(-1, K)
+            M = x2.shape[0]
+            out_t = torch.empty((M, N), dtype=torch.bfloat16, device=x.device)
+            grid = (triton.cdiv(M, cfg["block_M"]), triton.cdiv(N, cfg["block_N"]))
+            gemm_kn[grid](x2, Wt, out_t, mod.bias.detach() if mod.bias is not None else x2,
+                          M, N, K, x2.stride(0), x2.stride(1),
+                          Wt.stride(0), Wt.stride(1), out_t.stride(0), out_t.stride(1),
+                          HAS_BIAS=mod.bias is not None,
+                          BLOCK_M=cfg["block_M"], BLOCK_N=cfg["block_N"],
+                          BLOCK_K=cfg["block_K"],
+                          num_warps=cfg["num_warps"], num_stages=cfg["num_stages"])
+            y_tri = out_t.reshape(*x.shape[:-1], N)
+            bit_id = bool((y_ref == y_tri).all())
+            entry.update({"cfg": [cfg["block_M"], cfg["block_N"], cfg["block_K"],
+                                  cfg["num_warps"], cfg["num_stages"]],
+                          "bit_identical": bit_id,
+                          "max_abs_diff": round((y_ref.float() - y_tri.float())
+                                                .abs().max().item(), 6)})
+        q3a.append(entry)
+    out["q3a_bit_identity_real_activations"] = q3a
+    print("[q3a]", json.dumps(q3a[:4]), flush=True)
+
+    # ---- Q3b: triton-vs-fallback path counter during one eager predict --------
+    rep = {}
+    n_patched, restore = apply_kernel_schedule(
+        model, sched, rep, winners=winners, evidence=False)
+    counts = {"triton": 0, "fallback": 0}
+    saved = []
+    try:
+        for name, mod in model.vlm_with_expert.named_modules():
+            if isinstance(mod, nn.Linear) and getattr(mod.forward, "__name__", "") == "fwd":
+                inner = mod.forward
+                def mk(_inner):
+                    def f(x, *a, **kw):
+                        # mirror the patched guard exactly (Wt is always contiguous
+                        # bf16 by construction), so the counter attributes the path
+                        # the real closure will take
+                        counts["triton" if (x.dtype is torch.bfloat16
+                                            and x.is_contiguous())
+                               else "fallback"] += 1
+                        return _inner(x, *a, **kw)
+                    return f
+                saved.append((mod, mod.forward))
+                mod.forward = mk(inner)
+        with torch.inference_mode():
+            policy.predict_action_chunk(batch, noise=noise)
+    finally:
+        for mod, orig in saved:
+            mod.forward = orig
+        restore()
+    out["q3b_path_counts"] = {"patched": n_patched, **counts}
+    print("[q3b]", json.dumps(out["q3b_path_counts"]), flush=True)
+
+    # ---- Q3c: isolated Triton launch overhead (mlp_up winner cfg, M=1024) -----
+    N, K, M = 3072, 768, 1024
+    bm, bn, bk, nw, ns = winners[(N, K)]["config"]
+    A = torch.zeros(M, K, dtype=torch.bfloat16, device="cuda")
+    Wt = torch.zeros(K, N, dtype=torch.bfloat16, device="cuda")
+    C = torch.empty(M, N, dtype=torch.bfloat16, device="cuda")
+    bias = torch.zeros(N, dtype=torch.bfloat16, device="cuda")
+    grid = (triton.cdiv(M, bm), triton.cdiv(N, bn))
+    def launch():
+        gemm_kn[grid](A, Wt, C, bias, M, N, K, A.stride(0), A.stride(1),
+                      Wt.stride(0), Wt.stride(1), C.stride(0), C.stride(1),
+                      HAS_BIAS=True, BLOCK_M=bm, BLOCK_N=bn, BLOCK_K=bk,
+                      num_warps=nw, num_stages=ns)
+    with torch.inference_mode():
+        for _ in range(10):
+            launch()                      # JIT + warm
+        torch.cuda.synchronize()
+        iters = 200
+        t0 = time.perf_counter()
+        for _ in range(iters):
+            launch()
+        torch.cuda.synchronize()
+        wall = (time.perf_counter() - t0) / iters * 1000.0
+        s, e = torch.cuda.Event(True), torch.cuda.Event(True)
+        s.record()
+        for _ in range(iters):
+            launch()
+        e.record()
+        torch.cuda.synchronize()
+        gpu = s.elapsed_time(e) / iters
+    out["q3c_launch_overhead"] = {
+        "cfg": [bm, bn, bk, nw, ns], "M": M, "iters": iters,
+        "wall_ms_per_launch": round(wall, 4), "gpu_ms_per_launch": round(gpu, 4),
+        "projected_72_launch_wall_ms": round(wall * 72, 3)}
+    print("[q3c]", json.dumps(out["q3c_launch_overhead"]), flush=True)
+
+    op = ROOT / "results" / f"task2_kernel_micro_{args.tag}.json"
+    op.write_text(json.dumps(out, indent=2))
+    print("wrote", op)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", required=True, choices=["context", "accept", "diag"])
+    ap.add_argument("--phase", required=True,
+                    choices=["context", "accept", "diag", "micro"])
     ap.add_argument("--seeds", type=int, default=8)
     ap.add_argument("--iters", type=int, default=15)
     ap.add_argument("--warmup", type=int, default=3)
@@ -539,7 +693,8 @@ def main():
     args = ap.parse_args()
     if args.tag is None:
         args.tag = args.phase
-    {"context": do_context, "accept": do_accept, "diag": do_diag}[args.phase](args)
+    {"context": do_context, "accept": do_accept, "diag": do_diag,
+     "micro": do_micro}[args.phase](args)
 
 
 if __name__ == "__main__":
