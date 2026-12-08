@@ -1,0 +1,1862 @@
+{
+  "protocol": {
+    "phase": "prefillcg",
+    "seeds": 8,
+    "rounds": 5,
+    "iters": 15,
+    "warmup": 3,
+    "design": "paired rounds, rotated arm order; base_cg_dup is a behaviorally-identical noise pair; denoise per-unit CG + static_cache constant everywhere; compile-counter deltas for requests 2-4",
+    "region_base": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "scope": "default"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "cudagraph_scope": "per-unit"
+      },
+      "cache": "static_cache",
+      "kernel_tier": "default",
+      "source": "rules"
+    }
+  },
+  "eager_ref": {
+    "p50_ms": 151.107,
+    "ok": true
+  },
+  "rounds": [
+    {
+      "order": [
+        "base_default",
+        "base_cg",
+        "base_cg_dup",
+        "ai_default",
+        "ai_cg"
+      ],
+      "arms": {
+        "base_default": {
+          "install_s": 0.01,
+          "fingerprint": "1ad0a2b8a354512c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 29.011,
+              "raw_ms": [
+                28.901792526245117,
+                28.916831970214844,
+                28.94870376586914,
+                28.958784103393555,
+                28.98918342590332,
+                29.004608154296875,
+                29.010400772094727,
+                29.01139259338379,
+                29.012096405029297,
+                29.032384872436523,
+                29.042911529541016,
+                29.103071212768555,
+                29.111936569213867,
+                29.442720413208008,
+                29.694368362426758
+              ]
+            },
+            "B": {
+              "p50_ms": 28.975,
+              "raw_ms": [
+                28.828832626342773,
+                28.881023406982422,
+                28.89619255065918,
+                28.934335708618164,
+                28.938783645629883,
+                28.9486083984375,
+                28.966495513916016,
+                28.97452735900879,
+                29.029760360717773,
+                29.257375717163086,
+                29.462751388549805,
+                29.552160263061523,
+                29.58028793334961,
+                29.684640884399414,
+                29.996416091918945
+              ]
+            },
+            "C": {
+              "p50_ms": 29.043,
+              "raw_ms": [
+                28.882463455200195,
+                28.905920028686523,
+                28.91119956970215,
+                28.952608108520508,
+                28.97235107421875,
+                29.00876808166504,
+                29.012928009033203,
+                29.04265594482422,
+                29.05855941772461,
+                29.05913543701172,
+                29.134336471557617,
+                29.13680076599121,
+                29.16214370727539,
+                29.162431716918945,
+                29.36579132080078
+              ]
+            }
+          }
+        },
+        "base_cg": {
+          "install_s": 0.0,
+          "fingerprint": "b3746fbb78795f88",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "base_cg_dup": {
+          "install_s": 0.0,
+          "fingerprint": "b3746fbb78795f88",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "ai_default": {
+          "install_s": 0.06,
+          "fingerprint": "697b4f2fbac6d967",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 31.3,
+              "raw_ms": [
+                31.13484764099121,
+                31.135360717773438,
+                31.1942081451416,
+                31.202592849731445,
+                31.204320907592773,
+                31.229055404663086,
+                31.2410888671875,
+                31.300159454345703,
+                31.30169677734375,
+                31.3024959564209,
+                31.326047897338867,
+                31.387264251708984,
+                31.437856674194336,
+                31.453920364379883,
+                31.461599349975586
+              ]
+            },
+            "B": {
+              "p50_ms": 31.231,
+              "raw_ms": [
+                31.093984603881836,
+                31.135135650634766,
+                31.155136108398438,
+                31.176895141601562,
+                31.217727661132812,
+                31.221696853637695,
+                31.226943969726562,
+                31.231008529663086,
+                31.258880615234375,
+                31.25984001159668,
+                31.266944885253906,
+                31.274431228637695,
+                31.29212760925293,
+                31.314367294311523,
+                31.32703971862793
+              ]
+            },
+            "C": {
+              "p50_ms": 31.235,
+              "raw_ms": [
+                31.086528778076172,
+                31.149728775024414,
+                31.170495986938477,
+                31.180479049682617,
+                31.194591522216797,
+                31.203359603881836,
+                31.22105598449707,
+                31.234880447387695,
+                31.235904693603516,
+                31.257631301879883,
+                31.341920852661133,
+                31.341983795166016,
+                31.343168258666992,
+                31.34771156311035,
+                31.38547134399414
+              ]
+            }
+          }
+        },
+        "ai_cg": {
+          "install_s": 0.04,
+          "fingerprint": "83577e89c95471ea",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        }
+      }
+    },
+    {
+      "order": [
+        "base_cg",
+        "base_cg_dup",
+        "ai_default",
+        "ai_cg",
+        "base_default"
+      ],
+      "arms": {
+        "base_cg": {
+          "install_s": 0.0,
+          "fingerprint": "b3746fbb78795f88",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "base_cg_dup": {
+          "install_s": 0.0,
+          "fingerprint": "b3746fbb78795f88",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "ai_default": {
+          "install_s": 0.04,
+          "fingerprint": "697b4f2fbac6d967",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 31.832,
+              "raw_ms": [
+                31.28643226623535,
+                31.402143478393555,
+                31.44063949584961,
+                31.552288055419922,
+                31.603839874267578,
+                31.673952102661133,
+                31.821632385253906,
+                31.831743240356445,
+                31.867584228515625,
+                31.959871292114258,
+                32.02230453491211,
+                32.028926849365234,
+                32.14860916137695,
+                32.25519943237305,
+                33.05779266357422
+              ]
+            },
+            "B": {
+              "p50_ms": 31.605,
+              "raw_ms": [
+                31.360767364501953,
+                31.48627281188965,
+                31.499231338500977,
+                31.52911949157715,
+                31.57049560546875,
+                31.575199127197266,
+                31.59459114074707,
+                31.60531234741211,
+                31.61555290222168,
+                31.62054443359375,
+                32.15737533569336,
+                32.21443176269531,
+                32.27967834472656,
+                32.425376892089844,
+                33.24911880493164
+              ]
+            },
+            "C": {
+              "p50_ms": 31.885,
+              "raw_ms": [
+                31.4368953704834,
+                31.57302474975586,
+                31.58140754699707,
+                31.593599319458008,
+                31.632383346557617,
+                31.796031951904297,
+                31.863712310791016,
+                31.884992599487305,
+                32.02070236206055,
+                32.04140853881836,
+                32.156673431396484,
+                32.18851089477539,
+                32.63024139404297,
+                34.260704040527344,
+                39.75251388549805
+              ]
+            }
+          }
+        },
+        "ai_cg": {
+          "install_s": 0.03,
+          "fingerprint": "83577e89c95471ea",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "base_default": {
+          "install_s": 0.0,
+          "fingerprint": "1ad0a2b8a354512c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 29.172,
+              "raw_ms": [
+                28.954879760742188,
+                29.050687789916992,
+                29.09712028503418,
+                29.097440719604492,
+                29.114112854003906,
+                29.160608291625977,
+                29.16979217529297,
+                29.171775817871094,
+                29.214719772338867,
+                29.21980857849121,
+                29.242431640625,
+                29.266847610473633,
+                29.311967849731445,
+                29.318239212036133,
+                29.343488693237305
+              ]
+            },
+            "B": {
+              "p50_ms": 29.246,
+              "raw_ms": [
+                28.997119903564453,
+                29.004512786865234,
+                29.100160598754883,
+                29.14476776123047,
+                29.167871475219727,
+                29.17737579345703,
+                29.223615646362305,
+                29.245695114135742,
+                29.270336151123047,
+                29.300256729125977,
+                29.307071685791016,
+                29.310239791870117,
+                29.32588768005371,
+                29.329120635986328,
+                29.476768493652344
+              ]
+            },
+            "C": {
+              "p50_ms": 29.121,
+              "raw_ms": [
+                28.951648712158203,
+                29.009248733520508,
+                29.02249526977539,
+                29.031391143798828,
+                29.052703857421875,
+                29.071168899536133,
+                29.104352951049805,
+                29.12131118774414,
+                29.175615310668945,
+                29.21196746826172,
+                29.21232032775879,
+                29.217151641845703,
+                29.22051239013672,
+                29.275039672851562,
+                30.759071350097656
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "order": [
+        "base_cg_dup",
+        "ai_default",
+        "ai_cg",
+        "base_default",
+        "base_cg"
+      ],
+      "arms": {
+        "base_cg_dup": {
+          "install_s": 0.0,
+          "fingerprint": "b3746fbb78795f88",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "ai_default": {
+          "install_s": 0.04,
+          "fingerprint": "697b4f2fbac6d967",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 31.411,
+              "raw_ms": [
+                31.226272583007812,
+                31.257471084594727,
+                31.284671783447266,
+                31.320959091186523,
+                31.362943649291992,
+                31.371423721313477,
+                31.399295806884766,
+                31.410688400268555,
+                31.42870330810547,
+                31.475072860717773,
+                31.485599517822266,
+                31.49648094177246,
+                31.503679275512695,
+                31.551456451416016,
+                31.594751358032227
+              ]
+            },
+            "B": {
+              "p50_ms": 31.426,
+              "raw_ms": [
+                31.307008743286133,
+                31.351999282836914,
+                31.35273551940918,
+                31.391359329223633,
+                31.39641571044922,
+                31.40559959411621,
+                31.420991897583008,
+                31.42585563659668,
+                31.469728469848633,
+                31.4770565032959,
+                31.52195167541504,
+                31.568511962890625,
+                31.63324737548828,
+                31.759071350097656,
+                31.9532470703125
+              ]
+            },
+            "C": {
+              "p50_ms": 31.365,
+              "raw_ms": [
+                31.27289581298828,
+                31.287616729736328,
+                31.28838348388672,
+                31.292448043823242,
+                31.29462432861328,
+                31.316543579101562,
+                31.346975326538086,
+                31.365184783935547,
+                31.410816192626953,
+                31.43164825439453,
+                31.43199920654297,
+                31.478784561157227,
+                31.57036781311035,
+                31.65318489074707,
+                31.692575454711914
+              ]
+            }
+          }
+        },
+        "ai_cg": {
+          "install_s": 0.04,
+          "fingerprint": "83577e89c95471ea",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "base_default": {
+          "install_s": 0.0,
+          "fingerprint": "1ad0a2b8a354512c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 29.021,
+              "raw_ms": [
+                28.733600616455078,
+                28.753952026367188,
+                28.847200393676758,
+                28.964704513549805,
+                28.986112594604492,
+                29.012928009033203,
+                29.014911651611328,
+                29.020832061767578,
+                29.044544219970703,
+                29.178112030029297,
+                29.242015838623047,
+                29.432607650756836,
+                31.708799362182617,
+                33.141822814941406,
+                35.27596664428711
+              ]
+            },
+            "B": {
+              "p50_ms": 28.947,
+              "raw_ms": [
+                28.680160522460938,
+                28.734912872314453,
+                28.761247634887695,
+                28.8702392578125,
+                28.90572738647461,
+                28.92812728881836,
+                28.939359664916992,
+                28.94700813293457,
+                28.97532844543457,
+                29.175487518310547,
+                29.200735092163086,
+                29.255552291870117,
+                29.382400512695312,
+                29.960927963256836,
+                30.502399444580078
+              ]
+            },
+            "C": {
+              "p50_ms": 28.79,
+              "raw_ms": [
+                28.596031188964844,
+                28.742847442626953,
+                28.754047393798828,
+                28.767776489257812,
+                28.76803207397461,
+                28.775232315063477,
+                28.78223991394043,
+                28.79020881652832,
+                28.793855667114258,
+                28.80518341064453,
+                28.823455810546875,
+                28.892032623291016,
+                28.892383575439453,
+                28.89695930480957,
+                28.921823501586914
+              ]
+            }
+          }
+        },
+        "base_cg": {
+          "install_s": 0.0,
+          "fingerprint": "b3746fbb78795f88",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        }
+      }
+    },
+    {
+      "order": [
+        "ai_default",
+        "ai_cg",
+        "base_default",
+        "base_cg",
+        "base_cg_dup"
+      ],
+      "arms": {
+        "ai_default": {
+          "install_s": 0.03,
+          "fingerprint": "697b4f2fbac6d967",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 31.346,
+              "raw_ms": [
+                31.228031158447266,
+                31.258079528808594,
+                31.259904861450195,
+                31.29212760925293,
+                31.296159744262695,
+                31.309600830078125,
+                31.324127197265625,
+                31.345535278320312,
+                31.352895736694336,
+                31.37926483154297,
+                31.390623092651367,
+                31.399423599243164,
+                31.416351318359375,
+                31.421600341796875,
+                31.432767868041992
+              ]
+            },
+            "B": {
+              "p50_ms": 31.335,
+              "raw_ms": [
+                31.08675193786621,
+                31.16547203063965,
+                31.242399215698242,
+                31.249727249145508,
+                31.270944595336914,
+                31.284639358520508,
+                31.294431686401367,
+                31.33456039428711,
+                31.395296096801758,
+                31.399423599243164,
+                31.416351318359375,
+                31.420703887939453,
+                31.429311752319336,
+                31.457279205322266,
+                31.534751892089844
+              ]
+            },
+            "C": {
+              "p50_ms": 31.362,
+              "raw_ms": [
+                31.21072006225586,
+                31.211551666259766,
+                31.21731185913086,
+                31.236703872680664,
+                31.307647705078125,
+                31.319711685180664,
+                31.359424591064453,
+                31.36249542236328,
+                31.3799991607666,
+                31.41811180114746,
+                31.435136795043945,
+                31.47612762451172,
+                31.495487213134766,
+                31.497407913208008,
+                31.704639434814453
+              ]
+            }
+          }
+        },
+        "ai_cg": {
+          "install_s": 0.04,
+          "fingerprint": "83577e89c95471ea",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "base_default": {
+          "install_s": 0.0,
+          "fingerprint": "1ad0a2b8a354512c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 29.008,
+              "raw_ms": [
+                28.709087371826172,
+                28.861055374145508,
+                28.87468719482422,
+                28.88707160949707,
+                28.901439666748047,
+                28.929664611816406,
+                28.940383911132812,
+                29.008127212524414,
+                29.06598472595215,
+                29.06934356689453,
+                29.08051109313965,
+                29.08291244506836,
+                29.10825538635254,
+                29.11404800415039,
+                29.212831497192383
+              ]
+            },
+            "B": {
+              "p50_ms": 29.083,
+              "raw_ms": [
+                28.90928077697754,
+                28.948768615722656,
+                28.95359992980957,
+                28.981088638305664,
+                29.00217628479004,
+                29.003936767578125,
+                29.00819206237793,
+                29.083328247070312,
+                29.083776473999023,
+                29.085952758789062,
+                29.127904891967773,
+                29.131776809692383,
+                29.174943923950195,
+                29.178016662597656,
+                29.4005126953125
+              ]
+            },
+            "C": {
+              "p50_ms": 29.059,
+              "raw_ms": [
+                28.84707260131836,
+                28.89468765258789,
+                28.89673614501953,
+                28.92153549194336,
+                28.943199157714844,
+                28.95136070251465,
+                28.97216033935547,
+                29.059104919433594,
+                29.103519439697266,
+                29.10576057434082,
+                29.10585594177246,
+                29.115520477294922,
+                29.185535430908203,
+                29.195039749145508,
+                29.433151245117188
+              ]
+            }
+          }
+        },
+        "base_cg": {
+          "install_s": 0.0,
+          "fingerprint": "b3746fbb78795f88",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "base_cg_dup": {
+          "install_s": 0.0,
+          "fingerprint": "b3746fbb78795f88",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        }
+      }
+    },
+    {
+      "order": [
+        "ai_cg",
+        "base_default",
+        "base_cg",
+        "base_cg_dup",
+        "ai_default"
+      ],
+      "arms": {
+        "ai_cg": {
+          "install_s": 0.03,
+          "fingerprint": "83577e89c95471ea",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "base_default": {
+          "install_s": 0.0,
+          "fingerprint": "1ad0a2b8a354512c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 29.014,
+              "raw_ms": [
+                28.757055282592773,
+                28.814239501953125,
+                28.85817527770996,
+                28.903488159179688,
+                28.910783767700195,
+                28.939199447631836,
+                28.986080169677734,
+                29.014368057250977,
+                29.028608322143555,
+                29.036544799804688,
+                29.07529640197754,
+                29.082368850708008,
+                29.099136352539062,
+                29.118528366088867,
+                29.20902442932129
+              ]
+            },
+            "B": {
+              "p50_ms": 29.014,
+              "raw_ms": [
+                28.759775161743164,
+                28.86751937866211,
+                28.941055297851562,
+                28.956703186035156,
+                28.970783233642578,
+                28.973888397216797,
+                29.009056091308594,
+                29.014463424682617,
+                29.020191192626953,
+                29.04105567932129,
+                29.064767837524414,
+                29.067712783813477,
+                29.11180877685547,
+                29.199647903442383,
+                29.256256103515625
+              ]
+            },
+            "C": {
+              "p50_ms": 29.068,
+              "raw_ms": [
+                28.8973445892334,
+                28.993759155273438,
+                28.99945640563965,
+                29.03536033630371,
+                29.0416316986084,
+                29.0600643157959,
+                29.066368103027344,
+                29.068479537963867,
+                29.08185577392578,
+                29.119295120239258,
+                29.13747215270996,
+                29.273632049560547,
+                29.301664352416992,
+                29.324159622192383,
+                29.341440200805664
+              ]
+            }
+          }
+        },
+        "base_cg": {
+          "install_s": 0.0,
+          "fingerprint": "b3746fbb78795f88",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "base_cg_dup": {
+          "install_s": 0.0,
+          "fingerprint": "b3746fbb78795f88",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+        },
+        "ai_default": {
+          "install_s": 0.04,
+          "fingerprint": "697b4f2fbac6d967",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 31.433,
+              "raw_ms": [
+                31.30518341064453,
+                31.30691146850586,
+                31.362655639648438,
+                31.3657283782959,
+                31.36579132080078,
+                31.402496337890625,
+                31.41324806213379,
+                31.43280029296875,
+                31.434656143188477,
+                31.504928588867188,
+                31.53603172302246,
+                31.54867172241211,
+                31.561824798583984,
+                31.582496643066406,
+                31.610912322998047
+              ]
+            },
+            "B": {
+              "p50_ms": 31.458,
+              "raw_ms": [
+                31.367839813232422,
+                31.37887954711914,
+                31.390016555786133,
+                31.401023864746094,
+                31.403135299682617,
+                31.437376022338867,
+                31.449535369873047,
+                31.45769691467285,
+                31.478879928588867,
+                31.543743133544922,
+                31.5882568359375,
+                31.64531135559082,
+                31.64899253845215,
+                31.762239456176758,
+                31.922752380371094
+              ]
+            },
+            "C": {
+              "p50_ms": 31.639,
+              "raw_ms": [
+                31.322528839111328,
+                31.333696365356445,
+                31.414592742919922,
+                31.544063568115234,
+                31.556032180786133,
+                31.584896087646484,
+                31.633312225341797,
+                31.638591766357422,
+                31.659936904907227,
+                31.7554874420166,
+                31.805280685424805,
+                31.84876823425293,
+                31.94976043701172,
+                31.957855224609375,
+                32.023040771484375
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "analysis": {
+    "paired_diff_vs_base_default_ms": {
+      "base_cg": [],
+      "base_cg_dup": [],
+      "ai_default": [
+        2.289,
+        2.66,
+        2.39,
+        2.338,
+        2.419
+      ],
+      "ai_cg": []
+    },
+    "arms_summary": {
+      "base_default": {
+        "p50A_per_round": [
+          29.011,
+          29.172,
+          29.021,
+          29.008,
+          29.014
+        ],
+        "stale": 0.0,
+        "vs_eager": 0.023503,
+        "reuse_ok": true,
+        "install_s_per_round": [
+          0.01,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "base_cg": {
+        "p50A_per_round": [],
+        "stale": null,
+        "vs_eager": null,
+        "reuse_ok": null,
+        "install_s_per_round": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "base_cg_dup": {
+        "p50A_per_round": [],
+        "stale": null,
+        "vs_eager": null,
+        "reuse_ok": null,
+        "install_s_per_round": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "ai_default": {
+        "p50A_per_round": [
+          31.3,
+          31.832,
+          31.411,
+          31.346,
+          31.433
+        ],
+        "stale": 0.0,
+        "vs_eager": 0.023503,
+        "reuse_ok": true,
+        "install_s_per_round": [
+          0.06,
+          0.04,
+          0.04,
+          0.03,
+          0.04
+        ]
+      },
+      "ai_cg": {
+        "p50A_per_round": [],
+        "stale": null,
+        "vs_eager": null,
+        "reuse_ok": null,
+        "install_s_per_round": [
+          0.04,
+          0.03,
+          0.04,
+          0.04,
+          0.03
+        ]
+      }
+    },
+    "medians": {
+      "ai_default": 2.39
+    },
+    "noise_calibration": {
+      "values": [],
+      "median_ms": null
+    },
+    "error_arms": {
+      "base_cg": [
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+      ],
+      "base_cg_dup": [
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+      ],
+      "ai_cg": [
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/third_party/lerobot/src/lerobot/policies/smolvla/smolvlm_with_"
+      ]
+    }
+  }
+}

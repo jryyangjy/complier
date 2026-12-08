@@ -1030,3 +1030,53 @@ kernel_default 同族）；full-loop capture 实测 +1.2ms 证伪；LICM×full-l
 "LICM 慢 3.4ms" 顺序臂结论被 paired 协议修正为中性。后续候选（未测）：
 (a) 静态缓冲 preheader 使 LICM 可入 full-loop；(b) Task 2 转正假设 (a) prefill
 CG 化消 per-call dispatch；(c) M-scaling 交叉点实验。
+
+## 10.10 Task 4：prefill CUDA-graph 化（paired 判定——不可行，15/15 硬失败）
+
+**目标**：检验 Task 2 转正假设 (a)——把 prefill 区域 CUDA-graph 化
+（`plan.prefill.mode=reduce-overhead` → cudagraph_trees）以消除 72 次 Triton
+launch 的 in-context CPU dispatch（Task 2 实测 ~+2.3ms 回退的唯一来源），使
+AI kernel 决策的 GPU 节省转正。纯配置实验（compiler 已把 `prefill.mode` 原样
+传给 `torch.compile`，无需改代码）。
+
+**设计**：5 臂 paired（轮内旋转，5 轮，8 seeds × A,B,A',C；denoise per-unit CG
++ static_cache 全臂恒定，只变 prefill mode / kernel lever）：
+base_default（参照）/ base_cg / **base_cg_dup（与 base_cg 同 plan 的噪声标定对）**
+/ ai_default（复现 Task 2）/ **ai_cg（判定臂）**。每臂记录 regions_installed
+审计 + 请求 2-4 编译计数。job 28823（t4pcg，COMPLETED），结果
+`results/task4_prefillcg_t4pcg.json`。
+
+**判定（全部实测）**：
+
+1. **prefill CG 化不可行——3 个 CG 臂 15/15 全部硬失败**（base_cg / base_cg_dup /
+   ai_cg 每轮每次 predict 均抛错）。错误：`RuntimeError: accessing tensor output
+   of CUDAGraphs that has been overwritten by a subsequent run`，触发点在
+   **denoise_step 的 per-unit CG 区域**（cudagraph_trees `get_non_cudagraph_inps`
+   的 data_ptr 检查），模型侧源头是 `smolvlm_with_expert.py:458 forward_attn_layer`
+   产出的 `past_key_values`。机制：prefill 被 reduce-overhead 捕获后，其输出
+   KV cache 成为 cudagraph 静态缓冲，再作为输入流入 denoise CG 区域时，
+   cudagraph_trees 判定"该 tensor 是会被后续 run 覆写的 CG 输出"而拒绝——与
+   Task 3 的 LICM×fullloop 同一类跨区张量生命周期冲突。**这是安全机制显式拦截，
+   无静默错误**；regions 审计确认 prefill mode=reduce-overhead 确实已安装
+   （非配置失误）。错误信息自带的官方提示：在 torch.compile 外 clone 该 tensor，
+   或每次模型调用前 `torch.compiler.cudagraph_mark_step_begin()`——两者都是
+   模型调用路径的改动，未测（未来工作）。
+2. **ai_default 精确复现 Task 2 回退**：Δ(ai_default−base_default) =
+   [+2.289, +2.660, +2.390, +2.338, +2.419]ms，中位 **+2.39ms，5/5 全正**——与
+   Task 2 paired 的 +2.0-2.5ms 一致，跨实验锚点成立。base_default 五轮
+   29.008-29.172ms（中位 29.014），与 Task 3 perunit_unopt（28.9-29.3）一致。
+3. **工作臂质量**：base_default / ai_default 均 stale=0.0、reuse_ok=True、
+   install_s≈0（编译缓存命中）。eager 参照 p50=151.107ms。
+4. **噪声对说明**：base_cg_dup 本用于标定 CG 臂噪声，但 base_cg/base_cg_dup
+   同样全失败，噪声对无有效数据（`noise_calibration.median=None`）——失败是
+   确定性的（15/15），本身即"零噪声"的强信号。
+
+**净结论**：Task 2 转正假设 (a) **prefill CG 化被证伪——不是因慢，而是因不可行**。
+当前 SmolVLA 管线的 KV cache（past_key_values）以 cudagraph 管理张量的形式跨
+prefill→denoise 流动，与整区 CUDA-graph 捕获根本冲突。要使其可行必须改模型
+调用路径（clone KV cache 出编译区，或 cudagraph_mark_step_begin 包裹），属架构
+级改动。至此区域/内核/集成三个 lever 的配置级尝试全部 exhausted，当前最优点
+稳定收敛于 **compiled_unopt + kernel_default ≈ 29.0ms**，且受 cudagraph_trees
+安全语义保护。后续候选（未测）：(a) cudagraph_mark_step_begin / clone KV 的
+调用路径改造；(b) M-scaling 交叉点（增大 M 使 Triton GPU 节省超过固定 dispatch）；
+(c) 接受 29ms 局部最优，转向 AI 决策/特化层的价值论证。
