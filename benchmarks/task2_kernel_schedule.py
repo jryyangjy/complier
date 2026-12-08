@@ -1856,14 +1856,15 @@ def do_licm_combo(args):
                 if e.get("bytes_per_request")]
         if ents:
             e0 = ents[0]
-            # first tensor shape recorded as "(a, b):dtype"; replicate the real
-            # clone pattern (all boundary tensors of one request) and time it.
-            m = re.match(r"\(([\d, ]+)\):(.+)", e0.get("shape_dtype", ""))
+            # shape_dtype is either "(a, b):dtype" (<=2 tensors) or
+            # "N tensors, first (a, b):dtype" — search for the shape anywhere.
+            m = re.search(r"\(([\d,\s]+)\):\s*([A-Za-z0-9_]+)",
+                          e0.get("shape_dtype", ""))
             if m:
                 shape = tuple(int(x) for x in m.group(1).split(","))
                 dtype = getattr(torch, m.group(2).strip(), torch.bfloat16)
-                n_ten = int(e0["shape_dtype"].split()[0]) if e0["shape_dtype"]\
-                    .split()[0].isdigit() else 32
+                head = e0["shape_dtype"].split()[0]
+                n_ten = int(head) if head.isdigit() else 32
                 ts = [torch.empty(shape, dtype=dtype, device="cuda")
                       for _ in range(n_ten)]
                 torch.cuda.synchronize()

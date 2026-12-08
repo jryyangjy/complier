@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "graph_passes": [],
+    "prefill": {"compile": true, "mode": "default", "scope": "full"},
+    "denoise": {"compile": true, "mode": "reduce-overhead", "cudagraph": true,
+                "granularity": 1, "cudagraph_scope": "per-unit"},
+    "kernel_tier": "triton_vision"
+  },
+  "rationale": "One-shot decision from the CALIBRATION transfer prior (B=1/s10) only; no target-workload data was seen. (1) graph=no_hoist: loop_invariant_hoisting is measured NEGATIVE in every region x kernel combo on calibration (hoist_effect -19.3 .. -97.8ms) and its registry benefit_class is 'negative' — a known-harmful transform, so the AI rejects it rather than being forced onto it. This is a structural signal likely to transfer. (2) region=full_perunit: the best calibration region (30.46-34.1ms vs prefill_perunit 35.4, fullloop family 37-42, denoise_only 52.8, eager_all 207+); it compiles embed_prefix+prefill (Inductor fusion) with denoise per-unit CUDA graphs, and a heavier B=2 workload should still benefit from fusion + CG. (3) kernel=triton_vision: the calibration interaction ablation shows kernel_effect +3.675ms ON full_perunit (triton helps there specifically: 30.46 vs 34.135 default), backed by the P1.3 per-shape verdict that only the vision_mlp_up shape (N3072_K768) beats addmm (1.153x) under selective patching. RISK (documented, not hidden): this is a cross-workload transfer — §10.3 showed arm rankings drift between calibration and test workloads, and the kernel lever in particular has mixed newer evidence on OTHER compiler configurations; full_perunit__default (34.135) is the conservative fallback if the Triton kernel does not transfer to B=2.",
+  "_provenance": "authored 2026-12-08 by Qwen Code (the Task 8 'AI' per the Phase V/VI convention) as the ai_oneshot arm; input = results/p2_calibration.json (B=1 steps=10, 24-candidate grid, RTX 5090) + the Task 8 context ONLY; NO B=2 target-workload measurement was seen."
+}
