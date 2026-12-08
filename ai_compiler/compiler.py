@@ -23,18 +23,74 @@ import torch
 from .plan import CompilePlan, RegionSpec
 
 
-def _install_prefill_scope(model, spec, report, saved_layers=None):
+def _install_vision_scope(model, vmode, report, saved_attrs):
+    """Phase VI Task 6: fine-grained vision-tower region partitioning.
+
+    Task 5 (§10.12) showed the WHOLE embed_prefix cannot be CUDA-graph captured:
+    SmolVLMVisionEmbeddings.forward (transformers smolvlm modeling) computes
+    NaViT-style position ids with an in-place masked assignment
+    `position_ids[mask] = pos_ids[mask]` -> aten.index_put_, which is not
+    stream-capturable (cudaErrorStreamCaptureInvalidated). But that op is pure
+    PREPROCESSING: the ViT body itself — SmolVLMEncoder (N x LN + attention +
+    MLP), post_layernorm and the SmolVLMConnector — is pure tensor math.
+
+    Compile exactly those submodules (embeddings stays eager, so index_put_ and
+    the mask/position preprocessing never enter the compiled/captured region),
+    with a mode DECOUPLED from the VLM-prefill mode:
+      "default"         -> Inductor fusion, no CUDA graph
+      "reduce-overhead" -> Inductor fusion + CUDA-graph capture of the body
+    No model code, weights, dtype, resolution or mask semantics are modified;
+    this only re-binds module attributes (restored via saved_attrs on rollback)."""
+    ve = model.vlm_with_expert
+    root = ve.get_vlm_model()                 # SmolVLMModel: .vision_model, .connector
+    vt = getattr(root, "vision_model", None)  # SmolVLMVisionTransformer
+    targets = []
+    if vt is not None:
+        for attr in ("encoder", "post_layernorm"):
+            if getattr(vt, attr, None) is not None:
+                targets.append((vt, attr))
+    conn = getattr(root, "connector", None)
+    if conn is not None:
+        targets.append((root, "connector"))
+    if not targets:
+        report["regions"]["prefill"]["vision_error"] = (
+            "no vision compute modules found "
+            "(expected vlm.model.vision_model.{encoder,post_layernorm} + connector)")
+        return
+    for parent, attr in targets:
+        orig = getattr(parent, attr)
+        saved_attrs.append((parent, attr, orig))
+        setattr(parent, attr, torch.compile(orig, mode=vmode))
+    report["regions"]["prefill"]["vision_compiled"] = {
+        "mode": vmode,
+        "modules": [f"{type(getattr(p, a)).__name__}.{a}" for p, a in targets],
+    }
+
+
+def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=None):
     """Prefill scope: eager / embed / prefill / full / layerwise / selective.
 
     prefill signal: the VLM forward is called with past_key_values=None (prefill)
     vs a cache (suffix); suffix stays eager, prefill is compiled per scope.
     saved_layers: optional list receiving (layer, original_forward) pairs for the
-    layerwise scope so execute_plan's rollback can restore them."""
+    layerwise scope so execute_plan's rollback can restore them.
+    saved_attrs: optional list receiving (parent, attr, original_module) pairs for
+    the Task-6 vision axis so execute_plan's rollback can restore them."""
     mode = spec.mode
     scope = spec.scope
     if scope == "default":
         scope = "prefill"
     report["regions"]["prefill"] = {"compile": spec.compile, "scope": scope, "mode": mode}
+    # Task 6 vision axis is ORTHOGONAL to scope: it may run even when the prefill
+    # scope itself is eager (vision-only experiment), or combined with the
+    # scope=prefill CG config (the Task 6 arms). Install before the scope gate.
+    vision = getattr(spec, "vision", "off")
+    if vision in ("inductor", "cg"):
+        if saved_attrs is not None:
+            _install_vision_scope(model, "default" if vision == "inductor"
+                                  else "reduce-overhead", report, saved_attrs)
+        else:
+            report["regions"]["prefill"]["vision_error"] = "saved_attrs not provided"
     if not spec.compile or scope == "eager" or mode == "eager":
         return
     if scope == "layerwise":
@@ -178,6 +234,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
     uninstall_chunk = None
     restore_kernel = None
     _saved_layers = []
+    _saved_attrs = []
 
     def _rollback():
         torch._dynamo.reset()
@@ -186,12 +243,32 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         model.embed_prefix = orig_embed
         for L, f in _saved_layers:
             L.forward = f
+        for parent, attr, orig in _saved_attrs:
+            setattr(parent, attr, orig)
         if restore_kernel is not None:
             restore_kernel()
         if uninstall_chunk is not None:
             uninstall_chunk()
         if uninstall_cache is not None:
             uninstall_cache()
+
+    def _apply_kernel_tier():
+        """Kernel tier: swap the hot vision-tower Linears to the P1.3-tuned Triton
+        GEMM ("triton_vision"); "default" keeps the stock cuBLAS/addmm path.
+        Degrades to default (recorded in the report) when the P1.3 results are
+        absent. Phase VI Task 2: the executor consumes plan.kernel_schedule
+        (per-op backend/tiles/warps/stages/layout/fusion); an empty schedule falls
+        back to the P1.3 winners under the legacy selective rule."""
+        nonlocal restore_kernel
+        if plan.kernel_tier == "triton_vision":
+            from .kernel_patch import load_winning_configs, apply_kernel_schedule
+            winners = load_winning_configs()
+            n_patched, restore_kernel = apply_kernel_schedule(
+                model, plan.kernel_schedule, report, winners=winners)
+            report["kernel_tier"] = {"tier": "triton_vision", "mode": "schedule",
+                                     "patched": n_patched, "winners": len(winners)}
+        else:
+            report["kernel_tier"] = {"tier": plan.kernel_tier, "patched": 0}
 
     try:
         # 1) cache functionalization
@@ -202,25 +279,22 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         else:
             report["cache"] = plan.cache.functionalize
 
-        # 2) prefill region (scope: eager/embed/prefill/full/layerwise/selective)
-        _install_prefill_scope(model, plan.prefill, report, _saved_layers)
+        # Phase VI Task 6 ordering: when the vision-tower BODY is compiled
+        # (plan.prefill.vision in {inductor, cg}), the kernel tier must be applied
+        # BEFORE the region compile so patched Linears are baked into the compiled
+        # /captured graph from the start. Patching a child module's forward AFTER
+        # torch.compile would invalidate dynamo guards and force recompile /
+        # re-capture churn. Without the vision axis the historical order is kept.
+        _vision_active = getattr(plan.prefill, "vision", "off") in ("inductor", "cg")
+        if _vision_active:
+            _apply_kernel_tier()
 
-        # 2b) kernel tier: swap the hot vision-tower Linears to the P1.3-tuned Triton
-        # GEMM ("triton_vision"); "default" keeps the stock cuBLAS/addmm path.
-        # Degrades to default (recorded in the report) when the P1.3 results are absent.
-        if plan.kernel_tier == "triton_vision":
-            # Phase VI Task 2: the executor now consumes plan.kernel_schedule (per-op
-            # backend/tiles/warps/stages/layout/fusion). An empty schedule falls back to
-            # the P1.3 winners under the legacy selective rule; per-op entries override
-            # and each applied config dumps TTIR/PTX evidence.
-            from .kernel_patch import load_winning_configs, apply_kernel_schedule
-            winners = load_winning_configs()
-            n_patched, restore_kernel = apply_kernel_schedule(
-                model, plan.kernel_schedule, report, winners=winners)
-            report["kernel_tier"] = {"tier": "triton_vision", "mode": "schedule",
-                                     "patched": n_patched, "winners": len(winners)}
-        else:
-            report["kernel_tier"] = {"tier": plan.kernel_tier, "patched": 0}
+        # 2) prefill region (scope: eager/embed/prefill/full/layerwise/selective)
+        _install_prefill_scope(model, plan.prefill, report, _saved_layers, _saved_attrs)
+
+        # 2b) kernel tier (skipped when already applied above for the vision axis)
+        if not _vision_active:
+            _apply_kernel_tier()
 
         # 3) denoise region: (a) optional IR graph passes, then (b) CUDA-graph scope
         den = plan.denoise

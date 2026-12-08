@@ -11,9 +11,36 @@ from ai_compiler.passes import (REGISTERED_PASS_NAMES, CANDIDATE_PASSES, get_pas
 
 def test_registry_has_candidate_set():
     # Phase VI Task 1.4: candidates == implemented passes only (no stubs).
+    # Task 6 added functionalize_index_put (real pass, un-capturable scatter rewrite).
     want = {"loop_invariant_hoisting", "per_request_licm",
-            "redundant_cast_elimination", "cse"}
+            "redundant_cast_elimination", "cse", "functionalize_index_put"}
     assert want == REGISTERED_PASS_NAMES, REGISTERED_PASS_NAMES
+
+
+def test_vision_axis():
+    # Phase VI Task 6: RegionSpec.vision is an additive, orthogonal axis.
+    p = pl.CompilePlan()
+    assert p.prefill.vision == "off"                      # default: unchanged behavior
+    assert p.validate() == [], p.validate()
+    d = p.to_dict()
+    d["prefill"]["vision"] = "cg"
+    p2 = pl.CompilePlan.from_dict(d)
+    assert p2.prefill.vision == "cg"
+    assert p2.validate() == [], p2.validate()
+    # execution-affecting: vision changes the fingerprint (different program)
+    p_off = pl.CompilePlan.from_dict(p.to_dict())   # fresh vision="off" plan
+    assert p_off.execution_fingerprint() != p2.execution_fingerprint()
+    # invalid vision value is rejected
+    d3 = p.to_dict()
+    d3["prefill"]["vision"] = "turbo"
+    p3 = pl.CompilePlan.from_dict(d3)
+    assert any("vision" in x for x in p3.validate()), p3.validate()
+    # old plans without the field deserialize to "off" (backward compatible)
+    old = {"prefill": {"compile": True, "mode": "reduce-overhead",
+                       "scope": "prefill"}}
+    p4 = pl.CompilePlan.from_dict(old)
+    assert p4.prefill.vision == "off"
+    assert p4.validate() == [], p4.validate()
 
 
 def test_default_plan_is_legal():
@@ -91,7 +118,7 @@ if __name__ == "__main__":
     fails = 0
     names = ["test_registry_has_candidate_set", "test_default_plan_is_legal",
              "test_roundtrip", "test_validate_catches_problems",
-             "test_legal_vs_benefit_separation"]
+             "test_legal_vs_benefit_separation", "test_vision_axis"]
     for name in names:
         try:
             globals()[name](); print("PASS", name)

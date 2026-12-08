@@ -18,6 +18,15 @@ from .strategy import (KernelSchedule, DEFAULT_DENOISE_STEPS,
 
 PREFILL_SCOPES = {"default", "eager", "embed", "prefill", "full", "layerwise", "selective"}
 DENOISE_CG_SCOPES = {"per-unit", "grouped", "full-loop", "full-chunk"}
+# Phase VI Task 6: fine-grained vision-tower region axis, ORTHOGONAL to prefill.scope.
+# The whole-embed_prefix capture (scope=full) is blocked by the vision tower's
+# aten.index_put_ (not stream-capturable, Task 5 / §10.12), but the ViT BODY (encoder
+# layers + post_layernorm + connector) is pure tensor math. "inductor"/"cg" compile
+# exactly those submodules — embeddings (position-id computation with index_put_)
+# stays eager — with a mode DECOUPLED from the VLM-prefill mode:
+#   inductor = torch.compile mode "default"        (fusion, no CUDA graph)
+#   cg       = torch.compile mode "reduce-overhead" (fusion + CUDA-graph capture)
+VISION_MODES = {"off", "inductor", "cg"}
 COMPILE_MODES = {"eager", "default", "reduce-overhead",
                  "max-autotune", "max-autotune-no-cudagraphs"}
 CACHE_FUNC = {"none", "static_cache", "fixed_buffer"}
@@ -37,6 +46,7 @@ class RegionSpec:
     granularity: int = 1             # denoise only: denoise steps per compiled region
     scope: str = "default"           # prefill only: which sub-parts to compile (PREFILL_SCOPES)
     cudagraph_scope: str = "per-unit"  # denoise only: CUDA-graph capture scope (DENOISE_CG_SCOPES), a separate axis from granularity
+    vision: str = "off"              # prefill only: vision-tower body axis (VISION_MODES), orthogonal to scope
     def to_dict(self): return asdict(self)
     @classmethod
     def from_dict(cls, d):
@@ -46,7 +56,8 @@ class RegionSpec:
                    cudagraph=bool(d.get("cudagraph", False)),
                    granularity=int(d.get("granularity", 1)),
                    scope=str(d.get("scope", "default")),
-                   cudagraph_scope=str(d.get("cudagraph_scope", "per-unit")))
+                   cudagraph_scope=str(d.get("cudagraph_scope", "per-unit")),
+                   vision=str(d.get("vision", "off")))
 
 
 @dataclass
@@ -169,6 +180,10 @@ class CompilePlan:
                     f"(got {r.mode}); the compiler will force reduce-overhead")
         if self.prefill.compile and self.prefill.scope not in PREFILL_SCOPES:
             problems.append(f"prefill.scope={self.prefill.scope!r} not in {sorted(PREFILL_SCOPES)}")
+        if self.prefill.vision not in VISION_MODES:
+            problems.append(f"prefill.vision={self.prefill.vision!r} not in {sorted(VISION_MODES)}")
+        if self.denoise.vision not in VISION_MODES:
+            problems.append(f"denoise.vision={self.denoise.vision!r} not in {sorted(VISION_MODES)}")
         if self.denoise.cudagraph_scope not in DENOISE_CG_SCOPES:
             problems.append(f"denoise.cudagraph_scope={self.denoise.cudagraph_scope!r} not in {sorted(DENOISE_CG_SCOPES)}")
         if self.denoise.cudagraph_scope in ("grouped", "full-loop", "full-chunk") and self.denoise.mode not in ("reduce-overhead", "max-autotune"):

@@ -1332,11 +1332,294 @@ def do_fullscope(args):
                                    "noise": ana["noise_calibration"]}))
 
 
+def _index_put_pass_demo(policy, out):
+    """Phase VI Task 6 step 0: prove the functionalize_index_put graph pass on the
+    REAL vision-embedding module. Export SmolVLMVisionEmbeddings (the module that
+    contains the un-capturable aten.index_put_ position-id assignment), dump
+    before/after IR, apply the pass, and verify the transformed graph is
+    numerically identical to eager on the real input shape (1,3,512,512)."""
+    import torch.export as _te
+    from ai_compiler.passes import get_pass
+    ve = policy.model.vlm_with_expert
+    emb = ve.get_vlm_model().vision_model.embeddings
+    B, C, H, W = 1, 3, 512, 512
+    g = torch.Generator(device="cuda").manual_seed(7)
+    pix = torch.randn(B, C, H, W, generator=g, device="cuda", dtype=torch.bfloat16)
+    mask = torch.ones(B, H // 16, W // 16, dtype=torch.bool, device="cuda")
+    rec = {"module": type(emb).__name__}
+    try:
+        with torch.inference_mode():
+            ref = emb(pixel_values=pix, patch_attention_mask=mask)
+        ep = _te.export(emb, (pix, mask), strict=False)
+        gm = ep.module()
+        before = gm.code
+        n_ip = sum(1 for n in gm.graph.nodes if "index_put_" in str(n.target))
+        rec["index_put_nodes_before"] = n_ip
+        p = get_pass("functionalize_index_put", {})
+        legal, reason = p.is_legal(gm, {})
+        rec["legal"] = legal
+        rec["legality_reason"] = reason
+        if not legal:
+            rec["error"] = "pass rejected; IR not rewritten"
+            out["index_put_pass"] = rec
+            return
+        gm2, rep = p.apply(gm, {})
+        after = gm2.code
+        rec["pass_report"] = rep.to_dict()
+        with torch.inference_mode():
+            got = gm2(pix, mask)
+        rec["max_abs_vs_eager"] = round((got.float() - ref.float()).abs().max().item(), 8)
+        rec["bit_identical"] = bool(torch.equal(got, ref))
+        n_ip2 = sum(1 for n in gm2.graph.nodes if "index_put_" in str(n.target))
+        rec["index_put_nodes_after"] = n_ip2
+        adir = _artifacts_root() / "task6"
+        adir.mkdir(parents=True, exist_ok=True)
+        (adir / "index_put_before.py").write_text(before)
+        (adir / "index_put_after.py").write_text(after)
+        (adir / "index_put_pass_report.json").write_text(json.dumps(rec, indent=2))
+        rec["ir_dir"] = str(adir)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+    out["index_put_pass"] = rec
+
+
+def _cg_evidence(policy, b, n, trace_path):
+    """Profile ONE steady-state predict; count CUDA-graph launch events, kernel
+    launches, and Triton GEMM launches (capture/replay + kernel-lever evidence)."""
+    from torch.profiler import profile, ProfilerActivity
+    with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]) as prof:
+        policy.predict_action_chunk(b, noise=n)
+        torch.cuda.synchronize()
+    prof.export_chrome_trace(str(trace_path))
+    tr = json.loads(Path(trace_path).read_text())
+    events = tr.get("traceEvents", tr) if isinstance(tr, dict) else tr
+    gl = [e for e in events if "graphlaunch" in str(e.get("name", "")).lower()]
+    kernels = [e for e in events if e.get("cat") == "kernel"]
+    tritons = [e for e in kernels if TRITON_RE.search(e.get("name", ""))]
+    return {"cuda_graph_launch_events": len(gl),
+            "kernel_launches": len(kernels),
+            "triton_gemm_launches": len(tritons),
+            "triton_gemm_gpu_ms": round(sum(e.get("dur", 0) for e in tritons) / 1000.0, 4),
+            "kernel_gpu_time_ms": round(sum(e.get("dur", 0) for e in kernels) / 1000.0, 3)}
+
+
+def do_vision(args):
+    """Phase VI Task 6: FINE-GRAINED vision-tower region partitioning.
+
+    Task 5 (§10.12) blocked the WHOLE-embed_prefix capture on the vision tower's
+    aten.index_put_ (position-id preprocessing). But the ViT BODY — SmolVLMEncoder
+    layers + post_layernorm + SmolVLMConnector — is pure tensor math. This phase
+    compiles exactly that body (plan.prefill.vision axis, mode DECOUPLED from the
+    VLM-prefill mode) on top of the Task 4b best config, and tests whether the
+    Triton kernel lever turns net-positive once its launches are captured.
+    Arms (paired rounds, rotated; denoise per-unit CG + static_cache constant):
+      base        scope=prefill CG + clone + cuBLAS          (Task 4b best ~28.0ms)
+      vis_ind     base + vision body Inductor (mode=default, no CG)
+      vis_cg      base + vision body Inductor + CUDA graph (mode=reduce-overhead)
+      vis_cg_ai   vis_cg + AI Triton KernelSchedule (decisive: Triton inside CG)
+      vis_cg_dup  IDENTICAL plan to vis_cg (noise-calibration pair)
+    Step 0 additionally proves the functionalize_index_put graph pass on the real
+    embeddings module (before/after IR + numeric identity), per Task-6 spec item 4.
+    Per-arm CG evidence: profiler trace of one steady-state predict (cudaGraphLaunch
+    events, kernel launches, Triton GEMM launches + GPU time)."""
+    assert torch.cuda.is_available(), "GPU node required"
+    from p6_graph_experiment import _dynamo_counters
+    torch.manual_seed(0); torch.cuda.manual_seed_all(0)
+    policy = load_policy()
+    seeds, rounds = args.seeds, args.rounds
+    obs = {}
+    for s in range(seeds):
+        for name, off in (("A", 0), ("B", 101), ("C", 202)):
+            g = torch.Generator().manual_seed(1000 * s + off)
+            obs[(s, name)] = build_batch(policy, "cuda", g, B=1)
+
+    def _bs_vision(vision="off"):
+        d = _region_base()
+        d["prefill"]["scope"] = "prefill"
+        d["prefill"]["mode"] = "reduce-overhead"
+        d["prefill"]["vision"] = vision
+        return CompilePlan.from_dict(d)
+
+    ai_raw = json.loads((ROOT / "configs" / "task2_plans" / "ai_kernel.json").read_text())
+    frag = {k: v for k, v in ai_raw.items() if k != "_provenance"}
+    arm_defs = [("base", _bs_vision()),
+                ("vis_ind", _bs_vision("inductor")),
+                ("vis_cg", _bs_vision("cg")),
+                ("vis_cg_ai", ai_strategy.parse_plan(frag, "ai-kernel", _bs_vision("cg"))),
+                ("vis_cg_dup", _bs_vision("cg"))]
+    names = [n for n, _ in arm_defs]
+    plan_of = dict(arm_defs)
+    out = {"protocol": {"phase": "task6_vision", "seeds": seeds, "rounds": rounds,
+                        "iters": args.iters, "warmup": args.warmup,
+                        "design": "paired rounds, rotated arm order; vis_cg_dup is a "
+                                  "behaviorally-identical noise pair; denoise per-unit "
+                                  "CG + static_cache + prefill scope=prefill CG + clone "
+                                  "constant; vision axis compiles the ViT BODY "
+                                  "(encoder+post_layernorm+connector) only — "
+                                  "embeddings/index_put_ stay eager",
+                        "region_base": _region_base()},
+           "index_put_pass": {}, "eager_ref": {}, "rounds": [], "analysis": {}}
+
+    # step 0: the functionalize_index_put pass demo (IR + numerics)
+    _index_put_pass_demo(policy, out)
+    print("[t6 pass] index_put pass:",
+          json.dumps({k: out["index_put_pass"].get(k)
+                      for k in ("legal", "index_put_nodes_before",
+                                "index_put_nodes_after", "bit_identical",
+                                "max_abs_vs_eager", "error")}), flush=True)
+
+    ref = {}
+    try:
+        with torch.inference_mode():
+            for (s, name), (b, n) in obs.items():
+                ref[(s, name)] = policy.predict_action_chunk(b, noise=n).cpu()
+            p50, _ = _time_predict(policy, obs[(0, "A")][0], obs[(0, "A")][1],
+                                   args.iters, args.warmup)
+        out["eager_ref"] = {"p50_ms": p50, "ok": True}
+        print(f"[eager] p50={p50}ms", flush=True)
+    except Exception as e:
+        out["eager_ref"] = {"error": f"{type(e).__name__}: {e}"}
+        ref = {}
+        print("[eager] ERROR", e, flush=True)
+
+    tdir = _artifacts_root() / "task6" / "traces" / args.tag
+    tdir.mkdir(parents=True, exist_ok=True)
+    for rnd in range(rounds):
+        order = names[rnd % len(names):] + names[:rnd % len(names)]
+        rrec = {"order": order, "arms": {}}
+        for aname in order:
+            plan = plan_of[aname]
+            t0 = time.perf_counter()
+            _s, report, cleanup = execute_plan(policy, obs[(0, "A")][0],
+                                               obs[(0, "A")][1], plan)
+            rec = {"install_s": round(time.perf_counter() - t0, 2),
+                   "fingerprint": plan.execution_fingerprint(),
+                   "regions_installed": report.get("regions", {}),
+                   "passes": report.get("passes", [])}
+            try:
+                with torch.inference_mode():
+                    worst_stale = worst_ref = 0.0
+                    worst_recompile = 0
+                    per_seed = []
+                    for s in range(seeds):
+                        seq = {}
+                        c_a = None
+                        for rq in ("A", "B", "A2", "C"):
+                            key = (s, "A" if rq.startswith("A") else rq)
+                            b, n = obs[key]
+                            seq[rq] = policy.predict_action_chunk(b, noise=n).cpu()
+                            if rq == "A":
+                                c_a = _dynamo_counters()
+                        c1 = _dynamo_counters()
+                        stale = round((seq["A"].float() - seq["A2"].float())
+                                      .abs().max().item(), 6)
+                        r_a = round((seq["A"].float() - ref[(s, "A")].float())
+                                    .abs().max().item(), 6) if ref else None
+                        later = sum(
+                            v for k, v in _counter_delta(c_a, c1).items()
+                            if k in ("frames.ok", "frames.total",
+                                     "stats.unique_graphs", "aot_autograd.ok"))
+                        worst_stale = max(worst_stale, stale)
+                        if r_a is not None:
+                            worst_ref = max(worst_ref, r_a)
+                        worst_recompile = max(worst_recompile, later)
+                        per_seed.append({"seed": s, "stale_max_abs": stale,
+                                         "vs_eager_A": r_a,
+                                         "req2_4_compile_delta": later})
+                    lat = {}
+                    for oname in ("A", "B", "C"):
+                        b, n = obs[(0, oname)]
+                        p50, raw = _time_predict(policy, b, n, args.iters,
+                                                 args.warmup)
+                        lat[oname] = {"p50_ms": p50, "raw_ms": raw}
+                    # steady-state CG/kernel evidence: profile one predict
+                    rec["cg_evidence"] = _cg_evidence(
+                        policy, obs[(0, "A")][0], obs[(0, "A")][1],
+                        tdir / f"r{rnd}_{aname}.json")
+                rec.update({"worst_stale_max_abs": worst_stale,
+                            "worst_vs_eager_max_abs": worst_ref if ref else None,
+                            "max_req2_4_compile_delta": worst_recompile,
+                            "same_graph_reuse_ok": worst_recompile == 0,
+                            "per_seed": per_seed, "latency": lat})
+            except Exception as e:
+                import traceback; traceback.print_exc()
+                rec["error"] = f"{type(e).__name__}: {str(e)[:200]}"
+            cleanup()
+            gc.collect(); torch.cuda.empty_cache()
+            rrec["arms"][aname] = rec
+            ce = rec.get("cg_evidence", {})
+            print(f"[t6 r{rnd}] {aname:10s} p50A="
+                  f"{rec['latency']['A']['p50_ms'] if 'latency' in rec else 'ERR'} "
+                  f"stale={rec.get('worst_stale_max_abs')} "
+                  f"reuse_ok={rec.get('same_graph_reuse_ok')} "
+                  f"glaunch={ce.get('cuda_graph_launch_events')} "
+                  f"tritons={ce.get('triton_gemm_launches')}", flush=True)
+        out["rounds"].append(rrec)
+
+    # ---- analysis: paired diffs vs base + noise pair + decisive comparisons ----
+    REF = "base"
+    ana = {"paired_diff_vs_base_ms": {}, "arms_summary": {}}
+    for aname in names:
+        vals = []
+        for rrec in out["rounds"]:
+            base = rrec["arms"].get(REF, {}).get("latency", {}).get("A", {}).get("p50_ms")
+            v = rrec["arms"].get(aname, {}).get("latency", {}).get("A", {}).get("p50_ms")
+            if base is not None and v is not None:
+                vals.append(round(v - base, 3))
+        if aname != REF:
+            ana["paired_diff_vs_base_ms"][aname] = vals
+        summ = {"p50A_per_round": [], "stale": None, "vs_eager": None,
+                "reuse_ok": None, "install_s_per_round": [], "cg_evidence_last": None}
+        for rrec in out["rounds"]:
+            a = rrec["arms"].get(aname, {})
+            lat = a.get("latency", {}).get("A", {}).get("p50_ms")
+            if lat is not None:
+                summ["p50A_per_round"].append(lat)
+            summ["stale"] = a.get("worst_stale_max_abs")
+            summ["vs_eager"] = a.get("worst_vs_eager_max_abs")
+            summ["reuse_ok"] = a.get("same_graph_reuse_ok")
+            if a.get("install_s") is not None:
+                summ["install_s_per_round"].append(a["install_s"])
+            if a.get("cg_evidence"):
+                summ["cg_evidence_last"] = a["cg_evidence"]
+        ana["arms_summary"][aname] = summ
+    import statistics as _st
+    ana["medians"] = {k: round(_st.median(v), 3)
+                      for k, v in ana["paired_diff_vs_base_ms"].items() if v}
+    # decisive: kernel-lever cost when the Triton launches ARE captured
+    kl = []
+    for rrec in out["rounds"]:
+        vc = rrec["arms"].get("vis_cg", {}).get("latency", {}).get("A", {}).get("p50_ms")
+        va = rrec["arms"].get("vis_cg_ai", {}).get("latency", {}).get("A", {}).get("p50_ms")
+        if vc is not None and va is not None:
+            kl.append(round(va - vc, 3))
+    ana["kernel_lever_under_vision_cg_ms"] = {
+        "values": kl, "median_ms": round(_st.median(kl), 3) if kl else None}
+    noise = ana["paired_diff_vs_base_ms"].get("vis_cg_dup", [])
+    ana["noise_calibration"] = {"values": noise,
+                                "median_ms": round(_st.median(noise), 3)
+                                if noise else None}
+    ana["error_arms"] = {aname: [r["arms"].get(aname, {}).get("error")
+                                 for r in out["rounds"]
+                                 if r["arms"].get(aname, {}).get("error")]
+                         for aname in names}
+    ana["error_arms"] = {k: v for k, v in ana["error_arms"].items() if v}
+    out["analysis"] = ana
+
+    op = ROOT / "results" / f"task6_vision_{args.tag}.json"
+    op.write_text(json.dumps(out, indent=2))
+    print("wrote", op)
+    print("analysis:", json.dumps({"medians": ana["medians"],
+                                   "kernel_lever_under_vision_cg": ana["kernel_lever_under_vision_cg_ms"],
+                                   "noise": ana["noise_calibration"]}))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--phase", required=True,
                     choices=["context", "accept", "diag", "micro", "paired",
-                             "task3", "task4", "task5"])
+                             "task3", "task4", "task5", "task6"])
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--seeds", type=int, default=8)
     ap.add_argument("--iters", type=int, default=15)
@@ -1348,7 +1631,8 @@ def main():
         args.tag = args.phase
     {"context": do_context, "accept": do_accept, "diag": do_diag,
      "micro": do_micro, "paired": do_paired, "task3": do_task3,
-     "task4": do_prefillcg, "task5": do_fullscope}[args.phase](args)
+     "task4": do_prefillcg, "task5": do_fullscope,
+     "task6": do_vision}[args.phase](args)
 
 
 if __name__ == "__main__":

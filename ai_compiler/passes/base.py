@@ -72,6 +72,7 @@ CANDIDATE_PASSES = [
     "per_request_licm",
     "redundant_cast_elimination",
     "cse",
+    "functionalize_index_put",
 ]
 
 _IMPLEMENTED = (
@@ -80,6 +81,8 @@ _IMPLEMENTED = (
     ("redundant_cast_elimination", ".redundant_cast_elimination",
      "RedundantCastEliminationPass"),
     ("cse", ".common_subexpression_elimination", "CommonSubexpressionEliminationPass"),
+    ("functionalize_index_put", ".functionalize_index_put",
+     "FunctionalizeIndexPutPass"),
 )
 
 
