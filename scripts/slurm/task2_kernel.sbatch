@@ -28,6 +28,11 @@ case "$PHASE" in
         python benchmarks/task9_unified.py \
             --rounds "${TASK9_ROUNDS:-5}" --iters "${TASK9_ITERS:-30}" \
             --warmup "${TASK9_WARMUP:-5}" --tag "${TASK9_TAG:-t9uni}" ;;
+    task10)
+        # Phase VI Task 10: whole-vision-region capture retry (paired).
+        python benchmarks/task10_wholecap.py \
+            --rounds "${TASK10_ROUNDS:-5}" --iters "${TASK10_ITERS:-30}" \
+            --warmup "${TASK10_WARMUP:-5}" --tag "${TASK10_TAG:-t10cap}" ;;
     task8)
         # Task 8 leak-free compilation search (benchmarks/p3_search.py).
         # TASK8_SUBPHASE: suite|oracle|search|ai_eval|report (default suite).

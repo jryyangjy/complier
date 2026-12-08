@@ -39,7 +39,8 @@ class _VisionBody(torch.nn.Module):
         return self.connector(x)
 
 
-def _install_vision_scope(model, vision, report, saved_attrs):
+def _install_vision_scope(model, vision, report, saved_attrs,
+                          batch=None, noise=None, policy=None):
     """Phase VI Task 6: fine-grained vision-tower region partitioning.
 
     Task 5 (§10.12) showed the WHOLE embed_prefix cannot be CUDA-graph captured:
@@ -202,10 +203,203 @@ def _install_vision_scope(model, vision, report, saved_attrs):
         report["boundary_ownership_vision"] = reg
         return
 
+    if vision == "cg_consolidated_full":
+        # Phase VI Task 10: retry of the WHOLE vision-region capture — Task 5's
+        # blocked direction (§10.12: scope=full 15/15 cudaErrorStreamCapture-
+        # Invalidated at aten.index_put_), now unblocked by the Task-6
+        # functionalize_index_put pass built explicitly as this direction's
+        # "capability reserve". The ENTIRE vision-tower forward (embeddings
+        # incl. the NaViT position-id index_put_ scatter + mask creation +
+        # encoder + post_layernorm + connector) is exported to ONE FX graph,
+        # the pass rewrites index_put_ -> where, and the transformed graph is
+        # compiled + CUDA-graph captured as a SINGLE region — the same
+        # export -> pass -> torch.compile(gm) mechanism the denoise LICM path
+        # uses (proven with reduce-overhead CG).
+        #
+        # Workload specialization (same class as the denoise IR export's baked
+        # prefix): the graph is traced for the benchmark's fixed input
+        # (B=1, 512x512; embed_image always calls with patch_attention_mask=
+        # None -> all-ones). For an all-ones mask create_bidirectional_mask
+        # folds to None (bidirectional skip, verified); an explicit non-None
+        # mask at runtime routes to the eager original forward — no silent
+        # wrongness.
+        try:
+            from transformers.models.smolvlm.modeling_smolvlm import (
+                create_bidirectional_mask, BaseModelOutputWithPooling)
+        except Exception as e:
+            report["regions"]["prefill"]["vision_error"] = (
+                f"transformers smolvlm internals unavailable: {e}")
+            return
+        if batch is None or noise is None or policy is None:
+            report["regions"]["prefill"]["vision_error"] = (
+                "cg_consolidated_full needs (policy, batch, noise) to capture "
+                "the vision-tower input tensors for export")
+            return
+        orig_vt_forward = vt.forward
+
+        # (a) capture the REAL pixel_values the vision tower receives (one
+        #     eager run; the whole plan is still eager at this point — the
+        #     prefill router / denoise CG are installed AFTER the vision axis).
+        cap = {}
+
+        def _vt_hook(*a, **k):
+            if "ctx" not in cap:
+                cap["ctx"] = (a, k)
+            return orig_vt_forward(*a, **k)
+
+        vt.forward = _vt_hook
+        try:
+            # policy (SmolVLAPolicy) owns predict_action_chunk; policy.model
+            # (VLAFlowMatching) does not. Same capture pattern as _capture_ir.
+            with torch.inference_mode():
+                policy.predict_action_chunk(batch, noise=noise)
+        finally:
+            vt.forward = orig_vt_forward
+        a_args, a_kw = cap.get("ctx", ((), {}))
+        pix = a_kw.get("pixel_values")
+        if pix is None and a_args:
+            pix = a_args[0]
+        if pix is None:
+            report["regions"]["prefill"]["vision_error"] = (
+                "vision-tower pixel_values not captured during the eager run")
+            return
+        pix = pix.detach().clone()
+        ps = vt.patch_size
+        mask_in = torch.ones(
+            (pix.size(0), pix.size(2) // ps, pix.size(3) // ps),
+            dtype=torch.bool, device=pix.device)
+
+        # (b) export the FULL tower forward as one FX graph
+        class _VisionFullRegion(torch.nn.Module):
+            """embeddings + mask + encoder + post_layernorm + connector fused
+            into ONE export/compile/capture region. Holds references to the
+            REAL submodules; no model code, weights or semantics modified."""
+
+            def __init__(self, vt_mod, conn_mod):
+                super().__init__()
+                self.embeddings = vt_mod.embeddings
+                self.encoder = vt_mod.encoder
+                self.post_layernorm = vt_mod.post_layernorm
+                self.connector = conn_mod
+                self.config = vt_mod.config
+
+            def forward(self, pixel_values, patch_attention_mask):
+                emb = self.embeddings(pixel_values=pixel_values,
+                                      patch_attention_mask=patch_attention_mask)
+                am = patch_attention_mask.view(emb.size(0), -1)
+                am = create_bidirectional_mask(config=self.config,
+                                               inputs_embeds=emb,
+                                               attention_mask=am)
+                out = self.encoder(inputs_embeds=emb, attention_mask=am)
+                x = self.post_layernorm(out.last_hidden_state)
+                return self.connector(x)
+
+        import torch.export as _te
+        region = _VisionFullRegion(vt, conn)
+        ep = _te.export(region, (pix.clone(), mask_in.clone()), strict=False)
+        gm = ep.module()
+        nb = len(list(gm.graph.nodes))
+        n_ip = sum(1 for n in gm.graph.nodes if "index_put_" in str(n.target))
+
+        # (c) functionalize the index_put_ capture blocker (Task 6 pass).
+        #     Fail fast on rejection: without the rewrite the region stays
+        #     un-capturable and this mode would be silently the Task-5 failure.
+        from .passes import get_pass
+        p = get_pass("functionalize_index_put", {})
+        legal, reason = p.is_legal(gm, {})
+        if not legal:
+            raise RuntimeError(
+                "functionalize_index_put rejected the full vision-tower graph; "
+                "whole-region capture would stay blocked (Task 5 failure "
+                f"mode): {reason}")
+        gm_cap, pass_rep = p.apply(gm, {})
+
+        # (d) persist before/after IR + meta (evidence chain, Task 6 culture)
+        try:
+            import os, json as _json
+            from pathlib import Path as _P
+            outdir = _P(os.environ.get(
+                "FLOWSPEC_ARTIFACTS",
+                "/cluster/data/users/yjy/FlowSpec/artifacts")) / "task10"
+            outdir.mkdir(parents=True, exist_ok=True)
+            (outdir / "vision_full_before.py").write_text(gm.code)
+            (outdir / "vision_full_after.py").write_text(gm_cap.code)
+            (outdir / "vision_full_meta.json").write_text(_json.dumps({
+                "graph_nodes": nb,
+                "index_put_before": n_ip,
+                "index_put_after": sum(1 for n in gm_cap.graph.nodes
+                                       if "index_put_" in str(n.target)),
+                "pass_report": pass_rep.to_dict(),
+                "pixel_values_shape": list(pix.shape),
+                "mask_shape": list(mask_in.shape),
+            }, indent=2))
+            report["fx_ir_dir"] = str(outdir)
+        except OSError:
+            pass
+
+        # (e) compile + capture the transformed graph as ONE region
+        compiled = torch.compile(gm_cap, mode="reduce-overhead")
+
+        # (f) rebind vt.forward + identity connector (the real connector runs
+        #     inside the region), exactly like cg_consolidated.
+        orig_conn = root.connector
+
+        def vt_forward_full(pixel_values, patch_attention_mask=None, **kw):
+            if patch_attention_mask is not None:
+                # explicit mask: the graph is traced for the all-ones (None ->
+                # mask) workload; route to the eager original WITH the real
+                # connector (root.connector is _Identity in this install).
+                out = orig_vt_forward(pixel_values,
+                                      patch_attention_mask=patch_attention_mask,
+                                      **kw)
+                return BaseModelOutputWithPooling(
+                    last_hidden_state=orig_conn(out.last_hidden_state))
+            B = pixel_values.size(0)
+            ps_ = vt.patch_size
+            patch_attention_mask = torch.ones(
+                (B, pixel_values.size(2) // ps_, pixel_values.size(3) // ps_),
+                dtype=torch.bool, device=pixel_values.device)
+            out = compiled(pixel_values, patch_attention_mask)
+            return BaseModelOutputWithPooling(last_hidden_state=out)
+
+        class _Identity(torch.nn.Module):
+            def forward(self, x):
+                return x
+
+        saved_attrs.append((vt, "forward", orig_vt_forward))
+        saved_attrs.append((root, "connector", orig_conn))
+        vt.forward = vt_forward_full
+        root.connector = _Identity()
+
+        from .ownership import OwnershipRegistry
+        reg = OwnershipRegistry()
+        reg.register(tensor="vision_full_region_output",
+                     producer="vision_full_fused_cudagraph",
+                     consumer="eager_embed_prefix_assembly",
+                     policy="none",
+                     why="single fused region (embeddings+mask+body+connector): "
+                         "no cross-region CG output chain; output consumed by "
+                         "eager assembly only (same rationale as "
+                         "cg_consolidated)")
+        report["regions"]["prefill"]["vision_compiled"] = {
+            "mode": "reduce-overhead", "layout": "fused_full_region",
+            "modules": ["embeddings+mask+encoder+post_layernorm+connector "
+                        "(exported _VisionFullRegion)"],
+            "export": {"graph_nodes": nb, "index_put_before": n_ip,
+                       "index_put_after": 0},
+            "index_put_pass": pass_rep.to_dict()}
+        report["boundary_ownership_vision"] = reg
+        report["vision_full_caveat"] = (
+            "graph traced for the fixed benchmark input (B=1, 512x512, "
+            "all-ones mask; create_bidirectional_mask folds to None); explicit "
+            "non-None patch_attention_mask routes to the eager original")
+        return
+
     report["regions"]["prefill"]["vision_error"] = f"unknown vision mode {vision!r}"
 
 
-def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=None):
+def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=None,
+                           batch=None, noise=None, policy=None):
     """Prefill scope: eager / embed / prefill / full / layerwise / selective.
 
     prefill signal: the VLM forward is called with past_key_values=None (prefill)
@@ -213,7 +407,11 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
     saved_layers: optional list receiving (layer, original_forward) pairs for the
     layerwise scope so execute_plan's rollback can restore them.
     saved_attrs: optional list receiving (parent, attr, original_module) pairs for
-    the Task-6 vision axis so execute_plan's rollback can restore them."""
+    the Task-6 vision axis so execute_plan's rollback can restore them.
+    batch/noise/policy: the benchmark inputs and owning policy; required by the
+    Task-10 vision mode cg_consolidated_full, which captures the vision-tower
+    input tensors via one eager policy.predict_action_chunk run for FX export
+    (same pattern as _capture_ir)."""
     mode = spec.mode
     scope = spec.scope
     if scope == "default":
@@ -223,9 +421,10 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
     # scope itself is eager (vision-only experiment), or combined with the
     # scope=prefill CG config (the Task 6 arms). Install before the scope gate.
     vision = getattr(spec, "vision", "off")
-    if vision in ("inductor", "cg", "cg_consolidated"):
+    if vision in ("inductor", "cg", "cg_consolidated", "cg_consolidated_full"):
         if saved_attrs is not None:
-            _install_vision_scope(model, vision, report, saved_attrs)
+            _install_vision_scope(model, vision, report, saved_attrs,
+                                  batch=batch, noise=noise, policy=policy)
         else:
             report["regions"]["prefill"]["vision_error"] = "saved_attrs not provided"
     if not spec.compile or scope == "eager" or mode == "eager":
@@ -445,12 +644,14 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         # torch.compile would invalidate dynamo guards and force recompile /
         # re-capture churn. Without the vision axis the historical order is kept.
         _vision_active = getattr(plan.prefill, "vision", "off") in (
-            "inductor", "cg", "cg_consolidated")
+            "inductor", "cg", "cg_consolidated", "cg_consolidated_full")
         if _vision_active:
             _apply_kernel_tier()
 
         # 2) prefill region (scope: eager/embed/prefill/full/layerwise/selective)
-        _install_prefill_scope(model, plan.prefill, report, _saved_layers, _saved_attrs)
+        _install_prefill_scope(model, plan.prefill, report, _saved_layers,
+                               _saved_attrs, batch=batch, noise=noise,
+                               policy=policy)
 
         # 2b) kernel tier (skipped when already applied above for the vision axis)
         if not _vision_active:

@@ -29,7 +29,16 @@ DENOISE_CG_SCOPES = {"per-unit", "grouped", "full-loop", "full-chunk"}
 #                      the three captured regions (probe V1)
 #   cg_consolidated  = encoder+post_layernorm+connector fused into ONE captured
 #                      region (probe V2) — no cross-region chain at all
-VISION_MODES = {"off", "inductor", "cg", "cg_consolidated"}
+# Phase VI Task 10: retry of the whole-region capture (Task 5's blocked direction)
+#   cg_consolidated_full = the ENTIRE vision-tower forward (embeddings incl. the
+#                      index_put_ position-id scatter + mask + encoder +
+#                      post_layernorm + connector) exported to one FX graph,
+#                      functionalize_index_put applied (Task 6 pass), compiled +
+#                      captured as a SINGLE region. Workload-specialized like the
+#                      denoise IR export: traced for the fixed benchmark input;
+#                      an explicit non-None patch_attention_mask routes eager.
+VISION_MODES = {"off", "inductor", "cg", "cg_consolidated",
+                "cg_consolidated_full"}
 COMPILE_MODES = {"eager", "default", "reduce-overhead",
                  "max-autotune", "max-autotune-no-cudagraphs"}
 CACHE_FUNC = {"none", "static_cache", "fixed_buffer"}
