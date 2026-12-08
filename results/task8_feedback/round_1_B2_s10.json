@@ -1,0 +1,558 @@
+{
+  "phase": "ai_feedback",
+  "round": "round_1",
+  "workload": "2/10",
+  "wl_tag": "B2_s10",
+  "rationale": "Budget check: 16 total compile+measure calls on the target, 7 already recorded in target_feedback_so_far, so 9 remain; I propose exactly 9. Strategy has three parts. (1) Noise quantification: re-measure the two best target candidates, no_hoist__prefill_perunit__default (p50 35.39) and no_hoist__full_perunit__triton_vision (36.395). Their 1.0 ms gap is small relative to unknown target run-to-run noise (calibration max_abs_diff values of ~0.02 ms say little about the target), so paired re-measures give an empirical noise floor for the final pick. (2) Complete the region/kernel grid where it is cheap and decision-relevant: denoise_only is the only non-eager region with zero target measurements (calibration 52.842/54.315 ms, mid-pack, but on the target denoise_ms=13.682 is the largest single region), and no_hoist__full_fullloop__triton_vision completes the kernel pair on the worst measured region (full_fullloop default = 40.918; calibration kernel effect -2.694 ms predicts triton worse, so this both probes and confirms pruning). I skip eager_all entirely: calibration shows 216.988/287.918 ms, roughly 6x worse than every other region, and the target's measured range (35.39-40.918) tracks calibration's non-eager range (30.46-42.264) closely, so that prior is trustworthy. (3) Probe the hoist axis, which has no target measurements at all even though calibration shows 12/12 negative hoist effects (-19.288 to -97.787 ms) and the pass is registered benefit_class 'negative': I take the three least-negative calibration cells (hoist__prefill_fullloop__default -19.288, hoist__full_fullloop__default -21.657, hoist__full_perunit__triton_vision -26.147) to test the prior's optimistic tail, plus the decisive cell hoist__prefill_perunit__default, the direct hoist version of the target-best configuration (calibration 133.227 vs 35.44, penalty -97.787). If all four regress by roughly their calibration deltas, the hoist half of the space can be pruned on target evidence; if any beats its no_hoist counterpart, the axis reopens for the final rounds.",
+  "evaluated": [
+    "no_hoist__prefill_perunit__default",
+    "no_hoist__full_perunit__triton_vision",
+    "no_hoist__denoise_only__default",
+    "no_hoist__denoise_only__triton_vision",
+    "no_hoist__full_fullloop__triton_vision",
+    "hoist__prefill_fullloop__default",
+    "hoist__full_fullloop__default",
+    "hoist__full_perunit__triton_vision",
+    "hoist__prefill_perunit__default"
+  ],
+  "total_evaluated": 16,
+  "total_budget": 16,
+  "best_candidate": "no_hoist__prefill_perunit__default",
+  "best_ms": 36.039,
+  "invalid_ratio": 0.0,
+  "search_wall_s": 108.9,
+  "trace": [
+    {
+      "candidate": "no_hoist__prefill_perunit__default",
+      "cum_evals": 8,
+      "status": "ok",
+      "p50": 36.039,
+      "p95": 36.146,
+      "wall_p50_ms": 36.044,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1001.6,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 0.01,
+        "first_call_s": 7.19,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 8.4,
+      "best_so_far_ms": 36.039
+    },
+    {
+      "candidate": "no_hoist__full_perunit__triton_vision",
+      "cum_evals": 9,
+      "status": "ok",
+      "p50": 37.332,
+      "p95": 37.562,
+      "wall_p50_ms": 37.342,
+      "finite": true,
+      "max_abs_diff": 0.014662,
+      "mae": 0.003735,
+      "peak_mem_mb": 1223.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "timings": {
+        "install_s": 0.05,
+        "first_call_s": 9.02,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 10.31,
+      "best_so_far_ms": 36.039
+    },
+    {
+      "candidate": "no_hoist__denoise_only__default",
+      "cum_evals": 10,
+      "status": "ok",
+      "p50": 46.097,
+      "p95": 46.251,
+      "wall_p50_ms": 46.103,
+      "finite": true,
+      "max_abs_diff": 0.007739,
+      "mae": 0.001218,
+      "peak_mem_mb": 1006.9,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 0.0,
+        "first_call_s": 4.91,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 6.45,
+      "best_so_far_ms": 36.039
+    },
+    {
+      "candidate": "no_hoist__denoise_only__triton_vision",
+      "cum_evals": 11,
+      "status": "ok",
+      "p50": 46.819,
+      "p95": 46.883,
+      "wall_p50_ms": 46.83,
+      "finite": true,
+      "max_abs_diff": 0.007739,
+      "mae": 0.001218,
+      "peak_mem_mb": 1129.7,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "timings": {
+        "install_s": 0.02,
+        "first_call_s": 4.46,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 6.04,
+      "best_so_far_ms": 36.039
+    },
+    {
+      "candidate": "no_hoist__full_fullloop__triton_vision",
+      "cum_evals": 12,
+      "status": "ok",
+      "p50": 38.743,
+      "p95": 38.916,
+      "wall_p50_ms": 38.747,
+      "finite": true,
+      "max_abs_diff": 0.016499,
+      "mae": 0.003648,
+      "peak_mem_mb": 1223.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "timings": {
+        "install_s": 0.04,
+        "first_call_s": 17.63,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 19.0,
+      "best_so_far_ms": 36.039
+    },
+    {
+      "candidate": "hoist__prefill_fullloop__default",
+      "cum_evals": 13,
+      "status": "ok",
+      "p50": 58.933,
+      "p95": 60.753,
+      "wall_p50_ms": 58.958,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1011.5,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 4.69,
+        "first_call_s": 7.52,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 14.17,
+      "best_so_far_ms": 36.039
+    },
+    {
+      "candidate": "hoist__full_fullloop__default",
+      "cum_evals": 14,
+      "status": "ok",
+      "p50": 61.864,
+      "p95": 62.11,
+      "wall_p50_ms": 61.891,
+      "finite": true,
+      "max_abs_diff": 0.012801,
+      "mae": 0.002933,
+      "peak_mem_mb": 1097.0,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 6.0,
+        "first_call_s": 7.46,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 15.51,
+      "best_so_far_ms": 36.039
+    },
+    {
+      "candidate": "hoist__full_perunit__triton_vision",
+      "cum_evals": 15,
+      "status": "ok",
+      "p50": 58.458,
+      "p95": 58.876,
+      "wall_p50_ms": 58.483,
+      "finite": true,
+      "max_abs_diff": 0.014662,
+      "mae": 0.003735,
+      "peak_mem_mb": 1233.0,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "timings": {
+        "install_s": 6.89,
+        "first_call_s": 6.9,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 15.73,
+      "best_so_far_ms": 36.039
+    },
+    {
+      "candidate": "hoist__prefill_perunit__default",
+      "cum_evals": 16,
+      "status": "ok",
+      "p50": 57.07,
+      "p95": 57.342,
+      "wall_p50_ms": 57.097,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1021.4,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 4.03,
+        "first_call_s": 7.35,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 13.27,
+      "best_so_far_ms": 36.039
+    }
+  ],
+  "plans": {
+    "no_hoist__prefill_perunit__default": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "no_hoist__full_perunit__triton_vision": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "full",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "triton_vision",
+      "licm": {
+        "hoist_chains": true
+      },
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "no_hoist__denoise_only__default": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "eager",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "no_hoist__denoise_only__triton_vision": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "eager",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "triton_vision",
+      "licm": {
+        "hoist_chains": true
+      },
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "no_hoist__full_fullloop__triton_vision": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "full",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "full-loop",
+        "vision": "off"
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "triton_vision",
+      "licm": {
+        "hoist_chains": true
+      },
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "hoist__prefill_fullloop__default": {
+      "graph_passes": [
+        "loop_invariant_hoisting"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "full-loop",
+        "vision": "off"
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "hoist__full_fullloop__default": {
+      "graph_passes": [
+        "loop_invariant_hoisting"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "full",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "full-loop",
+        "vision": "off"
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "hoist__full_perunit__triton_vision": {
+      "graph_passes": [
+        "loop_invariant_hoisting"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "full",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "triton_vision",
+      "licm": {
+        "hoist_chains": true
+      },
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "hoist__prefill_perunit__default": {
+      "graph_passes": [
+        "loop_invariant_hoisting"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    }
+  }
+}

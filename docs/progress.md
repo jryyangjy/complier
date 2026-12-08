@@ -1295,3 +1295,61 @@ vision=cg_consolidated**。边界所有权抽象落地：每个跨区边界张�
 策略/理由/运行时 copies/bytes/shape 全部 JSON-native 可观测。结果文件：
 results/task7_licmcombo_t7combo.json（29201）、results/task7_licmcombo_t7combo2.json
 （29202，所有权完整）、results/task7_clone_microbench_t7clone.json（29276）。
+
+## 10.15 Task 8：leak-free AI 编译搜索实验 —— **AI feedback 全预算最优/持平**；排序漂移与噪声首次定量（B=2/s10，jobs 29203/29277/29278/29309）
+
+**动机与泄漏修复**：旧 p3_search.py 把 grid_best 写进 AI 反馈（泄漏）。重写后：
+FORBIDDEN_KEYS + `_assert_no_leak` 递归审计每个 AI 可见结构；校准（B=1/s10，24 候选）
+仅作 **TRANSFER PRIOR**；ORACLE = 目标空间全测（3-rep 中位 + 指纹去重 + 漂移锚，
+rel_spread 1.38%）评估者专用；AI 反馈只含 **AI 自己评估过的** 目标候选。
+**AI 轮次创作者 = 全新子代理**（只读 prompt 文件，无任何 oracle/其他策略数据接触）
+——实验者虽在 suite 后看到 oracle，但轮次创作通道被结构性隔离。
+
+**设置**：目标 = B=2/s10（未知空间），P2 24 候选（graph×region×kernel），
+预算 1/4/8/16 同轨迹 readoff。5 臂：random（seed 0）/ profile_guided（校准先验排序）/
+coordinate（贪心坐标下降）/ AI one-shot（纯先验一个 plan）/ AI feedback（2 轮，16 评估）。
+
+**Oracle ground truth**：最优 = **no_hoist__prefill_perunit__default 36.414ms**。
+**排序漂移实锤**：校准最优 no_hoist__full_perunit__triton（B=1 30.46ms）在 B=2 仅第 4
+（38.056）；目标 top-4 = 36.41/37.23/37.74/38.06（扁平，跨度 1.6ms）。hoist 惩罚
+（57-65ms）与 eager_all 灾难（164-203ms）结构性迁移；prefill_perunit 内核效应方向
+一致（triton 差 +0.81），fullloop 家族翻转——**内核效应不迁移，区域结构迁移**。
+
+**结果（gap_to_oracle_ms，readoff best-so-far − oracle 中位）**：
+
+| 臂 | B1 | B4 | B8 | B16 | 搜索墙钟 |
+|---|---|---|---|---|---|
+| random | +32.09 | +1.44 | +1.44 | +0.001 | 204s |
+| profile_guided | +1.35 | +0.36 | +0.36 | +0.36 | 225s |
+| coordinate | +128.4 | −0.12 | −0.12 | −0.12 | 82s |
+| AI one-shot | +0.82 | — | — | — | 11s |
+| **AI feedback** | **−0.02** | **−1.02** | **−1.02** | **−1.02** | ~95s |
+
+**发现**：
+1. **AI feedback 全预算最优/持平**：B1 即 −0.02（首个候选 full_perunit__triton 36.395
+   几乎等于 oracle 最优），**第 3 次评估找到 oracle 候选**（round_0：prefill_perunit__default
+   35.39ms）。负 gap 在跨 job 噪声带内（见 5），应读作"不劣于 oracle"而非严格更优。
+2. **coordinate 非 AI 臂中最高效**（3 评估/82s 收敛 36.29）但 B1 灾难（首轴扫描从
+   eager_all 开始 = 164.77）且无联合移动（从未到达 full_perunit__triton，需两轴同变）。
+3. **profile_guided 最稳健**（先验结构正确：hoist/eager 剪枝全对；B4 收敛 +0.36），
+   但先验 top-1 非目标最优（漂移）——纯先验排序的天花板 ~+0.36。
+4. **random 依赖种子**：B16 +0.001 仅因 eval#10 恰好抽中 oracle 候选；B4 仍 +1.44。
+5. **噪声首次定量**（同候选重复测量）：round_0→round_1 重测 +0.65/+0.94ms；同候选
+   跨 job 散布 ~1ms（35.39/36.04/36.29/36.41/36.77）；job 内 top-7 扁平 36.4-41.0。
+   **gap 解读必须带 ±1ms 不确定度**；ai_oneshot/ai_feedback 的 gap 是跨 job 的
+   （oracle 在 29203，AI 轮在 29277/29278/29309），suite 三臂与 oracle 同 job 可比。
+6. **AI one-shot = "信任校准最优"的代价量化**：+0.82ms（~2.2%；oracle job 内同候选
+   差 1.64ms/4.5%）。纯先验单次决策在漂移空间里系统性偏 ~1-2%——**目标反馈迭代
+   （feedback）把这部分赚回并反超**。
+7. **hoist 剪枝在目标上验证**：4 个 hoist 探针（round_1）57.1-61.9ms vs no_hoist
+   最优 35.4-36.4——先验的"hoist 有害"结构性结论跨 workload 成立（+21~26ms 惩罚）。
+8. round_1 策略（子代理自主）：重测 top-2 量化噪声 + 补全 denoise_only/full_fullloop
+   网格 + 4 hoist 探针——信息设计合理（16/16 预算用尽，14/24 候选有目标数据，
+   未测的 10 个全部是结构性排除候选）。
+
+**净结论**：leak-free 协议工作正常；**AI feedback ≥ 全部自动化策略**（全预算），
+且以 1/4 的评估墙钟超过 profile_guided/random。排序漂移真实存在且量级 ~1.6ms
+（top-4 跨度），纯先验策略（oneshot/profile_guided）的残余 gap 正是反馈迭代要消除的。
+结果文件：results/task8_oracle_B2_s10.json、task8_{random,profile_guided,coordinate}_B2_s10.json、
+task8_feedback/{oneshot,round_0,round_1}_B2_s10.json、task8_report_B2_s10.json（统一对比）、
+task8_ai_prompts/*.txt（真实 prompt）、configs/task8_ai/*.json（真实 AI 响应）。

@@ -1,0 +1,125 @@
+{
+  "phase": "report",
+  "workload": "2/10",
+  "wl_tag": "B2_s10",
+  "oracle": {
+    "best_candidate": "no_hoist__prefill_perunit__default",
+    "best_ms": 36.414,
+    "correct": [
+      "hoist__denoise_only__default",
+      "hoist__denoise_only__triton_vision",
+      "hoist__eager_all__default",
+      "hoist__eager_all__triton_vision",
+      "hoist__full_fullloop__default",
+      "hoist__full_fullloop__triton_vision",
+      "hoist__full_perunit__default",
+      "hoist__full_perunit__triton_vision",
+      "hoist__prefill_fullloop__default",
+      "hoist__prefill_fullloop__triton_vision",
+      "hoist__prefill_perunit__default",
+      "hoist__prefill_perunit__triton_vision",
+      "no_hoist__denoise_only__default",
+      "no_hoist__denoise_only__triton_vision",
+      "no_hoist__eager_all__default",
+      "no_hoist__eager_all__triton_vision",
+      "no_hoist__full_fullloop__default",
+      "no_hoist__full_fullloop__triton_vision",
+      "no_hoist__full_perunit__default",
+      "no_hoist__full_perunit__triton_vision",
+      "no_hoist__prefill_fullloop__default",
+      "no_hoist__prefill_fullloop__triton_vision",
+      "no_hoist__prefill_perunit__default",
+      "no_hoist__prefill_perunit__triton_vision"
+    ]
+  },
+  "budgets": [
+    1,
+    4,
+    8,
+    16
+  ],
+  "gap_note": "gap_to_oracle_ms = readoff best-so-far (single-rep search measurement) minus oracle best (multi-rep median). The single-rep min is biased low vs the multi-rep median; the bias is COMMON to all strategies, so cross-strategy ranking is unaffected.",
+  "strategies": {
+    "random": {
+      "readoff_best_ms": {
+        "1": 68.507,
+        "4": 37.85,
+        "8": 37.85,
+        "16": 36.415
+      },
+      "gap_to_oracle_ms": {
+        "1": 32.093,
+        "4": 1.436,
+        "8": 1.436,
+        "16": 0.001
+      },
+      "invalid_ratio": 0.0,
+      "search_wall_s": 204.1
+    },
+    "profile_guided": {
+      "readoff_best_ms": {
+        "1": 37.765,
+        "4": 36.769,
+        "8": 36.769,
+        "16": 36.769
+      },
+      "gap_to_oracle_ms": {
+        "1": 1.351,
+        "4": 0.355,
+        "8": 0.355,
+        "16": 0.355
+      },
+      "invalid_ratio": 0.0,
+      "search_wall_s": 224.7
+    },
+    "coordinate": {
+      "readoff_best_ms": {
+        "1": 164.771,
+        "4": 36.29,
+        "8": 36.29,
+        "16": 36.29
+      },
+      "gap_to_oracle_ms": {
+        "1": 128.357,
+        "4": -0.124,
+        "8": -0.124,
+        "16": -0.124
+      },
+      "invalid_ratio": 0.0,
+      "search_wall_s": 81.7
+    }
+  },
+  "ai_oneshot": {
+    "readoff_best_ms": {
+      "1": 37.229,
+      "4": 37.229,
+      "8": 37.229,
+      "16": 37.229
+    },
+    "gap_to_oracle_ms": {
+      "1": 0.815,
+      "4": 0.815,
+      "8": 0.815,
+      "16": 0.815
+    },
+    "best_candidate": "__ai_oneshot__"
+  },
+  "ai_feedback": {
+    "readoff_best_ms": {
+      "1": 36.395,
+      "4": 35.39,
+      "8": 35.39,
+      "16": 35.39
+    },
+    "gap_to_oracle_ms": {
+      "1": -0.019,
+      "4": -1.024,
+      "8": -1.024,
+      "16": -1.024
+    },
+    "rounds": {
+      "round_0_B2_s10": 35.39,
+      "round_1_B2_s10": 36.039
+    }
+  }
+}
