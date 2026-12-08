@@ -8,13 +8,13 @@ from ai_compiler import strategy as st  # noqa: E402
 def test_example_loads():
     s = st.load_strategy(Path(__file__).resolve().parents[1] / "configs" / "strategy_example.json")
     assert s.compilation_granularity == 2
-    assert s.graph_passes == ["loop_invariant_hoisting", "temporal_partial_evaluation"]
+    assert s.graph_passes == ["loop_invariant_hoisting", "cse"]
     assert s.kernel_schedule.block_N == 128
 
 
 def test_roundtrip():
     s = st.Strategy.from_dict(
-        {"graph_passes": ["pattern_rewrite"], "compilation_granularity": 5,
+        {"graph_passes": ["per_request_licm"], "compilation_granularity": 5,
          "kernel_schedule": {"block_M": 64, "block_N": 64, "block_K": 32,
                              "threads": 128, "num_stages": 3}}
     )

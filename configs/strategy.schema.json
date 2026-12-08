@@ -11,10 +11,9 @@
         "type": "string",
         "enum": [
           "loop_invariant_hoisting",
-          "temporal_partial_evaluation",
-          "mask_position_specialization",
-          "static_buffer_planning",
-          "pattern_rewrite"
+          "per_request_licm",
+          "redundant_cast_elimination",
+          "cse"
         ]
       },
       "uniqueItems": true

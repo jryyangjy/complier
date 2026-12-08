@@ -63,27 +63,36 @@ def _make_not_impl(name):
     return cls
 
 
-# Candidate passes the compiler KNOWS about (spec sec 4 pass set). The AI may only pick
-# from this set; anything else is rejected by CompilePlan.validate.
+# Phase VI Task 1.4: the candidate set contains ONLY IMPLEMENTED passes. Unimplemented
+# stubs (temporal_partial_evaluation, mask_position_specialization,
+# static_buffer_planning, pattern_rewrite) were removed from the AI-searchable set —
+# offering a stub as a "candidate" would let a plan validate but do nothing.
 CANDIDATE_PASSES = [
     "loop_invariant_hoisting",
-    "temporal_partial_evaluation",
-    "mask_position_specialization",
-    "static_buffer_planning",
+    "per_request_licm",
     "redundant_cast_elimination",
-    "pattern_rewrite",
+    "cse",
 ]
+
+_IMPLEMENTED = (
+    ("loop_invariant_hoisting", ".loop_invariant_hoisting", "LoopInvariantHoistingPass"),
+    ("per_request_licm", ".per_request_licm", "PerRequestLicmPass"),
+    ("redundant_cast_elimination", ".redundant_cast_elimination",
+     "RedundantCastEliminationPass"),
+    ("cse", ".common_subexpression_elimination", "CommonSubexpressionEliminationPass"),
+)
 
 
 def build_registry():
     """name -> pass class. torch-dependent passes fall back to a stub when torch is
     unavailable (login node), keeping the registered NAME set stable everywhere."""
+    import importlib
     reg = {}
-    try:
-        from .loop_invariant_hoisting import LoopInvariantHoistingPass
-        reg["loop_invariant_hoisting"] = LoopInvariantHoistingPass
-    except Exception:
-        reg["loop_invariant_hoisting"] = _make_not_impl("loop_invariant_hoisting")
+    for name, mod, cls in _IMPLEMENTED:
+        try:
+            reg[name] = getattr(importlib.import_module(mod, __package__), cls)
+        except Exception:
+            reg[name] = _make_not_impl(name)
     for n in CANDIDATE_PASSES:
         reg.setdefault(n, _make_not_impl(n))
     return reg

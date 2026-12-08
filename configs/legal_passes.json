@@ -1,11 +1,18 @@
 {
   "loop_invariant_hoisting": {
-    "legal": true, "benefit_class": "negative",
-    "note": "measured Phase III: regresses unless prefill is also compiled (regime-dependent); keeps stale-cache caveat"
+    "legal": true, "benefit_class": "negative", "implemented": true,
+    "note": "bakes per-request prefix projections as constants (NOT request-correct); measured negative E2E in Phase II/III"
   },
-  "temporal_partial_evaluation": {"legal": true, "benefit_class": "unknown", "note": "pattern matches; benefit not measured"},
-  "mask_position_specialization": {"legal": true, "benefit_class": "unknown", "note": "pattern matches; benefit not measured"},
-  "static_buffer_planning": {"legal": true, "benefit_class": "unknown", "note": "pattern matches; benefit not measured"},
-  "redundant_cast_elimination": {"legal": true, "benefit_class": "unknown", "note": "pattern matches; benefit not measured"},
-  "pattern_rewrite": {"legal": true, "benefit_class": "unknown", "note": "pattern matches; benefit not measured"}
+  "per_request_licm": {
+    "legal": true, "benefit_class": "unknown", "implemented": true,
+    "note": "Phase VI Task 1.3: dependency-validated hoist with explicit per-request tensor inputs; request-correct; benefit measured in Task 1.5 experiment"
+  },
+  "redundant_cast_elimination": {
+    "legal": true, "benefit_class": "neutral", "implemented": true,
+    "note": "Phase VI Task 1.4: removes dtype no-op casts verified via export FakeTensor meta"
+  },
+  "cse": {
+    "legal": true, "benefit_class": "positive", "implemented": true,
+    "note": "Phase VI Task 1.4: merges pure duplicate computations with identical structure + dtype/shape meta"
+  }
 }

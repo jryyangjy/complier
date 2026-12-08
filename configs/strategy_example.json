@@ -1,5 +1,5 @@
 {
-  "graph_passes": ["loop_invariant_hoisting", "temporal_partial_evaluation"],
+  "graph_passes": ["loop_invariant_hoisting", "cse"],
   "compilation_granularity": 2,
   "kernel_schedule": {
     "block_M": 32, "block_N": 128, "block_K": 32,

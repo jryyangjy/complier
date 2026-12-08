@@ -73,8 +73,13 @@ def _install_prefill_scope(model, spec, report, saved_layers=None):
         report["regions"]["prefill"]["prefill_compiled"] = True
 
 
-def _capture_ir(policy, batch, noise):
-    """Export one denoise step on the real FX graph; return (gm, prefix_k, prefix_v)."""
+def _capture_ir(policy, batch, noise, explicit_pfm=False):
+    """Export one denoise step on the real FX graph; return (gm, prefix_k, prefix_v).
+
+    explicit_pfm=True (Phase VI Task 1.3): prefix_pad_masks is ALSO exported as an
+    explicit graph input instead of a closure constant, so the graph carries no
+    per-request data except the prefix K/V constants (which the per_request_licm pass
+    promotes to inputs as well)."""
     # NOTE: the Static Cache is assumed already installed by execute_plan (step 1),
     # so the denoise step has no in-place mutation and is exportable here.
     model = policy.model
@@ -94,13 +99,23 @@ def _capture_ir(policy, batch, noise):
         model.denoise_step = orig
     pfm, pkv, x_t, ts = cap["ctx"]
 
-    class _Step(torch.nn.Module):
-        def __init__(self):
-            super().__init__(); self._m = model; self._p = pfm; self._c = pkv
-        def forward(self, xt, t):
-            return self._m.denoise_step(self._p, self._c, xt, t)
-    step = _Step()
-    ep = torch.export.export(step, (x_t.clone(), ts.clone()), strict=False)
+    if explicit_pfm:
+        class _Step(torch.nn.Module):
+            def __init__(self):
+                super().__init__(); self._m = model; self._c = pkv
+            def forward(self, xt, t, prefix_pad_masks):
+                return self._m.denoise_step(prefix_pad_masks, self._c, xt, t)
+        step = _Step()
+        ep = torch.export.export(step, (x_t.clone(), ts.clone(), pfm.clone()),
+                                 strict=False)
+    else:
+        class _Step(torch.nn.Module):
+            def __init__(self):
+                super().__init__(); self._m = model; self._p = pfm; self._c = pkv
+            def forward(self, xt, t):
+                return self._m.denoise_step(self._p, self._c, xt, t)
+        step = _Step()
+        ep = torch.export.export(step, (x_t.clone(), ts.clone()), strict=False)
     gm = ep.module()
     pk_by, pv_by = {}, {}
     for li, layer in enumerate(pkv.layers):
@@ -178,7 +193,9 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         ctx = {"model": model}
         used_ir = False
         if plan.graph_passes:
-            gm, pk_by, pv_by = _capture_ir(policy, batch, noise)
+            licm_plan = "per_request_licm" in plan.graph_passes
+            gm, pk_by, pv_by = _capture_ir(policy, batch, noise,
+                                           explicit_pfm=licm_plan)
             ctx["prefix_k_by_layer"] = pk_by
             ctx["prefix_v_by_layer"] = pv_by
             nb = len(list(gm.graph.nodes))
@@ -195,12 +212,60 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                                           benefit_class=p.benefit_class)
                     report["passes"].append(rep.to_dict())
             report["fx_nodes_after"] = len(list(gm.graph.nodes))
-            cgm = torch.compile(gm, mode="default") if den.compile else gm
-            model.denoise_step = (lambda prefix_pad_masks, past_key_values, x_t, timestep:
-                                  cgm(x_t, timestep))
-            used_ir = True
-            report["ir_graph"] = True
-            report["stale_cache_caveat"] = True
+            if "licm" in ctx:
+                # ---- Phase VI Task 1.3: per-request LICM execution ----------------
+                # The compiled loop graph takes explicit per-request inputs; hoisted
+                # projections run ONCE per new observation request (new
+                # past_key_values object => new request) in the eager preheader.
+                licm = ctx["licm"]
+                ir_mode = den.mode if den.mode in ("default", "reduce-overhead",
+                                                   "max-autotune") else "default"
+                cgm = torch.compile(gm, mode=ir_mode) if den.compile else gm
+                state = {"pkv": None, "prefix_vals": (), "hoist_vals": ()}
+
+                def _live_prefix(past_key_values, licm=licm):
+                    vals = []
+                    for li, tag in licm["prefix_order"]:
+                        layer = past_key_values.layers[li]
+                        vals.append(layer.keys if tag == "k" else layer.values)
+                    return tuple(vals)
+
+                def licm_denoise_step(prefix_pad_masks, past_key_values, x_t, timestep):
+                    if state["pkv"] is not past_key_values:
+                        # NEW observation request: recompute hoisted projections in the
+                        # eager preheader (small GEMMs) — outside the 10-step loop.
+                        prefix_live = _live_prefix(past_key_values)
+                        # each pre_gm consumes ONLY its own prefix tensor
+                        hoist_live = tuple(
+                            licm["pre_gms"][key](
+                                past_key_values.layers[key[0]].keys if key[1] == "k"
+                                else past_key_values.layers[key[0]].values)
+                            for key in licm["hoist_order"])
+                        state["pkv"] = past_key_values
+                        state["prefix_vals"] = prefix_live
+                        state["hoist_vals"] = hoist_live
+                    return cgm(x_t, timestep, prefix_pad_masks,
+                               *state["prefix_vals"], *state["hoist_vals"])
+
+                model.denoise_step = licm_denoise_step
+                used_ir = True
+                report["ir_graph"] = True
+                report["per_request_licm"] = True
+                report["licm"] = {
+                    "hoisted": [f"{li}_{tag}" for li, tag in licm["hoist_order"]],
+                    "prefix_inputs": [f"{li}_{tag}" for li, tag in licm["prefix_order"]],
+                    "compile_mode": ir_mode,
+                    "rejected_seeds": licm.get("rejected_seeds", []),
+                }
+                # stale_cache_caveat stays False: the graph is request-correct by
+                # construction (all per-request data are explicit inputs).
+            else:
+                cgm = torch.compile(gm, mode="default") if den.compile else gm
+                model.denoise_step = (lambda prefix_pad_masks, past_key_values,
+                                      x_t, timestep: cgm(x_t, timestep))
+                used_ir = True
+                report["ir_graph"] = True
+                report["stale_cache_caveat"] = True
 
         # (b) CUDA-graph capture scope: a separate axis from the compile region
         if den.cudagraph_scope in ("grouped", "full-loop", "full-chunk"):

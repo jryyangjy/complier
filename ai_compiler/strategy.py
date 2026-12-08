@@ -13,12 +13,13 @@ from pathlib import Path
 from typing import Any
 
 # Registered graph passes the deterministic compiler knows how to run.
+# Phase VI Task 1.4: only IMPLEMENTED passes — stubs were removed so the AI cannot
+# pick a candidate that validates but does nothing.
 REGISTERED_PASSES = {
     "loop_invariant_hoisting",
-    "temporal_partial_evaluation",
-    "mask_position_specialization",
-    "static_buffer_planning",
-    "pattern_rewrite",
+    "per_request_licm",
+    "redundant_cast_elimination",
+    "cse",
 }
 
 # Default denoising steps for SmolVLA (verified against source later).

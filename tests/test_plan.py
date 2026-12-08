@@ -9,10 +9,10 @@ from ai_compiler.passes import REGISTERED_PASS_NAMES, get_pass, pass_info
 
 
 def test_registry_has_candidate_set():
-    want = {"loop_invariant_hoisting", "temporal_partial_evaluation",
-            "mask_position_specialization", "static_buffer_planning",
-            "redundant_cast_elimination", "pattern_rewrite"}
-    assert want <= REGISTERED_PASS_NAMES, REGISTERED_PASS_NAMES
+    # Phase VI Task 1.4: candidates == implemented passes only (no stubs).
+    want = {"loop_invariant_hoisting", "per_request_licm",
+            "redundant_cast_elimination", "cse"}
+    assert want == REGISTERED_PASS_NAMES, REGISTERED_PASS_NAMES
 
 
 def test_default_plan_is_legal():
@@ -66,9 +66,12 @@ def test_legal_vs_benefit_separation():
     # KV hoisting: a LEGAL, lossless transform whose measured E2E benefit is negative.
     info = pass_info()
     assert info["loop_invariant_hoisting"]["benefit_class"] == "negative"
-    # A registered but unimplemented candidate reports not-legal (not an error).
-    ok, reason = get_pass("temporal_partial_evaluation", {}).is_legal(None, {})
-    assert ok is False and "not implemented" in reason
+    # Phase VI: no unimplemented stub may be offered as a candidate.
+    for name in REGISTERED_PASS_NAMES:
+        assert "not yet implemented" not in info[name]["description"], name
+    # removed stubs are rejected by validation (not silently accepted)
+    p = pl.CompilePlan.from_dict({"graph_passes": ["pattern_rewrite"]})
+    assert any("unregistered" in x for x in p.validate())
 
 
 if __name__ == "__main__":
