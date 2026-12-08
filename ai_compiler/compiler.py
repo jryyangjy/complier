@@ -190,11 +190,15 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         # GEMM ("triton_vision"); "default" keeps the stock cuBLAS/addmm path.
         # Degrades to default (recorded in the report) when the P1.3 results are absent.
         if plan.kernel_tier == "triton_vision":
-            from .kernel_patch import load_winning_configs, patch_vision_linears
+            # Phase VI Task 2: the executor now consumes plan.kernel_schedule (per-op
+            # backend/tiles/warps/stages/layout/fusion). An empty schedule falls back to
+            # the P1.3 winners under the legacy selective rule; per-op entries override
+            # and each applied config dumps TTIR/PTX evidence.
+            from .kernel_patch import load_winning_configs, apply_kernel_schedule
             winners = load_winning_configs()
-            n_patched, restore_kernel = patch_vision_linears(model, winners, report,
-                                                             mode="selective")
-            report["kernel_tier"] = {"tier": "triton_vision", "mode": "selective",
+            n_patched, restore_kernel = apply_kernel_schedule(
+                model, plan.kernel_schedule, report, winners=winners)
+            report["kernel_tier"] = {"tier": "triton_vision", "mode": "schedule",
                                      "patched": n_patched, "winners": len(winners)}
         else:
             report["kernel_tier"] = {"tier": plan.kernel_tier, "patched": 0}

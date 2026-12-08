@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ai_compiler import plan as pl
-from ai_compiler.passes import REGISTERED_PASS_NAMES, get_pass, pass_info
+from ai_compiler.passes import (REGISTERED_PASS_NAMES, CANDIDATE_PASSES, get_pass,
+                                pass_info)
 
 
 def test_registry_has_candidate_set():
@@ -66,9 +67,21 @@ def test_legal_vs_benefit_separation():
     # KV hoisting: a LEGAL, lossless transform whose measured E2E benefit is negative.
     info = pass_info()
     assert info["loop_invariant_hoisting"]["benefit_class"] == "negative"
-    # Phase VI: no unimplemented stub may be offered as a candidate.
-    for name in REGISTERED_PASS_NAMES:
-        assert "not yet implemented" not in info[name]["description"], name
+    # Phase VI: no unimplemented stub may be offered as a candidate. The stdlib-only
+    # contract is CANDIDATE_PASSES == the implemented-pass table; the registry's
+    # login-node fallback (torch-import failure -> stub description) is documented
+    # degradation in passes/base.py, so the stub-DESCRIPTION check only applies where
+    # the real pass modules actually loaded (torch importable).
+    from ai_compiler.passes.base import _IMPLEMENTED
+    assert set(CANDIDATE_PASSES) == {n for n, _, _ in _IMPLEMENTED}
+    try:
+        import torch  # noqa: F401
+        torch_available = True
+    except ImportError:
+        torch_available = False
+    if torch_available:
+        for name in REGISTERED_PASS_NAMES:
+            assert "not yet implemented" not in info[name]["description"], name
     # removed stubs are rejected by validation (not silently accepted)
     p = pl.CompilePlan.from_dict({"graph_passes": ["pattern_rewrite"]})
     assert any("unregistered" in x for x in p.validate())

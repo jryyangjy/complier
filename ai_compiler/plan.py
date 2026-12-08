@@ -13,7 +13,8 @@ Stdlib-only so it runs on the login node and in unit tests without GPU/torch.
 from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from typing import Any
-from .strategy import KernelSchedule, DEFAULT_DENOISE_STEPS
+from .strategy import (KernelSchedule, DEFAULT_DENOISE_STEPS,
+                       validate_kernel_schedule)
 
 PREFILL_SCOPES = {"default", "eager", "embed", "prefill", "full", "layerwise", "selective"}
 DENOISE_CG_SCOPES = {"per-unit", "grouped", "full-loop", "full-chunk"}
@@ -56,16 +57,15 @@ class CacheSpec:
 
 
 def _kernel_from_dict(d):
-    """Accept a nested {"kernel_schedule": {...}} or flat block_* keys."""
+    """Accept a nested {"kernel_schedule": {...}} or flat kernel_* keys."""
     ks = d.get("kernel_schedule")
-    src = ks if isinstance(ks, dict) else d
-    if src.get("block_M") is None:
-        return KernelSchedule()
-    return KernelSchedule(block_M=int(src.get("block_M", 128)),
-                          block_N=int(src.get("block_N", 128)),
-                          block_K=int(src.get("block_K", 32)),
-                          threads=int(src.get("threads", 256)),
-                          num_stages=int(src.get("num_stages", 2)))
+    if isinstance(ks, dict):
+        return KernelSchedule.from_dict(ks)
+    flat = ("block_M", "block_N", "block_K", "threads", "num_stages",
+            "layout", "fusion", "backend", "ops")
+    if any(d.get(k) is not None for k in flat):
+        return KernelSchedule.from_dict(d)
+    return KernelSchedule()
 
 
 @dataclass
@@ -132,10 +132,10 @@ class CompilePlan:
                 "cache": self.cache.functionalize,
                 "kernel_tier": self.kernel_tier,
                 "licm": self.licm.to_dict(),
-                # kernel_schedule is included conservatively: today's executor does
-                # not consume it (the kernel tier reads the P1.3 winners), but Task 2
-                # makes it executable; keeping it in the fingerprint errs toward
-                # measuring distinct schedules separately, never merging them.
+                # kernel_schedule is execution-relevant: the Task-2 executor
+                # (kernel_patch.apply_kernel_schedule) consumes it, so two plans with
+                # different schedules run different kernels and MUST get distinct
+                # fingerprints — never merge them into one measurement.
                 "kernel_schedule": self.kernel_schedule.to_dict()}
 
     def execution_fingerprint(self):
@@ -189,4 +189,5 @@ class CompilePlan:
             problems.append(f"kernel_schedule.threads={ks.threads} must be power-of-two in [32,1024]")
         if not 1 <= ks.num_stages <= 8:
             problems.append(f"kernel_schedule.num_stages={ks.num_stages} must be in [1,8]")
+        problems.extend(validate_kernel_schedule(ks))
         return problems

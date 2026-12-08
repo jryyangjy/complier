@@ -819,3 +819,49 @@ LICM 两臂 `vs_compiled=0.0`（逐 seed 精确）；**vs_eager 逐 seed 序列�
    负载上**不是单请求墙钟优化**：被外提的 16 条投影 GEMM 占比太小，不是墙钟瓶颈。
    LICM 的墙钟收益需在 hoisted GEMM 占比更大的 regime（更长 prefix 序列、或模型不
    自缓存 prefix 投影）才可能显现——此为后续工作假设，非当前结论。
+
+## 10.6 Task 2：可执行 per-op kernel_schedule（代码落地 + CPU 测试 27/27；GPU 验收待跑）
+
+**目标**：让 AI 的 kernel_schedule 决策真实控制 per-op Triton codegen（tile/warps/
+stages/layout/fusion/backend），而不是只被 validate/fingerprint 后由 executor 忽略。
+
+**落地内容（login node，stdlib-only 部分全部可测）**：
+
+1. `strategy.py`：`KernelSchedule` 扩展 `ops`（per-op dict）、`layout`、`fusion`、
+   `backend` 维度；新增 `effective(shape_name)`（ops > globals，threads→num_warps
+   归一）与 `validate_kernel_schedule`（新维度 + per-op 条目逐项校验）。
+2. `plan.py`：`_kernel_from_dict` 支持嵌套 `kernel_schedule` 与 flat keys；
+   `execution_dict()` 将 kernel_schedule 计入 execution fingerprint——**不同 schedule
+   永不合并进同一测量**；`validate()` 接入新校验。
+3. `kernel_patch.py`：新增 Task 2 executor `apply_kernel_schedule(model, schedule)`：
+   对每个热点 vision-tower Linear 按 **ops[shape_name] > P1.3 实测 winner > 全局 tile**
+   解析配置（`resolve_kernel_config`，纯 CPU 可测），patch 模块 forward 到
+   `gemm_kn`/`gemm_nk` 的精确配置；`backend=cublas` 的 per-op 条目保留 stock addmm
+   （真实可测的决策）；无 ops 条目的 shape 沿用 P1.3 selective 规则（只 patch 实测
+   快于 addmm 的 shape），空 schedule 精确复现 legacy triton_vision 行为。
+   `_dump_kernel_evidence` 在 scratch bf16 tensor 上真实编译该配置并把
+   ttir/ttgir/ptx + schedule.json 落盘到 `$FLOWSPEC_ARTIFACTS/task2_kernels/<shape>/`
+   ——TTIR/PTX 证据对证明 schedule 配置真的被编译（不是标签）。
+4. `compiler.py`：step 2b 由 `patch_vision_linears` 换成 `apply_kernel_schedule`，
+   消费 `plan.kernel_schedule`。
+5. `ai_strategy.py`：`build_context` 注入 `p1_3_kernel_verdicts()`（P1.3 真实
+   Triton-vs-cuBLAS 逐 shape 数据），AI 基于实测数据决策并可探索新配置；
+   `parse_plan` 合并 per-op `ops`；scope_desc 更新为 per-op Triton 维度描述
+   （清除过时的 TileLang 引用）。
+
+**测试结果（真实运行，login node python3，无 torch 环境）**：
+- `tests/test_task2.py`（新增 8 用例）：KernelSchedule roundtrip/effective/validate、
+  CompilePlan fingerprint 分离 + 非法 per-op 维度捕获、AI parse_plan per-op 合并 +
+  scope mask、resolve_kernel_config 解析序（ops>winner>global、selective skip、
+  cublas skip、explore override）——**8/8 过**。
+- 回归：test_plan 5/5、test_strategy 4/4、test_ai_strategy 10/10——合计 **27/27 过**。
+
+**顺手修复（既有问题，stash 验证与 Task 2 改动无关）**：`test_plan.py` 的
+no-stub 断言在登录节点失败——Task 1 的 `per_request_licm.py` 顶层 `import torch`，
+登录节点无 torch 时 registry 按 base.py 文档化降级为 stub，断言误报。修复：测试改为
+stdlib-only 契约（CANDIDATE_PASSES == _IMPLEMENTED 表）+ torch 可用时才查 stub
+description。GPU 环境行为不变。
+
+**GPU 验收（TBD，未跑）**：ai-kernel 臂 per-op schedule 的真实编译 + TTIR/PTX 证据
+落盘 + 对 compiled_unopt/Inductor+CG 基线的多轮 E2E 测量。待 GPU job 提交后记录真实
+数字。

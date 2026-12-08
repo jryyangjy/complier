@@ -34,6 +34,20 @@ def legal_pass_info():
         return {}
 
 
+def p1_3_kernel_verdicts():
+    """REAL P1.3 measured per-shape Triton-vs-cuBLAS verdicts keyed by "(N,K)" so the AI
+    reasons over measured kernel data instead of guessing (Task 2: no fake kernel wins).
+    Returns {} when the P1.3 results are absent."""
+    try:
+        from .kernel_patch import load_winning_configs
+        return {f"{N}x{K}": {"speedup_vs_addmm": e.get("speedup_vs_addmm"),
+                             "config_bm_bn_bk_nw_ns": e.get("config"),
+                             "source": e.get("source")}
+                for (N, K), e in load_winning_configs().items()}
+    except Exception:
+        return {}
+
+
 def build_context(ir_summary, shapes, region_times_ms, hw, historical_perf):
     """Assemble the structured context the LLM reasons over. All inputs are REAL."""
     return {
@@ -43,6 +57,7 @@ def build_context(ir_summary, shapes, region_times_ms, hw, historical_perf):
         "hardware": hw,                         # {gpu, sm, mem_gb, dtype}
         "historical_perf": historical_perf,     # {candidate_name: {p50_ms, diff, ...}}
         "legal_passes": legal_pass_info(),
+        "kernel_verdicts": p1_3_kernel_verdicts(),   # REAL P1.3 Triton-vs-cuBLAS data
     }
 
 
@@ -60,7 +75,16 @@ def render_prompt(ctx, arm, baseline):
         "graph_passes": "the ordered list of graph passes to apply (from legal_passes)",
         "prefill": "the prefill region spec: {compile, mode, cudagraph}",
         "denoise": "the denoise region spec: {compile, mode, cudagraph, granularity}",
-        "kernel_schedule": "the TileLang GEMM tile: {block_M, block_N, block_K, threads, num_stages}",
+        "kernel_schedule": ("the REAL per-op Triton GEMM schedule (Task 2 executor applies "
+                            "it verbatim and dumps TTIR/PTX evidence). Set 'ops': "
+                            "{shape_name: {backend, block_M, block_N, block_K, num_warps, "
+                            "num_stages, layout, fusion}} — shape_name in "
+                            "{vision_attn_proj, vision_mlp_up, vision_mlp_down, "
+                            "vlm_prefill_proj}, backend in {triton, cublas}, layout in "
+                            "{kn, nk}, fusion in {bias, none}. Global block_M/N/K/threads/"
+                            "num_stages are the fallback tile; shapes with no ops entry keep "
+                            "the P1.3 measured winner. Use kernel_verdicts to avoid configs "
+                            "already measured slower; you MAY also explore new configs."),
         "kernel_tier": ("the low-level kernel choice for the hot vision-tower Linears: "
                         "'default' (stock cuBLAS/addmm) or 'triton_vision' "
                         "(P1.3-tuned Triton GEMM; measured per-shape verdicts are in "
@@ -104,10 +128,18 @@ def parse_plan(raw, arm, baseline: CompilePlan) -> CompilePlan:
         if k == "kernel_schedule":
             if not isinstance(v, dict):
                 raise ValueError("kernel_schedule must be an object")
-            ks = plan.kernel_schedule
-            for f in ("block_M", "block_N", "block_K", "threads", "num_stages"):
+            from .strategy import KernelSchedule
+            # merge the AI's fields onto the baseline schedule (unspecified kept)
+            merged = plan.kernel_schedule.to_dict()
+            for f in ("block_M", "block_N", "block_K", "threads", "num_stages",
+                      "layout", "fusion", "backend"):
                 if f in v:
-                    setattr(ks, f, int(v[f]))
+                    merged[f] = v[f]
+            if "ops" in v:
+                if not isinstance(v["ops"], dict):
+                    raise ValueError("kernel_schedule.ops must be an object")
+                merged["ops"] = {str(sk): dict(op) for sk, op in v["ops"].items()}
+            plan.kernel_schedule = KernelSchedule.from_dict(merged)
         elif k == "kernel_tier":
             plan.kernel_tier = str(v)      # membership checked by plan.validate()
         elif k == "graph_passes":
