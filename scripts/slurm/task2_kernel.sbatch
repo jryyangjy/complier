@@ -48,6 +48,11 @@ case "$PHASE" in
         python benchmarks/task13_msb.py \
             --rounds "${TASK13_ROUNDS:-5}" --iters "${TASK13_ITERS:-30}" \
             --warmup "${TASK13_WARMUP:-5}" --tag "${TASK13_TAG:-t13msb}" ;;
+    task14)
+        # Phase VI Task 14: re-profile the new best system (fs_msB_nokv).
+        python benchmarks/task14_reprof.py \
+            --predicts "${TASK14_PREDICTS:-5}" --iters "${TASK14_ITERS:-30}" \
+            --warmup "${TASK14_WARMUP:-5}" --tag "${TASK14_TAG:-t14rep}" ;;
     task8)
         # Task 8 leak-free compilation search (benchmarks/p3_search.py).
         # TASK8_SUBPHASE: suite|oracle|search|ai_eval|report (default suite).
