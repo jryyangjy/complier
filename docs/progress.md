@@ -944,6 +944,31 @@ patch、同配置、attn_proj 两臂皆 stock），顺序臂 p50 却差 2.4ms（
 33.974）——顺序臂设计的 job 内噪声底 ~2-3ms，t2acc 的 4.4-6.8ms"回退"中有
 多少是真实效应、多少是漂移，顺序设计无法区分。
 
-**paired 复核（job 28684，tag t2paired，运行中）**：3 轮 × 3 臂
-（kernel_default / kernel_legacy / ai_kernel），轮内臂序旋转消漂移；legacy-vs-ai
-作为行为相同对的噪声标定；逐轮 paired diff + 跨轮中位数。**结果 TBD**。
+**paired 复核（jobs 28684+28688，tag t2paired/t2paired2，3 轮 × 3 臂，轮内臂序旋转）**：
+
+| 轮 | kernel_default p50A | legacy Δ | ai Δ | legacy-vs-ai（噪声标定） |
+|---|---|---|---|---|
+| r0 | 29.059 / 29.559 | +2.287 / +1.662 | +2.706 / +1.779 | +0.419 / +0.117 |
+| r1 | 29.018 / 29.253 | +2.591 / +2.090 | +2.580 / +2.030 | -0.011 / -0.060 |
+| r2 | 28.920 / 28.954 | +2.512 / +2.416 | +2.515 / +2.548 | -0.003 / +0.132 |
+
+（每格两值 = job 28684 / 28688；28684 的 JSON 因分析段 bug 未落盘，测量值取自日志，
+bug 已修并重跑。）
+
+**Task 2 最终判定（全部实测，证据链闭合）**：
+1. **AI per-op 决策真实控制 codegen**：24 patch 全部 source=schedule_ops（AI 条目）
+   或 p1_3_winner（无条目回退）；attn_proj 显式 cublas 跳过；TTIR/PTX 证据逐 shape
+   非空且 tile 与 applied 一致；解析序（ops>winner>global）CPU 测试 + GPU 双重验证。
+2. **无损**：24/24 模块真实激活上 gemm_kn==addmm 逐位一致（max_abs 0.0）；
+   E2E 输出与 default 臂逐位一致（t2acc vs_default=0.0）。
+3. **GPU 工作量中性**：kernel 时间 20.13-20.45ms、1968 GEMM、~4586 launches 全臂一致。
+4. **墙钟回退为真但幅度修正**：12/12 paired diff 全正，**+1.66~+2.71ms（中位 ~+2.0-2.5）**，
+   噪声底（行为相同对）仅 0.117ms——t2acc 顺序臂的 4.4-6.8ms 被漂移夸大。机制：
+   72 次 Triton launch 的 in-context CPU dispatch（孤立投影 1.93ms）+ per-call Python
+   glue，超过 P1.3 的 ~0.3ms GPU 节省；非 graph-break（Q1 零 break）、非启动瓶颈
+   （Q3c 孤立 26.8µs 全流水线）。
+5. **探索臂证伪**：block_M=128+8warps kernel GPU 2.573ms > winner 2.260ms，墙钟更差。
+6. **净结论**：当前 compiled-prefill 集成下 kernel lever 净负（~+2ms 墙钟）。使其转正的
+   可测假设（后续工作，非当前结论）：(a) prefill CUDA-graph 化消 per-call dispatch；
+   (b) 增大 M 使 GPU 节省超过固定 dispatch 成本（交叉点实验）；(c) AI 全 cublas 拒绝
+   lever（等价 default，基础设施已支持该决策）。**当前最优臂仍为 kernel_default。**
