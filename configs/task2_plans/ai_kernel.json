@@ -1,0 +1,28 @@
+{
+  "kernel_tier": "triton_vision",
+  "kernel_schedule": {
+    "backend": "triton",
+    "ops": {
+      "vision_attn_proj": {"backend": "cublas"},
+      "vision_mlp_up": {"block_M": 64, "block_N": 64, "block_K": 32,
+                         "num_warps": 4, "num_stages": 3,
+                         "layout": "kn", "fusion": "bias"},
+      "vision_mlp_down": {"block_M": 64, "block_N": 32, "block_K": 64,
+                          "num_warps": 4, "num_stages": 3,
+                          "layout": "kn", "fusion": "bias"}
+    }
+  },
+  "_provenance": {
+    "decided_by": "Qwen Code assistant (the one-shot LLM of the Phase VI pipeline)",
+    "decided_at": "2026-12-08",
+    "prompt": "/cluster/data/users/yjy/FlowSpec/artifacts/task2/prompt_ai_kernel.txt",
+    "prompt_sha256": "8b60a32d92326fa69e7f1dc2df7d1d0af12a71e7360beb70ba5bb45069bc65aa",
+    "arm": "ai-kernel",
+    "rationale": [
+      "vision_attn_proj (768x768): P1.3 measured 0.541x vs addmm @ M=1024 — Triton loses ~2x; explicit backend=cublas keeps stock addmm (data-driven rejection, same outcome as the selective rule but now an explicit AI decision).",
+      "vision_mlp_up (3072x768): P1.3 measured 1.153x @ M=1024; smoke run (job 28594) confirmed the REAL runtime M is exactly 1024, so the tuned winner [64,64,32,4,3] applies verbatim — adopted as an explicit ops entry.",
+      "vision_mlp_down (768x3072): P1.3 measured 1.003x (parity, >= 1.0) — keep the winner [64,32,64,4,3]; neutral but no measured reason to revert.",
+      "vlm_prefill_proj (960x960): measured 0.646x and not in the patched VISION_SHAPES_NK set — untouched."
+    ]
+  }
+}

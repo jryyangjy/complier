@@ -1,0 +1,27 @@
+{
+  "kernel_tier": "triton_vision",
+  "kernel_schedule": {
+    "backend": "triton",
+    "ops": {
+      "vision_attn_proj": {"backend": "cublas"},
+      "vision_mlp_up": {"block_M": 128, "block_N": 64, "block_K": 32,
+                        "num_warps": 8, "num_stages": 3,
+                        "layout": "kn", "fusion": "bias"},
+      "vision_mlp_down": {"block_M": 128, "block_N": 32, "block_K": 64,
+                          "num_warps": 8, "num_stages": 3,
+                          "layout": "kn", "fusion": "bias"}
+    }
+  },
+  "_provenance": {
+    "decided_by": "Qwen Code assistant (the one-shot LLM of the Phase VI pipeline)",
+    "decided_at": "2026-12-08",
+    "prompt": "/cluster/data/users/yjy/FlowSpec/artifacts/task2/prompt_ai_kernel.txt",
+    "prompt_sha256": "8b60a32d92326fa69e7f1dc2df7d1d0af12a71e7360beb70ba5bb45069bc65aa",
+    "arm": "ai-kernel",
+    "rationale": [
+      "EXPLORATION arm (permitted by the ai-kernel scope: 'you MAY also explore new configs'). Hypothesis: at the confirmed runtime M=1024, the P1.3 winners give mlp_up a 16x48=768-block grid (~4.5 waves on the 170-SM RTX 5090) and mlp_down 16x24=384 blocks; doubling block_M to 128 with 8 warps halves the block count (384 / 192) and may trade some parallelism for fewer waves + better per-block reuse.",
+      "vision_attn_proj stays cublas: the measured 0.541x gap is too large for tile exploration to plausibly flip.",
+      "These configs were NOT in the P1.3 measured set for this M; the accept job measures them end-to-end, so the exploration verdict is empirical, not assumed."
+    ]
+  }
+}
