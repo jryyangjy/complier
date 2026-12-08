@@ -1671,8 +1671,9 @@ def do_licm_combo(args):
     Decisive quantities: licm-base (LICM on the new baseline), vis-base,
     licm_vis-vis, licm_vis-base; base_dup-base is the reproducibility floor."""
     import os
+    from ai_compiler.plan import VISION_MODES
     best_vis = os.environ.get("TASK7_VISION", "off")
-    assert best_vis in ("off", "inductor", "cg"), best_vis
+    assert best_vis in VISION_MODES, best_vis
     assert torch.cuda.is_available(), "GPU node required"
     from p6_graph_experiment import _dynamo_counters
     torch.manual_seed(0); torch.cuda.manual_seed_all(0)

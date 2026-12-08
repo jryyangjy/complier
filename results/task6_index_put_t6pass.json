@@ -1,0 +1,23 @@
+{
+  "index_put_pass": {
+    "module": "SmolVLMVisionEmbeddings",
+    "index_put_nodes_before": 1,
+    "legal": true,
+    "legality_reason": "1 boolean-masked index_put_ node(s), all functionalizable",
+    "pass_report": {
+      "name": "functionalize_index_put",
+      "legal": true,
+      "legality_reason": "boolean-masked x[m]=y[m] -> where(m, y, x); exact for any mask",
+      "nodes_before": 49,
+      "nodes_after": 49,
+      "subgraphs_replaced": 1,
+      "cache_mem_delta_bytes": 0,
+      "benefit_class": "positive",
+      "benefit_evidence": "1 index_put_ scatter(s) functionalized; removes stream-capture blocker"
+    },
+    "max_abs_vs_eager": 0.0,
+    "bit_identical": true,
+    "index_put_nodes_after": 0,
+    "ir_dir": "/cluster/data/users/yjy/FlowSpec/artifacts/task6"
+  }
+}

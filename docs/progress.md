@@ -1175,3 +1175,71 @@ p50 31.0-32.9ms——本 job 节点有争用，eager 参照 189.7ms 比 job 2904
 eager-island 式子区域编译），且 Triton kernel GPU 代价被调到低于此路径可消的
 dispatch 上限。结果文件：results/task5_fullscope_t5full.json（原始 5 轮数据
 含逐臂 traceback）。
+
+## 10.13 Task 6：细粒度 vision 区域划分 —— **cg_consolidated 真实赢 −3.7ms（Phase VI 最大 E2E 提升）**；index_put_ pass 修复并 GPU 验证（job 29199，tag t6exp）
+
+**动机**：§10.12 只证明**整个 embed_prefix**（scope=full）不能直接 CG 化，并未
+证明其内部的 **ViT body**（SmolVLMEncoder 层 + post_layernorm + SmolVLMConnector，
+纯张量计算）不能独立编译。vision tower 唯一不可捕获点是 embeddings 里的
+`index_put_` position-id 预处理——把这块留在 eager、只编译捕获 ViT body，即可
+绕开 Task 5 的 blocker。
+
+**设计（commit b4107a5，plan.py `RegionSpec.vision` 轴）**：新增 `prefill.vision`
+轴，**与 prefill.scope 正交**，把 embed 与 VLM-prefill 的编译模式解耦：
+- `off`：不编译 vision body（Task 4b 行为）；
+- `inductor`：`torch.compile` mode=default（融合，无 CG）；
+- `cg`：mode=reduce-overhead + **Task 4b 式边界 clone**（3 个独立捕获区，
+  probe V1）；
+- `cg_consolidated`：encoder+post_ln+connector **融合为单一捕获区**
+  `_VisionBody`（probe V2），无跨区链。
+embeddings（含 `index_put_`）在所有非 off 模式下保持 eager。kernel-tier 顺序：
+vision 激活时先打 kernel patch 再编译 region（把 Triton 烘进图，避免 dynamo
+guard churn）。
+
+**Smoke + probe（job 29196-29198）**：3 区 `cg` 方案首跑触发 cudagraph_trees
+"output overwritten by a subsequent run" 硬失败（Task 4 家族）；两个修复变体
+均在 GPU 验证可行——V1 边界 clone（每个区输出在 CG 外 eager clone）、V2 融合单
+区（`_VisionBody` + vt.forward 重绑定 + connector 置 identity）。单次探测
+V1≈24.9ms、V2≈24.8ms vs base≈30.2ms（方向与 paired 一致，绝对值跨 job 不可比）。
+Profiler CG 证据：base=11、V1=20、V2=14 次 cudaGraphLaunch/predict（捕获真实生效）。
+
+**Paired 判定（job 29199，tag t6exp，3 轮 × 6 臂，轮内臂序旋转）**：base =
+Task 4b 最优（scope=prefill CG + clone + cuBLAS）；`vis_cgc_dup` 为与 `vis_cgc`
+行为恒等的噪声对。paired diff（vs base，中位数）：
+
+| 臂 | paired diff 中位 (ms) | 逐轮 (ms) | cudaGraphLaunch | kernel_gpu_ms |
+|---|---|---|---|---|
+| base (Task 4b) | — | p50 27.6/29.9/30.3 | 11 | 20.42 |
+| vis_ind (Inductor, 无 CG) | **−0.96** | +0.03/−2.17/−0.96 | 11 | 19.24 |
+| vis_cg (V1 3 区 + 边界 clone) | −3.48 | −1.23/−3.48/−3.87 | 20 | 19.26 |
+| **vis_cgc (V2 融合单区)** | **−3.73** | −1.45/−3.73/−4.10 | 14 | 19.20 |
+| vis_cgc_ai (V2 + AI Triton) | −3.58 | −1.28/−3.58/−3.94 | 14 (Triton×72) | 19.27 |
+| vis_cgc_dup (噪声对) | −3.79 | −1.40/−3.79/−4.08 | 14 | 19.19 |
+
+**判定**：
+1. **细粒度 vision CG 成立，`cg_consolidated` 胜出**：−3.73ms（约 −12%），是
+   噪声对散布（≤0.06ms）的 ~60 倍，决定性。融合单区比 3 区 V1 再省 ~0.25ms 且
+   捕获区更少（更干净的 capture）。**新最优基线 = Task 4b + vision=cg_consolidated。**
+2. **机制分解**：Inductor 融合把 vision body 的 GPU 计算时间降 1.18ms
+   （kernel_gpu_ms 20.42→19.24），但仅融合（vis_ind）E2E 只 −0.96ms（dispatch
+   仍 eager）；叠加 CG 捕获（vis_cgc）再 −2.77ms（图重放消除 CPU dispatch）。
+3. **内核 lever 在 vision CG 下仍净负**：vis_cgc_ai − vis_cgc = **+0.17ms**
+   （3 轮全同号 +0.172/+0.158/+0.167）。即使 Triton launch 被捕获进图，Triton
+   GEMM 的 GPU 时间代价仍高于可消的 dispatch——**证实 §10.12 的 GPU-time 论证，
+   内核 lever 彻底关闭**（Task 5 因捕获被堵无法直接测此 lever，Task 6 补上了这块数据）。
+4. **index_put_ pass（规格项 4）**：`functionalize_index_put` 把
+   `x[bool_mask]=y[bool_mask]` 重写为精确等价的 `where(m, y, x)`（消费完整 y，
+   压缩选择 `y[m]` 作为死代码消除）。job 29199 step-0 曾撞图序 bug（where.self
+   参数序 + 节点尾插）；修复后 **GPU 真实权重 bf16 验证 bit-identical**
+   （job 29200，index_put_ 1→0，max_abs=0.0；IR 见
+   `$FLOWSPEC_ARTIFACTS/task6/index_put_{before,after}.py`）。新增 broadcast
+   合法性检查（非逐元素行 mask 保守拒绝）+ 3 项 CPU 回归测试
+   （tests/test_index_put_pass.py），登录节点套件 55/55 绿。该 pass 解除了 Task 5
+   的捕获 blocker，是**未来 whole-embed_prefix 捕获的能力储备**——但 Task 6 取胜
+   的路径（embeddings 留 eager）并不依赖它。
+
+**净结论**：细粒度 vision 区域划分方向**打开并取胜**。当前最优基线更新为
+**Task 4b（prefill CG + router-clone + cuBLAS）+ vision=cg_consolidated**，job 内
+paired −3.7ms。下一步（Task 7）在此新基线上复验 LICM 组合 + 边界所有权抽象。
+结果文件：results/task6_vision_t6exp.json（3 轮原始数据 + 逐臂 CG 证据 +
+boundary_ownership）、results/task6_index_put_t6pass.json（pass GPU 验证）。
