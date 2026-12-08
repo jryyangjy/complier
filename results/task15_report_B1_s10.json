@@ -1,0 +1,133 @@
+{
+  "phase": "report",
+  "workload": "1/10",
+  "wl_tag": "B1_s10",
+  "oracle_best": {
+    "candidate": "hoist__prefill_cgc__on__nokv",
+    "ms": 23.085
+  },
+  "manual_best_comparison": {
+    "note": "REPORT-ONLY disclosure: hoist__prefill_cgc__on__nokv is the manually-found Task-13 best (fs_msB_nokv); it was in the space by design but its winner status was NEVER shown to any strategy/AI",
+    "candidate": "hoist__prefill_cgc__on__nokv",
+    "oracle_p50_ms": 23.085,
+    "gap_to_oracle_ms": 0.0
+  },
+  "strategies": {
+    "random": {
+      "readoff": {
+        "1": 23.074,
+        "4": 23.074,
+        "8": 23.074,
+        "16": 23.074
+      },
+      "n_evaluated": 16,
+      "invalid_ratio": 0.0,
+      "evaluated": [
+        "hoist__prefill_cgc__on__nokv",
+        "no_hoist__prefill_cg__on__clone",
+        "hoist__prefill_cg__off__clone",
+        "no_hoist__prefill_cg__off__clone",
+        "no_hoist__prefill_cgc__on__nokv",
+        "hoist__prefill_nocg__on__clone",
+        "hoist__prefill_cg__on__clone",
+        "hoist__prefill_cgc__on__clone",
+        "no_hoist__prefill_cg__on__nokv",
+        "hoist__prefill_nocg__off__clone",
+        "hoist__prefill_cgc__off__clone",
+        "hoist__eager_prefill__off__clone",
+        "no_hoist__eager_prefill__on__clone",
+        "hoist__eager_prefill__on__clone",
+        "no_hoist__prefill_nocg__off__clone",
+        "hoist__prefill_cg__on__nokv"
+      ],
+      "gap_to_oracle_at_16": -0.011
+    },
+    "coordinate": {
+      "readoff": {
+        "1": 30.079,
+        "4": 26.633,
+        "8": 23.49,
+        "16": 23.49
+      },
+      "n_evaluated": 9,
+      "invalid_ratio": 0.0,
+      "evaluated": [
+        "no_hoist__prefill_nocg__off__clone",
+        "hoist__prefill_nocg__off__clone",
+        "hoist__eager_prefill__off__clone",
+        "hoist__prefill_cg__off__clone",
+        "hoist__prefill_cgc__off__clone",
+        "hoist__prefill_cgc__on__clone",
+        "hoist__prefill_cgc__on__nokv",
+        "no_hoist__prefill_cgc__on__nokv",
+        "hoist__prefill_cg__on__nokv"
+      ],
+      "gap_to_oracle_at_16": 0.405
+    }
+  },
+  "ai_rounds": [
+    {
+      "file": "oneshot_B1_s10.json",
+      "round": "oneshot",
+      "evaluated": [
+        "hoist__prefill_cgc__on__nokv"
+      ],
+      "best_ms": 23.307,
+      "total_evaluated": 1,
+      "rationale_head": "graph=hoist: per_request_licm is described as a proven Phase-VI pass (explicit per-request inputs + hoisted k/v projection preheader); the prior's strongly negative hoist signal came from the OLD nega"
+    },
+    {
+      "file": "round_0_B1_s10.json",
+      "round": "0",
+      "evaluated": [
+        "hoist__eager_prefill__off__clone",
+        "hoist__prefill_cg__on__clone",
+        "hoist__prefill_cg__on__nokv"
+      ],
+      "best_ms": 25.525,
+      "total_evaluated": 3,
+      "rationale_head": "Round 1 with no prior target results, so I probe the under-determined axes rather than converge. denoise dominates (13.68ms) and is fixed across the space, so the only levers are the prefill region tr"
+    },
+    {
+      "file": "round_1_B1_s10.json",
+      "round": "1",
+      "evaluated": [
+        "no_hoist__prefill_cg__on__nokv",
+        "hoist__prefill_cg__off__clone",
+        "hoist__prefill_cgc__on__nokv"
+      ],
+      "best_ms": 23.395,
+      "total_evaluated": 6,
+      "rationale_head": "Current best on target is hoist__prefill_cg__on__nokv (25.525 ms): prefill CG saved ~14 ms over the eager baseline (40.053) and nokv saved another ~0.54 ms over clone. I spend this round on the three "
+    },
+    {
+      "file": "round_2_B1_s10.json",
+      "round": "2",
+      "evaluated": [
+        "hoist__prefill_cgc__off__clone",
+        "hoist__prefill_cgc__on__clone",
+        "hoist__prefill_nocg__off__clone"
+      ],
+      "best_ms": 23.887,
+      "total_evaluated": 9,
+      "rationale_head": "My 6 target results show: (1) hoist clearly helps (25.525 vs 26.688 at prefill_cg__on__nokv), (2) prefill CG is worth ~15ms over eager (25.5 vs 40.05), and (3) the consolidated-vision CG family wins b"
+    },
+    {
+      "file": "round_3_B1_s10.json",
+      "round": "3",
+      "evaluated": [
+        "no_hoist__prefill_cgc__on__nokv",
+        "no_hoist__prefill_cgc__on__clone",
+        "no_hoist__prefill_cgc__off__clone"
+      ],
+      "best_ms": 24.638,
+      "total_evaluated": 12,
+      "rationale_head": "My 9 target results show the prefill_cgc region family is the clear winner (23.4-24.5ms vs 25.5-26.7 for prefill_cg, 29.0 nocg, 40.1 eager), and hoist beat no_hoist in the one measured head-to-head (p"
+    }
+  ],
+  "ai_feedback": {
+    "cum_best_ms": 23.395,
+    "gap_to_oracle": 0.31,
+    "rounds": 4
+  }
+}

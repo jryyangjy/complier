@@ -1755,7 +1755,7 @@ oracle）或 B=2 扩展性复验。
 artifacts/task14/best_t14rep.json（18.4MB）；对照 trace：
 artifacts/task11/frozen_t11ovh.json。
 
-## 10.22 Task 15：扩展空间 AI 搜索 —— 搜索空间覆盖全部已知 lever（graph×region×msb×kv，20 候选）；**oracle 最优 = 手工发现的 Task-13 最优系统 hoist__prefill_cgc__on__nokv（23.085ms）**；AI feedback 轮进行中
+## 10.22 Task 15：扩展空间 AI 搜索 —— 搜索空间覆盖全部已知 lever（graph×region×msb×kv，20 候选）；**oracle 最优 = 手工发现的 Task-13 最优系统 hoist__prefill_cgc__on__nokv（23.085ms）**；AI oneshot 1 评估 / feedback 6 评估均命中（jobs 29348-29355）
 
 **动机**：Task 8 的 24 候选空间（graph×region×kernel）先于 Phase VI 三大赢
 （vision=cg_consolidated Task 6、prefill reduce-overhead CG Task 4b、
@@ -1839,9 +1839,34 @@ CG 收益最大、识别 msb+nokv 为"图纯净前沿角落"。**AI 自主搜索
   hoist__eager_prefill__off（锚 40.053）→ hoist__prefill_cg__on__clone
   （26.064，CG 增量 −14.0）→ hoist__prefill_cg__on__nokv（25.525，kv 增量
   −0.54）：两个 job 内干净配对 delta，vision/graph 轴留待后续。
-- round 1+：进行中，结果补录于下。
+- **round 1（job 29353）**：围绕自身最优（cg__on__nokv 25.525）做三格
+  消融——graph 轴（no_hoist cg__on__nokv 26.688，LICM 增量 +1.16）、msb
+  轴（cg__off__clone 25.773，msB 单独在 cg 族中性）、**未试的 cgc 族
+  （hoist__prefill_cgc__on__nokv = 23.395）——feedback 轨第 6 次评估即
+  达 oracle 最优候选**（与 Task 8"第 3 评估找到 oracle"同型）。
+- **round 2（job 29354）**：cgc 族补格 + 假设检验——AI 假设"off__clone
+  可能是新最快"，**被自身数据否定**（24.518 > 23.395）；on__clone
+  23.887、nocg 探针 29.035。搜索自我修正。
+- **round 3（job 29355）**：胜区上的 graph 轴消融（3 个 no_hoist__cgc
+  格）——24.638/25.460/25.593 全劣于 hoist 23.395，**LICM 在胜区确认**。
+  累计 12/16 预算，余 4 未用（收敛后边际收益枯竭，停止）。
 
-**判定（阶段性）**：(1) **扩展空间的 oracle 最优 = 手工发现的 Task-13 最优
-系统**——Phase VI 人工探索的终点恰为编译器已知空间的极值点；(2) 空间构建
+**report（results/task15_report_B1_s10.json）**：oracle best =
+hoist__prefill_cgc__on__nokv 23.085；各策略 gap-to-oracle：random −0.011
+（eval-1 种子运气，单 rep 噪声带内"优于"oracle 中位——不构成真实超越）、
+coordinate +0.405、**AI oneshot +0.222（1 评估）**、**AI feedback cum
++0.310（12 评估，第 6 评估达标）**。全部 AI 通道落在 oracle 最优的单 rep
+噪声带内。
+
+**判定**：(1) **扩展空间的 oracle 最优 = 手工发现的 Task-13 最优系统**
+（gap 0.0）——Phase VI 人工探索的终点恰为编译器已知空间的极值点，且
+oracle 2-rep 口径独立确认 Task 13 赢幅（−0.624ms vs 冻结）；(2) 空间构建
 期过滤不可行角落（nokv 无 msB）由 validate() 实测依赖驱动——编译器知识
-进入空间定义本身；(3) AI feedback 轮结果补录于下。
+进入空间定义本身，坐标下降的可达集因此自动收敛到可行前沿；(3) **AI 自主
+搜索两条通道均命中手工终点**：oneshot（纯先验）1 评估命中、feedback
+（轴探测→消融→族补全→假设否定→确认）6 评估命中——Task 8 的
+"feedback-driven AI ≥ oracle"结论在扩展空间（含全部已知 lever）复现；
+(4) 搜索预算语义：16 预算下 random 的命中是运气（1/20），AI 的命中是
+推理（prompt 审计：无 winner 披露、隔离子代理、反馈仅自身结果）；
+(5) 当前最优系统维持 fs_msB_nokv = hoist__prefill_cgc__on__nokv，无更好
+候选存在（20/20 oracle 实测）。
