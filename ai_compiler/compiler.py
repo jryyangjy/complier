@@ -300,6 +300,10 @@ def _install_vision_scope(model, vision, report, saved_attrs,
         gm = ep.module()
         nb = len(list(gm.graph.nodes))
         n_ip = sum(1 for n in gm.graph.nodes if "index_put_" in str(n.target))
+        # the pass mutates the graph IN PLACE (gm_cap is gm), so snapshot the
+        # pre-pass code BEFORE apply — otherwise the "before" artifact is the
+        # post-pass graph (observed in the Task 10 job 29312 artifacts).
+        before_code = gm.code
 
         # (c) functionalize the index_put_ capture blocker (Task 6 pass).
         #     Fail fast on rejection: without the rewrite the region stays
@@ -322,7 +326,7 @@ def _install_vision_scope(model, vision, report, saved_attrs,
                 "FLOWSPEC_ARTIFACTS",
                 "/cluster/data/users/yjy/FlowSpec/artifacts")) / "task10"
             outdir.mkdir(parents=True, exist_ok=True)
-            (outdir / "vision_full_before.py").write_text(gm.code)
+            (outdir / "vision_full_before.py").write_text(before_code)
             (outdir / "vision_full_after.py").write_text(gm_cap.code)
             (outdir / "vision_full_meta.json").write_text(_json.dumps({
                 "graph_nodes": nb,
@@ -450,10 +454,149 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
             L.forward = torch.compile(L.forward, mode=mode)
         report["regions"]["prefill"]["layerwise"] = len(layers)
         return
+    if scope == "embed_export":
+        # Phase VI Task 12 Arm B: capture the WHOLE embed_prefix (vision tower
+        # + language/state embeddings, incl. the index_put_ NaViT scatter) via
+        # the PROVEN export path: export -> functionalize_index_put ->
+        # torch.compile(gm, "reduce-overhead") as ONE captured region. Task 10
+        # showed this path has no index_put_ capture blocker (Task 5's
+        # dynamo scope=full failure was path-specific). The 3-tuple output
+        # (prefix_embs/pad_masks/att_masks) is consumed by EAGER assembly
+        # (make_att_2d_masks + cumsum) BEFORE the vlmf region — eager
+        # consumption of CG outputs is the proven-safe pattern (cg_consolidated,
+        # policy=none, copies=0), so NO boundary clone is needed here; the KV
+        # boundary below keeps the Task-4b clone (vlmf stays CG-captured).
+        if batch is None or noise is None or policy is None:
+            report["regions"]["prefill"]["embed_export_error"] = (
+                "embed_export needs (policy, batch, noise) to capture the "
+                "embed_prefix call arguments for export")
+            return
+        orig_embed_local = model.embed_prefix
+        cap = {}
+
+        def _ep_hook(*a, **k):
+            if "ctx" not in cap:
+                cap["ctx"] = (a, k)
+            return orig_embed_local(*a, **k)
+
+        model.embed_prefix = _ep_hook
+        try:
+            # one eager run captures the real call args; the whole plan is
+            # still eager at this point (prefill router / denoise CG install
+            # AFTER this branch), same pattern as the Task-10 vision capture.
+            with torch.inference_mode():
+                policy.predict_action_chunk(batch, noise=noise)
+        finally:
+            model.embed_prefix = orig_embed_local
+        if "ctx" not in cap:
+            report["regions"]["prefill"]["embed_export_error"] = (
+                "embed_prefix call not captured during the eager run")
+            return
+        a_args, a_kw = cap["ctx"]
+
+        def _clone_tree(x):
+            if torch.is_tensor(x):
+                return x.detach().clone()
+            if isinstance(x, (list, tuple)):
+                return type(x)(_clone_tree(i) for i in x)
+            return x
+
+        # call site: embed_prefix(images, img_masks, lang_tokens, lang_masks,
+        #                         state=state)  -> 5 graph inputs
+        ex_args = list(a_args)
+        if "state" in a_kw:
+            ex_args.append(a_kw["state"])
+        elif len(ex_args) < 5:
+            report["regions"]["prefill"]["embed_export_error"] = (
+                f"unexpected embed_prefix call signature: args={len(a_args)} "
+                f"kw={sorted(a_kw)}")
+            return
+        ex_args = _clone_tree(tuple(ex_args))
+
+        class _EmbedPrefixRegion(torch.nn.Module):
+            """whole embed_prefix fused into ONE export/compile/capture region;
+            holds a reference to the real model, no model code/weights/semantics
+            modified."""
+            def __init__(self, m):
+                super().__init__()
+                self._m = m
+
+            def forward(self, images, img_masks, lang_tokens, lang_masks, state):
+                return self._m.embed_prefix(images, img_masks, lang_tokens,
+                                            lang_masks, state=state)
+
+        region = _EmbedPrefixRegion(model)
+        ep = torch.export.export(region, ex_args, strict=False)
+        gm = ep.module()
+        nb = len(list(gm.graph.nodes))
+        n_ip = sum(1 for n in gm.graph.nodes if "index_put_" in str(n.target))
+        before_code = gm.code  # the pass mutates in place; snapshot pre-pass code
+
+        # fail fast on rejection: without the rewrite the region stays
+        # un-capturable (Task 5 failure mode would return silently).
+        from .passes import get_pass
+        p = get_pass("functionalize_index_put", {})
+        legal, reason = p.is_legal(gm, {})
+        if not legal:
+            raise RuntimeError(
+                "functionalize_index_put rejected the embed_prefix graph; "
+                f"capture would stay blocked: {reason}")
+        gm_cap, pass_rep = p.apply(gm, {})
+
+        # IR evidence (Task 6 culture)
+        try:
+            import os, json as _json
+            from pathlib import Path as _P
+            outdir = _P(os.environ.get(
+                "FLOWSPEC_ARTIFACTS",
+                "/cluster/data/users/yjy/FlowSpec/artifacts")) / "task12"
+            outdir.mkdir(parents=True, exist_ok=True)
+            (outdir / "embed_prefix_before.py").write_text(before_code)
+            (outdir / "embed_prefix_after.py").write_text(gm_cap.code)
+            (outdir / "embed_prefix_meta.json").write_text(_json.dumps({
+                "graph_nodes": nb,
+                "index_put_before": n_ip,
+                "index_put_after": sum(1 for n in gm_cap.graph.nodes
+                                       if "index_put_" in str(n.target)),
+                "pass_report": pass_rep.to_dict(),
+            }, indent=2))
+            report["fx_ir_dir_task12"] = str(outdir)
+        except OSError:
+            pass
+
+        compiled = torch.compile(gm_cap, mode="reduce-overhead")
+
+        def embed_export(images, img_masks, lang_tokens, lang_masks,
+                         state=None, **kw):
+            return compiled(images, img_masks, lang_tokens, lang_masks, state)
+
+        model.embed_prefix = embed_export
+
+        from .ownership import OwnershipRegistry
+        reg = OwnershipRegistry()
+        reg.register(
+            tensor="embed_prefix_region_output (prefix_embs/pad_masks/att_masks)",
+            producer="embed_prefix_fused_cudagraph",
+            consumer="eager_att_mask_assembly (make_att_2d_masks/cumsum)",
+            policy="none",
+            why="output consumed by EAGER ops before the vlmf CG region; eager "
+                "consumption of CG outputs is safe (cg_consolidated precedent, "
+                "policy=none copies=0); no CG-to-CG static-buffer chain here")
+        report["boundary_ownership_embed"] = reg
+        report["regions"]["prefill"]["embed_export_compiled"] = {
+            "mode": "reduce-overhead", "layout": "fused_embed_region",
+            "modules": ["embed_prefix (vision tower + lang/state embeddings, "
+                        "exported _EmbedPrefixRegion)"],
+            "export": {"graph_nodes": nb, "index_put_before": n_ip},
+            "index_put_pass": pass_rep.to_dict()}
+        report["embed_export_caveat"] = (
+            "graph traced for the fixed benchmark input (B=1, 512x512, single "
+            "image per request); different image counts/shapes fall outside the "
+            "traced pytree structure (workload specialization, Task 10 class)")
     if scope in ("embed", "full"):
         model.embed_prefix = torch.compile(model.embed_prefix, mode=mode)
         report["regions"]["prefill"]["embed_compiled"] = True
-    if scope in ("prefill", "full", "selective"):
+    if scope in ("prefill", "full", "selective", "embed_export"):
         vlmf = model.vlm_with_expert.forward
         cfn = torch.compile(vlmf, mode=mode)
         # Phase VI Task 4b: when the prefill region is CUDA-graph captured

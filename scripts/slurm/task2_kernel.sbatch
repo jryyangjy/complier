@@ -38,6 +38,11 @@ case "$PHASE" in
         python benchmarks/task11_overhead.py \
             --predicts "${TASK11_PREDICTS:-5}" --iters "${TASK11_ITERS:-30}" \
             --warmup "${TASK11_WARMUP:-5}" --tag "${TASK11_TAG:-t11ovh}" ;;
+    task12)
+        # Phase VI Task 12: prefill-phase compile strategies (paired).
+        python benchmarks/task12_prefill.py \
+            --rounds "${TASK12_ROUNDS:-5}" --iters "${TASK12_ITERS:-30}" \
+            --warmup "${TASK12_WARMUP:-5}" --tag "${TASK12_TAG:-t12pre}" ;;
     task8)
         # Task 8 leak-free compilation search (benchmarks/p3_search.py).
         # TASK8_SUBPHASE: suite|oracle|search|ai_eval|report (default suite).

@@ -16,7 +16,16 @@ from typing import Any
 from .strategy import (KernelSchedule, DEFAULT_DENOISE_STEPS,
                        validate_kernel_schedule)
 
-PREFILL_SCOPES = {"default", "eager", "embed", "prefill", "full", "layerwise", "selective"}
+# Phase VI Task 12: "embed_export" — the WHOLE embed_prefix (vision tower +
+# language/state embeddings) exported to ONE FX graph, functionalize_index_put
+# applied, compiled + CUDA-graph captured via the proven export->compile path
+# (Task 10 showed that path has no index_put_ capture blocker; Task 5's
+# dynamo scope=full failure was path-specific). Its 3-tuple output is consumed
+# by EAGER assembly (make_att_2d_masks/cumsum) before the vlmf region, so no
+# boundary clone is needed for it (cg_consolidated precedent); the vlmf KV
+# boundary keeps the Task-4b clone. The prefill router CG stays active.
+PREFILL_SCOPES = {"default", "eager", "embed", "prefill", "full", "layerwise",
+                  "selective", "embed_export"}
 DENOISE_CG_SCOPES = {"per-unit", "grouped", "full-loop", "full-chunk"}
 # Phase VI Task 6: fine-grained vision-tower region axis, ORTHOGONAL to prefill.scope.
 # The whole-embed_prefix capture (scope=full) is blocked by the vision tower's
