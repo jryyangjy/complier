@@ -291,8 +291,24 @@ class PerRequestLicmPass(GraphPass):
         for key in hoist_order:                      # chain outputs -> inputs
             by_name[chains[key]["view"]].replace_all_uses_with(h_nodes[key])
 
+        # The exported module carries an input-constraint pre-hook pinned to the
+        # ORIGINAL input tree spec, and its _PyTreeCodeGen keeps the old in/out
+        # specs; recompile() re-attaches them. Clear both or every call with the
+        # new signature is rejected before reaching the regenerated forward.
+        for hname in list(gm._forward_pre_hooks):
+            if getattr(gm._forward_pre_hooks[hname], "__name__", "") == \
+                    "_check_input_constraints_pre_hook":
+                del gm._forward_pre_hooks[hname]
+        pi = getattr(getattr(ng, "_codegen", None), "pytree_info", None)
+        if pi is not None:
+            pi.in_spec = None
+            pi.out_spec = None
+
         ng.eliminate_dead_code()                     # chains + prefix attrs die here
         gm.recompile()
+        for attr in ("_in_spec", "_out_spec"):       # stale export specs must not survive
+            if attr in vars(gm):
+                delattr(gm, attr)
 
         ctx["licm"] = {
             "prefix_order": prefix_order,            # [(li, tag)] fed from live cache

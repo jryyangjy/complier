@@ -150,6 +150,11 @@ def test_per_request_licm_legal_and_rewrites():
     assert "4 hoist chains" in reason, reason
 
     gm2, rep = p.apply(gm, ctx)
+    # no stale export input-spec plumbing may survive the rewrite
+    assert getattr(gm2, "_in_spec", None) is None
+    assert getattr(gm2, "_out_spec", None) is None
+    assert not any(getattr(h, "__name__", "") == "_check_input_constraints_pre_hook"
+                   for h in gm2._forward_pre_hooks.values())
     licm = ctx["licm"]
     assert licm["hoist_order"] == [(1, "k"), (1, "v"), (3, "k"), (3, "v")]
     assert (0, "k") in licm["prefix_order"]
