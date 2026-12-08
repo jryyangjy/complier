@@ -1080,3 +1080,46 @@ prefill→denoise 流动，与整区 CUDA-graph 捕获根本冲突。要使其�
 安全语义保护。后续候选（未测）：(a) cudagraph_mark_step_begin / clone KV 的
 调用路径改造；(b) M-scaling 交叉点（增大 M 使 Triton GPU 节省超过固定 dispatch）；
 (c) 接受 29ms 局部最优，转向 AI 决策/特化层的价值论证。
+
+## 10.11 Task 4b：router-clone 打通 prefill CG —— **真实性能赢 −1.4ms（Phase VI 首个 E2E latency 提升）**
+
+§10.10 把 prefill CG 不可行归因到 KV cache 跨区冲突，并把"clone KV 出编译区"
+列为未来工作。本节落实该修复并测得真实收益。
+
+**修复（commit 478843a，compiler.py `_install_prefill_scope`）**：当 prefill
+mode ∈ {reduce-overhead, max-autotune}（即被 cudagraph 捕获）时，router 在
+**eager（CG 之外）** 把返回的 StaticCache 各层 `_prefix_k/_prefix_v` `.clone()`
+一份再交还 policy。根因：`StaticCache.update` 用 `k.detach()` 存 prefix，detach
+**共享 storage**，prefix 仍与 prefill CG 静态缓冲别名；CG 之外 clone 切断别名，
+denoise CG 区域收到普通张量，cudagraph_trees 的"输出被后续 run 覆写"检查不再
+触发。clone 数值恒等（同 K/V 值），代价是每请求一次 prefix K/V 的 D2D 拷贝。
+gate 在 mode 上：base_default（mode=default）不受影响，无 plan schema 改动。
+
+**验证（job 29048，tag t4clone，5 轮 paired，重跑 do_prefillcg 同 5 臂）**：
+
+1. **不可行 → 可行**：3 个 CG 臂 **0 失败**（§10.10 为 15/15 ERR）；
+   regions 审计 `clone_kv=true` 确认修复生效。
+2. **真实赢**：paired 中位 Δ vs base_default —— **base_cg = −1.438ms**
+   （27.90-28.16ms vs base_default 29.25-29.61ms，**−4.9%**，两组完全无重叠，
+   远超噪声底 0.117ms）。同 plan 噪声对 base_cg_dup = −1.414ms，与 base_cg 差
+   仅 0.024ms → 赢是稳健的，非测量噪声。
+3. **数值正确**：全臂 stale=0.0、reuse_ok=True；**vs_eager=0.023503 五臂逐位
+   一致**（= bf16 编译底噪，与 base_default 相同）→ clone 数值透明，prefill CG
+   不引入额外偏差。eager 参照 152.334ms。
+4. **内核 lever 仍净负（但更精确）**：ai_default=+2.336ms（复现 Task 2）；
+   ai_cg=+0.891ms —— clone+CG 收回 1.445ms Triton dispatch，但 ai_cg−base_cg
+   = **+2.33ms**，即内核 lever 在 CG 下仍净负 ~2.3ms。这与 Task 2"内核回退=
+   CPU dispatch"的归因形成张力：CG 已消 dispatch，回退仍在 → 该 ~2.3ms 更可能
+   是 Triton kernel 的 GPU 时间或图开销，而非纯 CPU dispatch（待 profiling 厘清，
+   见下）。prefill CG 对 base/ai 两臂的收益一致（~1.4ms），内核代价也一致
+   （~2.3ms），二者近似正交。
+
+**净结论**：**新的全局最优 = prefill CG（reduce-overhead）+ router-clone +
+kernel_default（cuBLAS）≈ 28.0ms**，较此前最优 29.4ms **降低 1.4ms（−4.9%）**，
+数值正确、图复用稳定。这是 Phase VI 第一个真实可复现的 E2E latency 提升。
+AI 数据驱动的内核决策应据此**拒绝 Triton lever（保留 cuBLAS）**——在 compiled+CG
+管线下 Triton per-op kernel 仍净负。后续（未测）：(a) profile base_cg vs ai_cg
+的 GPU kernel 时间，厘清内核 lever 在 CG 下 ~2.3ms 回退的真实来源（GPU vs 图
+开销），判断 Triton 是否可能被调成净胜；(b) 既然 prefill CG 收益稳健，探测
+denoise 侧是否还有区域级优化空间（当前 28.0ms vs GPU kernel ~20ms，仍有 ~8ms
+非 kernel 开销）。
