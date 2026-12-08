@@ -1,0 +1,286 @@
+{
+  "phase": "oracle",
+  "role": "evaluator-only ground truth (never shown to strategies)",
+  "workload": "1/10",
+  "wl_tag": "B1_s10",
+  "reps": 2,
+  "iters": 30,
+  "space": {
+    "axes": [
+      "graph",
+      "region",
+      "msb",
+      "kv"
+    ],
+    "n_candidates": 20,
+    "manual_best_anchor": "hoist__prefill_cgc__on__nokv",
+    "note": "extended execution-model space (Tasks 4-14 levers as axes)"
+  },
+  "anchor_drift": {
+    "anchor_p50_raw": [
+      23.115,
+      23.055
+    ],
+    "anchor_median": 23.085,
+    "rel_spread": 0.0026,
+    "flag": false
+  },
+  "env": [
+    {
+      "host": "gpu5090",
+      "cpu_affinity": 16,
+      "gpu_clk_maxC_utilW": "2887, 3105, 35, 15, 120.82"
+    },
+    {
+      "host": "gpu5090",
+      "cpu_affinity": 16,
+      "gpu_clk_maxC_utilW": "2887, 3105, 38, 83, 198.64"
+    }
+  ],
+  "correct": [
+    "hoist__eager_prefill__off__clone",
+    "hoist__eager_prefill__on__clone",
+    "hoist__prefill_cg__off__clone",
+    "hoist__prefill_cg__on__clone",
+    "hoist__prefill_cg__on__nokv",
+    "hoist__prefill_cgc__off__clone",
+    "hoist__prefill_cgc__on__clone",
+    "hoist__prefill_cgc__on__nokv",
+    "hoist__prefill_nocg__off__clone",
+    "hoist__prefill_nocg__on__clone",
+    "no_hoist__eager_prefill__off__clone",
+    "no_hoist__eager_prefill__on__clone",
+    "no_hoist__prefill_cg__off__clone",
+    "no_hoist__prefill_cg__on__clone",
+    "no_hoist__prefill_cg__on__nokv",
+    "no_hoist__prefill_cgc__off__clone",
+    "no_hoist__prefill_cgc__on__clone",
+    "no_hoist__prefill_cgc__on__nokv",
+    "no_hoist__prefill_nocg__off__clone",
+    "no_hoist__prefill_nocg__on__clone"
+  ],
+  "best_candidate": "hoist__prefill_cgc__on__nokv",
+  "best_ms": 23.085,
+  "per_candidate": {
+    "no_hoist__eager_prefill__off__clone": {
+      "p50": 40.503,
+      "max_abs_diff": 0.004576,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        42.26,
+        38.746
+      ],
+      "errors": null
+    },
+    "no_hoist__eager_prefill__on__clone": {
+      "p50": 39.174,
+      "max_abs_diff": 0.004576,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        39.955,
+        38.393
+      ],
+      "errors": null
+    },
+    "no_hoist__prefill_nocg__off__clone": {
+      "p50": 28.813000000000002,
+      "max_abs_diff": 0.021723,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        29.309,
+        28.317
+      ],
+      "errors": null
+    },
+    "no_hoist__prefill_nocg__on__clone": {
+      "p50": 28.947,
+      "max_abs_diff": 0.021723,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        29.398,
+        28.496
+      ],
+      "errors": null
+    },
+    "no_hoist__prefill_cg__off__clone": {
+      "p50": 27.5595,
+      "max_abs_diff": 0.021723,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        28.129,
+        26.99
+      ],
+      "errors": null
+    },
+    "no_hoist__prefill_cg__on__clone": {
+      "p50": 27.4435,
+      "max_abs_diff": 0.021723,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        27.999,
+        26.888
+      ],
+      "errors": null
+    },
+    "no_hoist__prefill_cg__on__nokv": {
+      "p50": 26.488500000000002,
+      "max_abs_diff": 0.021723,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        26.952,
+        26.025
+      ],
+      "errors": null
+    },
+    "no_hoist__prefill_cgc__off__clone": {
+      "p50": 24.941,
+      "max_abs_diff": 0.024583,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        25.61,
+        24.272
+      ],
+      "errors": null
+    },
+    "no_hoist__prefill_cgc__on__clone": {
+      "p50": 24.994,
+      "max_abs_diff": 0.024583,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        25.7,
+        24.288
+      ],
+      "errors": null
+    },
+    "no_hoist__prefill_cgc__on__nokv": {
+      "p50": 24.417,
+      "max_abs_diff": 0.024583,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        24.991,
+        23.843
+      ],
+      "errors": null
+    },
+    "hoist__eager_prefill__off__clone": {
+      "p50": 38.762,
+      "max_abs_diff": 0.004576,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        39.017,
+        38.507
+      ],
+      "errors": null
+    },
+    "hoist__eager_prefill__on__clone": {
+      "p50": 38.518,
+      "max_abs_diff": 0.004576,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        38.285,
+        38.751
+      ],
+      "errors": null
+    },
+    "hoist__prefill_nocg__off__clone": {
+      "p50": 28.7365,
+      "max_abs_diff": 0.021723,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        28.858,
+        28.615
+      ],
+      "errors": null
+    },
+    "hoist__prefill_nocg__on__clone": {
+      "p50": 28.384,
+      "max_abs_diff": 0.021723,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        27.973,
+        28.795
+      ],
+      "errors": null
+    },
+    "hoist__prefill_cg__off__clone": {
+      "p50": 26.0045,
+      "max_abs_diff": 0.021723,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        25.855,
+        26.154
+      ],
+      "errors": null
+    },
+    "hoist__prefill_cg__on__clone": {
+      "p50": 26.289,
+      "max_abs_diff": 0.021723,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        26.027,
+        26.551
+      ],
+      "errors": null
+    },
+    "hoist__prefill_cg__on__nokv": {
+      "p50": 25.6005,
+      "max_abs_diff": 0.021723,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        25.392,
+        25.809
+      ],
+      "errors": null
+    },
+    "hoist__prefill_cgc__off__clone": {
+      "p50": 23.7085,
+      "max_abs_diff": 0.024583,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        23.852,
+        23.565
+      ],
+      "errors": null
+    },
+    "hoist__prefill_cgc__on__clone": {
+      "p50": 23.6325,
+      "max_abs_diff": 0.024583,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        23.658,
+        23.607
+      ],
+      "errors": null
+    },
+    "hoist__prefill_cgc__on__nokv": {
+      "p50": 23.085,
+      "max_abs_diff": 0.024583,
+      "finite": true,
+      "reps_ok": 2,
+      "per_rep_p50_raw": [
+        23.115,
+        23.055
+      ],
+      "errors": null
+    }
+  }
+}

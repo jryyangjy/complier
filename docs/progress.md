@@ -1754,3 +1754,66 @@ oracle）或 B=2 扩展性复验。
 结果文件：results/task14_reprof_t14rep.json（29347）；trace：
 artifacts/task14/best_t14rep.json（18.4MB）；对照 trace：
 artifacts/task11/frozen_t11ovh.json。
+
+## 10.22 Task 15：扩展空间 AI 搜索 —— 搜索空间覆盖全部已知 lever（graph×region×msb×kv，20 候选）；**oracle 最优 = 手工发现的 Task-13 最优系统 hoist__prefill_cgc__on__nokv（23.085ms）**；AI feedback 轮进行中
+
+**动机**：Task 8 的 24 候选空间（graph×region×kernel）先于 Phase VI 三大赢
+（vision=cg_consolidated Task 6、prefill reduce-overhead CG Task 4b、
+mark_step_begin+去 KV clone Task 13）——这些 lever 在彼处不可表达。Task 15
+把搜索空间补齐到"编译器已知的所有 lever"，检验 leak-free AI 搜索能否在
+扩展空间内自主收敛到（或超越）手工最优。
+
+**15a（commit 6628e8c）——mark_step_begin 成为 plan 轴**：CompilePlan +=
+`mark_step_begin: bool = False`（execution_dict 参与 → 指纹分离）；
+execute_plan 安装/回滚 wrapper（policy.predict_action_chunk 包装，API 调用
+在测量区域内，与 Task-13 harness 语义一致）；**validate() 编码实测依赖**：
+prefill CG（reduce-overhead/max-autotune）下 kv_clone=False 要求
+mark_step_begin=True（Task 4 15/15 硬失败 vs Task 13 解锁——不可行角落
+在空间构建期即被过滤）。测试 66/66 绿（11 套件；test_task13 更新为新
+plan 语义）。
+
+**15b（commit 5b6512a）——扩展空间 harness**（benchmarks/task15_search.py，
+sbatch task15 分派）：候选名 = graph__region__msb__kv，
+**20 候选** = graph{no_hoist, hoist=per_request_licm（已证 pass；Task 8 用的
+是旧负 pass loop_invariant_hoisting）} × region{eager_prefill, prefill_nocg,
+prefill_cg, prefill_cgc} × msb{off,on} × kv{clone,nokv}（kv 仅在 clone 门
+激活的 CG region 变化；nokv⇒msb=on）。denoise（per-unit CG）与 kernel tier
+（default——Triton lever 已被 Task 6 GPU-time 论证关闭）固定。Leak-free
+协议同 Task 8：target=B=1/s10（所有 Phase VI 赢的立足 workload）隐藏；
+transfer prior = Task 8 B=2 旧空间 oracle 网格（不同 workload 且不同空间，
+天然不完美——排序漂移实锤）；oracle 仅报告用（_assert_no_leak 运行时兜底）；
+prompt 审计确认无 winner 披露。手工最优候选
+**hoist__prefill_cgc__on__nokv**（= fs_msB_nokv）按设计在空间内，其 winner
+身份只在 report 披露、从不给 AI。
+
+**Oracle 结果（job 29348，reps=2，iters=30，checkpoint 续跑机制就位）**：
+**20/20 正确**（max_abs 0.0046-0.0246 全过门），anchor（手工最优）rel_spread
+0.26% —— 极低噪声 job。排名（p50，ms）：
+
+| # | 候选 | p50 | # | 候选 | p50 |
+|---|---|---|---|---|---|
+| 1 | **hoist__prefill_cgc__on__nokv** | **23.085** | 11 | no_hoist__prefill_cg__on__clone | 27.444 |
+| 2 | hoist__prefill_cgc__on__clone | 23.633 | 12 | no_hoist__prefill_cg__off__clone | 27.559 |
+| 3 | hoist__prefill_cgc__off__clone（=冻结 fs_ai） | 23.709 | 13 | hoist__prefill_nocg__on__clone | 28.384 |
+| 4 | no_hoist__prefill_cgc__on__nokv | 24.417 | 14 | hoist__prefill_nocg__off__clone | 28.736 |
+| 5 | no_hoist__prefill_cgc__off__clone | 24.941 | 15 | no_hoist__prefill_nocg__off__clone | 28.813 |
+| 6 | no_hoist__prefill_cgc__on__clone | 24.994 | 16 | no_hoist__prefill_nocg__on__clone | 28.947 |
+| 7 | hoist__prefill_cg__on__nokv | 25.601 | 17 | hoist__eager_prefill__on__clone | 38.518 |
+| 8 | hoist__prefill_cg__off__clone | 26.005 | 18 | hoist__eager_prefill__off__clone | 38.762 |
+| 9 | no_hoist__prefill_cg__on__nokv | 26.489 | 19 | no_hoist__eager_prefill__on__clone | 39.174 |
+| 10 | — | — | 20 | no_hoist__eager_prefill__off__clone | 40.503 |
+
+**轴效应（oracle 多 rep 口径，与 Task 6/7/13 paired 方向一致）**：
+- **Task 13 赢确认**：手工最优 23.085 vs 冻结 fs_ai（off__clone）23.709 =
+  **−0.624ms**；nokv 增量（on__clone→on__nokv，hoist cgc）−0.548；
+- LICM（cgc 族）：off__clone 23.709 vs 24.941 = −1.23；on__nokv 23.085 vs
+  24.417 = −1.33；
+- vision cgc（hoist，off__clone）：26.005→23.709 = −2.30；
+- prefill CG（hoist，off）：nocg 28.736→cg 26.005 = −2.73；
+- msB 在 eager_prefill 族亦为正（no_hoist：40.503→39.174）。
+
+**判定（阶段性）**：(1) **扩展空间的 oracle 最优 = 手工发现的 Task-13 最优
+系统**——Phase VI 人工探索的终点恰为编译器已知空间的极值点；(2) 空间构建
+期过滤不可行角落（nokv 无 msB）由 validate() 实测依赖驱动——编译器知识
+进入空间定义本身。AI 搜索轮（oneshot + feedback）与 random/coordinate
+基线进行中，结果补录于下。
