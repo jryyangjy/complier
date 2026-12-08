@@ -1243,3 +1243,52 @@ Task 4b 最优（scope=prefill CG + clone + cuBLAS）；`vis_cgc_dup` 为与 `vi
 paired −3.7ms。下一步（Task 7）在此新基线上复验 LICM 组合 + 边界所有权抽象。
 结果文件：results/task6_vision_t6exp.json（3 轮原始数据 + 逐臂 CG 证据 +
 boundary_ownership）、results/task6_index_put_t6pass.json（pass GPU 验证）。
+
+## 10.14 Task 7：LICM 在新基线上复验取胜 + 边界所有权显式化（job 29201/29202，tag t7combo/t7combo2）
+
+**设计**：5 臂 paired 协议（每轮轮换臂序 + 行为 identical 噪声对 base/base_dup）：
+base（Task 4b 基线）/ base_dup / licm（+ loop-invariant hoisting：8 个跨层
+k_proj/v_proj(prefix) GEMM 提出 10 步 denoise 循环）/ vis（+ vision=cg_consolidated，
+§10.13 胜者）/ licm_vis（组合）。5 轮 × 每臂 compile+warm+30 iters CUDA-event。
+
+**首次运行（29201, t7combo）性能有效、所有权记录有 bug**：base_dup 噪声 −0.013ms
+（极佳复现）；licm −1.404（5/5 轮全负）；vis −2.075；licm_vis −3.651；
+licm_vis−vis 中位 −1.766。但 boundary_ownership 快照取在 execute_plan 之后、
+测量 predict 循环之前——非 LICM 臂的 KV clone 发生在 predict 期，快照时 copies=0，
+且 clone microbench 读 base 臂空记录 → null。
+
+**修复（commit a5ca1ce）**：快照推迟到测量 predict 循环之后（router 已按请求
+更新 live registry）。**复跑（29202, t7combo2）**：
+- **性能**（job 内 paired，vs base 中位）：base_dup **−0.116**（噪声对，值
+  [−0.457,−0.116,+0.401,+0.363,−0.305]）；licm **−0.533**（[−1.889,−1.025,
+  −0.388,−0.533,+2.481]，4/5 负，r4 一个 +2.48 离群）；vis **−2.199**
+  （[−3.624,−2.55,−2.199,+0.336,+0.729]）；licm_vis **−3.003**（[−4.526,+1.612,
+  −3.003,−2.901,−3.033]）。licm_vis−vis 逐轮 [−0.902,+4.162,−0.804,−3.237,
+  −3.762]，中位 **−0.902**。r3/r4 多臂同向漂移（含 base_dup +0.4），与 ~20%
+  节点竞争一致；job 内 paired 协议仍有效。
+- **跨 job 一致性**（绝对值不可跨 job 比，paired diff 可比）：vis −2.075/−2.199
+  （两 job 一致，复核 §10.13）；licm_vis−vis −1.766/−0.902（**两 job 均为负** →
+  LICM 在 vision CG 之上仍有真实增量）；licm −1.404/−0.533（两 job 中位均为负）。
+- **边界所有权（规格项：显式化 Task 4b 隐式 clone 门控）**：全部臂 × 全部轮次
+  记录完整。KV 条目：producer=prefill_region_cudagraph → consumer=denoise_region_cudagraph，
+  policy=**clone_outside_capture**，copies=86-87/轮，**bytes_per_request=4,935,680
+  （4.71 MiB）**，shape_dtype="32 tensors, first (1, 5, 241, 64):bfloat16"。
+  vision 条目：producer=vision_body_fused_cudagraph → consumer=eager_embed_prefix_assembly，
+  policy=**none**，copies=0——**正确**：单一融合区无跨区 CG 输出链，输出只被 eager
+  assembly 消费，无需保护。这证实 ownership.py 的三档策略空间（none /
+  clone_outside_capture / mark_step_begin）中，Task 6 的融合 vision 区天然落在
+  none 档，Task 4b 的 KV 边界落在 clone_outside_capture 档。
+- **clone 开销 microbench**：29202 仍 null——新 bug：shape_dtype 多张量格式
+  "32 tensors, first (…)" 使原 `re.match(r"\(…")` 失配静默跳过。已修复
+  （re.search + 健壮解析，commit 3646129）并抽成独立脚本
+  benchmarks/task7_clone_microbench.py（job 29216 排队中）：按真实边界张量
+  （32×(1,5,241,64) bf16 = 4.71 MiB/请求）实测 D2D clone 的 wall/event 时间与
+  占基线请求的百分比。
+
+**净结论**：LICM 在 §10.13 新基线上**复验取胜但量级小**（−0.5~−1.4ms，跨 job
+中位均负）；与 vision cg_consolidated **组合为当前全场最优臂**（licm_vis
+−3.0~−3.65ms，两 job 一致优于 vis 单独）。**新最优基线 = Task 4b + LICM +
+vision=cg_consolidated**。边界所有权抽象落地：每个跨区边界张量的身份/生产消费区/
+策略/理由/运行时 copies/bytes/shape 全部 JSON-native 可观测。结果文件：
+results/task7_licmcombo_t7combo.json（29201）、results/task7_licmcombo_t7combo2.json
+（29202，所有权完整）、results/task7_clone_microbench_t7clone.json（29216，待出）。
