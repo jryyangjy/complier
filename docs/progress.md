@@ -463,3 +463,43 @@ gemm_and_bias 本身很快（attn_proj addmm 0.0119 < mm 0.0146）；
 (4) kernel_schedule 维度（tile/warps/stages）确有实测最优差异（如 mlp_up [64,64,32,4,3] vs
 attn_proj [128,32,32,8,3]）→ **kernel 层作为可执行 lever 成立**，最优配置回填 CompilePlan。
 P1.4 集成（job 已提交）：selective（只 patch 赢的形状=MLP up/down）vs all（盲目全 patch）vs 不 patch。
+
+## 9.6 P1.4 E2E 集成：两次单rep运行均受噪声污染 → 协议升级 v2（重跑待提交）
+
+- **job 28394**（旧 gemm_nk adapter，重构前代码）：none 29.4ms（与已知基线一致），
+  但 selective +8.1ms / all +3.7ms —— 旧 adapter 用的是 P1.3 已判负面的 nk layout。
+  结果存档 `$FLOWSPEC_DATA/results/phase5/p1_e2e_integration_v1_gemm_nk_adapter.json`。
+- **job 28395**（新 kernel_patch/gemm_kn 路径首跑）：**整run级噪声** —— none 基线读到
+  38.7ms/p95 65.9ms（已知真实 ~29.4ms），所有模式被同比例抬高；selective embed +32ms 的
+  异常仍在。单rep + 节点瞬态干扰 → 数据不可用下结论。
+- **协议 v2**（commit 57a354e）：`--reps 3` 轮次交错（mode 顺序轮转，瞬态效应均摊到所有
+  模式）+ 每模式中位数/极差 + 每次测量 nvidia-smi 时钟/温度/利用率快照 + 跨rep数值一致性断言。
+  重跑在 P2 calibration（job 28396）之后提交（单GPU串行）。
+- 初步物理判断（待 v2 数据证实）：embed 区是 **CPU launch-bound** 的 eager 区，
+  Triton Python 端 launch 开销 > addmm 的 C++ dispatch；单op基准（do_bench 异步流水）
+  掩盖了这一点 —— "单op赢 ≠ E2E 赢" 的又一实例。P2 统一空间将在一致协议下重测 kernel 层效应。
+
+## 9.7 P2 基础设施：kernel tier 成为 CompilePlan 一等维度（commit afbb6be + 57a354e）
+
+- `ai_compiler/plan.py`：`KERNEL_TIERS={default,triton_vision}` + `kernel_tier` 字段
+  （from_dict/to_dict/validate）；`ai_compiler/compiler.py`：execute_plan 在
+  `kernel_tier=="triton_vision"` 时经 `kernel_patch.patch_vision_linears(selective)` 打补丁，
+  cleanup 恢复，report 记录 tier/patched 数；`ai_strategy.py`：ai-kernel/ai-full scope
+  += kernel_tier，parse_plan/render_prompt 相应扩展。
+- `ai_compiler/kernel_patch.py`：kernel 层执行器（load_winning_configs 读 P1.3 实测判决 +
+  patch_vision_linears：权重一次性转 (K,N)、fused-bias、dtype/layout 守卫回退 F.linear）。
+  `ai_compiler/triton_kernels.py`：gemm_kn/gemm_nk kernel 源（P1.3/P1.4/P2/P3 共享）。
+- 测试：test_plan/test_ai_strategy 扩展 kernel_tier 用例（roundtrip/validate/scope-mask/
+  非法tier拒绝），登录节点 **26/26 全过**。
+- `benchmarks/p2_multilevel.py`：统一空间 graph{no_hoist,hoist} × region{eager_all,
+  denoise_only,prefill_perunit,full_perunit,prefill_fullloop,full_fullloop} ×
+  kernel{default,triton_vision} = **24 个合法候选**（登录节点验证全部 validate()==[]）；
+  default=([], full_perunit, default)（无负面 pass 强加）；calibration 阶段输出显式
+  interaction 消融（kernel 效应 × region×graph、hoist 效应 × region×kernel）；
+  test 阶段 arms = default/fixed_best_cal/profile_guided/ai_graph/ai_region/ai_kernel/
+  ai_hybrid/oracle，AI plans 从 configs/p2_plans/ 读取并经 parse_plan scope-mask 强制校验；
+  每 workload 独立结果文件（可分job跑）。
+- **job 28396**（P2 calibration，24 候选 @ B=1/s10）运行中。早期读数（部分）：
+  `full_perunit__triton_vision` **30.46ms** < `full_perunit__default` 34.14（kernel 层在
+  embed 被编译时为正收益！）；denoise_only +1.5ms、prefill_perunit +3.2ms（embed 仍 eager
+  时 patch 为负 —— 与 §9.6 launch-bound 判断一致）。待全表出齐后分析并撰写 AI arm plans。
