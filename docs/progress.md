@@ -1602,3 +1602,61 @@ GPU 惩罚吃掉 host 节省；(3) "编译更多 prefill" 大方向整体关闭�
 结果文件：results/task12_prefill_t12pre.json（29330，Arm A + Arm B v1）、
 t12pre2.json（29331，Arm B v2）、t12pre3.json（29344，Arm A 复现 + Arm B
 v3 权威版本）；IR：artifacts/task12/。
+
+## 10.20 Task 13：cudagraph_mark_step_begin —— **真实赢 −0.64ms（msB）/ −0.73ms（+去 KV clone）**；Task 4 配置被显式步边界解锁；graph launch 12→4（job 29345，tag t13msb）
+
+**动机**：Task 12（§10.19）的 trees 错误消息给出两个修复：clone outside
+（已用）或 **torch.compiler.cudagraph_mark_step_begin()**（未探索——
+phase6_summary 未来工作项）。mark_step_begin 告诉 trees "新 step 开始，
+上一 step 的输出已死"，使 generation 记账确定性化。假设：(a) 冻结配置 +
+每 predict 一次 mark_step_begin 至少中性；(b) 显式步边界可能解锁去掉
+Task-4b 的 KV clone（Task 4 无 clone 15/15 硬失败的配置）。
+
+**实现**（commit 2a5ab12）：plan.py RegionSpec += `kv_clone: bool = True`
+（prefill only；False = Task-4 配置表达轴；历史 plan 无此键 → 默认 True，
+向后兼容由测试锁定）；compiler.py clone 门控消费该标志；harness
+benchmarks/task13_msb.py——mark_step_begin wrapper 装在 policy.
+predict_action_chunk 上（execute_plan 之后、测量区域内，API 调用本身被
+计时），臂结束即还原；4 臂 × 5 轮旋转 paired + per-arm 错误捕获；
+CPU 测试 tests/test_task13_msb.py 3/3（向后兼容 + nokv 计划 + 指纹分离），
+回归共 10/10 绿。
+
+**结果**（job 29345，真实数据）：
+
+| 臂 | paired − fs_ai（5 轮） | 中位 | 同号 |
+|---|---|---|---|
+| fs_msB（mark_step_begin，保留 clone） | [−0.051, −0.362, −0.643, −0.767, −0.808] | **−0.643** | **5/5 负** |
+| fs_msB_nokv（+ kv_clone=False） | [−0.398, −0.354, −1.144, −0.725, −1.181] | **−0.725** | **5/5 负** |
+| 噪声对 dup − ai | [+0.616, +0.388, −0.471, −0.021, −0.063] | −0.021 | 2/5 |
+| nokv − msB（clone 增量） | [−0.347, +0.008, −0.501, +0.042, −0.373] | −0.146 | 3/5 负 |
+
+**正确性（决定性）**：所有臂 × 所有轮 × 所有 obs 的 max_abs 与冻结基线
+**逐位一致**（A=0.024836 / B=0.042136 / C=0.012191，stale=0.0）——msB 与
+去 clone 都不改变任何数值。nokv 臂 clone_kv=False 全轮确认、无 ownership
+登记（无 clone 发生）。
+
+**机制证据（profiler，单 predict census）**：
+
+| 量 | fs_ai | fs_msB / fs_msB_nokv |
+|---|---|---|
+| cudaGraphLaunch 事件 | 12 | **4（−8）** |
+| aten::_foreach_copy_（staging） | 12 | **4（−8）** |
+| stream sync | 13 | 13 |
+| kernel launches / GPU time | 4099 / 18.16 | 4097 / 18.2 |
+
+kernel 数与 GPU 时间不变（计算完全相同），但 **graph launch 与 staging
+copy 从 12 降到 4**——无显式步边界时 trees 因 live-output 压力对每次调用
+做额外录制/staging 工作；显式 mark 后录制的图可安全跨 step 复用。这是
+Task 11 残差（staging ~2.9ms + clone host 开销）中可直接消除的部分。
+
+**判定**：(1) **mark_step_begin = 真实赢**（−0.64ms 中位，5/5 同号，
+输出逐位不变，零区域结构改动——Phase VI 首个纯执行模型 lever 赢）；
+(2) **Task 4 配置被解锁**：kv_clone=False 在显式步边界下工作且再省
+~0.15ms（中位；3/5 负，与 4.71MB D2D clone 成本量级一致）——Task 4→4b
+的"硬失败"结论修正为"无显式步边界时硬失败"；(3) **新最优候选 =
+fs_msB_nokv**（冻结 + 每请求 mark_step_begin + 无 KV clone），跨 job
+复验 job 排队中（t13msb2）；(4) 方法论收获：cudagraph_trees 的
+generation 启发式在"同形状重复调用"负载下会过度保守——显式步边界是
+官方修复通道，且与 clone 策略正交可组合。
+
+结果文件：results/task13_msb_t13msb.json；traces：artifacts/task13/。
