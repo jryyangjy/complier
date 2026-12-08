@@ -1833,7 +1833,15 @@ prompt 审计确认无 winner 披露。手工最优候选
 CG 收益最大、识别 msb+nokv 为"图纯净前沿角落"。**AI 自主搜索（先验通道）
 在扩展空间一次命中手工探索终点。**
 
+**AI feedback 轨迹（budget 16，隔离子代理创作，反馈=自身 target 结果）**：
+
+- **round 0（job 29352）**：AI 选择**轴探测设计**而非直接收敛——
+  hoist__eager_prefill__off（锚 40.053）→ hoist__prefill_cg__on__clone
+  （26.064，CG 增量 −14.0）→ hoist__prefill_cg__on__nokv（25.525，kv 增量
+  −0.54）：两个 job 内干净配对 delta，vision/graph 轴留待后续。
+- round 1+：进行中，结果补录于下。
+
 **判定（阶段性）**：(1) **扩展空间的 oracle 最优 = 手工发现的 Task-13 最优
 系统**——Phase VI 人工探索的终点恰为编译器已知空间的极值点；(2) 空间构建
 期过滤不可行角落（nokv 无 msB）由 validate() 实测依赖驱动——编译器知识
-进入空间定义本身；(3) AI feedback 轮（round 0 起）进行中，结果补录于下。
+进入空间定义本身；(3) AI feedback 轮结果补录于下。

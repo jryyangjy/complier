@@ -1,0 +1,8 @@
+{
+  "candidates": [
+    "hoist__eager_prefill__off__clone",
+    "hoist__prefill_cg__on__clone",
+    "hoist__prefill_cg__on__nokv"
+  ],
+  "rationale": "Round 1 with no prior target results, so I probe the under-determined axes rather than converge. denoise dominates (13.68ms) and is fixed across the space, so the only levers are the prefill region treatment and the msb/kv interaction. Candidate 1 is the proven hoist pass on the known-good baseline region (eager_prefill, msb off, clone) as a safe anchor and reference point. Candidate 2 swaps to CG prefill (reduce-overhead) with msb=on to test whether compiled+captured prefill plus explicit cudagraph_trees step boundaries helps at B=1 (the Task-8 prior's 'no prefill CG best' came from a different space/workload and is explicitly flagged as non-transferring, so this must be measured, not assumed). Candidate 3 keeps region and msb identical to candidate 2 but drops the KV clone (nokv), isolating the kv axis; nokv is only legal on CG prefill with msb=on, which this satisfies. Together the three give two clean within-job paired deltas (region+msb, then kv) on the proven hoist graph pass. I defer the no_hoist graph direction and the prefill_nocg/prefill_cgc region variants to later rounds to preserve budget for convergence."
+}
