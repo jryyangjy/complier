@@ -73,6 +73,13 @@ case "$PHASE" in
             --round "${TASK15_ROUND:-oneshot}" \
             --total-budget "${TASK15_TOTAL_BUDGET:-16}" \
             --reps "${TASK15_REPS:-2}" --iters "${TASK15_ITERS:-30}" ;;
+    task16)
+        # Phase VI Task 16: B=2 scaling verification of fs_msB_nokv with
+        # PLAN-LEVEL mark_step_begin (paired protocol, task16_b2.py).
+        python benchmarks/task16_b2.py \
+            --rounds "${TASK16_ROUNDS:-5}" --iters "${TASK16_ITERS:-30}" \
+            --warmup "${TASK16_WARMUP:-5}" --batch "${TASK16_BATCH:-2}" \
+            --tag "${TASK16_TAG:-t16b2}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
