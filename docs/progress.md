@@ -1812,8 +1812,28 @@ prompt 审计确认无 winner 披露。手工最优候选
 - prefill CG（hoist，off）：nocg 28.736→cg 26.005 = −2.73；
 - msB 在 eager_prefill 族亦为正（no_hoist：40.503→39.174）。
 
+**自动基线（jobs 29349/29350，budget 16，单 rep 真实搜索评估）**：
+
+- **random（seed 42）**：readoff {1/4/8/16: **23.074**} —— 第 1 次抽样即
+  命中 hoist__prefill_cgc__on__nokv（1/20 种子运气，与 Task 8 random
+  +0.001@B16 同型）；16 eval 全 ok，142s。
+- **coordinate（4 轴贪心）**：起点 no_hoist__prefill_nocg__off__clone
+  30.079 → graph(hoist) 29.218 → region(cg) 26.633 → region(cgc) 24.577 →
+  msb(on) 23.902 → **kv(nokv) 23.49（eval 7 即达 oracle 最优族）** →
+  eval 8/9 探索回退 → **eval 9 合法停机**（单轴变体或已评估、或被
+  validate 约束过滤不存在——off__nokv/nocg__nokv 不在空间中）。readoff
+  {1: 30.079, 4: 26.633, 8: 23.49, 16: 23.49}，95s。**约束结构引导搜索**：
+  不可行角落被过滤后，坐标下降的可达集自动收敛到可行前沿。
+
+**AI oneshot（job 29351）**：纯静态上下文（prior + 空间结构 + 合法性约束，
+**无 target 反馈、无 winner 披露**，隔离子代理只读 prompt 文件）选择
+**hoist__prefill_cgc__on__nokv —— 命中 oracle 最优**，实测 p50=23.307
+（gap +0.222 = 单 rep 噪声带）。推理质量：正确拒绝 prior 的误导信号
+（旧负 hoist pass、B=2 无 CG 最优均注明不可迁移）、B=1 launch-bound →
+CG 收益最大、识别 msb+nokv 为"图纯净前沿角落"。**AI 自主搜索（先验通道）
+在扩展空间一次命中手工探索终点。**
+
 **判定（阶段性）**：(1) **扩展空间的 oracle 最优 = 手工发现的 Task-13 最优
 系统**——Phase VI 人工探索的终点恰为编译器已知空间的极值点；(2) 空间构建
 期过滤不可行角落（nokv 无 msB）由 validate() 实测依赖驱动——编译器知识
-进入空间定义本身。AI 搜索轮（oneshot + feedback）与 random/coordinate
-基线进行中，结果补录于下。
+进入空间定义本身；(3) AI feedback 轮（round 0 起）进行中，结果补录于下。

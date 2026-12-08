@@ -1,0 +1,83 @@
+{
+  "phase": "ai_oneshot",
+  "round": "oneshot",
+  "workload": "1/10",
+  "wl_tag": "B1_s10",
+  "rationale": "graph=hoist: per_request_licm is described as a proven Phase-VI pass (explicit per-request inputs + hoisted k/v projection preheader); the prior's strongly negative hoist signal came from the OLD negative loop_invariant_hoisting pass on a different workload/space, so it should not be transferred. region=prefill_cgc: at B=1 the pipeline is maximally launch-bound, so CUDA-graph replay of the ~3.3ms prefill pays off most here; consolidating the ViT body into its own captured graph while keeping index_put/mask preprocessing eager avoids graph-break/pollution inside the captured region. The prior's 'best had NO prefill CG' result was measured at B=2 in the old space and is explicitly caveated as non-transferring; B=1's higher launch-overhead fraction favors CG. msb=on + kv=nokv: mark_step_begin is the measured prerequisite for the cudagraph_trees live-output correctness family, and nokv removes the eager KV clone between prefill CG and the fixed per-unit-CG denoise; the per-predict step-boundary calls are negligible overhead, making this the fully graph-pure frontier configuration.",
+  "evaluated": [
+    "hoist__prefill_cgc__on__nokv"
+  ],
+  "total_evaluated": 1,
+  "total_budget": 16,
+  "best_candidate": "hoist__prefill_cgc__on__nokv",
+  "best_ms": 23.307,
+  "invalid_ratio": 0.0,
+  "search_wall_s": 11.8,
+  "trace": [
+    {
+      "candidate": "hoist__prefill_cgc__on__nokv",
+      "cum_evals": 1,
+      "status": "ok",
+      "p50": 23.307,
+      "p95": 23.501,
+      "wall_p50_ms": 23.317,
+      "finite": true,
+      "max_abs_diff": 0.024583,
+      "mae": 0.005719,
+      "peak_mem_mb": 979.9,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 6.2,
+        "first_call_s": 4.73,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 11.84,
+      "best_so_far_ms": 23.307
+    }
+  ],
+  "plans": {
+    "hoist__prefill_cgc__on__nokv": {
+      "graph_passes": [
+        "per_request_licm"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "cg_consolidated",
+        "kv_clone": false
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": true,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    }
+  }
+}
