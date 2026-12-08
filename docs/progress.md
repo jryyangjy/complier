@@ -1278,12 +1278,15 @@ licm_vis−vis 中位 −1.766。但 boundary_ownership 快照取在 execute_pla
   assembly 消费，无需保护。这证实 ownership.py 的三档策略空间（none /
   clone_outside_capture / mark_step_begin）中，Task 6 的融合 vision 区天然落在
   none 档，Task 4b 的 KV 边界落在 clone_outside_capture 档。
-- **clone 开销 microbench**：29202 仍 null——新 bug：shape_dtype 多张量格式
-  "32 tensors, first (…)" 使原 `re.match(r"\(…")` 失配静默跳过。已修复
-  （re.search + 健壮解析，commit 3646129）并抽成独立脚本
-  benchmarks/task7_clone_microbench.py（job 29216 排队中）：按真实边界张量
-  （32×(1,5,241,64) bf16 = 4.71 MiB/请求）实测 D2D clone 的 wall/event 时间与
-  占基线请求的百分比。
+- **clone 开销 microbench（job 29276，真实测量）**：29202 曾 null——bug：shape_dtype
+  多张量格式 "32 tensors, first (…)" 使原 `re.match(r"\(…")` 失配静默跳过；修复
+  （re.search，commit 3646129）+ 独立脚本 benchmarks/task7_clone_microbench.py。
+  按真实边界张量实测：**32×(1,5,241,64) bf16 = 4.94MB/请求的 eager D2D clone =
+  0.168ms（GPU event 中位；wall 0.161，p95 0.177；有效带宽 29.4GB/s——小张量
+  launch-bound）= 基线请求（26.79ms）的 0.627%**。即 clone_outside_capture 策略
+  的每请求代价 ~0.17ms，相对其使能的 prefill CG 收益（−1.4ms，§10.11）可忽略；
+  边界所有权"成本-收益"账目闭合。mark_step_begin 备选策略未实现，其 per-call
+  开销无法在此独立可测（已在结果文件注明）。
 
 **净结论**：LICM 在 §10.13 新基线上**复验取胜但量级小**（−0.5~−1.4ms，跨 job
 中位均负）；与 vision cg_consolidated **组合为当前全场最优臂**（licm_vis
@@ -1291,4 +1294,4 @@ licm_vis−vis 中位 −1.766。但 boundary_ownership 快照取在 execute_pla
 vision=cg_consolidated**。边界所有权抽象落地：每个跨区边界张量的身份/生产消费区/
 策略/理由/运行时 copies/bytes/shape 全部 JSON-native 可观测。结果文件：
 results/task7_licmcombo_t7combo.json（29201）、results/task7_licmcombo_t7combo2.json
-（29202，所有权完整）、results/task7_clone_microbench_t7clone.json（29216，待出）。
+（29202，所有权完整）、results/task7_clone_microbench_t7clone.json（29276）。

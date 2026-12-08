@@ -1,0 +1,25 @@
+{
+  "source": "results/task7_licmcombo_t7combo2.json",
+  "policy": "clone_outside_capture",
+  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+  "n_tensors": 32,
+  "shape": [
+    1,
+    5,
+    241,
+    64
+  ],
+  "dtype": "torch.bfloat16",
+  "bytes_per_request": 4935680,
+  "reps": 200,
+  "warmup": 20,
+  "wall_ms_per_request": 0.1609,
+  "gpu_event_ms_median": 0.1679,
+  "gpu_event_ms_p95": 0.1773,
+  "event_floor_ms_median": 0.0055,
+  "effective_d2d_gbps": 29.4,
+  "base_p50_median_ms": 26.792,
+  "overhead_pct_of_base_request": 0.627,
+  "note": "clone_outside_capture policy cost: N eager D2D clones of the prefill-CG KV boundary tensors per request; the policy exists to avoid cudagraph_trees' 'output overwritten' check (Task 4). mark_step_begin (alternative policy) not implemented \u2014 its per-call overhead is not measurable in isolation here.",
+  "provenance": "real measurement, standalone microbench (task7_clone_microbench.py)"
+}
