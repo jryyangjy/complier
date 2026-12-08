@@ -28,6 +28,11 @@ ctx requirements:
 from __future__ import annotations
 import torch
 import torch.fx as fx
+# Private-but-stable torch.fx internals: an exported module's forward is generated
+# from graph._codegen.pytree_info, so growing the input signature requires rebuilding
+# that codegen (the same rewrite torch's ExportedProgram performs internally).
+from torch.fx.graph import _PyTreeCodeGen, _PyTreeInfo
+from torch.utils._pytree import tree_flatten
 
 from ..fx_ir.loop_structure import classify, transitive_deps
 from .base import GraphPass, TransformReport
@@ -277,21 +282,40 @@ class PerRequestLicmPass(GraphPass):
         # validated in-place mutation + recompile on exactly these modules.
         nb = len(list(gm.graph.nodes))
         ng = gm.graph
-        first_body = next((n for n in ng.nodes if n.op != "placeholder"), None)
+        # capture the ORIGINAL output spec before any edit: promotion/hoisting grows
+        # the INPUT signature only, the output tree is unchanged. (Plain GraphModules
+        # use the default CodeGen, which regenerates forward from placeholder names on
+        # every recompile, so they need no codegen rebuild — see below.)
+        _old_codegen = gm.graph._codegen
+        old_out_spec = (_old_codegen.pytree_info.out_spec
+                        if isinstance(_old_codegen, _PyTreeCodeGen) else None)
 
-        def mk_placeholder(name):
-            if first_body is not None:
-                with ng.inserting_before(first_body):
-                    return ng.placeholder(name)
-            return ng.placeholder(name)
+        # New placeholders MUST follow every original placeholder so the forward-arg
+        # order is (original loop vars..., pfx_*, h_*) — matching the wiring in
+        # compiler.execute_plan. Inserting "before the first body node" is wrong: a
+        # leading get_attr node precedes the placeholders, which would put the new
+        # inputs AHEAD of the originals and shift every positional binding.
+        anchor = None
+        for n in ng.nodes:
+            if n.op == "placeholder":
+                anchor = n
+        new_ph_names = ([f"pfx_{li}_{tag}" for li, tag in prefix_order]
+                        + [f"h_{li}_{tag}" for li, tag in hoist_order])
+        created = {}
+        for name in new_ph_names:
+            if anchor is not None:
+                with ng.inserting_after(anchor):
+                    created[name] = ng.placeholder(name)
+            else:
+                created[name] = ng.placeholder(name)
+            anchor = created[name]
 
-        # placeholder order becomes the forward-arg order: original loop vars,
-        # then pfx_* (prefix_order), then h_* (hoist_order) — matches the wiring
-        promoted = {}
-        for key in prefix_order:
-            an = next(by_name[a] for a, k in prefix_attrs.items() if k == key)
-            promoted[an] = mk_placeholder(f"pfx_{key[0]}_{key[1]}")
-        h_nodes = {key: mk_placeholder(f"h_{key[0]}_{key[1]}") for key in hoist_order}
+        # one explicit input per unique (li, tag); EVERY get_attr clone of a given
+        # prefix tensor is repointed at the SAME placeholder — promoting only the
+        # first clone would leave the other stale constant alive through DCE.
+        promoted = {by_name[a]: created[f"pfx_{li}_{tag}"]
+                    for a, (li, tag) in prefix_attrs.items()}
+        h_nodes = {key: created[f"h_{key[0]}_{key[1]}"] for key in hoist_order}
 
         for an, ph in promoted.items():              # prefix constants -> inputs
             an.replace_all_uses_with(ph)
@@ -299,22 +323,30 @@ class PerRequestLicmPass(GraphPass):
             by_name[chains[key]["view"]].replace_all_uses_with(h_nodes[key])
 
         # The exported module carries an input-constraint pre-hook pinned to the
-        # ORIGINAL input tree spec; recompile() also re-attaches _in_spec/_out_spec
-        # from the (immutable) _PyTreeCodeGen. Remove the hook and delete the stale
-        # spec attributes AFTER recompile or every call with the new signature is
-        # rejected before reaching the regenerated forward.
+        # ORIGINAL input tree spec; it would reject the grown signature before
+        # reaching the regenerated forward.
         for hname in list(gm._forward_pre_hooks):
             if getattr(gm._forward_pre_hooks[hname], "__name__", "") == \
                     "_check_input_constraints_pre_hook":
                 del gm._forward_pre_hooks[hname]
 
         ng.eliminate_dead_code()                     # chains + prefix attrs die here
+
+        # For an EXPORTED module the forward is generated from the pinned
+        # graph._codegen.pytree_info, which still holds the ORIGINAL in_spec and
+        # arg-names — recompile() alone would never grow the signature
+        # ("forward() takes N args but M were given"). Rebuild the codegen with the
+        # new flat in_spec before recompiling (the same rewrite path torch's
+        # ExportedProgram uses internally). recompile() then re-attaches
+        # _in_spec/_out_spec from the NEW pytree_info, so the stale-spec delattr the
+        # old code needed is no longer required. Plain GraphModules (default CodeGen)
+        # regenerate forward from placeholder names directly and are left alone.
+        if isinstance(gm.graph._codegen, _PyTreeCodeGen):
+            ph_names = [n.name for n in ng.nodes if n.op == "placeholder"]
+            new_in_spec = tree_flatten((tuple(range(len(ph_names))), {}))[1]
+            gm.graph._codegen = _PyTreeCodeGen(_PyTreeInfo(ph_names, new_in_spec,
+                                                            old_out_spec))
         gm.recompile()
-        for attr in ("_in_spec", "_out_spec"):       # stale export specs must not survive
-            try:
-                delattr(gm, attr)
-            except AttributeError:
-                pass
 
         ctx["licm"] = {
             "prefix_order": prefix_order,            # [(li, tag)] fed from live cache

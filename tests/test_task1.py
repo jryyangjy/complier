@@ -210,6 +210,55 @@ def test_per_request_licm_needs_model_and_prefix():
     assert not ok and "model" in reason
 
 
+def test_per_request_licm_exported_module_signature_grows():
+    """Regression for the Task 1.5 GPU blocker: on a REAL torch.export module the
+    forward is generated from the pinned _PyTreeCodeGen, so an in-place mutation that
+    adds placeholders must also rebuild the codegen or recompile() never grows the
+    signature ("forward() takes N args but M were given"). Promotion-only arm keeps
+    this free of the model-specific chain-seed machinery. Uses the CPU login node."""
+    torch.manual_seed(0)
+    pfx = torch.randn(2, 8)
+
+    class Step(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.register_buffer("pfx_const", pfx.clone())   # per-request constant
+            self.w = nn.Parameter(torch.randn(8, 8))
+
+        def forward(self, xt, t):
+            return F.linear(xt, self.w) * t + self.pfx_const
+
+    xt = torch.randn(2, 8); t = torch.randn(2, 8)
+    ep = torch.export.export(Step(), (xt, t), strict=False)
+    gm = ep.module()
+    assert type(gm.graph._codegen).__name__ == "_PyTreeCodeGen"
+    assert [n.name for n in gm.graph.nodes if n.op == "placeholder"] == ["xt", "t"]
+
+    ctx = {"model": SimpleNamespace(),
+           "prefix_k_by_layer": {0: pfx},
+           "prefix_v_by_layer": {0: torch.randn(2, 8)},   # non-empty; no matching attr
+           "licm_hoist_chains": False}
+    p = PerRequestLicmPass(ctx)
+    legal, reason = p.is_legal(gm, ctx)
+    assert legal, reason
+    gm2, _ = p.apply(gm, ctx)
+
+    # signature grew: original loop vars first, then the promoted prefix input
+    assert [n.name for n in gm2.graph.nodes if n.op == "placeholder"] == \
+        ["xt", "t", "pfx_0_k"]
+    assert gm2._in_spec.children_specs[0].num_children == 3
+    assert not any(getattr(h, "__name__", "") == "_check_input_constraints_pre_hook"
+                   for h in gm2._forward_pre_hooks.values())
+
+    # callable with the new signature and numerically exact vs the promoted input
+    pfx_new = torch.randn(2, 8)
+    with torch.no_grad():
+        out = gm2(xt, t, pfx_new)
+    w = next(gm2.parameters())
+    ref = F.linear(xt, w) * t + pfx_new
+    assert torch.allclose(out, ref, atol=1e-5), (out - ref).abs().max().item()
+
+
 # --------------------------------------------------------------- 1.4 extra real passes
 def test_redundant_cast_elimination():
     root = nn.Module()
@@ -289,6 +338,7 @@ if __name__ == "__main__":
              "test_per_request_licm_preheader_numerics",
              "test_per_request_licm_rejects_wrong_prefix_binding",
              "test_per_request_licm_needs_model_and_prefix",
+             "test_per_request_licm_exported_module_signature_grows",
              "test_redundant_cast_elimination",
              "test_redundant_cast_elimination_noop_when_all_genuine",
              "test_cse_merges_identical_computations", "test_cse_no_duplicates"]
