@@ -21,7 +21,7 @@ PHASE=${TASK2_PHASE:-context}
 SEEDS=${TASK2_SEEDS:-8}
 TAG=${TASK2_TAG:-$PHASE}
 case "$PHASE" in
-    accept|diag|micro|paired)
+    accept|diag|micro|paired|task3)
         python benchmarks/task2_kernel_schedule.py --phase "$PHASE" \
             --seeds "$SEEDS" --iters 15 --warmup 3 --tag "$TAG" \
             --rounds "${TASK2_ROUNDS:-3}" \
