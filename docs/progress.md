@@ -1353,3 +1353,48 @@ coordinate（贪心坐标下降）/ AI one-shot（纯先验一个 plan）/ AI fe
 结果文件：results/task8_oracle_B2_s10.json、task8_{random,profile_guided,coordinate}_B2_s10.json、
 task8_feedback/{oneshot,round_0,round_1}_B2_s10.json、task8_report_B2_s10.json（统一对比）、
 task8_ai_prompts/*.txt（真实 prompt）、configs/task8_ai/*.json（真实 AI 响应）。
+
+## 10.16 Task 9：系统冻结 + 统一基准 + 消融阶梯（tag phase6-frozen，job 29310，tag t9uni）
+
+**冻结**：git tag `phase6-frozen` = ec232f6（Task 8 完成态）。冻结系统 =
+Task 4b（prefill CG + CG 外 KV clone + cuBLAS）+ per_request_licm +
+vision=cg_consolidated（= Task 7 licm_vis 臂）。
+
+**统一基准**（benchmarks/task9_unified.py，单 job 单 policy B=1/s10，5 轮旋转
+paired，8 臂，正确性门 max_abs<0.03 全过 ≤0.0248）：
+
+| 臂 | 中位 p50 (ms) |
+|---|---|
+| eager | 156.8 |
+| tc_default（通用 torch.compile default） | 40.9 |
+| tc_ro（通用 reduce-overhead 整函数） | **5/5 轮不可行** |
+| fs_unopt（Task 1.5 compiled_unopt） | 29.1（r0/r3 有效） |
+| fs_base（Task 4b 非 AI 最优） | 27.1 |
+| fs_base_dup（噪声对） | 27.2（底 +0.19） |
+| fs_licm（+LICM） | 26.2 |
+| **fs_ai（冻结最优）** | **23.6** |
+
+**消融阶梯（同轮 paired 中位）**：区域编译基线 fs_unopt−eager **−124.45**；
+prefill CG+clone fs_base−fs_unopt **−1.98**；LICM fs_licm−fs_base **−0.87**；
+vision fs_ai−fs_licm **−2.56**；专业化总增益 fs_ai−fs_base **−3.51**；
+通用 tc_default−eager **−115.60**；**专业化 vs 通用 fs_ai−tc_default −17.21
+（−42%）**。阶梯与 Task 4b/6/7 独立 paired 测量一致（跨 job 复现：
+−1.98 vs −1.44 量级、−0.87 vs −0.5~−1.4、−2.56 vs −2.1~−2.2、−3.51 vs
+−3.0~−3.65）。
+
+**新负结果**：通用 torch.compile mode=reduce-overhead 对整 predict_action_chunk
+**不可行**——5/5 轮 `RuntimeError: beginAllocateToPool: already recording to
+mempool_id`（cudagraph_trees mempool 记录冲突；与 Task 4 同类的跨区 CG 状态问题
+在通用编译器上无解）。FlowSpec 的区域划分 + CG 外 clone 是**可行路径而非可选
+优化**。harness 交互披露：tc_ro 失败 capture 污染后续臂 mempool（fs_unopt
+r1/r2/r4、fs_base r4 ERR，其余轮正常）——错误如实记录，有效轮数据完整。
+
+**证据链汇总（Task 9 交付）**：TTIR/TTGIR/PTX（task2_kernels/vision_mlp_{up,down}）；
+LICM FX IR（fx_ir/task1/denoise_step_{before,after_hoist}.py + licm_meta：16 hoist 链、
+32 prefix 输入、legality=True、0 rejected）；index_put pass IR（task6，bit-identical）；
+边界所有权（fs_ai 复验：KV clone_outside_capture 37 copies/4.94MB，vision none/0）。
+**phase6_summary.md** 已写（docs/）：TL;DR + 冻结系统 + 演进 + 统一基准 +
+逐任务精要 + AI 搜索 + 证据链 + 方法论 + 负结果 + 未来工作。
+
+结果文件：results/task9_unified_t9uni.json（8 臂×5 轮原始数据 + 阶梯分析 +
+逐臂所有权）。Phase VI 全部任务（0-9）完结。

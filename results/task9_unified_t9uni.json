@@ -1,0 +1,2202 @@
+{
+  "protocol": {
+    "phase": "task9_unified",
+    "rounds": 5,
+    "iters": 30,
+    "warmup": 5,
+    "batch": 1,
+    "steps": 10,
+    "design": "paired rotated rounds, one job; tc wrappers created once; fs arms install/cleanup per round; fs_base_dup is the reproducibility pair",
+    "arms": [
+      "eager",
+      "tc_default",
+      "tc_ro",
+      "fs_unopt",
+      "fs_base",
+      "fs_base_dup",
+      "fs_licm",
+      "fs_ai"
+    ],
+    "region_base": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "scope": "default"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "cudagraph_scope": "per-unit"
+      },
+      "cache": "static_cache",
+      "kernel_tier": "default",
+      "source": "rules"
+    }
+  },
+  "eager_ref": {
+    "p50_ms": 150.325,
+    "ok": true
+  },
+  "rounds": [
+    {
+      "order": [
+        "eager",
+        "tc_default",
+        "tc_ro",
+        "fs_unopt",
+        "fs_base",
+        "fs_base_dup",
+        "fs_licm",
+        "fs_ai"
+      ],
+      "arms": {
+        "eager": {
+          "round": 0,
+          "p50A": 150.224,
+          "raw_ms": [
+            148.754,
+            148.973,
+            148.975,
+            148.985,
+            149.248,
+            149.316,
+            149.467,
+            149.595,
+            149.787,
+            149.86,
+            149.936,
+            149.95,
+            150.125,
+            150.168,
+            150.204,
+            150.224,
+            150.352,
+            150.397,
+            150.548,
+            150.589,
+            150.766,
+            150.975,
+            150.99,
+            151.036,
+            151.205,
+            151.27,
+            152.997,
+            154.807,
+            156.215,
+            156.562
+          ],
+          "finite": true,
+          "max_abs_diff": 0.0,
+          "correct": true
+        },
+        "tc_default": {
+          "round": 0,
+          "p50A": 41.119,
+          "raw_ms": [
+            40.789,
+            40.824,
+            40.829,
+            40.903,
+            40.907,
+            40.909,
+            40.936,
+            40.96,
+            41.019,
+            41.035,
+            41.036,
+            41.044,
+            41.081,
+            41.092,
+            41.094,
+            41.119,
+            41.138,
+            41.145,
+            41.158,
+            41.178,
+            41.209,
+            41.209,
+            41.216,
+            41.217,
+            41.226,
+            41.229,
+            41.273,
+            41.333,
+            42.203,
+            44.216
+          ],
+          "finite": true,
+          "max_abs_diff": 0.01755,
+          "correct": true
+        },
+        "tc_ro": {
+          "round": 0,
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "fs_unopt": {
+          "round": 0,
+          "install_s": 8.28,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": null,
+            "vision": null
+          },
+          "p50A": 28.496,
+          "raw_ms": [
+            28.214,
+            28.365,
+            28.41,
+            28.41,
+            28.429,
+            28.434,
+            28.44,
+            28.443,
+            28.445,
+            28.455,
+            28.458,
+            28.464,
+            28.467,
+            28.473,
+            28.482,
+            28.496,
+            28.499,
+            28.509,
+            28.517,
+            28.52,
+            28.715,
+            28.941,
+            28.984,
+            29.021,
+            29.055,
+            29.148,
+            29.211,
+            29.434,
+            29.449,
+            29.503
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_base": {
+          "round": 0,
+          "install_s": 7.79,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 36,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 27.178,
+          "raw_ms": [
+            26.725,
+            26.767,
+            26.796,
+            26.806,
+            26.807,
+            26.81,
+            26.831,
+            26.834,
+            26.848,
+            26.872,
+            26.922,
+            26.961,
+            27.153,
+            27.162,
+            27.171,
+            27.178,
+            27.226,
+            27.235,
+            27.275,
+            27.344,
+            27.36,
+            27.374,
+            27.401,
+            27.485,
+            27.493,
+            27.549,
+            27.607,
+            27.642,
+            28.127,
+            28.233
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_base_dup": {
+          "round": 0,
+          "install_s": 7.69,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 36,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 26.937,
+          "raw_ms": [
+            26.71,
+            26.721,
+            26.734,
+            26.777,
+            26.791,
+            26.791,
+            26.806,
+            26.808,
+            26.818,
+            26.833,
+            26.837,
+            26.837,
+            26.842,
+            26.853,
+            26.902,
+            26.937,
+            27.128,
+            27.13,
+            27.149,
+            27.16,
+            27.178,
+            27.188,
+            27.497,
+            27.513,
+            27.592,
+            27.705,
+            27.765,
+            27.926,
+            28.067,
+            28.092
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_licm": {
+          "round": 0,
+          "install_s": 10.22,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 37,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 26.03,
+          "raw_ms": [
+            25.871,
+            25.914,
+            25.919,
+            25.919,
+            25.932,
+            25.96,
+            25.961,
+            25.978,
+            25.98,
+            25.994,
+            26.006,
+            26.007,
+            26.013,
+            26.018,
+            26.026,
+            26.03,
+            26.248,
+            26.292,
+            26.301,
+            26.361,
+            26.373,
+            26.39,
+            26.443,
+            26.482,
+            26.528,
+            26.793,
+            26.981,
+            27.042,
+            27.808,
+            29.895
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_ai": {
+          "round": 0,
+          "install_s": 10.47,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 37,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "p50A": 23.637,
+          "raw_ms": [
+            23.469,
+            23.472,
+            23.475,
+            23.491,
+            23.5,
+            23.507,
+            23.507,
+            23.509,
+            23.509,
+            23.516,
+            23.517,
+            23.523,
+            23.526,
+            23.548,
+            23.561,
+            23.637,
+            23.676,
+            23.835,
+            23.878,
+            23.937,
+            23.983,
+            23.997,
+            24.001,
+            24.019,
+            24.037,
+            24.09,
+            24.278,
+            24.29,
+            24.73,
+            24.795
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "tc_default",
+        "tc_ro",
+        "fs_unopt",
+        "fs_base",
+        "fs_base_dup",
+        "fs_licm",
+        "fs_ai",
+        "eager"
+      ],
+      "arms": {
+        "tc_default": {
+          "round": 1,
+          "p50A": 40.853,
+          "raw_ms": [
+            40.533,
+            40.568,
+            40.571,
+            40.575,
+            40.587,
+            40.589,
+            40.589,
+            40.652,
+            40.664,
+            40.672,
+            40.679,
+            40.689,
+            40.702,
+            40.787,
+            40.849,
+            40.853,
+            40.863,
+            40.882,
+            40.91,
+            40.942,
+            40.942,
+            40.96,
+            40.97,
+            40.988,
+            41.119,
+            41.179,
+            41.551,
+            41.918,
+            42.152,
+            42.679
+          ],
+          "finite": true,
+          "max_abs_diff": 0.01755,
+          "correct": true
+        },
+        "tc_ro": {
+          "round": 1,
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "fs_unopt": {
+          "round": 1,
+          "error": "RuntimeError: beginAllocateToPool: already recording to mempool_id"
+        },
+        "fs_base": {
+          "round": 1,
+          "install_s": 7.37,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 36,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 27.046,
+          "raw_ms": [
+            26.929,
+            26.948,
+            26.963,
+            26.967,
+            26.975,
+            26.984,
+            26.986,
+            26.997,
+            27.014,
+            27.02,
+            27.021,
+            27.021,
+            27.023,
+            27.037,
+            27.037,
+            27.046,
+            27.047,
+            27.048,
+            27.067,
+            27.075,
+            27.079,
+            27.134,
+            27.152,
+            27.426,
+            27.442,
+            27.501,
+            27.638,
+            28.175,
+            28.254,
+            28.302
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_base_dup": {
+          "round": 1,
+          "install_s": 7.39,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 36,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 27.246,
+          "raw_ms": [
+            26.597,
+            26.772,
+            26.853,
+            26.867,
+            26.869,
+            26.882,
+            26.887,
+            26.896,
+            26.896,
+            26.926,
+            26.948,
+            26.96,
+            26.995,
+            27.022,
+            27.203,
+            27.246,
+            27.288,
+            27.291,
+            27.296,
+            27.305,
+            27.306,
+            27.366,
+            27.375,
+            27.375,
+            27.391,
+            27.497,
+            27.645,
+            27.758,
+            27.903,
+            28.73
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_licm": {
+          "round": 1,
+          "install_s": 10.04,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 37,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 26.326,
+          "raw_ms": [
+            26.091,
+            26.134,
+            26.136,
+            26.149,
+            26.165,
+            26.169,
+            26.18,
+            26.186,
+            26.189,
+            26.19,
+            26.194,
+            26.209,
+            26.22,
+            26.224,
+            26.268,
+            26.326,
+            26.487,
+            26.514,
+            26.558,
+            26.584,
+            26.768,
+            26.856,
+            26.88,
+            27.007,
+            27.045,
+            27.067,
+            27.083,
+            27.116,
+            27.26,
+            28.76
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_ai": {
+          "round": 1,
+          "install_s": 10.69,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 37,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "p50A": 23.764,
+          "raw_ms": [
+            23.554,
+            23.557,
+            23.566,
+            23.566,
+            23.57,
+            23.577,
+            23.581,
+            23.586,
+            23.596,
+            23.599,
+            23.623,
+            23.646,
+            23.665,
+            23.679,
+            23.755,
+            23.764,
+            23.767,
+            23.793,
+            23.82,
+            24.092,
+            24.137,
+            24.337,
+            24.451,
+            24.681,
+            24.73,
+            24.788,
+            25.035,
+            25.146,
+            25.173,
+            25.946
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "eager": {
+          "round": 1,
+          "p50A": 156.199,
+          "raw_ms": [
+            153.226,
+            153.407,
+            153.426,
+            153.625,
+            153.883,
+            154.961,
+            155.008,
+            155.057,
+            155.336,
+            155.359,
+            155.485,
+            155.639,
+            155.673,
+            155.734,
+            156.04,
+            156.199,
+            156.296,
+            156.332,
+            156.365,
+            156.799,
+            157.037,
+            157.799,
+            158.029,
+            158.385,
+            159.958,
+            160.381,
+            162.022,
+            164.482,
+            175.623,
+            180.396
+          ],
+          "finite": true,
+          "max_abs_diff": 0.0,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "tc_ro",
+        "fs_unopt",
+        "fs_base",
+        "fs_base_dup",
+        "fs_licm",
+        "fs_ai",
+        "eager",
+        "tc_default"
+      ],
+      "arms": {
+        "tc_ro": {
+          "round": 2,
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "fs_unopt": {
+          "round": 2,
+          "error": "RuntimeError: beginAllocateToPool: already recording to mempool_id"
+        },
+        "fs_base": {
+          "round": 2,
+          "install_s": 7.45,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 36,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 27.099,
+          "raw_ms": [
+            26.778,
+            26.836,
+            26.879,
+            26.885,
+            26.927,
+            26.956,
+            26.956,
+            26.982,
+            27.015,
+            27.021,
+            27.036,
+            27.04,
+            27.04,
+            27.064,
+            27.096,
+            27.099,
+            27.114,
+            27.116,
+            27.119,
+            27.132,
+            27.222,
+            27.251,
+            27.419,
+            27.515,
+            28.211,
+            28.26,
+            28.268,
+            28.331,
+            28.384,
+            28.488
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_base_dup": {
+          "round": 2,
+          "install_s": 7.42,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 36,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 27.318,
+          "raw_ms": [
+            26.669,
+            26.833,
+            26.91,
+            26.956,
+            26.958,
+            26.959,
+            26.961,
+            27.059,
+            27.088,
+            27.116,
+            27.124,
+            27.143,
+            27.158,
+            27.219,
+            27.292,
+            27.318,
+            27.336,
+            27.342,
+            27.376,
+            27.388,
+            27.417,
+            27.475,
+            27.579,
+            27.797,
+            27.843,
+            28.036,
+            28.279,
+            28.348,
+            28.553,
+            34.672
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_licm": {
+          "round": 2,
+          "install_s": 10.11,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 37,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 26.173,
+          "raw_ms": [
+            26.056,
+            26.071,
+            26.08,
+            26.086,
+            26.087,
+            26.128,
+            26.133,
+            26.137,
+            26.141,
+            26.146,
+            26.152,
+            26.154,
+            26.159,
+            26.163,
+            26.172,
+            26.173,
+            26.174,
+            26.189,
+            26.194,
+            26.216,
+            26.266,
+            26.286,
+            26.478,
+            26.546,
+            26.74,
+            26.891,
+            26.919,
+            27.374,
+            27.445,
+            27.469
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_ai": {
+          "round": 2,
+          "install_s": 10.65,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 37,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "p50A": 23.55,
+          "raw_ms": [
+            23.413,
+            23.437,
+            23.477,
+            23.492,
+            23.493,
+            23.508,
+            23.518,
+            23.522,
+            23.522,
+            23.524,
+            23.527,
+            23.529,
+            23.536,
+            23.545,
+            23.55,
+            23.55,
+            23.551,
+            23.556,
+            23.557,
+            23.568,
+            23.575,
+            23.585,
+            23.78,
+            23.888,
+            24.023,
+            24.443,
+            24.602,
+            24.646,
+            24.728,
+            24.732
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "eager": {
+          "round": 2,
+          "p50A": 157.283,
+          "raw_ms": [
+            156.796,
+            156.843,
+            156.863,
+            156.878,
+            156.951,
+            156.965,
+            156.984,
+            157.015,
+            157.024,
+            157.081,
+            157.097,
+            157.207,
+            157.241,
+            157.269,
+            157.279,
+            157.283,
+            157.333,
+            157.504,
+            157.528,
+            157.541,
+            157.576,
+            157.639,
+            157.851,
+            157.869,
+            157.902,
+            157.999,
+            158.083,
+            158.263,
+            158.442,
+            161.402
+          ],
+          "finite": true,
+          "max_abs_diff": 0.0,
+          "correct": true
+        },
+        "tc_default": {
+          "round": 2,
+          "p50A": 40.76,
+          "raw_ms": [
+            40.336,
+            40.498,
+            40.55,
+            40.602,
+            40.606,
+            40.663,
+            40.67,
+            40.68,
+            40.682,
+            40.682,
+            40.725,
+            40.727,
+            40.727,
+            40.736,
+            40.753,
+            40.76,
+            40.779,
+            40.789,
+            40.822,
+            40.828,
+            40.84,
+            40.848,
+            40.864,
+            40.916,
+            40.927,
+            40.949,
+            40.994,
+            41.289,
+            41.355,
+            41.586
+          ],
+          "finite": true,
+          "max_abs_diff": 0.01755,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "fs_unopt",
+        "fs_base",
+        "fs_base_dup",
+        "fs_licm",
+        "fs_ai",
+        "eager",
+        "tc_default",
+        "tc_ro"
+      ],
+      "arms": {
+        "fs_unopt": {
+          "round": 3,
+          "install_s": 7.45,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": null,
+            "vision": null
+          },
+          "p50A": 29.669,
+          "raw_ms": [
+            28.749,
+            28.813,
+            28.827,
+            28.842,
+            28.854,
+            28.861,
+            28.868,
+            28.883,
+            28.891,
+            28.93,
+            29.057,
+            29.247,
+            29.422,
+            29.554,
+            29.614,
+            29.669,
+            29.801,
+            29.966,
+            29.978,
+            30.137,
+            30.27,
+            33.569,
+            33.94,
+            34.488,
+            34.611,
+            34.903,
+            35.15,
+            35.767,
+            35.941,
+            36.44
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_base": {
+          "round": 3,
+          "install_s": 7.33,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 36,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 27.026,
+          "raw_ms": [
+            26.919,
+            26.92,
+            26.949,
+            26.952,
+            26.971,
+            26.972,
+            26.976,
+            26.981,
+            26.982,
+            26.984,
+            26.99,
+            26.997,
+            27.003,
+            27.012,
+            27.012,
+            27.026,
+            27.028,
+            27.032,
+            27.056,
+            27.061,
+            27.075,
+            27.244,
+            27.269,
+            27.312,
+            27.379,
+            27.383,
+            27.488,
+            27.576,
+            27.703,
+            27.923
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_base_dup": {
+          "round": 3,
+          "install_s": 7.37,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 36,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 27.21,
+          "raw_ms": [
+            27.01,
+            27.037,
+            27.063,
+            27.065,
+            27.066,
+            27.1,
+            27.103,
+            27.106,
+            27.107,
+            27.127,
+            27.13,
+            27.164,
+            27.184,
+            27.186,
+            27.186,
+            27.21,
+            27.258,
+            27.446,
+            27.467,
+            27.486,
+            27.651,
+            27.939,
+            28.031,
+            28.275,
+            28.398,
+            28.414,
+            28.544,
+            28.631,
+            28.683,
+            29.049
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_licm": {
+          "round": 3,
+          "install_s": 10.12,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 37,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 26.205,
+          "raw_ms": [
+            26.112,
+            26.125,
+            26.127,
+            26.136,
+            26.141,
+            26.149,
+            26.156,
+            26.158,
+            26.161,
+            26.166,
+            26.169,
+            26.18,
+            26.183,
+            26.189,
+            26.203,
+            26.205,
+            26.206,
+            26.21,
+            26.219,
+            26.232,
+            26.238,
+            26.273,
+            26.347,
+            26.38,
+            26.51,
+            26.554,
+            26.663,
+            27.034,
+            27.036,
+            27.179
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_ai": {
+          "round": 3,
+          "install_s": 10.75,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 37,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "p50A": 23.552,
+          "raw_ms": [
+            23.5,
+            23.51,
+            23.516,
+            23.517,
+            23.518,
+            23.526,
+            23.527,
+            23.529,
+            23.53,
+            23.533,
+            23.54,
+            23.541,
+            23.546,
+            23.548,
+            23.548,
+            23.552,
+            23.556,
+            23.561,
+            23.571,
+            23.584,
+            23.602,
+            23.603,
+            23.61,
+            23.62,
+            23.827,
+            24.204,
+            24.449,
+            24.59,
+            24.704,
+            24.905
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "eager": {
+          "round": 3,
+          "p50A": 156.842,
+          "raw_ms": [
+            155.982,
+            155.984,
+            156.146,
+            156.339,
+            156.404,
+            156.454,
+            156.563,
+            156.582,
+            156.594,
+            156.611,
+            156.635,
+            156.641,
+            156.732,
+            156.78,
+            156.796,
+            156.842,
+            156.851,
+            157.005,
+            157.02,
+            157.025,
+            157.218,
+            157.248,
+            157.352,
+            157.48,
+            157.665,
+            157.778,
+            160.069,
+            160.254,
+            160.826,
+            163.533
+          ],
+          "finite": true,
+          "max_abs_diff": 0.0,
+          "correct": true
+        },
+        "tc_default": {
+          "round": 3,
+          "p50A": 41.238,
+          "raw_ms": [
+            40.527,
+            40.543,
+            40.644,
+            40.653,
+            40.71,
+            40.801,
+            40.825,
+            40.847,
+            40.87,
+            40.882,
+            40.91,
+            40.911,
+            40.938,
+            41.021,
+            41.143,
+            41.238,
+            41.264,
+            41.293,
+            41.317,
+            41.434,
+            41.455,
+            41.464,
+            41.558,
+            41.575,
+            41.613,
+            41.792,
+            41.815,
+            41.953,
+            42.293,
+            43.861
+          ],
+          "finite": true,
+          "max_abs_diff": 0.01755,
+          "correct": true
+        },
+        "tc_ro": {
+          "round": 3,
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        }
+      }
+    },
+    {
+      "order": [
+        "fs_base",
+        "fs_base_dup",
+        "fs_licm",
+        "fs_ai",
+        "eager",
+        "tc_default",
+        "tc_ro",
+        "fs_unopt"
+      ],
+      "arms": {
+        "fs_base": {
+          "round": 4,
+          "error": "RuntimeError: beginAllocateToPool: already recording to mempool_id"
+        },
+        "fs_base_dup": {
+          "round": 4,
+          "install_s": 7.37,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 36,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 26.992,
+          "raw_ms": [
+            26.892,
+            26.893,
+            26.904,
+            26.904,
+            26.905,
+            26.923,
+            26.93,
+            26.94,
+            26.948,
+            26.948,
+            26.949,
+            26.952,
+            26.971,
+            26.973,
+            26.99,
+            26.992,
+            27.011,
+            27.042,
+            27.113,
+            27.129,
+            27.27,
+            27.329,
+            27.393,
+            27.454,
+            27.468,
+            27.479,
+            27.896,
+            28.068,
+            28.156,
+            28.243
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_licm": {
+          "round": 4,
+          "install_s": 10.23,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 37,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": null
+          },
+          "p50A": 26.887,
+          "raw_ms": [
+            26.639,
+            26.67,
+            26.673,
+            26.677,
+            26.755,
+            26.761,
+            26.797,
+            26.815,
+            26.818,
+            26.844,
+            26.853,
+            26.863,
+            26.865,
+            26.872,
+            26.876,
+            26.887,
+            26.89,
+            26.896,
+            26.898,
+            26.909,
+            26.916,
+            26.939,
+            26.96,
+            26.976,
+            26.986,
+            27.009,
+            27.019,
+            27.022,
+            27.027,
+            27.12
+          ],
+          "finite": true,
+          "max_abs_diff": 0.023503,
+          "correct": true
+        },
+        "fs_ai": {
+          "round": 4,
+          "install_s": 11.01,
+          "regions": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 37,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "p50A": 24.641,
+          "raw_ms": [
+            24.325,
+            24.482,
+            24.496,
+            24.531,
+            24.532,
+            24.559,
+            24.585,
+            24.588,
+            24.603,
+            24.604,
+            24.605,
+            24.614,
+            24.614,
+            24.631,
+            24.638,
+            24.641,
+            24.646,
+            24.647,
+            24.657,
+            24.662,
+            24.671,
+            24.675,
+            24.685,
+            24.701,
+            24.706,
+            24.706,
+            24.715,
+            24.719,
+            24.724,
+            28.165
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "eager": {
+          "round": 4,
+          "p50A": 157.779,
+          "raw_ms": [
+            156.887,
+            157.015,
+            157.282,
+            157.317,
+            157.38,
+            157.427,
+            157.46,
+            157.487,
+            157.52,
+            157.565,
+            157.585,
+            157.614,
+            157.639,
+            157.649,
+            157.721,
+            157.779,
+            157.821,
+            157.853,
+            157.909,
+            157.955,
+            158.004,
+            158.067,
+            158.084,
+            158.111,
+            158.202,
+            158.333,
+            158.349,
+            158.36,
+            159.417,
+            162.651
+          ],
+          "finite": true,
+          "max_abs_diff": 0.0,
+          "correct": true
+        },
+        "tc_default": {
+          "round": 4,
+          "p50A": 40.071,
+          "raw_ms": [
+            39.877,
+            39.878,
+            39.949,
+            39.95,
+            39.952,
+            39.967,
+            39.973,
+            39.98,
+            39.981,
+            39.982,
+            40.002,
+            40.011,
+            40.042,
+            40.051,
+            40.069,
+            40.071,
+            40.088,
+            40.108,
+            40.112,
+            40.123,
+            40.123,
+            40.157,
+            40.157,
+            40.159,
+            40.168,
+            40.189,
+            40.216,
+            40.244,
+            41.093,
+            41.374
+          ],
+          "finite": true,
+          "max_abs_diff": 0.01755,
+          "correct": true
+        },
+        "tc_ro": {
+          "round": 4,
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "fs_unopt": {
+          "round": 4,
+          "error": "RuntimeError: beginAllocateToPool: already recording to mempool_id"
+        }
+      }
+    }
+  ],
+  "analysis": {
+    "paired_diff_vs_fs_base_ms": {
+      "eager": [
+        123.046,
+        129.153,
+        130.184,
+        129.816
+      ],
+      "tc_default": [
+        13.941,
+        13.807,
+        13.661,
+        14.212
+      ],
+      "fs_unopt": [
+        1.318,
+        2.643
+      ],
+      "fs_base_dup": [
+        -0.241,
+        0.2,
+        0.219,
+        0.184
+      ],
+      "fs_licm": [
+        -1.148,
+        -0.72,
+        -0.926,
+        -0.821
+      ],
+      "fs_ai": [
+        -3.541,
+        -3.282,
+        -3.549,
+        -3.474
+      ]
+    },
+    "paired_diff_vs_eager_ms": {
+      "tc_default": [
+        -109.105,
+        -115.346,
+        -116.523,
+        -115.604,
+        -117.708
+      ],
+      "fs_unopt": [
+        -121.728,
+        -127.173
+      ],
+      "fs_base": [
+        -123.046,
+        -129.153,
+        -130.184,
+        -129.816
+      ],
+      "fs_base_dup": [
+        -123.287,
+        -128.953,
+        -129.965,
+        -129.632,
+        -130.787
+      ],
+      "fs_licm": [
+        -124.194,
+        -129.873,
+        -131.11,
+        -130.637,
+        -130.892
+      ],
+      "fs_ai": [
+        -126.587,
+        -132.435,
+        -133.733,
+        -133.29,
+        -133.138
+      ]
+    },
+    "medians_vs_fs_base": {
+      "eager": 129.484,
+      "tc_default": 13.874,
+      "fs_unopt": 1.98,
+      "fs_base_dup": 0.192,
+      "fs_licm": -0.873,
+      "fs_ai": -3.508
+    },
+    "medians_vs_eager": {
+      "tc_default": -115.604,
+      "fs_unopt": -124.451,
+      "fs_base": -129.484,
+      "fs_base_dup": -129.632,
+      "fs_licm": -130.637,
+      "fs_ai": -133.138
+    },
+    "ablation_ladder": {
+      "compile_baseline_fs_unopt_minus_eager": {
+        "values": [
+          -121.728,
+          -127.173
+        ],
+        "median_ms": -124.451
+      },
+      "prefill_cg_clone_fs_base_minus_fs_unopt": {
+        "values": [
+          -1.318,
+          -2.643
+        ],
+        "median_ms": -1.98
+      },
+      "licm_fs_licm_minus_fs_base": {
+        "values": [
+          -1.148,
+          -0.72,
+          -0.926,
+          -0.821
+        ],
+        "median_ms": -0.873
+      },
+      "vision_fs_ai_minus_fs_licm": {
+        "values": [
+          -2.393,
+          -2.562,
+          -2.623,
+          -2.653,
+          -2.246
+        ],
+        "median_ms": -2.562
+      },
+      "total_fs_ai_minus_fs_base": {
+        "values": [
+          -3.541,
+          -3.282,
+          -3.549,
+          -3.474
+        ],
+        "median_ms": -3.508
+      },
+      "generic_tc_default_minus_eager": {
+        "values": [
+          -109.105,
+          -115.346,
+          -116.523,
+          -115.604,
+          -117.708
+        ],
+        "median_ms": -115.604
+      },
+      "generic_tc_ro_minus_eager": {
+        "values": [],
+        "median_ms": null
+      },
+      "specialized_fs_base_minus_tc_default": {
+        "values": [
+          -13.941,
+          -13.807,
+          -13.661,
+          -14.212
+        ],
+        "median_ms": -13.874
+      },
+      "specialized_fs_ai_minus_tc_default": {
+        "values": [
+          -17.482,
+          -17.089,
+          -17.21,
+          -17.686,
+          -15.43
+        ],
+        "median_ms": -17.21
+      },
+      "specialized_fs_ai_minus_tc_ro": {
+        "values": [],
+        "median_ms": null
+      },
+      "noise_floor_fs_base_dup_minus_fs_base": {
+        "values": [
+          -0.241,
+          0.2,
+          0.219,
+          0.184
+        ],
+        "median_ms": 0.192
+      }
+    },
+    "correctness": {
+      "fs_base": {
+        "max_abs_diff": null,
+        "correct": null,
+        "error": "RuntimeError: beginAllocateToPool: already recording to mempool_id"
+      },
+      "fs_base_dup": {
+        "max_abs_diff": 0.023503,
+        "correct": true,
+        "error": null
+      },
+      "fs_licm": {
+        "max_abs_diff": 0.023503,
+        "correct": true,
+        "error": null
+      },
+      "fs_ai": {
+        "max_abs_diff": 0.024836,
+        "correct": true,
+        "error": null
+      },
+      "eager": {
+        "max_abs_diff": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "tc_default": {
+        "max_abs_diff": 0.01755,
+        "correct": true,
+        "error": null
+      },
+      "tc_ro": {
+        "max_abs_diff": null,
+        "correct": null,
+        "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+      },
+      "fs_unopt": {
+        "max_abs_diff": null,
+        "correct": null,
+        "error": "RuntimeError: beginAllocateToPool: already recording to mempool_id"
+      }
+    },
+    "p50A_per_round": {
+      "eager": [
+        150.224,
+        156.199,
+        157.283,
+        156.842,
+        157.779
+      ],
+      "tc_default": [
+        41.119,
+        40.853,
+        40.76,
+        41.238,
+        40.071
+      ],
+      "tc_ro": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "fs_unopt": [
+        28.496,
+        null,
+        null,
+        29.669,
+        null
+      ],
+      "fs_base": [
+        27.178,
+        27.046,
+        27.099,
+        27.026,
+        null
+      ],
+      "fs_base_dup": [
+        26.937,
+        27.246,
+        27.318,
+        27.21,
+        26.992
+      ],
+      "fs_licm": [
+        26.03,
+        26.326,
+        26.173,
+        26.205,
+        26.887
+      ],
+      "fs_ai": [
+        23.637,
+        23.764,
+        23.55,
+        23.552,
+        24.641
+      ]
+    }
+  }
+}
