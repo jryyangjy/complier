@@ -862,7 +862,7 @@ no-stub 断言在登录节点失败——Task 1 的 `per_request_licm.py` 顶层
 stdlib-only 契约（CANDIDATE_PASSES == _IMPLEMENTED 表）+ torch 可用时才查 stub
 description。GPU 环境行为不变。
 
-## 10.7 Task 2 GPU 验收：context+smoke 完成（job 28594），AI 决策已产出，accept 运行中（job 28621）
+## 10.7 Task 2 GPU 验收：context+smoke（job 28594）+ accept（job 28621）完成；机制诊断运行中（job 28629）
 
 **context+smoke（job 28594，RTX 5090，真实结果）**：
 - 真实 AI 上下文：2592 FX 节点直方图、P1.3 四 shape verdicts、Task 1.5 历史性能、
@@ -882,11 +882,36 @@ description。GPU 环境行为不变。
   verdict 保持经验性（accept job 实测裁决）。
 - 两片段本地过 ai-kernel scope mask + validate + fingerprint 分离（commit f1dd735）。
 
-**accept 协议（冻结后测量，job 28621，tag t2acc）**：5 臂共享 Task 1.5 compiled_unopt
-区域规格（prefill scope=prefill + denoise RO per-unit CG），仅 kernel lever 变化：
-eager / kernel_default / kernel_legacy（P1.3 winners selective）/ ai_kernel /
-ai_kernel_explore。8 seeds × A,B,A',C（stale+numerics vs eager & vs kernel_default）；
-CUDA-event 延迟（warmup 3 + 15 iters ×3 obs）；逐臂 Triton kernel 归因 + 证据校验。
-**结果 TBD（job 28621 运行中）**。诚实预期：P1.3 per-GEMM 节省绝对量小（mlp_up
-~4.2µs/层 × 12 层 ≈ 50µs，占 ~28ms 管线 ~0.2%），E2E 效应可能处于噪声边缘——
-以实测为准。
+**accept 结果（job 28621，tag t2acc，8 seeds，真实数据；结果文件已提交）**：
+5 臂共享 Task 1.5 compiled_unopt 区域规格，仅 kernel lever 变化。
+
+| arm | p50A (ms) | stale | vs_eager | vs_default | Triton gemm (launches/ms) | GPU kernel ms | GEMM kernels |
+|---|---|---|---|---|---|---|---|
+| kernel_default | **29.561** | 0.0 | 0.046658 | — | 0 / 0 | 20.140 | 1968 |
+| kernel_legacy | 36.386 | 0.0 | 0.046658 | **0.0** | 72 / 2.2615 | 20.155 | 1968 |
+| ai_kernel | 33.974 | 0.0 | 0.046658 | **0.0** | 72 / 2.2598 | 20.128 | 1968 |
+| ai_kernel_explore | 34.265 | 0.0 | 0.046658 | **0.0** | 72 / 2.5730 | 20.447 | 1968 |
+
+patch 归因（逐臂 report 实证）：legacy 24 patched（source=p1_3_winner，12 层 ×
+mlp_up/mlp_down；attn_proj 按 selective 规则跳过）；ai_kernel 24 patched
+（source=**schedule_ops**——AI 的 per-op 决策真实生效，attn_proj 显式 cublas 跳过）；
+explore 24 patched（schedule_ops，block_M=128 探索配置）。
+
+**结论（全部有数据支撑）**：
+1. **正确性完美**：全臂 stale=0.0；vs_eager=0.046658 逐臂相同（编译-vs-eager bf16
+   底噪，与 Task 1.5 一致）；**三个 Triton 臂 vs kernel_default 逐位一致（0.0）**
+   ——Triton GEMM 与 cuBLAS addmm 在此形状下 fp32 累加+单次 bf16 舍入逐位等价，
+   kernel 替换无损（default 臂 Triton launch=0 作对照，排除归因泄漏）。
+2. **GPU 工作量不变**：kernel 时间 20.13–20.45ms、1968 GEMM、~4586 launches 全臂一致；
+   Triton gemm 72 launches/predict（24 模块 × 3 vision pass），GPU 共 ~2.26ms。
+3. **墙钟回退（诚实负面结果）**：Triton 臂比 default 慢 4.4–6.8ms，而 GPU 工作量
+   完全相同——回退在 CPU 侧编译/调度编排（首要假设：compiled prefill 内不透明
+   Triton 调用引发 dynamo graph break/融合损失），不在 kernel 本身。
+4. **探索臂被经验证伪**：block_M=128+8warps 的 kernel GPU 时间 2.573ms > winner
+   2.260ms，墙钟也更差——AI 的确认臂决策（adopt winners + attn_proj cublas）是
+   正确的 Triton 臂内最优。
+5. **对"真正性能优势"的含义**：此负载下 vision GEMM 占 E2E ~8% GPU 时间，P1.3 级
+   kernel 节省（~0.3ms GPU）被编译编排开销（~4-7ms 墙钟）完全淹没——kernel lever
+   要产生净墙钟收益，必须同时解决 compiled-region 内的 Triton 调用编排问题
+   （diag job 28629 正在诊断：Q1 dynamo graph-break 计数；Q2 eager-prefill A/B
+   双轮反序，检验无 dynamo 干扰时 kernel lever 是否为正）。
