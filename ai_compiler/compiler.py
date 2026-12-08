@@ -64,13 +64,32 @@ def _install_prefill_scope(model, spec, report, saved_layers=None):
     if scope in ("prefill", "full", "selective"):
         vlmf = model.vlm_with_expert.forward
         cfn = torch.compile(vlmf, mode=mode)
+        # Phase VI Task 4b: when the prefill region is CUDA-graph captured
+        # (reduce-overhead/max-autotune), the KV cache it returns becomes
+        # cudagraph static buffers; consuming them as inputs by the denoise CG
+        # region trips cudagraph_trees' "output overwritten by a subsequent
+        # run" safety check (measured 15/15 hard-fail, Task 4 / §10.10). Clone
+        # the cache tensors HERE — eagerly, outside the captured region — so the
+        # denoise region receives ordinary tensors. Numerically identical (same
+        # K/V values); costs one D2D copy of the prefix K/V per request.
+        clone_kv = mode in ("reduce-overhead", "max-autotune")
 
         def router(*a, **k):
             prefill = k.get("past_key_values") is None
-            return (cfn if prefill else vlmf)(*a, **k)
+            out = (cfn if prefill else vlmf)(*a, **k)
+            if prefill and clone_kv and isinstance(out, tuple) and len(out) > 1:
+                cache = out[1]
+                if cache is not None and hasattr(cache, "layers"):
+                    for lay in cache.layers:
+                        pk = getattr(lay, "_prefix_k", None)
+                        if pk is not None:
+                            lay._prefix_k = pk.clone()
+                            lay._prefix_v = lay._prefix_v.clone()
+            return out
 
         model.vlm_with_expert.forward = router
         report["regions"]["prefill"]["prefill_compiled"] = True
+        report["regions"]["prefill"]["clone_kv"] = clone_kv
 
 
 import re as _re
