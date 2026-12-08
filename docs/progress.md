@@ -1516,7 +1516,7 @@ embeddings + 编译区 wrapper + CG staging**，denoise 循环本身致密无浪
 结果文件：results/task11_overhead_t11ovh.json；trace：
 artifacts/task11/frozen_t11ovh.json（共享盘 19.5MB，本地归因分析）。
 
-## 10.19 Task 12：prefill 阶段编译策略对决 —— **Arm A 决定性负结果（+5.74/+5.76 跨 job 复现）**；Arm B 暴露 cudagraph_trees 边界机制两层（v1/v2 失败 → v3 全元组 clone 验证中）（jobs 29330/29331/29344）
+## 10.19 Task 12：prefill 阶段编译策略对决 —— **"编译更多 prefill" 大方向关闭**：Arm A 无 CG 整区 +4.7~5.8ms（3 job 复现）；Arm B 整 embed_prefix CG 机制打通（3 index_put_ pass、13 launches、正确）但净 +0.5ms（GPU +1.57 惩罚吃掉 host 节省）；跨任务定律：整区编译一律 +1.5~1.6ms GPU（jobs 29330/29331/29344）
 
 **动机**：Task 11（§10.18）定位冻结系统 ~6.3ms 残差 = prefill/vision 阶段
 host 侧开销（eager embeddings mask sync + CG staging + dynamo wrapper）。
@@ -1570,16 +1570,35 @@ embed_prefix 形状 mini 管线 export→pass→bit-identical→dynamo 重跟踪
   storage-access error——任何后续访问即抛。embed 输出的消费者跨越
   generation（embs→vlmf CG；pad_masks→denoise CG 显式 LICM 输入 + eager
   读；att_masks→eager make_att_2d_masks），仅 clone embs 不够。
-- **v3（clone 全 3 元组，commit 5676043，job 29344 运行中）**：用户代码
-  不再触碰任何静态缓冲；clone 成本 ~31KB D2D/请求（vs KV clone 4.71MB）。
-  ownership 登记 policy=clone_outside_capture（完整消费者链记录）。
+- **v3（clone 全 3 元组，commit 5676043，job 29344）**：**机制打通**——
+  5/5 轮正确（obs-A 0.025633 < 0.03 门；B/C 信息性 0.0794/0.0153），
+  graphlaunch **13**（= fs_ai 12 + embed 区 1，CG 真实生效），IR 证据
+  artifacts/task12/embed_prefix_{before,after}.py + meta（1523 节点，
+  **3 个 index_put_** 全部 functionalize→where，1523→1208 节点；快照序
+  修复后 before/after 文件真实不同：263KB vs 193KB）。
 
-**结论（暂定，v3 待 29344）**：(1) Arm A 方向关闭——prefill 阶段无 CG 的
-整区 inductor 编译是大回归；(2) Arm B 的 CG→跨 generation 消费边界是
-cudagraph_trees 的结构性约束，clone 全输出元组是 Task 4b 机制的正确推广；
-(3) 方法论：错误消息给出的两个修复（clone outside / cudagraph_mark_step_begin）
-中，mark_step_begin 作为未探索 lever 保留（phase6_summary 未来工作项，可能
-影响整个 trees 状态机，需独立 paired 实验）。
+**Arm B v3 计时 = 中性偏负**：paired embexp − ai =
+[−0.04, +0.561, −0.064, +0.504, +0.518]，中位 **+0.504**，3/5 为正；
+噪声对 spread 0.005–0.801（中位 −0.637 为轮转序系统漂移）——信号在噪声带
+内。机制归因：**kernel_gpu 18.171 → 19.738（+1.57ms）**——embed 全区
+（vision tower + lang/state embeddings + mask 装配）的 Inductor 融合质量
+惩罚与 host 侧节省（~1-1.5ms）几乎精确抵消。
 
-结果文件：results/task12_prefill_t12pre.json（29330）、
-results/task12_prefill_t12pre2.json（29331）、t12pre3（29344，待）。
+**跨任务定律（三次独立测量一致）**：vision 路径任何"整区"编译都付出
+**+1.5~1.6ms GPU 时间**（Task 10 整 vision tower +1.53；Task 12 Arm A 整
+prefill +1.62；Arm B 整 embed_prefix +1.57），只有 Task 6 细粒度划分
+（ViT body only）达到 18.17ms GPU。host 侧开销可被 CG 部分回收（Arm B
+~1ms）但不足以抵消 GPU 惩罚 → 净中性至负。
+
+**结论**：(1) Arm A 方向关闭——prefill 阶段无 CG 的整区 inductor 编译是
++4.7~5.8ms 大回归（3 job 复现：+5.744/+5.759/+4.681），CG 是 prefill 的
+必需品；(2) Arm B 方向关闭——整 embed_prefix CG 净 +0.5ms（噪声带内），
+GPU 惩罚吃掉 host 节省；(3) "编译更多 prefill" 大方向整体关闭：Task 11
+的 ~6.3ms 残差是细粒度结构的固有代价（eager 胶水 + staging + wrapper），
+区域合并消除它但付出更大 GPU 代价；(4) 冻结系统不变（fs_ai 仍为最优）；
+(5) 剩余 lever：mark_step_begin（trees 错误消息的另一修复，未探索——
+可能消除 staging/clone 开销或解锁去 clone，需独立 paired 实验）。
+
+结果文件：results/task12_prefill_t12pre.json（29330，Arm A + Arm B v1）、
+t12pre2.json（29331，Arm B v2）、t12pre3.json（29344，Arm A 复现 + Arm B
+v3 权威版本）；IR：artifacts/task12/。
