@@ -1,0 +1,8 @@
+{
+  "candidates": [
+    "no_hoist__prefill_cgc__on__nokv",
+    "no_hoist__prefill_cgc__on__clone",
+    "no_hoist__prefill_cgc__off__clone"
+  ],
+  "rationale": "My 9 target results show the prefill_cgc region family is the clear winner (23.4-24.5ms vs 25.5-26.7 for prefill_cg, 29.0 nocg, 40.1 eager), and hoist beat no_hoist in the one measured head-to-head (prefill_cg on__nokv: 25.525 vs 26.688). However, the graph axis has only ever been A/B'd inside the cg region, and the Task 8 transfer prior documents ranking drift across workloads/spaces, so the hoist advantage in the winning cgc region is untested. The entire no_hoist__prefill_cgc__* subgrid (off__clone, on__clone, on__nokv) is unmeasured; evaluating all three completes a clean graph-axis ablation on the best region config: if no_hoist cgc beats 23.395 the hoist pass is not transferring and the search converges there, while confirming no_hoist is slower locks hoist__prefill_cgc__on__nokv (23.395) as the best-known candidate. I skip the remaining unmeasured eager (known ~40ms) and nocg (~29ms) candidates since they are dominated by >4ms margins relative to measured noise (~1ms), so no information worth the budget."
+}
