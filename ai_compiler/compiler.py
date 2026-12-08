@@ -73,6 +73,17 @@ def _install_prefill_scope(model, spec, report, saved_layers=None):
         report["regions"]["prefill"]["prefill_compiled"] = True
 
 
+import re as _re
+_GEMM_PAT = _re.compile(r"linear|addmm|^mm$|^bmm$|matmul", _re.I)
+
+
+def _gemm_node_count(gm):
+    """FX-level count of GEMM-like call_function nodes (static, pre-launch)."""
+    return sum(1 for n in gm.graph.nodes
+               if n.op == "call_function"
+               and _GEMM_PAT.search(str(n.target).rsplit(".", 1)[-1]))
+
+
 def _capture_ir(policy, batch, noise, explicit_pfm=False):
     """Export one denoise step on the real FX graph; return (gm, prefix_k, prefix_v).
 
@@ -198,8 +209,11 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                                            explicit_pfm=licm_plan)
             ctx["prefix_k_by_layer"] = pk_by
             ctx["prefix_v_by_layer"] = pv_by
+            ctx["licm_hoist_chains"] = plan.licm.hoist_chains if licm_plan else True
+            ir_before_code = gm.code if licm_plan else None
             nb = len(list(gm.graph.nodes))
             report["fx_nodes_before"] = nb
+            report["fx_gemm_nodes_before"] = _gemm_node_count(gm)
             for pname in plan.graph_passes:
                 p = get_pass(pname, ctx)
                 legal, reason = p.is_legal(gm, ctx)
@@ -212,6 +226,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                                           benefit_class=p.benefit_class)
                     report["passes"].append(rep.to_dict())
             report["fx_nodes_after"] = len(list(gm.graph.nodes))
+            report["fx_gemm_nodes_after"] = _gemm_node_count(gm)
             if "licm" in ctx:
                 # ---- Phase VI Task 1.3: per-request LICM execution ----------------
                 # The compiled loop graph takes explicit per-request inputs; hoisted
@@ -252,6 +267,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                 report["ir_graph"] = True
                 report["per_request_licm"] = True
                 report["licm"] = {
+                    "hoist_chains": bool(plan.licm.hoist_chains),
                     "hoisted": [f"{li}_{tag}" for li, tag in licm["hoist_order"]],
                     "prefix_inputs": [f"{li}_{tag}" for li, tag in licm["prefix_order"]],
                     "compile_mode": ir_mode,
@@ -259,6 +275,29 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                 }
                 # stale_cache_caveat stays False: the graph is request-correct by
                 # construction (all per-request data are explicit inputs).
+                # Persist before/after FX IR + deps + moved ops + legality report.
+                try:
+                    import os, json as _json
+                    from pathlib import Path as _P
+                    arm = "hoist" if plan.licm.hoist_chains else "promote_only"
+                    outdir = _P(os.environ.get(
+                        "FLOWSPEC_ARTIFACTS",
+                        "/cluster/data/users/yjy/FlowSpec/artifacts")) / "fx_ir" / "task1"
+                    outdir.mkdir(parents=True, exist_ok=True)
+                    (outdir / f"denoise_step_before.py").write_text(ir_before_code or "")
+                    (outdir / f"denoise_step_after_{arm}.py").write_text(gm.code)
+                    (outdir / f"licm_meta_{arm}.json").write_text(_json.dumps({
+                        "hoist_chains": bool(plan.licm.hoist_chains),
+                        "hoist_order": [list(map(str, k)) for k in licm["hoist_order"]],
+                        "prefix_order": [list(map(str, k)) for k in licm["prefix_order"]],
+                        "chains": licm.get("chains", {}),
+                        "rejected_seeds": licm.get("rejected_seeds", []),
+                        "legality": [p for p in report["passes"]],
+                        "loop_vars": licm.get("loop_vars", []),
+                    }, indent=2))
+                    report["fx_ir_dir"] = str(outdir)
+                except OSError:
+                    pass
             else:
                 cgm = torch.compile(gm, mode="default") if den.compile else gm
                 model.denoise_step = (lambda prefix_pad_masks, past_key_values,

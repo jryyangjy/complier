@@ -69,6 +69,25 @@ def _kernel_from_dict(d):
 
 
 @dataclass
+class LicmSpec:
+    """Phase VI Task 1.5: knobs of the per_request_licm pass (execution-affecting).
+
+    hoist_chains=False keeps the request-correct explicit-input promotion but leaves
+    the projection chains inside the loop body — the controlled 'hoist off' arm that
+    isolates the LICM effect from the input-promotion effect under the SAME backend
+    and CUDA-graph scope."""
+    hoist_chains: bool = True
+
+    def to_dict(self):
+        return {"hoist_chains": bool(self.hoist_chains)}
+
+    @classmethod
+    def from_dict(cls, d):
+        d = d or {}
+        return cls(hoist_chains=bool(d.get("hoist_chains", True)))
+
+
+@dataclass
 class CompilePlan:
     graph_passes: list = field(default_factory=list)
     prefill: RegionSpec = field(default_factory=RegionSpec)
@@ -77,6 +96,7 @@ class CompilePlan:
     cache: CacheSpec = field(default_factory=CacheSpec)
     kernel_schedule: KernelSchedule = field(default_factory=KernelSchedule)
     kernel_tier: str = "default"   # KERNEL_TIERS; executor: ai_compiler.kernel_patch
+    licm: LicmSpec = field(default_factory=LicmSpec)
     source: str = "rules"
 
     @classmethod
@@ -91,6 +111,7 @@ class CompilePlan:
                                               else (d.get("cache") or {}).get("functionalize", "static_cache"))),
             kernel_schedule=_kernel_from_dict(d),
             kernel_tier=str(d.get("kernel_tier", "default")),
+            licm=LicmSpec.from_dict(d.get("licm")),
             source=str(source or d.get("source", "rules")),
         )
 
@@ -98,7 +119,7 @@ class CompilePlan:
         return {"graph_passes": list(self.graph_passes),
                 "prefill": self.prefill.to_dict(), "denoise": self.denoise.to_dict(),
                 "cache": self.cache.functionalize, "source": self.source,
-                "kernel_tier": self.kernel_tier,
+                "kernel_tier": self.kernel_tier, "licm": self.licm.to_dict(),
                 "kernel_schedule": self.kernel_schedule.to_dict()}
 
     def execution_dict(self):
@@ -110,6 +131,7 @@ class CompilePlan:
                 "denoise": self.denoise.to_dict(),
                 "cache": self.cache.functionalize,
                 "kernel_tier": self.kernel_tier,
+                "licm": self.licm.to_dict(),
                 # kernel_schedule is included conservatively: today's executor does
                 # not consume it (the kernel tier reads the P1.3 winners), but Task 2
                 # makes it executable; keeping it in the fingerprint errs toward

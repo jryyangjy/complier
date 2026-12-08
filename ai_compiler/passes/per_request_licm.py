@@ -158,9 +158,10 @@ def _analyze(gm, ctx):
 
     by_name = {n.name: n for n in gm.graph.nodes}
     info = {"prefix_attrs": prefix_attrs, "classify": cls, "chains": {},
-            "loop_vars": placeholders}
+            "loop_vars": placeholders,
+            "no_hoist": not ctx.get("licm_hoist_chains", True)}
     errors = []
-    for li in _cross_layer_indices(model):
+    for li in ([] if info["no_hoist"] else _cross_layer_indices(model)):
         for tag in ("k", "v"):
             wname = (f"_model.vlm_with_expert.lm_expert.layers.{li}"
                      f".self_attn.{tag}_proj.weight")
@@ -196,6 +197,10 @@ def _analyze(gm, ctx):
             info["chains"][(li, tag)] = {"view": V.name, "chain": chain,
                                          "prefix_attr": pa_name}
     if not info["chains"]:
+        if info["no_hoist"]:
+            # promotion-only arm: legality = prefix constants found, no chain hoisting
+            return True, (f"promotion-only mode: {len(prefix_attrs)} prefix constants "
+                          f"promoted to explicit inputs; chain hoisting disabled"), info
         return False, ("no hoist chain passed dependency validation: "
                        + "; ".join(errors[:4])), info
     info["errors"] = errors

@@ -648,3 +648,50 @@ arm default 53.05 / ai_graph 47.72 → 9.2ms），triton 计划反而较稳（1.
   combined）/ 每迭代 CUDA event + host wall。
 - **P3 预算硬停**：`enforce_budget` 超预算 SystemExit（不再 WARNING）。
 - 新增 tests/test_infra.py 9 项（指纹/分组/最坏正确性/漂移/预算/异常清理），全套 35/35。
+
+## 10.2 Task 1 结构感知图编译器（核心已落地，commit 3738275 + 后续；45/45 测试过）
+
+**已确认的旧缺陷**（Task 1 动机，代码证据）：
+- `passes/ir_kv_hoist.py` 把**请求级** prefix K/V 投影 `register_buffer` 成图常量——
+  换一个观测就是旧值（Task 1.3 明令禁止的反模式）；
+- `loop_invariant_hoisting.is_legal` 只按硬编码权重名匹配，无依赖分析；
+- IR 路径把 `prefix_pad_masks` 也烘成闭包常量（语言 mask 变化时会 stale）；
+- registry 里 4 个 pass 是未实现 stub 却仍在 AI 可选集里。
+
+**新实现**：
+- `fx_ir/loop_structure.py`：真实 use-def 循环不变量分析——纯度白名单（就地写/
+  透明方法判 impure）、反向不动点传播、**副作用别名保护**（不变量节点喂给副作用
+  节点则不可外提，防下轮迭代输入被改写）、请求依赖可达性（request_dep_invariants）。
+- `passes/per_request_licm.py`：per-request LICM——
+  1) 模型特定 k/v_proj 匹配器只作**候选种子**，合法性必须由依赖分析通过
+  （链内全部 invariant+pure、恰一个 prefix 源且必须是期望的 (layer,k/v)、
+  不得依赖其它请求数据）；
+  2) 图中所有 prefix K/V 常量**提升为显式图输入**（pfx_{li}_{k|v}）；
+  3) 验证通过的投影链移出循环体，输出成为显式输入（h_{li}_{k|v}），由
+     once-per-request 的 preheader GraphModule（共享权重 buffer，零拷贝）计算；
+  4) 保留 DCE。`licm.hoist_chains=False` 时只做提升不提链（受控对照臂）。
+- `compiler.py`：`_capture_ir(explicit_pfm=True)` 把 prefix_pad_masks 也导出为显式
+  输入；LICM 执行接线——`past_key_values` 对象身份即请求边界（euler 10 步复用同一
+  cache 对象；新请求 = prefill 新建 cache），新请求时在 eager preheader 重算 8 个
+  投影、写入显式输入；同一编译图服务所有同形请求（只有 shape guard 触发重编译）。
+  report 增加 fx_gemm_nodes_before/after、licm 元数据、FX IR 前后文落盘
+  （$FLOWSPEC_ARTIFACTS/fx_ir/task1/）。
+- **两个新的真实 pass**（Task 1.4）：`redundant_cast_elimination`（export FakeTensor
+  meta 验证的 dtype no-op cast 删除，不动点迭代+即时 erase）、`cse`（纯函数节点按
+  结构+meta dtype/shape 合并）。**未实现 stub 全部移出候选集**：
+  CANDIDATE_PASSES = {loop_invariant_hoisting, per_request_licm,
+  redundant_cast_elimination, cse}；strategy.py/schema/legal_passes.json 同步。
+- `plan.py`：新增 `LicmSpec(hoist_chains)`，纳入 execution_dict → 指纹区分 hoist
+  on/off（验收要求同 backend+CG scope 对比）。
+- 测试：tests/test_task1.py 10 项（分类/别名保护/LICM 改写结构/preheader 数值
+  一致/错误 prefix 绑定拒绝/cast/CSE），全套 **45/45**。
+
+**修复过程中发现的真实 bug**（都已修+测试锁定）：fx create_node 要求 tuple args；
+`__import__("torch.fx").Node` 拿到的是 torch.Node 而非 fx.Node；cast 消除不 erase
+死节点会无限循环；aten.to 的 overload 是 .dtype/.device 不是 .default。
+
+**待跑**（GPU，单卡串行，依赖 28399 结束后提交）：Task 1.5 验收实验
+`benchmarks/p6_graph_experiment.py`：8 seeds、A/B/A'/C 交错请求（A' 重复 A 做
+stale 检测，gate 1e-4）、vs eager + vs unoptimized compiled 双参照、
+hoist on/off 同 mode 同 CG scope、dynamo 计数器逐请求 delta（同图复用证明）、
+FX 节点/GEMM 节点/launch/GEMM-kernel/编译次数/E2E p50。
