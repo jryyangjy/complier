@@ -1,0 +1,401 @@
+#!/usr/bin/env python
+"""FlowSpec Phase VI Task 2: executable per-op kernel_schedule acceptance experiment.
+
+Two phases (GPU node, flowspec env):
+
+  --phase context : collect the REAL one-shot AI context for the ai-kernel arm and
+                    render the exact prompt (ai_strategy.build_context/render_prompt):
+                    hardware attrs, region times, historical perf (Task 1.5 results),
+                    P1.3 measured kernel verdicts, and a REAL FX op-histogram captured
+                    from the denoise step. Writes results/task2_context.json and
+                    $FLOWSPEC_ARTIFACTS/task2/prompt_ai_kernel.txt. Then SMOKE-tests
+                    the Task 2 executor on GPU: execute_plan with triton_vision +
+                    empty schedule must patch the P1.3 winners (selective rule), the
+                    patched Triton kernels must actually launch (profiled kernel-name
+                    check), and TTIR/PTX evidence must be dumped; also records the
+                    REAL runtime M (row counts) hitting each patched shape.
+
+  --phase accept  : the measurement protocol (frozen before measuring). Arms share
+                    ONE region spec (the Task 1.5 compiled_unopt config: prefill
+                    scope=prefill compiled + denoise reduce-overhead per-unit CG) and
+                    differ ONLY in the kernel lever:
+                      eager              official path (numerics reference)
+                      kernel_default     stock cuBLAS/addmm (kernel_tier=default)
+                      kernel_legacy      triton_vision + EMPTY schedule (P1.3 winners,
+                                         selective rule == Phase V behavior)
+                      + every plan fragment in --plans-dir parsed through the ai-kernel
+                        scope mask (file stem -> arm; "_provenance" files are metadata)
+                    Per arm: >= --seeds observations; per seed interleaved A,B,A',C
+                    (stale gate + numerics vs eager AND vs kernel_default); CUDA-event
+                    latency (warmup+iters, p50/p95 per observation); one profiled
+                    predict (kernel launches, GEMM-like count, TRITON gemm_kn/gemm_nk
+                    launch count + GPU time — proof the patched kernels ran); and for
+                    kernel arms, evidence verification (non-empty ttir/ttgir/ptx per
+                    patched shape + schedule.json tile == applied tile).
+Output: results/task2_kernel_accept_<tag>.json
+"""
+from __future__ import annotations
+import argparse, gc, json, os, re, sys, time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+import torch
+from p2_multilevel import load_policy
+from run_smolvla import build_batch
+from p6_graph_experiment import _time_predict, _profile_predict, GEMM_RE
+from ai_compiler.plan import CompilePlan
+from ai_compiler.compiler import execute_plan
+from ai_compiler import ai_strategy
+
+ROOT = Path(__file__).resolve().parents[1]
+MAX_ABS_GATE = 0.03          # same public correctness gate as P2/Task 1.5
+STALE_GATE = 1e-4
+TRITON_RE = re.compile(r"gemm_kn|gemm_nk", re.I)   # the two Task-2 Triton kernels
+
+
+def _artifacts_root():
+    return Path(os.environ.get(
+        "FLOWSPEC_ARTIFACTS", "/cluster/data/users/yjy/FlowSpec/artifacts"))
+
+
+def _region_base():
+    """The Task 1.5 compiled_unopt region spec — identical across all accept arms so
+    ONLY the kernel lever varies (preheader/denoise/CG held constant)."""
+    return {"graph_passes": [],
+            "prefill": {"compile": True, "mode": "default", "scope": "default"},
+            "denoise": {"compile": True, "mode": "reduce-overhead", "cudagraph": True,
+                        "granularity": 1, "cudagraph_scope": "per-unit"},
+            "cache": "static_cache", "kernel_tier": "default", "source": "rules"}
+
+
+def _plan(kernel_tier="default", kernel_schedule=None):
+    d = _region_base()
+    d["kernel_tier"] = kernel_tier
+    if kernel_schedule is not None:
+        d["kernel_schedule"] = kernel_schedule
+    return CompilePlan.from_dict(d)
+
+
+def _triton_kernel_stats(trace_path):
+    """(count, gpu_ms) of gemm_kn/gemm_nk launches in a chrome trace."""
+    tr = json.loads(Path(trace_path).read_text())
+    events = tr.get("traceEvents", tr) if isinstance(tr, dict) else tr
+    ks = [e for e in events if e.get("cat") == "kernel"
+          and TRITON_RE.search(e.get("name", ""))]
+    return len(ks), round(sum(e.get("dur", 0) for e in ks) / 1000.0, 4)
+
+
+def _verify_evidence(report, tag):
+    """Every patched Linear must have non-empty ttir/ttgir/ptx evidence whose
+    schedule.json tile equals the tile actually applied."""
+    ksa = report.get("kernel_schedule_applied") or {}
+    root = _artifacts_root() / "task2_kernels"
+    out = {"evidence_root": str(root), "shapes": []}
+    for rec in ksa.get("patched", []):
+        name = rec.get("shape_name") or "unknown"
+        d = root / name
+        files = {}
+        for ext in ("ttir", "ttgir", "ptx"):
+            p = d / f"kernel.{ext}"
+            files[ext] = p.stat().st_size if p.exists() else 0
+        sched = None
+        sp = d / "schedule.json"
+        if sp.exists():
+            sched = json.loads(sp.read_text())
+        tile_match = None
+        if sched and rec.get("tile"):
+            sc = sched.get("config", {})
+            tile_match = ([sc.get("block_M"), sc.get("block_N"), sc.get("block_K"),
+                           sc.get("num_warps"), sc.get("num_stages")] == rec["tile"])
+        out["shapes"].append({"shape_name": name, "tile_applied": rec.get("tile"),
+                              "source": rec.get("source"),
+                              "bytes": files, "tile_match": tile_match})
+    out["all_ok"] = all(s["bytes"].get("ttir", 0) > 0 and s["bytes"].get("ptx", 0) > 0
+                        and s["tile_match"] for s in out["shapes"]) if out["shapes"] else False
+    out["skipped"] = ksa.get("skipped", [])
+    return out
+
+
+# ------------------------------------------------------------------ context phase
+def do_context(args):
+    assert torch.cuda.is_available(), "GPU node required"
+    torch.manual_seed(0); torch.cuda.manual_seed_all(0)
+    policy = load_policy()
+    g = torch.Generator().manual_seed(0)
+    batch, noise = build_batch(policy, "cuda", g, B=1)
+    out = {"protocol": {"phase": "context", "workload": "B=1 steps=10"}}
+
+    # ---- real hardware attrs ---------------------------------------------------
+    p = torch.cuda.get_device_properties(0)
+    out["hardware"] = {"gpu": torch.cuda.get_device_name(0),
+                       "sm": getattr(p, "multi_processor_count", None),
+                       "mem_gb": round(p.total_memory / 1e9, 1),
+                       "capability": list(torch.cuda.get_device_capability(0)),
+                       "dtype": "bfloat16"}
+
+    # ---- REAL FX op-histogram of the denoise step (capture, no passes) ---------
+    from ai_compiler.compiler import _capture_ir
+    from ai_compiler.passes.static_cache import install_static_cache
+    _s, uninstall = install_static_cache(policy.config.num_vlm_layers)
+    try:
+        with torch.inference_mode():
+            gm, pk_by, pv_by = _capture_ir(policy, batch, noise)
+        from collections import Counter
+        cnt = Counter(str(n.target).rsplit(".", 1)[-1]
+                      for n in gm.graph.nodes if n.op == "call_function")
+        out["ir"] = {"nodes": len(list(gm.graph.nodes)),
+                     "top_ops": cnt.most_common(12), "dtype": "bfloat16"}
+        del gm
+    finally:
+        uninstall()
+        torch.cuda.empty_cache()
+
+    # ---- region times: REAL measured values (P1 profile, carried in P2 calib) --
+    cal = json.loads((ROOT / "results" / "p2_calibration.json").read_text())
+    region = dict(cal.get("region_times_ms", {}))
+    region["note"] = "P1 profile_best.json (B=1, 10 steps), carried in p2_calibration"
+    # ---- historical perf: REAL Task 1.5 reduce-overhead acceptance ------------
+    t15 = json.loads((ROOT / "results" /
+                      "p6_graph_experiment_t1acc_ro.json").read_text())
+    hist = {name: {"p50_ms": a.get("p50_ms"),
+                   "profile": a.get("profile")}
+            for name, a in t15.get("arms", {}).items()}
+
+    # ---- shapes: REAL runtime input shapes hitting the hot vision Linears ------
+    # (recorded by the smoke run below, then injected into the context)
+    shapes = {k: list(v.shape) for k, v in batch.items()
+              if isinstance(v, torch.Tensor)}
+
+    ctx = ai_strategy.build_context(out["ir"], shapes, region, out["hardware"], hist)
+    baseline = CompilePlan()
+    prompt = ai_strategy.render_prompt(ctx, "ai-kernel", baseline)
+    out["context"] = ctx
+    aroot = _artifacts_root() / "task2"
+    aroot.mkdir(parents=True, exist_ok=True)
+    (aroot / "prompt_ai_kernel.txt").write_text(prompt)
+
+    # ---- SMOKE: the Task 2 executor on GPU ------------------------------------
+    smoke = {"patches": None, "evidence": None, "triton_kernels": None,
+             "runtime_m": None, "error": None}
+    try:
+        import torch.nn as nn
+        from torch.profiler import profile, ProfilerActivity
+        from ai_compiler.kernel_patch import (load_winning_configs, VISION_SHAPES_NK,
+                                              apply_kernel_schedule)
+        winners = load_winning_configs()
+        # ONE install serves both the recorder predict and the profiled predict
+        rep1 = {}
+        n_patched, restore = apply_kernel_schedule(
+            policy, CompilePlan().kernel_schedule, rep1, winners=winners,
+            evidence=True)
+        # record the REAL M (rows) hitting each patched shape during one predict
+        seen_m = {}
+        try:
+            for name, mod in policy.model.vlm_with_expert.named_modules():
+                if (isinstance(mod, nn.Linear)
+                        and (mod.out_features, mod.in_features) in VISION_SHAPES_NK
+                        and getattr(mod.forward, "__name__", "") == "fwd"):
+                    _orig = mod.forward
+                    def _rec(x, _o=_orig, _k=(mod.out_features, mod.in_features)):
+                        seen_m[_k] = int(x.reshape(-1, x.shape[-1]).shape[0])
+                        return _o(x)
+                    mod.forward = _rec
+            with torch.inference_mode():
+                policy.predict_action_chunk(batch, noise=noise)
+            # profiled check while the patch is STILL active: the patched Triton
+            # kernels must really launch
+            trace = aroot / "smoke_trace.json"
+            with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]) as prof:
+                with torch.inference_mode():
+                    policy.predict_action_chunk(batch, noise=noise)
+                torch.cuda.synchronize()
+            prof.export_chrome_trace(str(trace))
+        finally:
+            restore()
+        smoke["patches"] = n_patched
+        smoke["runtime_m"] = {f"{n}x{k}": v for (n, k), v in seen_m.items()}
+        cnt, ms = _triton_kernel_stats(trace)
+        smoke["triton_kernels"] = {"launches": cnt, "gpu_ms": ms}
+        smoke["evidence"] = _verify_evidence(rep1, "smoke")
+        smoke["ok"] = (n_patched == 24 and cnt > 0 and smoke["evidence"]["all_ok"])
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        smoke["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+        smoke["ok"] = False
+    out["smoke"] = smoke
+
+    op = ROOT / "results" / "task2_context.json"
+    op.write_text(json.dumps(out, indent=2))
+    print("wrote", op)
+    print("smoke:", json.dumps({k: smoke[k] for k in
+                                ("patches", "runtime_m", "triton_kernels", "ok",
+                                 "error") if k in smoke}))
+    print("prompt ->", aroot / "prompt_ai_kernel.txt")
+
+
+# ------------------------------------------------------------------ accept phase
+def do_accept(args):
+    assert torch.cuda.is_available(), "GPU node required"
+    torch.manual_seed(0); torch.cuda.manual_seed_all(0)
+    policy = load_policy()
+
+    obs = {}
+    for s in range(args.seeds):
+        for name, off in (("A", 0), ("B", 101), ("C", 202)):
+            g = torch.Generator().manual_seed(1000 * s + off)
+            obs[(s, name)] = build_batch(policy, "cuda", g, B=1)
+
+    # ---- arms: eager + fixed kernel levers + plan fragments (ai-kernel mask) ---
+    arms = [("eager", None),
+            ("kernel_default", _plan("default")),
+            ("kernel_legacy", _plan("triton_vision"))]
+    plans_dir = Path(args.plans_dir)
+    if plans_dir.exists():
+        for f in sorted(plans_dir.glob("*.json")):
+            if f.name.startswith("_"):
+                continue                      # provenance/metadata file
+            raw = json.loads(f.read_text())
+            frag = {k: v for k, v in raw.items() if k != "_provenance"}
+            base = _plan()
+            arm_plan = ai_strategy.parse_plan(frag, "ai-kernel", base)
+            arms.append((f.stem, arm_plan))
+            print(f"arm {f.stem}: {json.dumps(arm_plan.kernel_schedule.to_dict())}",
+                  flush=True)
+
+    out = {"protocol": {"phase": "accept", "seeds": args.seeds, "iters": args.iters,
+                        "warmup": args.warmup, "tag": args.tag,
+                        "region": "prefill-scope-prefill(default) + denoise RO per-unit",
+                        "sequence": "A,B,A',C per seed",
+                        "max_abs_gate": MAX_ABS_GATE, "stale_gate": STALE_GATE,
+                        "triton_kernel_regex": TRITON_RE.pattern},
+           "arms": {}, "fingerprints": {}}
+
+    t0 = time.perf_counter()
+    ref = {}
+    try:
+        with torch.inference_mode():
+            for (s, name), (b, n) in obs.items():
+                ref[(s, name)] = policy.predict_action_chunk(b, noise=n).cpu()
+        p50, _ = _time_predict(policy, obs[(0, "A")][0], obs[(0, "A")][1],
+                               args.iters, args.warmup)
+        out["arms"]["eager"] = {"p50_ms": p50,
+                                "install_s": round(time.perf_counter() - t0, 2)}
+        print(f"[eager] p50={p50}ms", flush=True)
+    except Exception as e:
+        out["arms"]["eager"] = {"error": f"{type(e).__name__}: {e}"}
+        print("[eager] ERROR", e, flush=True)
+
+    trace_dir = _artifacts_root() / "prof" / "task2"
+    trace_dir.mkdir(parents=True, exist_ok=True)
+    has_eager = "eager" in out["arms"] and "error" not in out["arms"]["eager"]
+    baseline_out = {}    # kernel_default outputs for cross-arm numerics
+
+    for arm_name, plan in arms:
+        if plan is None:
+            continue
+        rec = {"fingerprint": plan.execution_fingerprint()}
+        out["fingerprints"][arm_name] = rec["fingerprint"]
+        t0 = time.perf_counter()
+        try:
+            _s, report, cleanup = execute_plan(policy, obs[(0, "A")][0],
+                                               obs[(0, "A")][1], plan)
+            rec["install_s"] = round(time.perf_counter() - t0, 2)
+            rec["kernel_report"] = report.get("kernel_tier")
+            if "kernel_schedule_applied" in report:
+                rec["kernel_schedule_applied"] = report["kernel_schedule_applied"]
+            with torch.inference_mode():
+                per_seed = []
+                worst_ref = worst_stale = worst_base = 0.0
+                for s in range(args.seeds):
+                    seq_out = {}
+                    for rq in ("A", "B", "A2", "C"):
+                        key = (s, "A" if rq.startswith("A") else rq)
+                        b, n = obs[key]
+                        seq_out[rq] = policy.predict_action_chunk(b, noise=n).cpu()
+                    stale = round((seq_out["A"].float() - seq_out["A2"].float())
+                                  .abs().max().item(), 6)
+                    worst_stale = max(worst_stale, stale)
+                    r_a = round((seq_out["A"].float() - ref[(s, "A")].float())
+                                .abs().max().item(), 6) if has_eager else None
+                    r_b = round((seq_out["B"].float() - ref[(s, "B")].float())
+                                .abs().max().item(), 6) if has_eager else None
+                    r_c = round((seq_out["C"].float() - ref[(s, "C")].float())
+                                .abs().max().item(), 6) if has_eager else None
+                    if has_eager:
+                        worst_ref = max(worst_ref, r_a, r_b or 0, r_c or 0)
+                    r_base = None
+                    if arm_name == "kernel_default":
+                        for rq in ("A", "B", "C"):
+                            baseline_out[(s, rq)] = seq_out[rq]
+                    elif baseline_out:
+                        r_base = round((seq_out["A"].float()
+                                        - baseline_out[(s, "A")].float())
+                                       .abs().max().item(), 6)
+                        worst_base = max(worst_base, r_base)
+                    per_seed.append({"seed": s, "stale_max_abs": stale,
+                                     "vs_eager_A": r_a, "vs_eager_B": r_b,
+                                     "vs_eager_C": r_c, "vs_kernel_default_A": r_base})
+                rec["correctness"] = {
+                    "worst_stale_max_abs": worst_stale,
+                    "worst_vs_eager_max_abs": worst_ref if has_eager else None,
+                    "worst_vs_kernel_default_max_abs":
+                        (worst_base if arm_name != "kernel_default" else None),
+                    "stale_ok": worst_stale <= STALE_GATE,
+                    "numerics_ok": (worst_ref <= MAX_ABS_GATE) if has_eager else None,
+                    "per_seed": per_seed}
+                lat = {}
+                for name in ("A", "B", "C"):
+                    b, n = obs[(0, name)]
+                    p50, raw = _time_predict(policy, b, n, args.iters, args.warmup)
+                    lat[name] = {"p50_ms": p50, "raw_ms": raw}
+                rec["latency"] = lat
+                try:
+                    tp = trace_dir / f"{arm_name}_{args.tag}.json"
+                    rec["profile"] = _profile_predict(
+                        policy, obs[(0, "A")][0], obs[(0, "A")][1], tp)
+                    tc, tms = _triton_kernel_stats(tp)
+                    rec["profile"]["triton_gemm_launches"] = tc
+                    rec["profile"]["triton_gemm_gpu_ms"] = tms
+                except Exception as e:
+                    rec["profile"] = {"error": f"{type(e).__name__}: {e}"}
+                if plan.kernel_tier == "triton_vision":
+                    try:
+                        rec["evidence"] = _verify_evidence(report, args.tag)
+                    except Exception as e:
+                        rec["evidence"] = {"error": f"{type(e).__name__}: {e}"}
+            cleanup()
+            gc.collect(); torch.cuda.empty_cache()
+            print(f"[{arm_name}] stale={rec['correctness']['worst_stale_max_abs']} "
+                  f"vs_eager={rec['correctness']['worst_vs_eager_max_abs']} "
+                  f"vs_default={rec['correctness']['worst_vs_kernel_default_max_abs']} "
+                  f"p50A={lat['A']['p50_ms']} "
+                  f"triton_gemms={rec['profile'].get('triton_gemm_launches')}",
+                  flush=True)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+            print(f"[{arm_name}] ERROR {rec['error']}", flush=True)
+        out["arms"][arm_name] = rec
+
+    op = ROOT / "results" / f"task2_kernel_accept_{args.tag}.json"
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(out, indent=2))
+    print("wrote", op)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--phase", required=True, choices=["context", "accept"])
+    ap.add_argument("--seeds", type=int, default=8)
+    ap.add_argument("--iters", type=int, default=15)
+    ap.add_argument("--warmup", type=int, default=3)
+    ap.add_argument("--tag", default=None)
+    ap.add_argument("--plans-dir", default=str(ROOT / "configs" / "task2_plans"))
+    args = ap.parse_args()
+    if args.tag is None:
+        args.tag = args.phase
+    (do_context if args.phase == "context" else do_accept)(args)
+
+
+if __name__ == "__main__":
+    main()
