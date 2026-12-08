@@ -569,3 +569,30 @@ P2 calibration（02:28）prefill_perunit__default=35.440（与 28397 一致 ✓�
 GRES 只保证 GPU 独占）。**推论**：跨 job 的绝对值比较不可靠，同 job 内相邻测量
 （P2 test 的 space+arms、P1.4 的 reps）才是有效比较；P4 统一协议需加入漂移检测
 （每 job 内嵌一个固定锚点配置）。
+
+## 9.10 P2 test 前两个 workload（job 28398，B2/10 + B1/5；B1/20 运行中）
+
+arms（p50 ms，gap = 距同 job 空间最优）：
+
+| arm | B2/10 | gap | B1/5 | gap |
+|---|---|---|---|---|
+| default (full_perunit/default) | 53.065 | +11.448 | 31.012 | +1.543 |
+| fixed_best_cal / profile_guided (cal best) | 46.549 / 46.374 | +4.93 / +4.76 | 31.798 / 28.536 | +2.33 / −0.93 |
+| ai_graph (=[] 拒绝负面 pass) | 55.806 | +14.189 | 32.841 | +3.372 |
+| ai_region (=full_perunit) | 52.219 | +10.602 | 29.911 | +0.442 |
+| ai_kernel (triton_vision) | 49.275 | +7.658 | 28.387 | −1.082 |
+| ai_hybrid (三维联合=cal grid best) | 48.017 | +6.400 | 37.114 | +7.645 |
+| oracle (空间最优) | 42.874 | — | 27.850 | — |
+
+空间最优：B2/10 = no_hoist__prefill_perunit__triton_vision (41.617)，cal best
+full_perunit__triton 排第 2 (42.464)；B1/5 = cal best 本身 (29.469)。**calibration 的
+选择在两个测试 workload 上都保持前二 → 校准迁移方向正确**；B=2 时 region 排序轻微漂移
+（prefill_perunit 反超 full_perunit ~0.85ms，在噪声内）。
+
+**关键测量学发现（影响所有 arm 解读）**：同一 plan 的多次测量散布远超 lever 效应——
+triton@full_perunit plan 5 次测量：B2/10 ∈ [42.46, 49.28]（散布 6.8ms）、B1/5 ∈
+[28.39, 37.11]（散布 8.7ms）；default@full_perunit plan 3 次测量散布仅 2.0–2.7ms。
+**triton patch 计划的方差系统性大于 default 计划**（疑因 dynamo 对 user triton kernel
+graph-break 后退回 eager launch，CPU 时间线敏感）。→ 单rep arm 表只能看方向
+（default 明显最差、cal-best 系明显更好），精确排序需 **多rep 轮转协议**（P2 test v2，
+driver 即将加 --reps）；该方差问题与 §9.9 跨会话漂移一并进入 P4 统一协议（锚点+重复+交错）。
