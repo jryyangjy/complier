@@ -633,7 +633,11 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
         # (ai_compiler.ownership) instead of an implicit mode gate. Behavior is
         # unchanged from Task 4b; the registry additionally records the boundary
         # tensors, per-request D2D copy bytes and shape/dtype lifecycle evidence.
-        clone_kv = mode in ("reduce-overhead", "max-autotune")
+        # Phase VI Task 13: plan.prefill.kv_clone can disable the clone (the
+        # Task-4 configuration) as an experiment axis for
+        # cudagraph_mark_step_begin; default True keeps the proven behavior.
+        clone_kv = (mode in ("reduce-overhead", "max-autotune")
+                    and getattr(spec, "kv_clone", True))
         ownership = None
         if clone_kv:
             from .ownership import OwnershipRegistry

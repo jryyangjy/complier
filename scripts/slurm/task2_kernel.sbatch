@@ -43,6 +43,11 @@ case "$PHASE" in
         python benchmarks/task12_prefill.py \
             --rounds "${TASK12_ROUNDS:-5}" --iters "${TASK12_ITERS:-30}" \
             --warmup "${TASK12_WARMUP:-5}" --tag "${TASK12_TAG:-t12pre}" ;;
+    task13)
+        # Phase VI Task 13: cudagraph_mark_step_begin lever (paired).
+        python benchmarks/task13_msb.py \
+            --rounds "${TASK13_ROUNDS:-5}" --iters "${TASK13_ITERS:-30}" \
+            --warmup "${TASK13_WARMUP:-5}" --tag "${TASK13_TAG:-t13msb}" ;;
     task8)
         # Task 8 leak-free compilation search (benchmarks/p3_search.py).
         # TASK8_SUBPHASE: suite|oracle|search|ai_eval|report (default suite).

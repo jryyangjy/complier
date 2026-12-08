@@ -72,6 +72,13 @@ class RegionSpec:
     scope: str = "default"           # prefill only: which sub-parts to compile (PREFILL_SCOPES)
     cudagraph_scope: str = "per-unit"  # denoise only: CUDA-graph capture scope (DENOISE_CG_SCOPES), a separate axis from granularity
     vision: str = "off"              # prefill only: vision-tower body axis (VISION_MODES), orthogonal to scope
+    # Phase VI Task 13: prefill only — Task-4b KV boundary clone. True keeps
+    # the proven clone_outside_capture policy (prefill CG output KV cloned
+    # eagerly before the denoise CG region consumes it). False expresses the
+    # Task-4 configuration (no clone) — an experiment axis for whether
+    # torch.compiler.cudagraph_mark_step_begin() per request unlocks dropping
+    # the 4.71MB/request clone without tripping cudagraph_trees.
+    kv_clone: bool = True
     def to_dict(self): return asdict(self)
     @classmethod
     def from_dict(cls, d):
@@ -82,7 +89,8 @@ class RegionSpec:
                    granularity=int(d.get("granularity", 1)),
                    scope=str(d.get("scope", "default")),
                    cudagraph_scope=str(d.get("cudagraph_scope", "per-unit")),
-                   vision=str(d.get("vision", "off")))
+                   vision=str(d.get("vision", "off")),
+                   kv_clone=bool(d.get("kv_clone", True)))
 
 
 @dataclass
