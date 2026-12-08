@@ -1443,21 +1443,29 @@ def do_vision(args):
 
     ai_raw = json.loads((ROOT / "configs" / "task2_plans" / "ai_kernel.json").read_text())
     frag = {k: v for k, v in ai_raw.items() if k != "_provenance"}
+    # Probe job 29198: BOTH cg repairs work (V1 boundary-clone 24.88ms, V2
+    # consolidated 24.75ms vs base 30.20ms); the AI Triton arm rides the
+    # consolidated variant (fewer regions = cleaner capture), vis_cgc_dup is the
+    # noise pair.
     arm_defs = [("base", _bs_vision()),
                 ("vis_ind", _bs_vision("inductor")),
                 ("vis_cg", _bs_vision("cg")),
-                ("vis_cg_ai", ai_strategy.parse_plan(frag, "ai-kernel", _bs_vision("cg"))),
-                ("vis_cg_dup", _bs_vision("cg"))]
+                ("vis_cgc", _bs_vision("cg_consolidated")),
+                ("vis_cgc_ai", ai_strategy.parse_plan(
+                    frag, "ai-kernel", _bs_vision("cg_consolidated"))),
+                ("vis_cgc_dup", _bs_vision("cg_consolidated"))]
     names = [n for n, _ in arm_defs]
     plan_of = dict(arm_defs)
     out = {"protocol": {"phase": "task6_vision", "seeds": seeds, "rounds": rounds,
                         "iters": args.iters, "warmup": args.warmup,
-                        "design": "paired rounds, rotated arm order; vis_cg_dup is a "
-                                  "behaviorally-identical noise pair; denoise per-unit "
-                                  "CG + static_cache + prefill scope=prefill CG + clone "
-                                  "constant; vision axis compiles the ViT BODY "
-                                  "(encoder+post_layernorm+connector) only — "
-                                  "embeddings/index_put_ stay eager",
+                        "design": "paired rounds, rotated arm order; vis_cgc_dup is "
+                                  "a behaviorally-identical noise pair; denoise "
+                                  "per-unit CG + static_cache + prefill "
+                                  "scope=prefill CG + clone constant; vision axis "
+                                  "compiles the ViT BODY (encoder+post_layernorm+"
+                                  "connector) only — embeddings/index_put_ stay "
+                                  "eager; vis_cg = 3 regions + boundary clones, "
+                                  "vis_cgc = fused single region",
                         "region_base": _region_base()},
            "index_put_pass": {}, "eager_ref": {}, "rounds": [], "analysis": {}}
 
@@ -1493,10 +1501,16 @@ def do_vision(args):
             t0 = time.perf_counter()
             _s, report, cleanup = execute_plan(policy, obs[(0, "A")][0],
                                                obs[(0, "A")][1], plan)
+            _bo = report.get("boundary_ownership")
+            _bov = report.get("boundary_ownership_vision")
             rec = {"install_s": round(time.perf_counter() - t0, 2),
                    "fingerprint": plan.execution_fingerprint(),
                    "regions_installed": report.get("regions", {}),
-                   "passes": report.get("passes", [])}
+                   "passes": report.get("passes", []),
+                   "boundary_ownership": {
+                       "kv": _bo.to_dict() if hasattr(_bo, "to_dict") else _bo,
+                       "vision": _bov.to_dict() if hasattr(_bov, "to_dict")
+                       else _bov}}
             try:
                 with torch.inference_mode():
                     worst_stale = worst_ref = 0.0
@@ -1570,7 +1584,8 @@ def do_vision(args):
         if aname != REF:
             ana["paired_diff_vs_base_ms"][aname] = vals
         summ = {"p50A_per_round": [], "stale": None, "vs_eager": None,
-                "reuse_ok": None, "install_s_per_round": [], "cg_evidence_last": None}
+                "reuse_ok": None, "install_s_per_round": [], "cg_evidence_last": None,
+                "boundary_ownership": None}
         for rrec in out["rounds"]:
             a = rrec["arms"].get(aname, {})
             lat = a.get("latency", {}).get("A", {}).get("p50_ms")
@@ -1583,20 +1598,23 @@ def do_vision(args):
                 summ["install_s_per_round"].append(a["install_s"])
             if a.get("cg_evidence"):
                 summ["cg_evidence_last"] = a["cg_evidence"]
+            if a.get("boundary_ownership"):
+                summ["boundary_ownership"] = a["boundary_ownership"]
         ana["arms_summary"][aname] = summ
     import statistics as _st
     ana["medians"] = {k: round(_st.median(v), 3)
                       for k, v in ana["paired_diff_vs_base_ms"].items() if v}
     # decisive: kernel-lever cost when the Triton launches ARE captured
+    # (vis_cgc_ai - vis_cgc; the consolidated variant carries the AI arm)
     kl = []
     for rrec in out["rounds"]:
-        vc = rrec["arms"].get("vis_cg", {}).get("latency", {}).get("A", {}).get("p50_ms")
-        va = rrec["arms"].get("vis_cg_ai", {}).get("latency", {}).get("A", {}).get("p50_ms")
+        vc = rrec["arms"].get("vis_cgc", {}).get("latency", {}).get("A", {}).get("p50_ms")
+        va = rrec["arms"].get("vis_cgc_ai", {}).get("latency", {}).get("A", {}).get("p50_ms")
         if vc is not None and va is not None:
             kl.append(round(va - vc, 3))
     ana["kernel_lever_under_vision_cg_ms"] = {
         "values": kl, "median_ms": round(_st.median(kl), 3) if kl else None}
-    noise = ana["paired_diff_vs_base_ms"].get("vis_cg_dup", [])
+    noise = ana["paired_diff_vs_base_ms"].get("vis_cgc_dup", [])
     ana["noise_calibration"] = {"values": noise,
                                 "median_ms": round(_st.median(noise), 3)
                                 if noise else None}
@@ -1695,12 +1713,15 @@ def do_licm_combo(args):
             _s, report, cleanup = execute_plan(policy, obs[(0, "A")][0],
                                                obs[(0, "A")][1], plan)
             bo = report.get("boundary_ownership")
+            bov = report.get("boundary_ownership_vision")
             rec = {"install_s": round(time.perf_counter() - t0, 2),
                    "fingerprint": plan.execution_fingerprint(),
                    "regions_installed": report.get("regions", {}),
                    "passes": report.get("passes", []),
-                   "boundary_ownership": bo.to_dict() if hasattr(bo, "to_dict")
-                   else bo}
+                   "boundary_ownership": {
+                       "kv": bo.to_dict() if hasattr(bo, "to_dict") else bo,
+                       "vision": bov.to_dict() if hasattr(bov, "to_dict")
+                       else bov}}
             try:
                 with torch.inference_mode():
                     worst_stale = worst_ref = 0.0
@@ -1805,7 +1826,8 @@ def do_licm_combo(args):
     # ---- KV-clone D2D overhead microbench (Task 7: boundary policy cost) ----
     try:
         bo = ana["arms_summary"]["base"].get("boundary_ownership") or {}
-        ents = [e for e in bo.get("entries", []) if e.get("bytes_per_request")]
+        ents = [e for e in (bo.get("kv") or {}).get("entries", [])
+                if e.get("bytes_per_request")]
         if ents:
             e0 = ents[0]
             # first tensor shape recorded as "(a, b):dtype"; replicate the real

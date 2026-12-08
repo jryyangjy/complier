@@ -23,7 +23,23 @@ import torch
 from .plan import CompilePlan, RegionSpec
 
 
-def _install_vision_scope(model, vmode, report, saved_attrs):
+class _VisionBody(torch.nn.Module):
+    """Phase VI Task 6 (vision="cg_consolidated"): encoder -> post_layernorm ->
+    connector fused into ONE compiled/CUDA-graph region. Holds references to the
+    REAL submodules; no model code, weights or semantics modified."""
+    def __init__(self, encoder, post_ln, connector):
+        super().__init__()
+        self.encoder = encoder
+        self.post_ln = post_ln
+        self.connector = connector
+
+    def forward(self, hidden_states, attention_mask):
+        out = self.encoder(inputs_embeds=hidden_states, attention_mask=attention_mask)
+        x = self.post_ln(out.last_hidden_state)
+        return self.connector(x)
+
+
+def _install_vision_scope(model, vision, report, saved_attrs):
     """Phase VI Task 6: fine-grained vision-tower region partitioning.
 
     Task 5 (§10.12) showed the WHOLE embed_prefix cannot be CUDA-graph captured:
@@ -31,40 +47,162 @@ def _install_vision_scope(model, vmode, report, saved_attrs):
     NaViT-style position ids with an in-place masked assignment
     `position_ids[mask] = pos_ids[mask]` -> aten.index_put_, which is not
     stream-capturable (cudaErrorStreamCaptureInvalidated). But that op is pure
-    PREPROCESSING: the ViT body itself — SmolVLMEncoder (N x LN + attention +
-    MLP), post_layernorm and the SmolVLMConnector — is pure tensor math.
+    PREPROCESSING: the ViT body itself — SmolVLMEncoder (LN + attention + MLP
+    layers), post_layernorm and the SmolVLMConnector — is pure tensor math.
+    Embeddings stays eager in ALL modes, so index_put_ and the mask/position
+    preprocessing never enter a compiled/captured region.
 
-    Compile exactly those submodules (embeddings stays eager, so index_put_ and
-    the mask/position preprocessing never enter the compiled/captured region),
-    with a mode DECOUPLED from the VLM-prefill mode:
-      "default"         -> Inductor fusion, no CUDA graph
-      "reduce-overhead" -> Inductor fusion + CUDA-graph capture of the body
+    Modes (mode DECOUPLED from the VLM-prefill mode):
+      inductor — compile the body submodules with mode "default" (Inductor
+                 fusion, no CUDA graph). Probe smoke t6smoke: -3.6ms vs best.
+      cg       — body submodules with mode "reduce-overhead" PLUS Task-4b-style
+                 boundary ownership: three separately captured regions chained by
+                 tensor outputs trip cudagraph_trees' cross-region "output
+                 overwritten by a subsequent run" check (smoke t6smoke hard-fail,
+                 Task 4 family); each boundary output is therefore cloned EAGERLY
+                 (outside capture) before the next region consumes it (probe V1,
+                 job 29198: repaired, ~24.9ms). Boundaries registered in the
+                 ownership registry (ai_compiler.ownership).
+      cg_consolidated — fuse encoder -> post_layernorm -> connector into ONE
+                 compiled region (_VisionBody wrapper; vision_model.forward
+                 rebound to call embeddings eagerly then the fused body; the
+                 connector call site in embed_image becomes an identity because
+                 the real connector runs inside the fused region). One CG region
+                 -> no cross-region chain at all (probe V2, job 29198: ~24.8ms).
+
     No model code, weights, dtype, resolution or mask semantics are modified;
-    this only re-binds module attributes (restored via saved_attrs on rollback)."""
+    only instance attributes are re-bound (restored via saved_attrs on rollback)."""
     ve = model.vlm_with_expert
     root = ve.get_vlm_model()                 # SmolVLMModel: .vision_model, .connector
     vt = getattr(root, "vision_model", None)  # SmolVLMVisionTransformer
-    targets = []
-    if vt is not None:
-        for attr in ("encoder", "post_layernorm"):
-            if getattr(vt, attr, None) is not None:
-                targets.append((vt, attr))
     conn = getattr(root, "connector", None)
-    if conn is not None:
-        targets.append((root, "connector"))
-    if not targets:
+    encoder = getattr(vt, "encoder", None) if vt is not None else None
+    post_ln = getattr(vt, "post_layernorm", None) if vt is not None else None
+    if vt is None or conn is None or encoder is None or post_ln is None:
         report["regions"]["prefill"]["vision_error"] = (
-            "no vision compute modules found "
-            "(expected vlm.model.vision_model.{encoder,post_layernorm} + connector)")
+            "vision modules not found (expected vlm.model.vision_model."
+            "{encoder,post_layernorm} + connector)")
         return
-    for parent, attr in targets:
-        orig = getattr(parent, attr)
-        saved_attrs.append((parent, attr, orig))
-        setattr(parent, attr, torch.compile(orig, mode=vmode))
-    report["regions"]["prefill"]["vision_compiled"] = {
-        "mode": vmode,
-        "modules": [f"{type(getattr(p, a)).__name__}.{a}" for p, a in targets],
-    }
+
+    if vision == "inductor":
+        targets = [(vt, "encoder", encoder), (vt, "post_layernorm", post_ln),
+                   (root, "connector", conn)]
+        for parent, attr, orig in targets:
+            saved_attrs.append((parent, attr, orig))
+            setattr(parent, attr, torch.compile(orig, mode="default"))
+        report["regions"]["prefill"]["vision_compiled"] = {
+            "mode": "default", "layout": "three_modules",
+            "modules": [f"{type(o).__name__}.{a}" for _, a, o in targets]}
+        return
+
+    if vision == "cg":
+        # Probe V1: three compiled regions + Task-4b boundary clones. Compile the
+        # ORIGINAL bound forward (not the module: torch.compile(mod) would wrap
+        # __call__, which resolves the REPLACED forward -> infinite recursion,
+        # probe job 29197).
+        from .ownership import OwnershipRegistry
+        reg = OwnershipRegistry()
+        why = ("cross-region CUDA-graph output chain: three separately captured "
+               "regions chained by tensor outputs trip cudagraph_trees' 'output "
+               "overwritten by a subsequent run' check (smoke t6smoke); clone "
+               "each boundary output eagerly outside capture (Task 4b fix)")
+        b1 = reg.register(tensor="encoder_output.last_hidden_state",
+                          producer="vision_encoder_cudagraph",
+                          consumer="vision_post_ln_region",
+                          policy="clone_outside_capture", why=why)
+        b2 = reg.register(tensor="post_layernorm_output",
+                          producer="vision_post_ln_cudagraph",
+                          consumer="vision_connector_region",
+                          policy="clone_outside_capture", why=why)
+        b3 = reg.register(tensor="connector_output",
+                          producer="vision_connector_cudagraph",
+                          consumer="eager_embed_prefix_assembly",
+                          policy="clone_outside_capture", why=why)
+
+        def wrap_cloned(mod, entry):
+            orig_fwd = mod.forward
+            cfn = torch.compile(orig_fwd, mode="reduce-overhead")
+
+            def fwd(*a, **k):
+                out = cfn(*a, **k)
+                cloned = []
+                if (hasattr(out, "last_hidden_state")
+                        and torch.is_tensor(out.last_hidden_state)):
+                    out.last_hidden_state = out.last_hidden_state.clone()
+                    cloned.append(out.last_hidden_state)
+                elif torch.is_tensor(out):
+                    out = out.clone()
+                    cloned.append(out)
+                if cloned:
+                    reg.record_clone(entry, cloned)
+                return out
+            saved_attrs.append((mod, "forward", orig_fwd))
+            mod.forward = fwd
+        wrap_cloned(encoder, b1)
+        wrap_cloned(post_ln, b2)
+        wrap_cloned(conn, b3)
+        report["regions"]["prefill"]["vision_compiled"] = {
+            "mode": "reduce-overhead", "layout": "three_regions_boundary_clone",
+            "modules": ["encoder", "post_layernorm", "connector"]}
+        report["boundary_ownership_vision"] = reg
+        return
+
+    if vision == "cg_consolidated":
+        # Probe V2: one fused region. vt.forward is rebound (instance attribute,
+        # same mechanism as the layerwise scope / prefill router) to replicate the
+        # ORIGINAL transformers ordering exactly — the None-mask creation must
+        # happen BEFORE embeddings (embeddings indexes patch_attention_mask;
+        # probe job 29197 V2 bug).
+        try:
+            from transformers.models.smolvlm.modeling_smolvlm import (
+                create_bidirectional_mask, BaseModelOutputWithPooling)
+        except Exception as e:
+            report["regions"]["prefill"]["vision_error"] = (
+                f"transformers smolvlm internals unavailable: {e}")
+            return
+        body = torch.compile(_VisionBody(encoder, post_ln, conn),
+                             mode="reduce-overhead")
+        orig_vt_forward = vt.forward
+        orig_conn = root.connector
+
+        def vt_forward(pixel_values, patch_attention_mask=None, **kw):
+            B = pixel_values.size(0)
+            ps = vt.patch_size
+            if patch_attention_mask is None:
+                patch_attention_mask = torch.ones(
+                    (B, pixel_values.size(2) // ps, pixel_values.size(3) // ps),
+                    dtype=torch.bool, device=pixel_values.device)
+            emb = vt.embeddings(pixel_values=pixel_values,
+                                patch_attention_mask=patch_attention_mask)
+            am = patch_attention_mask.view(B, -1)
+            am = create_bidirectional_mask(config=vt.config, inputs_embeds=emb,
+                                           attention_mask=am)
+            out = body(emb, am)
+            return BaseModelOutputWithPooling(last_hidden_state=out)
+
+        class _Identity(torch.nn.Module):
+            def forward(self, x):
+                return x
+
+        saved_attrs.append((vt, "forward", orig_vt_forward))
+        saved_attrs.append((root, "connector", orig_conn))
+        vt.forward = vt_forward
+        root.connector = _Identity()
+        from .ownership import OwnershipRegistry
+        reg = OwnershipRegistry()
+        reg.register(tensor="vision_body_output",
+                     producer="vision_body_fused_cudagraph",
+                     consumer="eager_embed_prefix_assembly",
+                     policy="none",
+                     why="single fused region: no cross-region CG output chain; "
+                         "output consumed by eager assembly only")
+        report["regions"]["prefill"]["vision_compiled"] = {
+            "mode": "reduce-overhead", "layout": "fused_single_region",
+            "modules": ["encoder+post_layernorm+connector (fused _VisionBody)"]}
+        report["boundary_ownership_vision"] = reg
+        return
+
+    report["regions"]["prefill"]["vision_error"] = f"unknown vision mode {vision!r}"
 
 
 def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=None):
@@ -85,10 +223,9 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
     # scope itself is eager (vision-only experiment), or combined with the
     # scope=prefill CG config (the Task 6 arms). Install before the scope gate.
     vision = getattr(spec, "vision", "off")
-    if vision in ("inductor", "cg"):
+    if vision in ("inductor", "cg", "cg_consolidated"):
         if saved_attrs is not None:
-            _install_vision_scope(model, "default" if vision == "inductor"
-                                  else "reduce-overhead", report, saved_attrs)
+            _install_vision_scope(model, vision, report, saved_attrs)
         else:
             report["regions"]["prefill"]["vision_error"] = "saved_attrs not provided"
     if not spec.compile or scope == "eager" or mode == "eager":
@@ -307,7 +444,8 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         # /captured graph from the start. Patching a child module's forward AFTER
         # torch.compile would invalidate dynamo guards and force recompile /
         # re-capture churn. Without the vision axis the historical order is kept.
-        _vision_active = getattr(plan.prefill, "vision", "off") in ("inductor", "cg")
+        _vision_active = getattr(plan.prefill, "vision", "off") in (
+            "inductor", "cg", "cg_consolidated")
         if _vision_active:
             _apply_kernel_tier()
 

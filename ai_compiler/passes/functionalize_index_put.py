@@ -96,7 +96,10 @@ def _index_put_info(n):
     if n.op != "call_function":
         return None
     t = _full_target(n)
-    if not t.endswith("index_put_"):
+    # NB: the exported target is "aten.index_put_.default" — it ends with the
+    # OVERLOAD name, not "index_put_" (bug in the first version, probe job
+    # 29197: endswith("index_put_") never matched -> pass always rejected).
+    if "index_put_" not in t:
         return None
     args, kw = n.args, (n.kwargs or {})
     if len(args) < 3:

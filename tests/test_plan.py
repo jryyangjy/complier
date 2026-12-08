@@ -27,6 +27,12 @@ def test_vision_axis():
     p2 = pl.CompilePlan.from_dict(d)
     assert p2.prefill.vision == "cg"
     assert p2.validate() == [], p2.validate()
+    # Task 6 probe (job 29198): both CG repairs are legal plan values
+    for v in ("inductor", "cg_consolidated"):
+        dd = p.to_dict()
+        dd["prefill"]["vision"] = v
+        pp = pl.CompilePlan.from_dict(dd)
+        assert pp.prefill.vision == v and pp.validate() == [], pp.validate()
     # execution-affecting: vision changes the fingerprint (different program)
     p_off = pl.CompilePlan.from_dict(p.to_dict())   # fresh vision="off" plan
     assert p_off.execution_fingerprint() != p2.execution_fingerprint()

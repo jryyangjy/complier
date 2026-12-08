@@ -24,9 +24,12 @@ DENOISE_CG_SCOPES = {"per-unit", "grouped", "full-loop", "full-chunk"}
 # layers + post_layernorm + connector) is pure tensor math. "inductor"/"cg" compile
 # exactly those submodules — embeddings (position-id computation with index_put_)
 # stays eager — with a mode DECOUPLED from the VLM-prefill mode:
-#   inductor = torch.compile mode "default"        (fusion, no CUDA graph)
-#   cg       = torch.compile mode "reduce-overhead" (fusion + CUDA-graph capture)
-VISION_MODES = {"off", "inductor", "cg"}
+#   inductor         = torch.compile mode "default"        (fusion, no CUDA graph)
+#   cg               = "reduce-overhead" + Task-4b-style boundary clones between
+#                      the three captured regions (probe V1)
+#   cg_consolidated  = encoder+post_layernorm+connector fused into ONE captured
+#                      region (probe V2) — no cross-region chain at all
+VISION_MODES = {"off", "inductor", "cg", "cg_consolidated"}
 COMPILE_MODES = {"eager", "default", "reduce-overhead",
                  "max-autotune", "max-autotune-no-cudagraphs"}
 CACHE_FUNC = {"none", "static_cache", "fixed_buffer"}
