@@ -1515,3 +1515,71 @@ embeddings + 编译区 wrapper + CG staging**，denoise 循环本身致密无浪
 
 结果文件：results/task11_overhead_t11ovh.json；trace：
 artifacts/task11/frozen_t11ovh.json（共享盘 19.5MB，本地归因分析）。
+
+## 10.19 Task 12：prefill 阶段编译策略对决 —— **Arm A 决定性负结果（+5.74/+5.76 跨 job 复现）**；Arm B 暴露 cudagraph_trees 边界机制两层（v1/v2 失败 → v3 全元组 clone 验证中）（jobs 29330/29331/29344）
+
+**动机**：Task 11（§10.18）定位冻结系统 ~6.3ms 残差 = prefill/vision 阶段
+host 侧开销（eager embeddings mask sync + CG staging + dynamo wrapper）。
+本任务用两种 prefill 阶段编译策略对决检验能否消除该残差：
+
+- **Arm A**（fs_full_def，零新代码）：scope=full + mode=default + vision=off
+  + LICM——整个 prefill（embed_prefix + VLM forward）inductor 编译但**无 CG**。
+  Task 5 证明该配置可编译（其失败在运行时捕获）；代价假设 = 失去 prefill CG
+  −1.4ms 收益换取消除全部 eager prefill Python/mask 开销。
+- **Arm B**（fs_embexp，新 scope="embed_export"）：整个 embed_prefix
+  export→functionalize_index_put→torch.compile(gm, reduce-overhead) 单区捕获
+  （Task 10 验证的可行机制）；vlmf 保持 CG + KV clone。
+
+**实现**（commits 81085b0/4ba06d2/5676043）：plan.py PREFILL_SCOPES +=
+"embed_export"；compiler.py 新分支（hook 捕获 embed_prefix 调用参数 →
+export → pass → 编译 → 重绑 model.embed_prefix，execute_plan 既有 rollback
+覆盖）；harness benchmarks/task12_prefill.py（4 臂 × 5 轮旋转 paired，
+per-arm 错误捕获）；CPU 测试 tests/test_task12_prefill.py 2/2（plan 验证 +
+embed_prefix 形状 mini 管线 export→pass→bit-identical→dynamo 重跟踪）；
+回归 7/7 绿。顺带修复 Task 10 的 artifact 快照序 bug：pass.apply 原地修改
+图（gm_cap is gm），旧代码在 apply 后写 before.py → 前后文件相同（job 29312
+的 vision_full_before/after.py 均 63667B 即此因）；现 apply 前快照。
+
+**Arm A 结果 = 决定性负结果**（job 29330 + 29331 跨 job 复现）：
+
+| 量 | 29330 | 29331 |
+|---|---|---|
+| paired full_def − ai（5 轮） | [+5.273, +5.774, +5.219, +5.744, +5.902] | [+4.536, +5.959, +5.397, +5.759, +6.054] |
+| 中位 | **+5.744** | **+5.759** |
+| 噪声底（dup − ai） | 0.626 | 0.596 |
+| kernel_gpu_time（fs_ai → full_def） | 18.16 → **19.78（+1.62）** | 18.16 → **19.78（+1.62）** |
+| graphlaunch（fs_ai → full_def） | 12 → **8** | 12 → **8** |
+| 正确性 obs-A | 0.023866 ✓ | 0.023866 ✓ |
+
+**5/5 轮全正 × 2 job**，信号 ~9× 噪声底。机制分解：+1.62ms GPU（整 prefill
+大区域 Inductor 融合质量低——与 Task 10 的 +1.53 同类）+ prefill/vision CG
+全失（12→8 launches，per-op launch host 开销回归 ~4ms）。**判定：mode=default
+整 prefill 编译 = 大回归；CG 是 prefill 阶段的必需品**。Task 11 的残差不能靠
+"inductor 编译一切、去掉 CG"解决——残差消除必须与 CG 共存。
+
+**Arm B 边界机制（两层失败 → v3）**：
+
+- **v1（无 clone，job 29330）**：5/5 轮失败于 cudagraph_trees
+  "accessing tensor output of CUDAGraphs that has been overwritten by a
+  subsequent run"——prefix_embs 直接进 vlmf CG 的 inputs_embeds（CG→CG
+  静态缓冲链，Task 4 失败家族）。
+- **v2（仅 clone embs，commit 4ba06d2，job 29331）**：5/5 轮仍失败，失败点
+  移到 _capture_ir 安装期 denoise_step 的**首次 eager 读 pad_masks**。读
+  torch 2.9 cudagraph_trees 源码定位机制：新 generation 开始时
+  dealloc_current_path_weakrefs 对**每个仍被引用的输出 storage** 设置
+  storage-access error——任何后续访问即抛。embed 输出的消费者跨越
+  generation（embs→vlmf CG；pad_masks→denoise CG 显式 LICM 输入 + eager
+  读；att_masks→eager make_att_2d_masks），仅 clone embs 不够。
+- **v3（clone 全 3 元组，commit 5676043，job 29344 运行中）**：用户代码
+  不再触碰任何静态缓冲；clone 成本 ~31KB D2D/请求（vs KV clone 4.71MB）。
+  ownership 登记 policy=clone_outside_capture（完整消费者链记录）。
+
+**结论（暂定，v3 待 29344）**：(1) Arm A 方向关闭——prefill 阶段无 CG 的
+整区 inductor 编译是大回归；(2) Arm B 的 CG→跨 generation 消费边界是
+cudagraph_trees 的结构性约束，clone 全输出元组是 Task 4b 机制的正确推广；
+(3) 方法论：错误消息给出的两个修复（clone outside / cudagraph_mark_step_begin）
+中，mark_step_begin 作为未探索 lever 保留（phase6_summary 未来工作项，可能
+影响整个 trees 状态机，需独立 paired 实验）。
+
+结果文件：results/task12_prefill_t12pre.json（29330）、
+results/task12_prefill_t12pre2.json（29331）、t12pre3（29344，待）。
