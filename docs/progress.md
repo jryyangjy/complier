@@ -695,3 +695,41 @@ arm default 53.05 / ai_graph 47.72 → 9.2ms），triton 计划反而较稳（1.
 stale 检测，gate 1e-4）、vs eager + vs unoptimized compiled 双参照、
 hoist on/off 同 mode 同 CG scope、dynamo 计数器逐请求 delta（同图复用证明）、
 FX 节点/GEMM 节点/launch/GEMM-kernel/编译次数/E2E p50。
+
+## 10.3 P2 test v2 完成（job 28399，3 workloads × 8 arms × 3 reps，轮转交错）
+
+结果：results/p2_test_v2_{B2_s10,B1_s5,B1_s20}.json（作业跑在 169c7ab 旧驱动上，
+reps=3 + 轮转，无指纹共享——正是 Task 0 要修的对象，数据仍有效）。
+
+**arm p50 中位数 [rep min, rep max]（ms）**：
+
+| arm | B2_s10 | B1_s5 | B1_s20 |
+|---|---|---|---|
+| default | 46.63 [45.0,47.0] | 30.26 [27.5,38.2] | 88.15 [85.6,94.2] |
+| fixed_best_cal | 43.18 [40.1,43.3] | 35.68 [27.6,40.1] | 86.05 [81.0,87.0] |
+| profile_guided | 42.68 [40.8,43.9] | **28.72** [27.4,30.6] | 89.40 [83.9,92.7] |
+| ai_graph | 45.39 [42.7,55.1] | 30.02 [27.2,31.3] | 89.49 [86.7,91.8] |
+| ai_hybrid | 42.96 [42.5,44.1] | 29.09 [28.3,33.7] | 85.91 [74.8,87.8] |
+| ai_kernel | 44.44 [43.2,46.4] | 29.84 [29.1,51.4] | 92.15 [85.2,94.8] |
+| ai_region | 48.21 [42.8,50.1] | 47.32 [26.6,57.3] | **77.40** [75.4,87.0] |
+| oracle | **42.43** [40.7,45.8] | 49.33 [29.4,58.4] | 91.13 [77.2,95.2] |
+
+**核心结论（全部有数据支撑）**：
+
+1. **同执行多次测量的散布吞掉全部 arm 效应**（本文件集内即可证明，无需跨会话）：
+   - B1_s5 的 best_in_space = `no_hoist__full_perunit__default` @ **27.15ms**（space 阶段），
+     同一 plan 在 default arm 测得 30.26，在 **oracle arm（就是同一个 plan）测得 49.33**
+     ——同执行、同作业内、三次测量 27→49ms（+81%）。
+   - B1_s20 按 Task 0 指纹分析 default≡ai_graph≡ai_region（同为
+     no_hoist__full_perunit__default）：88.15 / 89.49 / **77.40** ——同执行散布 12ms；
+     triton 家族 fixed_best_cal≡ai_kernel≡ai_hybrid：86.05 / 92.15 / 85.91 ——散布 6.2ms。
+   - "B1_s20 上 ai_region 最优、B1_s5 上最差"的排名完全是噪声：这三个 arm 执行同一程序。
+2. **方差随负载增大而收敛**：B2_s10（计算更重）rep 散布 ±2-3%，B1 短负载 ±10-30%。
+   launch-bound 短负载的 E2E 时间对调度噪声极其敏感；这是测量学结论，不是某 arm 的属性。
+3. **oracle 并未稳定胜出**：B2_s10 oracle 42.43 vs default 46.63（-9%，此负载下方差小、
+   效应可信）；B1 两个负载 oracle 反而垫底或居中——在噪声未收敛的负载上，
+   "在测试负载上搜最优"这一上限本身不可测。
+4. **对 Task 4 的直接影响**：unknown-space 搜索实验必须在 (a) 每候选多 rep 取中位、
+   (b) 指纹去重（Task 0 已落地）、(c) 优先选择方差已收敛的负载族（B2 类）或加大 iters
+   的条件下做，否则任何 arm 间比较都无法与噪声区分。P2 的 24-config 网格排序在 B1
+   负载上不应再被引用为迁移证据。

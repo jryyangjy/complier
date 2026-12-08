@@ -1,0 +1,631 @@
+{
+  "workload": "B2_s10",
+  "protocol": {
+    "reps": 3,
+    "iters": 30,
+    "rotated_order": true
+  },
+  "best_in_space": "no_hoist__prefill_perunit__triton_vision",
+  "best_in_space_ms": 42.828,
+  "cal_best": "no_hoist__full_perunit__triton_vision",
+  "candidate_space": {
+    "no_hoist__eager_all__default": {
+      "p50": 195.49,
+      "p95": 247.132,
+      "p50_min": 194.429,
+      "p50_max": 221.817,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        194.429,
+        195.49,
+        221.817
+      ]
+    },
+    "no_hoist__eager_all__triton_vision": {
+      "p50": 212.613,
+      "p95": 245.165,
+      "p50_min": 189.846,
+      "p50_max": 213.368,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        189.846,
+        212.613,
+        213.368
+      ]
+    },
+    "no_hoist__denoise_only__default": {
+      "p50": 58.784,
+      "p95": 101.432,
+      "p50_min": 55.419,
+      "p50_max": 62.977,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.007739,
+      "mae": 0.001218,
+      "peak_mem_mb": 1233.1,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        55.419,
+        58.784,
+        62.977
+      ]
+    },
+    "no_hoist__denoise_only__triton_vision": {
+      "p50": 59.8,
+      "p95": 106.765,
+      "p50_min": 57.806,
+      "p50_max": 60.856,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.007739,
+      "mae": 0.001218,
+      "peak_mem_mb": 1233.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        57.806,
+        59.8,
+        60.856
+      ]
+    },
+    "no_hoist__prefill_perunit__default": {
+      "p50": 45.071,
+      "p95": 81.499,
+      "p50_min": 42.134,
+      "p50_max": 47.012,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1233.1,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        42.134,
+        45.071,
+        47.012
+      ]
+    },
+    "no_hoist__prefill_perunit__triton_vision": {
+      "p50": 42.828,
+      "p95": 87.177,
+      "p50_min": 41.592,
+      "p50_max": 46.508,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1233.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        41.592,
+        42.828,
+        46.508
+      ]
+    },
+    "no_hoist__full_perunit__default": {
+      "p50": 49.759,
+      "p95": 93.209,
+      "p50_min": 47.259,
+      "p50_max": 90.408,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.012801,
+      "mae": 0.002933,
+      "peak_mem_mb": 1233.1,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        47.259,
+        49.759,
+        90.408
+      ]
+    },
+    "no_hoist__full_perunit__triton_vision": {
+      "p50": 43.146,
+      "p95": 78.131,
+      "p50_min": 40.959,
+      "p50_max": 45.716,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014662,
+      "mae": 0.003735,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        40.959,
+        43.146,
+        45.716
+      ]
+    },
+    "no_hoist__prefill_fullloop__default": {
+      "p50": 48.48,
+      "p95": 86.562,
+      "p50_min": 46.766,
+      "p50_max": 56.875,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.015799,
+      "mae": 0.003909,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        46.766,
+        48.48,
+        56.875
+      ]
+    },
+    "no_hoist__prefill_fullloop__triton_vision": {
+      "p50": 47.533,
+      "p95": 91.235,
+      "p50_min": 45.537,
+      "p50_max": 48.109,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.015799,
+      "mae": 0.003909,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        45.537,
+        47.533,
+        48.109
+      ]
+    },
+    "no_hoist__full_fullloop__default": {
+      "p50": 54.596,
+      "p95": 87.868,
+      "p50_min": 50.699,
+      "p50_max": 58.782,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.012021,
+      "mae": 0.002914,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        50.699,
+        54.596,
+        58.782
+      ]
+    },
+    "no_hoist__full_fullloop__triton_vision": {
+      "p50": 53.311,
+      "p95": 90.955,
+      "p50_min": 48.775,
+      "p50_max": 56.31,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.016499,
+      "mae": 0.003648,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        48.775,
+        53.311,
+        56.31
+      ]
+    },
+    "hoist__eager_all__default": {
+      "p50": 271.101,
+      "p95": 303.732,
+      "p50_min": 220.914,
+      "p50_max": 275.785,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        220.914,
+        271.101,
+        275.785
+      ]
+    },
+    "hoist__eager_all__triton_vision": {
+      "p50": 252.729,
+      "p95": 306.718,
+      "p50_min": 236.219,
+      "p50_max": 260.337,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        236.219,
+        252.729,
+        260.337
+      ]
+    },
+    "hoist__denoise_only__default": {
+      "p50": 95.832,
+      "p95": 140.701,
+      "p50_min": 93.919,
+      "p50_max": 99.779,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.007739,
+      "mae": 0.001218,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        93.919,
+        95.832,
+        99.779
+      ]
+    },
+    "hoist__denoise_only__triton_vision": {
+      "p50": 95.602,
+      "p95": 118.52,
+      "p50_min": 94.635,
+      "p50_max": 101.725,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.007739,
+      "mae": 0.001218,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        94.635,
+        95.602,
+        101.725
+      ]
+    },
+    "hoist__prefill_perunit__default": {
+      "p50": 80.881,
+      "p95": 113.567,
+      "p50_min": 69.028,
+      "p50_max": 85.415,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        69.028,
+        80.881,
+        85.415
+      ]
+    },
+    "hoist__prefill_perunit__triton_vision": {
+      "p50": 85.396,
+      "p95": 121.246,
+      "p50_min": 68.873,
+      "p50_max": 88.687,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        68.873,
+        85.396,
+        88.687
+      ]
+    },
+    "hoist__full_perunit__default": {
+      "p50": 80.637,
+      "p95": 108.048,
+      "p50_min": 80.551,
+      "p50_max": 87.129,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.012801,
+      "mae": 0.002933,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        80.551,
+        80.637,
+        87.129
+      ]
+    },
+    "hoist__full_perunit__triton_vision": {
+      "p50": 94.045,
+      "p95": 113.082,
+      "p50_min": 82.631,
+      "p50_max": 96.509,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014662,
+      "mae": 0.003735,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        82.631,
+        94.045,
+        96.509
+      ]
+    },
+    "hoist__prefill_fullloop__default": {
+      "p50": 90.217,
+      "p95": 132.363,
+      "p50_min": 83.924,
+      "p50_max": 131.394,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        83.924,
+        90.217,
+        131.394
+      ]
+    },
+    "hoist__prefill_fullloop__triton_vision": {
+      "p50": 77.053,
+      "p95": 125.858,
+      "p50_min": 71.452,
+      "p50_max": 85.173,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        71.452,
+        77.053,
+        85.173
+      ]
+    },
+    "hoist__full_fullloop__default": {
+      "p50": 95.432,
+      "p95": 114.223,
+      "p50_min": 87.555,
+      "p50_max": 97.256,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.012801,
+      "mae": 0.002933,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        87.555,
+        95.432,
+        97.256
+      ]
+    },
+    "hoist__full_fullloop__triton_vision": {
+      "p50": 89.043,
+      "p95": 118.342,
+      "p50_min": 83.641,
+      "p50_max": 91.224,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014662,
+      "mae": 0.003735,
+      "peak_mem_mb": 1243.0,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        83.641,
+        89.043,
+        91.224
+      ]
+    }
+  },
+  "arms": {
+    "default": {
+      "p50": 46.629,
+      "p95": 79.015,
+      "p50_min": 45.043,
+      "p50_max": 46.976,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.012801,
+      "mae": 0.002933,
+      "peak_mem_mb": 1282.2,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        45.043,
+        46.629,
+        46.976
+      ],
+      "gap_to_best_ms": 3.801
+    },
+    "fixed_best_cal": {
+      "p50": 43.183,
+      "p95": 82.213,
+      "p50_min": 40.132,
+      "p50_max": 43.278,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014662,
+      "mae": 0.003735,
+      "peak_mem_mb": 1282.2,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        40.132,
+        43.183,
+        43.278
+      ],
+      "gap_to_best_ms": 0.355
+    },
+    "profile_guided": {
+      "p50": 42.682,
+      "p95": 73.938,
+      "p50_min": 40.789,
+      "p50_max": 43.947,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014662,
+      "mae": 0.003735,
+      "peak_mem_mb": 1282.2,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        40.789,
+        42.682,
+        43.947
+      ],
+      "gap_to_best_ms": -0.146
+    },
+    "ai_graph": {
+      "p50": 45.391,
+      "p95": 79.736,
+      "p50_min": 42.726,
+      "p50_max": 55.115,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.012801,
+      "mae": 0.002933,
+      "peak_mem_mb": 1282.2,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        42.726,
+        45.391,
+        55.115
+      ],
+      "gap_to_best_ms": 2.563
+    },
+    "ai_hybrid": {
+      "p50": 42.957,
+      "p95": 78.889,
+      "p50_min": 42.54,
+      "p50_max": 44.057,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014662,
+      "mae": 0.003735,
+      "peak_mem_mb": 1282.2,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        42.54,
+        42.957,
+        44.057
+      ],
+      "gap_to_best_ms": 0.129
+    },
+    "ai_kernel": {
+      "p50": 44.441,
+      "p95": 89.155,
+      "p50_min": 43.194,
+      "p50_max": 46.367,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014662,
+      "mae": 0.003735,
+      "peak_mem_mb": 1282.2,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        43.194,
+        44.441,
+        46.367
+      ],
+      "gap_to_best_ms": 1.613
+    },
+    "ai_region": {
+      "p50": 48.214,
+      "p95": 83.351,
+      "p50_min": 42.829,
+      "p50_max": 50.072,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.012801,
+      "mae": 0.002933,
+      "peak_mem_mb": 1282.2,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "per_rep_p50": [
+        42.829,
+        48.214,
+        50.072
+      ],
+      "gap_to_best_ms": 5.386
+    },
+    "oracle": {
+      "p50": 42.425,
+      "p95": 91.905,
+      "p50_min": 40.716,
+      "p50_max": 45.839,
+      "reps_ok": 3,
+      "reps": 3,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1282.2,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "per_rep_p50": [
+        40.716,
+        42.425,
+        45.839
+      ],
+      "gap_to_best_ms": -0.403
+    }
+  }
+}
