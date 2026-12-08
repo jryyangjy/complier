@@ -760,9 +760,9 @@ def do_paired(args):
         out["rounds"].append(rrec)
 
     # ---- analysis: per-round paired diffs vs kernel_default + noise calibration
-    ana = {"paired_diff_vs_default_ms": {}, "noise_calibration_legacy_vs_ai_ms": {}}
-    for rrec in out["rounds"]:
-        rnd = rrec.get("round_index")
+    ana = {"paired_diff_vs_default_ms": {}, "noise_calibration_legacy_vs_ai_ms": []}
+    for ri, rrec in enumerate(out["rounds"]):
+        rrec["round_index"] = ri
         base = rrec["arms"].get("kernel_default", {}).get("latency", {}).get("A", {}).get("p50_ms")
         for aname in ("kernel_legacy", "ai_kernel"):
             v = rrec["arms"].get(aname, {}).get("latency", {}).get("A", {}).get("p50_ms")
