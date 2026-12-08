@@ -1,0 +1,305 @@
+You are the search driver for an application-specific VLA inference compiler.
+MODE = oneshot. Evaluation budget on the target workload = 1 compile+measure calls.
+
+DECISION: output a JSON object. For oneshot: {"plan": <CompilePlan fragment>, "rationale": "..."}. For a feedback round: {"candidates": [<candidate names>], "rationale": "..."} (you propose the NEXT candidates to evaluate; they must be drawn from candidate_names and not already in target_feedback_so_far unless you want to re-measure).
+
+The calibration history is a DIFFERENT workload (transfer prior). The target workload's true landscape and best are HIDDEN — you only see target results for candidates you have evaluated.
+
+CONTEXT (real, measured):
+{
+  "task": "Choose compilation-strategy candidates for the TARGET workload below to minimize steady-state latency. You may only learn the target's latency for candidates YOU evaluate; the full target landscape and its best are hidden.",
+  "target_workload": "B2_s10 (converged-variance family)",
+  "space": {
+    "graph": [
+      "no_hoist",
+      "hoist"
+    ],
+    "region": [
+      "eager_all",
+      "denoise_only",
+      "prefill_perunit",
+      "full_perunit",
+      "prefill_fullloop",
+      "full_fullloop"
+    ],
+    "kernel": [
+      "default",
+      "triton_vision"
+    ]
+  },
+  "candidate_names": [
+    "hoist__denoise_only__default",
+    "hoist__denoise_only__triton_vision",
+    "hoist__eager_all__default",
+    "hoist__eager_all__triton_vision",
+    "hoist__full_fullloop__default",
+    "hoist__full_fullloop__triton_vision",
+    "hoist__full_perunit__default",
+    "hoist__full_perunit__triton_vision",
+    "hoist__prefill_fullloop__default",
+    "hoist__prefill_fullloop__triton_vision",
+    "hoist__prefill_perunit__default",
+    "hoist__prefill_perunit__triton_vision",
+    "no_hoist__denoise_only__default",
+    "no_hoist__denoise_only__triton_vision",
+    "no_hoist__eager_all__default",
+    "no_hoist__eager_all__triton_vision",
+    "no_hoist__full_fullloop__default",
+    "no_hoist__full_fullloop__triton_vision",
+    "no_hoist__full_perunit__default",
+    "no_hoist__full_perunit__triton_vision",
+    "no_hoist__prefill_fullloop__default",
+    "no_hoist__prefill_fullloop__triton_vision",
+    "no_hoist__prefill_perunit__default",
+    "no_hoist__prefill_perunit__triton_vision"
+  ],
+  "default_candidate": "no_hoist__full_perunit__default",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "sm": [
+      12,
+      0
+    ]
+  },
+  "region_times_ms": {
+    "embed_prefix_ms": 13.041,
+    "prefill_vlmf_ms": 3.314,
+    "denoise_ms": 13.682,
+    "note": "P1.1 per-region wall times (B=1, s10)"
+  },
+  "kernel_verdicts": {
+    "N768_K768": {
+      "config": [
+        128,
+        32,
+        32,
+        2,
+        2
+      ],
+      "source": "bias_fusion",
+      "kernel_ms": 0.022,
+      "cublas_bias_ms": 0.0119,
+      "speedup_vs_addmm": 0.541
+    },
+    "N768_K3072": {
+      "config": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "source": "bias_fusion",
+      "kernel_ms": 0.0394,
+      "cublas_bias_ms": 0.0395,
+      "speedup_vs_addmm": 1.003
+    },
+    "N960_K960": {
+      "config": [
+        128,
+        32,
+        32,
+        2,
+        2
+      ],
+      "source": "bias_fusion",
+      "kernel_ms": 0.0164,
+      "cublas_bias_ms": 0.0106,
+      "speedup_vs_addmm": 0.646
+    },
+    "N3072_K768": {
+      "config": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "source": "bias_fusion",
+      "kernel_ms": 0.0275,
+      "cublas_bias_ms": 0.0317,
+      "speedup_vs_addmm": 1.153
+    }
+  },
+  "legal_passes": {
+    "loop_invariant_hoisting": {
+      "benefit_class": "negative",
+      "description": "Hoist the 8 cross-layer k_proj/v_proj(prefix) GEMMs (loop-invariant over the 10-step denoise) into precomputed constants. Legal & lossless; measured neutral-negative on this launch-bound model."
+    },
+    "temporal_partial_evaluation": {
+      "benefit_class": "unknown",
+      "description": "registered candidate; not yet implemented"
+    },
+    "mask_position_specialization": {
+      "benefit_class": "unknown",
+      "description": "registered candidate; not yet implemented"
+    },
+    "static_buffer_planning": {
+      "benefit_class": "unknown",
+      "description": "registered candidate; not yet implemented"
+    },
+    "redundant_cast_elimination": {
+      "benefit_class": "unknown",
+      "description": "registered candidate; not yet implemented"
+    },
+    "pattern_rewrite": {
+      "benefit_class": "unknown",
+      "description": "registered candidate; not yet implemented"
+    }
+  },
+  "interaction_ablation_on_calibration": {
+    "kernel_effect_ms": {
+      "no_hoist__eager_all": 9.713,
+      "no_hoist__denoise_only": -1.473,
+      "no_hoist__prefill_perunit": -3.21,
+      "no_hoist__full_perunit": 3.675,
+      "no_hoist__prefill_fullloop": 3.685,
+      "no_hoist__full_fullloop": -2.694,
+      "hoist__eager_all": 33.447,
+      "hoist__denoise_only": -2.461,
+      "hoist__prefill_perunit": 51.641,
+      "hoist__full_perunit": 12.188,
+      "hoist__prefill_fullloop": -20.166,
+      "hoist__full_fullloop": -14.997
+    },
+    "hoist_effect_ms": {
+      "eager_all__default": -70.93,
+      "eager_all__triton_vision": -47.196,
+      "denoise_only__default": -41.449,
+      "denoise_only__triton_vision": -42.437,
+      "prefill_perunit__default": -97.787,
+      "prefill_perunit__triton_vision": -42.936,
+      "full_perunit__default": -34.66,
+      "full_perunit__triton_vision": -26.147,
+      "prefill_fullloop__default": -19.288,
+      "prefill_fullloop__triton_vision": -43.139,
+      "full_fullloop__default": -21.657,
+      "full_fullloop__triton_vision": -33.96
+    }
+  },
+  "calibration_history_B1_s10_TRANSFER_PRIOR": {
+    "no_hoist__eager_all__default": {
+      "p50": 216.988,
+      "max_abs_diff": 0.0,
+      "finite": true
+    },
+    "no_hoist__eager_all__triton_vision": {
+      "p50": 207.275,
+      "max_abs_diff": 0.0,
+      "finite": true
+    },
+    "no_hoist__denoise_only__default": {
+      "p50": 52.842,
+      "max_abs_diff": 0.004576,
+      "finite": true
+    },
+    "no_hoist__denoise_only__triton_vision": {
+      "p50": 54.315,
+      "max_abs_diff": 0.004576,
+      "finite": true
+    },
+    "no_hoist__prefill_perunit__default": {
+      "p50": 35.44,
+      "max_abs_diff": 0.021723,
+      "finite": true
+    },
+    "no_hoist__prefill_perunit__triton_vision": {
+      "p50": 38.65,
+      "max_abs_diff": 0.021723,
+      "finite": true
+    },
+    "no_hoist__full_perunit__default": {
+      "p50": 34.135,
+      "max_abs_diff": 0.01828,
+      "finite": true
+    },
+    "no_hoist__full_perunit__triton_vision": {
+      "p50": 30.46,
+      "max_abs_diff": 0.021301,
+      "finite": true
+    },
+    "no_hoist__prefill_fullloop__default": {
+      "p50": 41.099,
+      "max_abs_diff": 0.020565,
+      "finite": true
+    },
+    "no_hoist__prefill_fullloop__triton_vision": {
+      "p50": 37.414,
+      "max_abs_diff": 0.020565,
+      "finite": true
+    },
+    "no_hoist__full_fullloop__default": {
+      "p50": 39.57,
+      "max_abs_diff": 0.017252,
+      "finite": true
+    },
+    "no_hoist__full_fullloop__triton_vision": {
+      "p50": 42.264,
+      "max_abs_diff": 0.020535,
+      "finite": true
+    },
+    "hoist__eager_all__default": {
+      "p50": 287.918,
+      "max_abs_diff": 0.0,
+      "finite": true
+    },
+    "hoist__eager_all__triton_vision": {
+      "p50": 254.471,
+      "max_abs_diff": 0.0,
+      "finite": true
+    },
+    "hoist__denoise_only__default": {
+      "p50": 94.291,
+      "max_abs_diff": 0.004576,
+      "finite": true
+    },
+    "hoist__denoise_only__triton_vision": {
+      "p50": 96.752,
+      "max_abs_diff": 0.004576,
+      "finite": true
+    },
+    "hoist__prefill_perunit__default": {
+      "p50": 133.227,
+      "max_abs_diff": 0.021723,
+      "finite": true
+    },
+    "hoist__prefill_perunit__triton_vision": {
+      "p50": 81.586,
+      "max_abs_diff": 0.021723,
+      "finite": true
+    },
+    "hoist__full_perunit__default": {
+      "p50": 68.795,
+      "max_abs_diff": 0.01828,
+      "finite": true
+    },
+    "hoist__full_perunit__triton_vision": {
+      "p50": 56.607,
+      "max_abs_diff": 0.021301,
+      "finite": true
+    },
+    "hoist__prefill_fullloop__default": {
+      "p50": 60.387,
+      "max_abs_diff": 0.021723,
+      "finite": true
+    },
+    "hoist__prefill_fullloop__triton_vision": {
+      "p50": 80.553,
+      "max_abs_diff": 0.021723,
+      "finite": true
+    },
+    "hoist__full_fullloop__default": {
+      "p50": 61.227,
+      "max_abs_diff": 0.01828,
+      "finite": true
+    },
+    "hoist__full_fullloop__triton_vision": {
+      "p50": 76.224,
+      "max_abs_diff": 0.021301,
+      "finite": true
+    }
+  },
+  "target_feedback_so_far": []
+}
+
+Output ONLY the JSON object.

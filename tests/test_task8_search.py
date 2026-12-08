@@ -171,12 +171,20 @@ def test_coordinate_budget_clamp():
         p3._eval_one = orig
 
 
+def test_fb_stem_normalizes_round_ids():
+    # both round-id conventions normalize to one canonical stem (no double prefix)
+    assert p3._fb_stem("oneshot") == "oneshot"
+    assert p3._fb_stem("3") == "round_3"
+    assert p3._fb_stem("round_3") == "round_3"
+    assert p3._fb_stem("round_0") == "round_0"
+
+
 if __name__ == "__main__":
     fails = 0
     names = ["test_leak_audit", "test_build_context_carries_only_transfer_prior",
              "test_cal_ranking_gated_and_sorted", "test_axis_helpers", "test_readoff",
              "test_random_respects_budget", "test_coordinate_improves_within_budget",
-             "test_coordinate_budget_clamp"]
+             "test_coordinate_budget_clamp", "test_fb_stem_normalizes_round_ids"]
     for name in names:
         try:
             globals()[name]()

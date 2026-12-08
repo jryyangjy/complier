@@ -77,6 +77,15 @@ AI_ROUNDS_DIR = ROOT / "configs" / "task8_ai"
 FB_DIR = ROOT / "results" / "task8_feedback"
 PROMPT_DIR = ROOT / "results" / "task8_ai_prompts"
 
+
+def _fb_stem(rnd: str) -> str:
+    """Canonical feedback-file stem for a round id. Accepts both conventions
+    ('3' and 'round_3') and normalizes to 'round_3' ('oneshot' stays as-is),
+    so a feedback round never produces a double-prefixed 'round_round_3'."""
+    if rnd == "oneshot":
+        return "oneshot"
+    return rnd if rnd.startswith("round_") else f"round_{rnd}"
+
 # Keys that must NEVER appear in any strategy/AI-visible structure (leak safety net).
 FORBIDDEN_KEYS = {"grid_best_candidate", "grid_best_ms", "gap_to_grid_best_ms",
                   "oracle", "oracle_best", "oracle_best_ms", "target_oracle",
@@ -393,7 +402,7 @@ def do_ai_prompt(args):
     wl_tag = _wl_tag(args)
     rnd = args.round
     feedback_so_far = []
-    if rnd.isdigit():
+    if rnd != "oneshot":
         for f in sorted(FB_DIR.glob(f"round_*.json")):
             d = json.loads(f.read_text())
             for t in d.get("trace", []):
@@ -469,7 +478,7 @@ def do_ai_eval(args):
            "trace": trace,
            "plans": {n: p.to_dict() for n, p in plans.items()}}
     _assert_no_leak(out, "ai_eval_output")     # safety net: no oracle keys
-    stem = "oneshot" if rnd == "oneshot" else f"round_{rnd}"
+    stem = _fb_stem(rnd)
     op = FB_DIR / f"{stem}_{_wl_tag(args)}.json"
     op.write_text(json.dumps(out, indent=2))
     print("wrote", op)

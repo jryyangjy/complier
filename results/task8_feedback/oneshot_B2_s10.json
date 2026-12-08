@@ -1,0 +1,78 @@
+{
+  "phase": "ai_oneshot",
+  "round": "oneshot",
+  "workload": "2/10",
+  "wl_tag": "B2_s10",
+  "rationale": "One-shot decision from the CALIBRATION transfer prior (B=1/s10) only; no target-workload data was seen. (1) graph=no_hoist: loop_invariant_hoisting is measured NEGATIVE in every region x kernel combo on calibration (hoist_effect -19.3 .. -97.8ms) and its registry benefit_class is 'negative' \u2014 a known-harmful transform, so the AI rejects it rather than being forced onto it. This is a structural signal likely to transfer. (2) region=full_perunit: the best calibration region (30.46-34.1ms vs prefill_perunit 35.4, fullloop family 37-42, denoise_only 52.8, eager_all 207+); it compiles embed_prefix+prefill (Inductor fusion) with denoise per-unit CUDA graphs, and a heavier B=2 workload should still benefit from fusion + CG. (3) kernel=triton_vision: the calibration interaction ablation shows kernel_effect +3.675ms ON full_perunit (triton helps there specifically: 30.46 vs 34.135 default), backed by the P1.3 per-shape verdict that only the vision_mlp_up shape (N3072_K768) beats addmm (1.153x) under selective patching. RISK (documented, not hidden): this is a cross-workload transfer \u2014 \u00a710.3 showed arm rankings drift between calibration and test workloads, and the kernel lever in particular has mixed newer evidence on OTHER compiler configurations; full_perunit__default (34.135) is the conservative fallback if the Triton kernel does not transfer to B=2.",
+  "evaluated": [
+    "__ai_oneshot__"
+  ],
+  "total_evaluated": 1,
+  "total_budget": 16,
+  "best_candidate": "__ai_oneshot__",
+  "best_ms": 37.229,
+  "invalid_ratio": 0.0,
+  "search_wall_s": 11.1,
+  "trace": [
+    {
+      "candidate": "__ai_oneshot__",
+      "cum_evals": 1,
+      "status": "ok",
+      "p50": 37.229,
+      "p95": 37.653,
+      "wall_p50_ms": 37.238,
+      "finite": true,
+      "max_abs_diff": 0.014662,
+      "mae": 0.003735,
+      "peak_mem_mb": 1223.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24,
+      "timings": {
+        "install_s": 0.38,
+        "first_call_s": 9.45,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 11.08,
+      "best_so_far_ms": 37.229
+    }
+  ],
+  "plans": {
+    "__ai_oneshot__": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "full",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off"
+      },
+      "cache": "static_cache",
+      "source": "ai-full",
+      "kernel_tier": "triton_vision",
+      "licm": {
+        "hoist_chains": true
+      },
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "candidates": [
+    "no_hoist__full_perunit__triton_vision",
+    "no_hoist__full_perunit__default",
+    "no_hoist__prefill_perunit__default",
+    "no_hoist__prefill_fullloop__triton_vision",
+    "no_hoist__prefill_perunit__triton_vision",
+    "no_hoist__full_fullloop__default",
+    "no_hoist__prefill_fullloop__default"
+  ],
+  "rationale": "Round 0 with an empty target_feedback_so_far and a total budget of 16 compile+measure calls, so I select purely from the B1_s10 transfer prior plus the structural signals, and deliberately spend less than half the budget to leave room for adaptive later rounds. I pruned the entire hoist branch (12 candidates): every hoist cell is slower than its no_hoist twin in the prior (hoist_effect_ms ranges from -19.288 to -97.787, e.g. hoist__full_perunit__default p50=68.795 vs 34.135 for no_hoist), and legal_passes marks loop_invariant_hoisting benefit_class='negative' ('measured neutral-negative on this launch-bound model'). I also pruned both eager_all cells: their prior p50s are 207.3-287.9 ms, roughly 6-9x the best cell (30.46 ms), while region_times_ms shows denoise (13.682 ms) and the embed prefix dominate and prefill is only 3.314 ms, so running everything eagerly is hopeless on this shape. That leaves the no_hoist branch, which holds all of the top-8 prior cells (30.46-42.264 ms). The kernel axis is region-dependent: under no_hoist, triton_vision helps on full_perunit (-3.675 ms: 34.135 -> 30.46) and prefill_fullloop (-3.685 ms: 41.099 -> 37.414) but hurts on prefill_perunit (+3.21 ms) and full_fullloop (+2.694 ms), consistent with the mixed kernel verdicts vs addmm (speedups 0.541, 1.003, 0.646, 1.153). I therefore propose the 7 best no_hoist prior cells (p50 <= 41.099 ms), ordered by prior p50, which cover both kernels on full_perunit and prefill_perunit and both fullloop regions. This spends 7 of the 16 calls and reserves 9 for later rounds to probe the excluded cells (no_hoist__full_fullloop__triton_vision at 42.264 ms, denoise_only at ~52.8-54.3 ms) or repeat-measure the target winner, since the prior's best ordering may drift on the target workload.",
+  "_provenance": "Authored by Qwen Code from the prompt file /cluster/home/yjy/FlowSpec/results/task8_ai_prompts/round_0_B2_s10.txt only; no other repository files were read."
+}

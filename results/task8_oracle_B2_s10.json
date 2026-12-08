@@ -1,0 +1,330 @@
+{
+  "phase": "oracle",
+  "role": "evaluator-only ground truth (never shown to strategies)",
+  "workload": "2/10",
+  "wl_tag": "B2_s10",
+  "reps": 3,
+  "iters": 30,
+  "fingerprint_dedup": true,
+  "anchor_drift": {
+    "anchor_p50_raw": [
+      39.046,
+      39.387,
+      39.59
+    ],
+    "anchor_median": 39.387,
+    "rel_spread": 0.0138,
+    "flag": false
+  },
+  "env": [
+    {
+      "host": "gpu5090",
+      "cpu_affinity": 16,
+      "gpu_clk_maxC_utilW": "2617, 3105, 29, 23, 97.43"
+    },
+    {
+      "host": "gpu5090",
+      "cpu_affinity": 16,
+      "gpu_clk_maxC_utilW": "2940, 3105, 40, 38, 274.90"
+    },
+    {
+      "host": "gpu5090",
+      "cpu_affinity": 16,
+      "gpu_clk_maxC_utilW": "2947, 3105, 38, 33, 186.24"
+    }
+  ],
+  "correct": [
+    "hoist__denoise_only__default",
+    "hoist__denoise_only__triton_vision",
+    "hoist__eager_all__default",
+    "hoist__eager_all__triton_vision",
+    "hoist__full_fullloop__default",
+    "hoist__full_fullloop__triton_vision",
+    "hoist__full_perunit__default",
+    "hoist__full_perunit__triton_vision",
+    "hoist__prefill_fullloop__default",
+    "hoist__prefill_fullloop__triton_vision",
+    "hoist__prefill_perunit__default",
+    "hoist__prefill_perunit__triton_vision",
+    "no_hoist__denoise_only__default",
+    "no_hoist__denoise_only__triton_vision",
+    "no_hoist__eager_all__default",
+    "no_hoist__eager_all__triton_vision",
+    "no_hoist__full_fullloop__default",
+    "no_hoist__full_fullloop__triton_vision",
+    "no_hoist__full_perunit__default",
+    "no_hoist__full_perunit__triton_vision",
+    "no_hoist__prefill_fullloop__default",
+    "no_hoist__prefill_fullloop__triton_vision",
+    "no_hoist__prefill_perunit__default",
+    "no_hoist__prefill_perunit__triton_vision"
+  ],
+  "best_candidate": "no_hoist__prefill_perunit__default",
+  "best_ms": 36.414,
+  "per_candidate": {
+    "no_hoist__eager_all__default": {
+      "p50": 164.004,
+      "max_abs_diff": 0.0,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        164.004,
+        163.119,
+        165.953
+      ]
+    },
+    "no_hoist__eager_all__triton_vision": {
+      "p50": 163.99,
+      "max_abs_diff": 0.0,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        162.399,
+        163.99,
+        164.615
+      ]
+    },
+    "no_hoist__denoise_only__default": {
+      "p50": 46.802,
+      "max_abs_diff": 0.007739,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        46.659,
+        46.832,
+        46.802
+      ]
+    },
+    "no_hoist__denoise_only__triton_vision": {
+      "p50": 47.494,
+      "max_abs_diff": 0.007739,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        47.339,
+        47.494,
+        47.545
+      ]
+    },
+    "no_hoist__prefill_perunit__default": {
+      "p50": 36.414,
+      "max_abs_diff": 0.014903,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        36.339,
+        36.414,
+        36.504
+      ]
+    },
+    "no_hoist__prefill_perunit__triton_vision": {
+      "p50": 37.226,
+      "max_abs_diff": 0.014903,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        36.886,
+        37.226,
+        37.248
+      ]
+    },
+    "no_hoist__full_perunit__default": {
+      "p50": 39.387,
+      "max_abs_diff": 0.012801,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        39.046,
+        39.387,
+        39.59
+      ]
+    },
+    "no_hoist__full_perunit__triton_vision": {
+      "p50": 38.056,
+      "max_abs_diff": 0.014662,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        38.159,
+        37.892,
+        38.056
+      ]
+    },
+    "no_hoist__prefill_fullloop__default": {
+      "p50": 37.738,
+      "max_abs_diff": 0.015799,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        37.496,
+        37.738,
+        37.758
+      ]
+    },
+    "no_hoist__prefill_fullloop__triton_vision": {
+      "p50": 38.383,
+      "max_abs_diff": 0.015799,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        38.277,
+        38.383,
+        38.414
+      ]
+    },
+    "no_hoist__full_fullloop__default": {
+      "p50": 41.015,
+      "max_abs_diff": 0.012021,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        41.288,
+        40.718,
+        41.015
+      ]
+    },
+    "no_hoist__full_fullloop__triton_vision": {
+      "p50": 39.227,
+      "max_abs_diff": 0.016499,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        38.915,
+        39.227,
+        39.91
+      ]
+    },
+    "hoist__eager_all__default": {
+      "p50": 202.418,
+      "max_abs_diff": 0.0,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        201.862,
+        202.418,
+        204.242
+      ]
+    },
+    "hoist__eager_all__triton_vision": {
+      "p50": 203.492,
+      "max_abs_diff": 0.0,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        202.332,
+        203.492,
+        209.792
+      ]
+    },
+    "hoist__denoise_only__default": {
+      "p50": 68.717,
+      "max_abs_diff": 0.007739,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        67.78,
+        68.717,
+        69.324
+      ]
+    },
+    "hoist__denoise_only__triton_vision": {
+      "p50": 68.811,
+      "max_abs_diff": 0.007739,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        68.418,
+        68.811,
+        71.139
+      ]
+    },
+    "hoist__prefill_perunit__default": {
+      "p50": 58.395,
+      "max_abs_diff": 0.014903,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        58.102,
+        58.395,
+        58.433
+      ]
+    },
+    "hoist__prefill_perunit__triton_vision": {
+      "p50": 59.122,
+      "max_abs_diff": 0.014903,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        58.683,
+        59.39,
+        59.122
+      ]
+    },
+    "hoist__full_perunit__default": {
+      "p50": 61.528,
+      "max_abs_diff": 0.012801,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        61.378,
+        62.192,
+        61.528
+      ]
+    },
+    "hoist__full_perunit__triton_vision": {
+      "p50": 59.902,
+      "max_abs_diff": 0.014662,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        59.902,
+        60.402,
+        59.844
+      ]
+    },
+    "hoist__prefill_fullloop__default": {
+      "p50": 60.923,
+      "max_abs_diff": 0.014903,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        60.892,
+        60.988,
+        60.923
+      ]
+    },
+    "hoist__prefill_fullloop__triton_vision": {
+      "p50": 61.639,
+      "max_abs_diff": 0.014903,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        61.639,
+        61.687,
+        60.748
+      ]
+    },
+    "hoist__full_fullloop__default": {
+      "p50": 64.61,
+      "max_abs_diff": 0.012801,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        65.323,
+        64.51,
+        64.61
+      ]
+    },
+    "hoist__full_fullloop__triton_vision": {
+      "p50": 62.734,
+      "max_abs_diff": 0.014662,
+      "finite": true,
+      "reps_ok": 3,
+      "per_rep_p50_raw": [
+        62.58,
+        63.137,
+        62.734
+      ]
+    }
+  }
+}
