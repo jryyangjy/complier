@@ -262,54 +262,37 @@ class PerRequestLicmPass(GraphPass):
             pre_gm.recompile()
             pre_gms[key] = pre_gm
 
-        # ---- rebuild the loop-body graph ---------------------------------------
-        hoisted_out = {by_name[c["view"]]: key for key, c in chains.items()}
-        hoist_chain_names = set()
-        for c in chains.values():
-            hoist_chain_names |= set(c["chain"]) | {c["view"]}
-        h_nodes = {key: None for key in hoist_order}
+        # ---- mutate the loop-body graph IN PLACE --------------------------------
+        # Deliberately in-place on the ORIGINAL exported module (not a rebuilt
+        # fx.GraphModule(gm, new_graph)): rebuilding shares _constants/get_attr
+        # plumbing in ways that make inductor's fake-tensor tracing fail with
+        # "fake mode ... doesn't match mode from fake tensor input". Phase II
+        # validated in-place mutation + recompile on exactly these modules.
+        nb = len(list(gm.graph.nodes))
+        ng = gm.graph
+        first_body = next((n for n in ng.nodes if n.op != "placeholder"), None)
+
+        def mk_placeholder(name):
+            if first_body is not None:
+                with ng.inserting_before(first_body):
+                    return ng.placeholder(name)
+            return ng.placeholder(name)
+
+        # placeholder order becomes the forward-arg order: original loop vars,
+        # then pfx_* (prefix_order), then h_* (hoist_order) — matches the wiring
         promoted = {}
+        for key in prefix_order:
+            an = next(by_name[a] for a, k in prefix_attrs.items() if k == key)
+            promoted[an] = mk_placeholder(f"pfx_{key[0]}_{key[1]}")
+        h_nodes = {key: mk_placeholder(f"h_{key[0]}_{key[1]}") for key in hoist_order}
 
-        ng = fx.Graph()
-        pmap2 = {}
-        for n in gm.graph.nodes:                     # 1) original placeholders
-            if n.op == "placeholder":
-                pmap2[n] = ng.placeholder(n.name)
-        for aname, key in sorted(prefix_attrs.items(),
-                                 key=lambda kv: prefix_order.index(kv[1])):
-            promoted[by_name[aname]] = ng.placeholder(f"pfx_{key[0]}_{key[1]}")
-        for key in hoist_order:                      # 3) hoisted outputs
-            h_nodes[key] = ng.placeholder(f"h_{key[0]}_{key[1]}")
+        for an, ph in promoted.items():              # prefix constants -> inputs
+            an.replace_all_uses_with(ph)
+        for key in hoist_order:                      # chain outputs -> inputs
+            by_name[chains[key]["view"]].replace_all_uses_with(h_nodes[key])
 
-        def sub(a):
-            if a in hoisted_out:
-                return h_nodes[hoisted_out[a]]
-            if a in promoted:
-                return promoted[a]
-            return pmap2[a]
-
-        for n in gm.graph.nodes:
-            if n.op == "output":
-                args, kwargs = _map_args(sub, n.args, n.kwargs)
-                ng.output(*args, **kwargs)
-                continue
-            if n.op == "placeholder":
-                continue
-            if n.op == "get_attr":
-                if n.name in prefix_attrs:
-                    continue                         # now an explicit input
-                # all other get_attrs (weights) are cloned, INCLUDING chain weights:
-                # they may still be used by non-chain nodes; DCE cleans up otherwise
-                pmap2[n] = ng.create_node(n.op, n.target, n.args, n.kwargs)
-                continue
-            if n.name in hoist_chain_names:
-                continue                             # hoisted out of the loop body
-            args, kwargs = _map_args(sub, n.args, n.kwargs)
-            pmap2[n] = ng.create_node(n.op, n.target, args, kwargs)
-
-        ng.eliminate_dead_code()
-        new_gm = fx.GraphModule(gm, ng, "LicmDenoiseStep")
-        new_gm.recompile()
+        ng.eliminate_dead_code()                     # chains + prefix attrs die here
+        gm.recompile()
 
         ctx["licm"] = {
             "prefix_order": prefix_order,            # [(li, tag)] fed from live cache
@@ -324,7 +307,7 @@ class PerRequestLicmPass(GraphPass):
         }
         rep = TransformReport(
             name=self.name, legal=True, legality_reason=reason,
-            nodes_before=len(list(gm.graph.nodes)), nodes_after=len(list(new_gm.graph.nodes)),
+            nodes_before=nb, nodes_after=len(list(gm.graph.nodes)),
             subgraphs_replaced=len(chains),
             cache_mem_delta_bytes=0,   # preheader weights are SHARED tensors, zero copy
             benefit_class=self.benefit_class,
@@ -332,4 +315,4 @@ class PerRequestLicmPass(GraphPass):
                               f"once-per-request preheader; {len(prefix_order)} prefix "
                               f"constants promoted to explicit inputs; measured in the "
                               f"Task 1.5 experiment"))
-        return new_gm, rep
+        return gm, rep

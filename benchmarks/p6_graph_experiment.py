@@ -231,8 +231,8 @@ def main():
                             a, cross["compiled_outputs"].get((s, "A"), a))
                         worst_comp = max(worst_comp or 0.0, r_comp)
                     # compile-count reuse: requests 2..4 deltas vs request 1
-                    later = sum(sum(v for v in d.values()
-                                    if "frames" in k or "graph" in k.lower())
+                    later = sum(sum(val for ck, val in d.items()
+                                    if "frames" in ck or "graph" in ck.lower())
                                 for d in seq_deltas[1:])
                     reuse_deltas.append(later)
                     per_seed.append({"seed": s, "stale_max_abs": stale,
