@@ -460,12 +460,18 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
         # the PROVEN export path: export -> functionalize_index_put ->
         # torch.compile(gm, "reduce-overhead") as ONE captured region. Task 10
         # showed this path has no index_put_ capture blocker (Task 5's
-        # dynamo scope=full failure was path-specific). The 3-tuple output
-        # (prefix_embs/pad_masks/att_masks) is consumed by EAGER assembly
-        # (make_att_2d_masks + cumsum) BEFORE the vlmf region — eager
-        # consumption of CG outputs is the proven-safe pattern (cg_consolidated,
-        # policy=none, copies=0), so NO boundary clone is needed here; the KV
-        # boundary below keeps the Task-4b clone (vlmf stays CG-captured).
+        # dynamo scope=full failure was path-specific).
+        # Boundary ownership (job-29330 round-1 evidence): prefix_embs flows
+        # DIRECTLY into the vlmf CG region (inputs_embeds=[prefix_embs, None])
+        # — a CG-output-to-CG-input static-buffer chain that trips
+        # cudagraph_trees' "accessing tensor output of CUDAGraphs that has been
+        # overwritten by a subsequent run" check (the Task 4 failure mode).
+        # FIX: clone prefix_embs eagerly OUTSIDE the capture — the Task-4b
+        # mechanism that fixed the KV boundary (prefix_embs ~30KB vs KV
+        # 4.71MB). pad_masks/att_masks are consumed by EAGER ops only
+        # (make_att_2d_masks/cumsum) — eager consumption needs no clone
+        # (cg_consolidated precedent). The KV boundary below keeps its
+        # Task-4b clone (vlmf stays CG-captured).
         if batch is None or noise is None or policy is None:
             report["regions"]["prefill"]["embed_export_error"] = (
                 "embed_export needs (policy, batch, noise) to capture the "
@@ -568,20 +574,32 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
 
         def embed_export(images, img_masks, lang_tokens, lang_masks,
                          state=None, **kw):
-            return compiled(images, img_masks, lang_tokens, lang_masks, state)
+            embs, pad_masks, att_masks = compiled(
+                images, img_masks, lang_tokens, lang_masks, state)
+            # clone the CG-output boundary tensor that feeds the vlmf CG region
+            # (Task 4b mechanism); the mask outputs stay as-is (eager-only).
+            return embs.clone(), pad_masks, att_masks
 
         model.embed_prefix = embed_export
 
         from .ownership import OwnershipRegistry
         reg = OwnershipRegistry()
         reg.register(
-            tensor="embed_prefix_region_output (prefix_embs/pad_masks/att_masks)",
+            tensor="embed_prefix_region_output.prefix_embs",
+            producer="embed_prefix_fused_cudagraph",
+            consumer="vlmf_region_cudagraph (inputs_embeds)",
+            policy="clone_outside_capture",
+            why="prefix_embs is a CG static buffer fed directly into the vlmf "
+                "CG region; without the clone cudagraph_trees raises 'output "
+                "overwritten by a subsequent run' (job 29330 r1 — the Task 4 "
+                "failure mode). Clone = Task 4b mechanism; ~30KB D2D per req.")
+        reg.register(
+            tensor="embed_prefix_region_output.pad_masks/att_masks",
             producer="embed_prefix_fused_cudagraph",
             consumer="eager_att_mask_assembly (make_att_2d_masks/cumsum)",
             policy="none",
-            why="output consumed by EAGER ops before the vlmf CG region; eager "
-                "consumption of CG outputs is safe (cg_consolidated precedent, "
-                "policy=none copies=0); no CG-to-CG static-buffer chain here")
+            why="consumed by EAGER ops only; eager consumption of CG outputs "
+                "is safe (cg_consolidated precedent, copies=0)")
         report["boundary_ownership_embed"] = reg
         report["regions"]["prefill"]["embed_export_compiled"] = {
             "mode": "reduce-overhead", "layout": "fused_embed_region",

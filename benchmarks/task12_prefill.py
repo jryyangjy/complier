@@ -24,8 +24,12 @@ frozen baseline:
                lang/state embeddings) exported to one FX graph,
                functionalize_index_put applied, captured with reduce-overhead
                (the Task-10-proven export path). vlmf keeps its CG + KV clone.
-               Output consumed by eager assembly -> no boundary clone needed.
-               Keeps the prefill CG win AND captures the embeddings region.
+               Boundary: prefix_embs feeds the vlmf CG region directly (a CG-
+               to-CG static-buffer chain, the Task 4 failure mode — measured
+               in job 29330 r1 before the fix), so it is cloned eagerly
+               OUTSIDE the capture (Task 4b mechanism, ~30KB); the mask
+               outputs are eager-only. Keeps the prefill CG win AND captures
+               the embeddings region.
 
 Paired protocol (Task 9/10): rotated arm order per round, same job/policy/
 batches; within-job paired diffs only (cross-job absolute values are not

@@ -20,10 +20,12 @@ from .strategy import (KernelSchedule, DEFAULT_DENOISE_STEPS,
 # language/state embeddings) exported to ONE FX graph, functionalize_index_put
 # applied, compiled + CUDA-graph captured via the proven export->compile path
 # (Task 10 showed that path has no index_put_ capture blocker; Task 5's
-# dynamo scope=full failure was path-specific). Its 3-tuple output is consumed
-# by EAGER assembly (make_att_2d_masks/cumsum) before the vlmf region, so no
-# boundary clone is needed for it (cg_consolidated precedent); the vlmf KV
-# boundary keeps the Task-4b clone. The prefill router CG stays active.
+# dynamo scope=full failure was path-specific). Boundary ownership (job-29330
+# evidence): prefix_embs feeds the vlmf CG region directly (inputs_embeds) —
+# a CG-to-CG static-buffer chain (Task 4 failure mode) — so it is cloned
+# eagerly OUTSIDE the capture (Task 4b mechanism, ~30KB); the mask outputs are
+# eager-only (no clone). The vlmf KV boundary keeps the Task-4b clone and the
+# prefill router CG stays active.
 PREFILL_SCOPES = {"default", "eager", "embed", "prefill", "full", "layerwise",
                   "selective", "embed_export"}
 DENOISE_CG_SCOPES = {"per-unit", "grouped", "full-loop", "full-chunk"}
