@@ -1,0 +1,72 @@
+{
+  "probe_b_variants": {
+    "V1_boundary_clone": {
+      "variant": "V1_boundary_clone",
+      "stale_max_abs": 0.0,
+      "req2_4_compile_delta": 24,
+      "worst_vs_eager": 0.023941,
+      "rough_p50_ms": 24.882,
+      "cg_evidence": {
+        "cuda_graph_launch_events": 20,
+        "kernel_launches": 4539,
+        "kernel_gpu_time_ms": 19.311
+      },
+      "ok": true
+    },
+    "V2_consolidated": {
+      "variant": "V2_consolidated",
+      "stale_max_abs": 0.0,
+      "req2_4_compile_delta": 16,
+      "worst_vs_eager": 0.024583,
+      "rough_p50_ms": 24.75,
+      "cg_evidence": {
+        "cuda_graph_launch_events": 14,
+        "kernel_launches": 4526,
+        "kernel_gpu_time_ms": 19.25
+      },
+      "ok": true
+    }
+  },
+  "eager_rough_p50_ms": 153.394,
+  "probe_a_embeddings": {
+    "module": "SmolVLMVisionEmbeddings",
+    "ir_file": "/cluster/data/users/yjy/FlowSpec/artifacts/task6/embeddings_export_before.py",
+    "n_nodes": 49,
+    "index_put_diagnosis": [
+      {
+        "node": "index_put_",
+        "target": "aten.index_put_.default",
+        "n_args": 3,
+        "kwargs": {},
+        "lhs": {
+          "name": "full",
+          "target": "aten.full.default",
+          "n_users": 1,
+          "users": [
+            [
+              "index_put_",
+              "aten.index_put_.default"
+            ]
+          ]
+        },
+        "indices": {
+          "name": "view_1",
+          "dtype": "torch.bool",
+          "producer": "aten.view.default",
+          "n_users": 1
+        },
+        "values": {
+          "name": "index",
+          "target": "aten.index.Tensor",
+          "args": [
+            "reshape",
+            "[view]"
+          ],
+          "kwargs": {}
+        }
+      }
+    ],
+    "pass_legal": false,
+    "pass_reason": "index_put_ node index_put_ is not the boolean-masked x[m]=y[m] pattern (accumulate/indices/RHS/LHS-use check failed); refusing (conservative)"
+  }
+}
