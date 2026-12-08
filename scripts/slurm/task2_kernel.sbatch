@@ -33,6 +33,11 @@ case "$PHASE" in
         python benchmarks/task10_wholecap.py \
             --rounds "${TASK10_ROUNDS:-5}" --iters "${TASK10_ITERS:-30}" \
             --warmup "${TASK10_WARMUP:-5}" --tag "${TASK10_TAG:-t10cap}" ;;
+    task11)
+        # Phase VI Task 11: denoise-side residual overhead profiling.
+        python benchmarks/task11_overhead.py \
+            --predicts "${TASK11_PREDICTS:-5}" --iters "${TASK11_ITERS:-30}" \
+            --warmup "${TASK11_WARMUP:-5}" --tag "${TASK11_TAG:-t11ovh}" ;;
     task8)
         # Task 8 leak-free compilation search (benchmarks/p3_search.py).
         # TASK8_SUBPHASE: suite|oracle|search|ai_eval|report (default suite).
