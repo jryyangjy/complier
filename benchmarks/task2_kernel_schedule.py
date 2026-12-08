@@ -961,10 +961,193 @@ def do_task3(args):
                                    "diffs": ana["paired_diff_vs_perunit_ms"]}))
 
 
+def do_prefillcg(args):
+    """Phase VI Task 4: CUDA-graph the PREFILL region.
+
+    Task 2 pinned the kernel lever's +2.0-2.5ms regression to in-context CPU
+    dispatch of the 72 Triton launches (not GPU work, not graph breaks). If the
+    prefill region itself is captured (torch.compile mode=reduce-overhead ->
+    cudagraph_trees), those launches replay from a graph and the AI kernel
+    plan's measured GPU savings (~0.3ms) could turn net-positive.
+    Arms (paired rounds, rotated order; denoise per-unit CG + static_cache held
+    constant everywhere; ONLY prefill mode / kernel lever vary):
+      base_default   prefill mode=default    + kernel_default  (Task 2/3 ref)
+      base_cg        prefill reduce-overhead + kernel_default
+      base_cg_dup    IDENTICAL plan to base_cg (noise-calibration pair)
+      ai_default     prefill mode=default    + AI kernel plan  (reproduces Task 2)
+      ai_cg          prefill reduce-overhead + AI kernel plan  (decisive arm)
+    Per arm-round: 8 seeds x A,B,A',C stale/vs-eager + post-A compile-counter
+    deltas for requests 2-4 (prefill graph reuse across requests) + regions
+    audit (Q2 lesson)."""
+    assert torch.cuda.is_available(), "GPU node required"
+    from p6_graph_experiment import _dynamo_counters
+    torch.manual_seed(0); torch.cuda.manual_seed_all(0)
+    policy = load_policy()
+    seeds, rounds = args.seeds, args.rounds
+    obs = {}
+    for s in range(seeds):
+        for name, off in (("A", 0), ("B", 101), ("C", 202)):
+            g = torch.Generator().manual_seed(1000 * s + off)
+            obs[(s, name)] = build_batch(policy, "cuda", g, B=1)
+
+    def _base(prefill_mode):
+        d = _region_base()
+        d["prefill"]["mode"] = prefill_mode
+        return CompilePlan.from_dict(d)
+
+    ai_raw = json.loads((ROOT / "configs" / "task2_plans" / "ai_kernel.json").read_text())
+    frag = {k: v for k, v in ai_raw.items() if k != "_provenance"}
+    arm_defs = [("base_default", _plan("default")),
+                ("base_cg", _base("reduce-overhead")),
+                ("base_cg_dup", _base("reduce-overhead")),
+                ("ai_default", ai_strategy.parse_plan(
+                    frag, "ai-kernel", _base("default"))),
+                ("ai_cg", ai_strategy.parse_plan(
+                    frag, "ai-kernel", _base("reduce-overhead")))]
+    names = [n for n, _ in arm_defs]
+    plan_of = dict(arm_defs)
+    out = {"protocol": {"phase": "prefillcg", "seeds": seeds, "rounds": rounds,
+                        "iters": args.iters, "warmup": args.warmup,
+                        "design": "paired rounds, rotated arm order; base_cg_dup is "
+                                  "a behaviorally-identical noise pair; denoise "
+                                  "per-unit CG + static_cache constant everywhere; "
+                                  "compile-counter deltas for requests 2-4",
+                        "region_base": _region_base()},
+           "eager_ref": {}, "rounds": [], "analysis": {}}
+
+    ref = {}
+    try:
+        with torch.inference_mode():
+            for (s, name), (b, n) in obs.items():
+                ref[(s, name)] = policy.predict_action_chunk(b, noise=n).cpu()
+            p50, _ = _time_predict(policy, obs[(0, "A")][0], obs[(0, "A")][1],
+                                   args.iters, args.warmup)
+        out["eager_ref"] = {"p50_ms": p50, "ok": True}
+        print(f"[eager] p50={p50}ms", flush=True)
+    except Exception as e:
+        out["eager_ref"] = {"error": f"{type(e).__name__}: {e}"}
+        ref = {}
+        print("[eager] ERROR", e, flush=True)
+
+    for rnd in range(rounds):
+        order = names[rnd % len(names):] + names[:rnd % len(names)]
+        rrec = {"order": order, "arms": {}}
+        for aname in order:
+            plan = plan_of[aname]
+            t0 = time.perf_counter()
+            _s, report, cleanup = execute_plan(policy, obs[(0, "A")][0],
+                                               obs[(0, "A")][1], plan)
+            rec = {"install_s": round(time.perf_counter() - t0, 2),
+                   "fingerprint": plan.execution_fingerprint(),
+                   "regions_installed": report.get("regions", {}),
+                   "passes": report.get("passes", [])}
+            try:
+                with torch.inference_mode():
+                    worst_stale = worst_ref = 0.0
+                    worst_recompile = 0
+                    per_seed = []
+                    for s in range(seeds):
+                        seq = {}
+                        c_a = None
+                        for rq in ("A", "B", "A2", "C"):
+                            key = (s, "A" if rq.startswith("A") else rq)
+                            b, n = obs[key]
+                            seq[rq] = policy.predict_action_chunk(b, noise=n).cpu()
+                            if rq == "A":
+                                # counter baseline AFTER request A: the reuse
+                                # probe must only see requests 2-4 (request 1
+                                # legitimately compiles)
+                                c_a = _dynamo_counters()
+                        c1 = _dynamo_counters()
+                        stale = round((seq["A"].float() - seq["A2"].float())
+                                      .abs().max().item(), 6)
+                        r_a = round((seq["A"].float() - ref[(s, "A")].float())
+                                    .abs().max().item(), 6) if ref else None
+                        later = sum(
+                            v for k, v in _counter_delta(c_a, c1).items()
+                            if k in ("frames.ok", "frames.total",
+                                     "stats.unique_graphs", "aot_autograd.ok"))
+                        worst_stale = max(worst_stale, stale)
+                        if r_a is not None:
+                            worst_ref = max(worst_ref, r_a)
+                        worst_recompile = max(worst_recompile, later)
+                        per_seed.append({"seed": s, "stale_max_abs": stale,
+                                         "vs_eager_A": r_a,
+                                         "req2_4_compile_delta": later})
+                    lat = {}
+                    for oname in ("A", "B", "C"):
+                        b, n = obs[(0, oname)]
+                        p50, raw = _time_predict(policy, b, n, args.iters,
+                                                 args.warmup)
+                        lat[oname] = {"p50_ms": p50, "raw_ms": raw}
+                rec.update({"worst_stale_max_abs": worst_stale,
+                            "worst_vs_eager_max_abs": worst_ref if ref else None,
+                            "max_req2_4_compile_delta": worst_recompile,
+                            "same_graph_reuse_ok": worst_recompile == 0,
+                            "per_seed": per_seed, "latency": lat})
+            except Exception as e:
+                import traceback; traceback.print_exc()
+                rec["error"] = f"{type(e).__name__}: {str(e)[:200]}"
+            cleanup()
+            gc.collect(); torch.cuda.empty_cache()
+            rrec["arms"][aname] = rec
+            print(f"[t4 r{rnd}] {aname:14s} p50A="
+                  f"{rec['latency']['A']['p50_ms'] if 'latency' in rec else 'ERR'} "
+                  f"stale={rec.get('worst_stale_max_abs')} "
+                  f"reuse_ok={rec.get('same_graph_reuse_ok')}", flush=True)
+        out["rounds"].append(rrec)
+
+    # ---- analysis: paired diffs vs base_default + noise pair -------------------
+    REF = "base_default"
+    ana = {"paired_diff_vs_base_default_ms": {}, "arms_summary": {}}
+    for aname in names:
+        vals = []
+        for rrec in out["rounds"]:
+            base = rrec["arms"].get(REF, {}).get("latency", {}).get("A", {}).get("p50_ms")
+            v = rrec["arms"].get(aname, {}).get("latency", {}).get("A", {}).get("p50_ms")
+            if base is not None and v is not None:
+                vals.append(round(v - base, 3))
+        if aname != REF:
+            ana["paired_diff_vs_base_default_ms"][aname] = vals
+        summ = {"p50A_per_round": [], "stale": None, "vs_eager": None,
+                "reuse_ok": None, "install_s_per_round": []}
+        for rrec in out["rounds"]:
+            a = rrec["arms"].get(aname, {})
+            lat = a.get("latency", {}).get("A", {}).get("p50_ms")
+            if lat is not None:
+                summ["p50A_per_round"].append(lat)
+            summ["stale"] = a.get("worst_stale_max_abs")
+            summ["vs_eager"] = a.get("worst_vs_eager_max_abs")
+            summ["reuse_ok"] = a.get("same_graph_reuse_ok")
+            if a.get("install_s") is not None:
+                summ["install_s_per_round"].append(a["install_s"])
+        ana["arms_summary"][aname] = summ
+    import statistics as _st
+    ana["medians"] = {k: round(_st.median(v), 3)
+                      for k, v in ana["paired_diff_vs_base_default_ms"].items() if v}
+    noise = ana["paired_diff_vs_base_default_ms"].get("base_cg_dup", [])
+    ana["noise_calibration"] = {"values": noise,
+                                "median_ms": round(_st.median(noise), 3)
+                                if noise else None}
+    ana["error_arms"] = {aname: [r["arms"].get(aname, {}).get("error")
+                                 for r in out["rounds"]
+                                 if r["arms"].get(aname, {}).get("error")]
+                         for aname in names}
+    ana["error_arms"] = {k: v for k, v in ana["error_arms"].items() if v}
+    out["analysis"] = ana
+
+    op = ROOT / "results" / f"task4_prefillcg_{args.tag}.json"
+    op.write_text(json.dumps(out, indent=2))
+    print("wrote", op)
+    print("analysis:", json.dumps({"medians": ana["medians"],
+                                   "noise": ana["noise_calibration"]}))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--phase", required=True,
-                    choices=["context", "accept", "diag", "micro", "paired", "task3"])
+                    choices=["context", "accept", "diag", "micro", "paired",
+                             "task3", "task4"])
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--seeds", type=int, default=8)
     ap.add_argument("--iters", type=int, default=15)
@@ -975,7 +1158,8 @@ def main():
     if args.tag is None:
         args.tag = args.phase
     {"context": do_context, "accept": do_accept, "diag": do_diag,
-     "micro": do_micro, "paired": do_paired, "task3": do_task3}[args.phase](args)
+     "micro": do_micro, "paired": do_paired, "task3": do_task3,
+     "task4": do_prefillcg}[args.phase](args)
 
 
 if __name__ == "__main__":
