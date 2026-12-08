@@ -1398,3 +1398,70 @@ LICM FX IR（fx_ir/task1/denoise_step_{before,after_hoist}.py + licm_meta：16 h
 
 结果文件：results/task9_unified_t9uni.json（8 臂×5 轮原始数据 + 阶梯分析 +
 逐臂所有权）。Phase VI 全部任务（0-9）完结。
+
+## 10.17 Task 10：whole-vision-region 捕获重试 —— **负结果：+1.42~1.46ms 回归**；Task 5 blocker 系 dynamo 路径特有，pass 非解锁关键（jobs 29311/29312，tag t10cap/t10cap2）
+
+**动机**：Task 6 的 functionalize_index_put pass 被明确建为"未来 whole-embed_prefix
+捕获的能力储备"（§10.13）；Task 5（§10.12）scope=full 整区捕获 15/15 失败于
+`aten.index_put_` 的流捕获失效。本任务按 phase6_summary 未来工作清单第 3 项重试该
+方向——但采用 **export→pass→torch.compile(gm)** 机制（denoise LICM×per-unit CG 已
+验证的可行路径），而非 Task 5 的 dynamo 直接编译。
+
+**实现**（commits 3416756 + 6166c72）：新 vision 模式 `cg_consolidated_full`——
+整个 vision tower forward（embeddings 含 NaViT position-id index_put_ scatter +
+mask 创建 + encoder + post_layernorm + connector）export 为单 FX 图（523 节点，
+index_put_ 1 个），pass 改写为 where（523→519），`torch.compile(gm,
+mode="reduce-overhead")` 单区编译+捕获；vt.forward 重绑 + connector identity
+（与 cg_consolidated 同构）；显式非 None mask 走 eager 原路（无静默错误）；IR 证据
+落 artifacts/task10/（vision_full_{before,after}.py + meta）。登录节点随机权重
+mini 管线预验证：export→pass→bit-identical→dynamo 重跟踪全绿。测试 69/69
+（新增 tests/test_task10_wholecap.py 2 项：plan 验证 + mini 管线回归）。
+
+**Paired 结果**（job 29312，5 轮旋转，B=1/s10，噪声对 fs_ai_dup）：
+
+| 轮 | r0 | r1 | r2 | r3 | r4 | 中位 |
+|---|---|---|---|---|---|---|
+| fs_ai（冻结基线） | 24.470 | 24.608 | 23.858 | 24.494 | 23.891 | ~24.3 |
+| fs_fullcap（重试臂） | 26.046 | 25.413 | 25.356 | 25.368 | 25.352 | ~25.4 |
+| **fullcap − ai（paired）** | **+1.576** | **+0.805** | **+1.498** | **+0.874** | **+1.461** | **+1.461** |
+| 噪声对 dup − ai | −0.681 | −0.526 | +0.040 | +0.112 | +0.601 | +0.040 |
+
+**5/5 轮全正**，信号为噪声底（0.04ms）的 ~37 倍；job 29311 独立复现
+**+1.416ms**（噪声底 0.012）——跨 job 可复现的真实回归。
+
+**正确性**：fs_fullcap obs-A max_abs **0.024089**（< 0.03 门；冻结 fs_ai
+0.024836 == Task 9 的 0.0248，跨 job 复现）；stale 重跑 0.0；B/C 信息性
+0.0558/0.0139。**门控校准披露**：run 29311 的 correctness 取 A/B/C 全 obs max
+对 0.03——冻结基线也"失败"（B=0.0421，B 批 bf16 绝对误差天然更大）；已修正为
+Task 9 口径（仅 obs A 设门，B/C 信息性记录）并重跑（29312）；29311 的计时数据
+有效（paired 协议不受门控影响）。
+
+**机制归因**（profiler，两 job 完全一致）：
+
+| 证据 | fs_ai | fs_fullcap |
+|---|---|---|
+| kernel_gpu_time_ms | 18.15 | **19.68（+1.53）** |
+| cudaGraphLaunch 事件 | 12 | **15（+3，更多图分裂）** |
+| install_s | ~5.3 | ~8.3（export+编译，一次性） |
+
+GPU 时间增量（+1.53ms）≈ E2E 回归（+1.42~1.46ms）——损失全部在 GPU 侧：更大的
+融合区（含 embeddings）的 Inductor 代码生成质量**低于** body-only 融合区
+（Task 6 的 −1.18ms GPU 融合收益在加入 embeddings 后反转为 +1.5ms）。
+
+**负面对照（决定性归因）**：同一 export 图 ±pass 各编译调用 3 次 + profiler：
+withpass 捕获成功（graphlaunch 4），**nopass 也捕获成功（graphlaunch 6）**。
+Task 5 的 `index_put_ → cudaErrorStreamCaptureInvalidated` blocker 在
+export→compile 路径**不可复现**——那是 dynamo/scope=full 路径特有的失败模式
+（整 embed_prefix 大图 + inductor 代码生成路径），并非 index_put_ 本身不可捕获。
+pass 在 full 图上仍 legal + bit-identical（CPU 测试锁定），但**不是本路径的解锁
+关键**；解锁来自路径本身。
+
+**结论**：(1) whole-region 捕获方向以**性能**关闭（+1.4ms），非以 pass 缺失关闭；
+(2) **区域大小非单调收益**——Task 6 的细粒度划分（ViT body only）确认为最优
+粒度，加入 embeddings 损害融合质量；(3) phase6_summary 未来工作第 3 项
+（whole-embed_prefix 捕获重试）关闭；(4) 冻结系统不变（fs_ai 仍为最优）。
+方法论收获：负面对照的"捕获成功"需要 graphlaunch 计数证据区分"真捕获"与
+"静默 eager"（run 29311 首版仅记录无异常，已补强）。
+
+结果文件：results/task10_wholecap_t10cap.json（run 29311，计时有效 +
+门控校准前版本）、results/task10_wholecap_t10cap2.json（run 29312，权威版本）。

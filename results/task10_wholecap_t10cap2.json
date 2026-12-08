@@ -1,0 +1,1721 @@
+{
+  "protocol": {
+    "phase": "task10_wholecap",
+    "rounds": 5,
+    "iters": 30,
+    "warmup": 5,
+    "batch": 1,
+    "steps": 10,
+    "design": "paired rotated rounds, one job; single-axis vision diff (cg_consolidated -> cg_consolidated_full); fs_ai_dup is the reproducibility pair",
+    "region_base": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "scope": "default"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "cudagraph_scope": "per-unit"
+      },
+      "cache": "static_cache",
+      "kernel_tier": "default",
+      "source": "rules"
+    }
+  },
+  "eager_ref": {
+    "p50_ms": 150.698,
+    "ok": true
+  },
+  "rounds": [
+    {
+      "order": [
+        "fs_ai",
+        "fs_ai_dup",
+        "fs_fullcap"
+      ],
+      "arms": {
+        "fs_ai": {
+          "round": 0,
+          "install_s": 6.29,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_full_caveat": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "worst_vs_eager": 0.042136,
+          "stale_max_abs": 0.0,
+          "p50A": 24.47,
+          "raw_ms": [
+            24.165,
+            24.289,
+            24.34,
+            24.348,
+            24.36,
+            24.364,
+            24.375,
+            24.416,
+            24.433,
+            24.434,
+            24.439,
+            24.443,
+            24.448,
+            24.455,
+            24.455,
+            24.47,
+            24.475,
+            24.49,
+            24.499,
+            24.505,
+            24.509,
+            24.521,
+            24.524,
+            24.535,
+            24.536,
+            24.553,
+            25.027,
+            25.06,
+            25.48,
+            26.067
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_ai_dup": {
+          "round": 0,
+          "install_s": 5.61,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_full_caveat": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "worst_vs_eager": 0.042136,
+          "stale_max_abs": 0.0,
+          "p50A": 23.789,
+          "raw_ms": [
+            23.638,
+            23.645,
+            23.681,
+            23.683,
+            23.692,
+            23.698,
+            23.7,
+            23.711,
+            23.712,
+            23.722,
+            23.74,
+            23.749,
+            23.766,
+            23.773,
+            23.786,
+            23.789,
+            23.798,
+            23.812,
+            23.814,
+            23.815,
+            23.818,
+            23.824,
+            23.826,
+            23.833,
+            23.838,
+            23.846,
+            23.854,
+            23.922,
+            23.936,
+            24.006
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fullcap": {
+          "round": 0,
+          "install_s": 8.27,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_full_region",
+            "modules": [
+              "embeddings+mask+encoder+post_layernorm+connector (exported _VisionFullRegion)"
+            ],
+            "export": {
+              "graph_nodes": 523,
+              "index_put_before": 1,
+              "index_put_after": 0
+            },
+            "index_put_pass": {
+              "name": "functionalize_index_put",
+              "legal": true,
+              "legality_reason": "boolean-masked x[m]=y[m] -> where(m, y, x); exact for any mask",
+              "nodes_before": 523,
+              "nodes_after": 519,
+              "subgraphs_replaced": 1,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "1 index_put_ scatter(s) functionalized; removes stream-capture blocker"
+            }
+          },
+          "vision_full_caveat": "graph traced for the fixed benchmark input (B=1, 512x512, all-ones mask; create_bidirectional_mask folds to None); explicit non-None patch_attention_mask routes to the eager original",
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_full_region_output",
+                  "producer": "vision_full_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region (embeddings+mask+body+connector): no cross-region CG output chain; output consumed by eager assembly only (same rationale as cg_consolidated)",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024089,
+            "B": 0.055759,
+            "C": 0.013857
+          },
+          "worst_vs_eager": 0.055759,
+          "stale_max_abs": 0.0,
+          "p50A": 26.046,
+          "raw_ms": [
+            25.818,
+            25.873,
+            25.883,
+            25.908,
+            25.936,
+            25.952,
+            25.988,
+            25.997,
+            26.003,
+            26.003,
+            26.032,
+            26.032,
+            26.036,
+            26.036,
+            26.042,
+            26.046,
+            26.051,
+            26.054,
+            26.055,
+            26.057,
+            26.068,
+            26.07,
+            26.077,
+            26.079,
+            26.079,
+            26.083,
+            26.084,
+            26.086,
+            26.135,
+            26.165
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024089,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "fs_ai_dup",
+        "fs_fullcap",
+        "fs_ai"
+      ],
+      "arms": {
+        "fs_ai_dup": {
+          "round": 1,
+          "install_s": 5.62,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_full_caveat": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "worst_vs_eager": 0.042136,
+          "stale_max_abs": 0.0,
+          "p50A": 24.082,
+          "raw_ms": [
+            23.688,
+            23.744,
+            23.82,
+            23.867,
+            23.88,
+            23.882,
+            23.938,
+            23.95,
+            23.954,
+            23.96,
+            23.981,
+            23.992,
+            24.016,
+            24.028,
+            24.075,
+            24.082,
+            24.085,
+            24.096,
+            24.097,
+            24.099,
+            24.126,
+            24.13,
+            24.132,
+            24.139,
+            24.143,
+            24.148,
+            24.223,
+            24.231,
+            24.268,
+            24.406
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fullcap": {
+          "round": 1,
+          "install_s": 8.2,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_full_region",
+            "modules": [
+              "embeddings+mask+encoder+post_layernorm+connector (exported _VisionFullRegion)"
+            ],
+            "export": {
+              "graph_nodes": 523,
+              "index_put_before": 1,
+              "index_put_after": 0
+            },
+            "index_put_pass": {
+              "name": "functionalize_index_put",
+              "legal": true,
+              "legality_reason": "boolean-masked x[m]=y[m] -> where(m, y, x); exact for any mask",
+              "nodes_before": 523,
+              "nodes_after": 519,
+              "subgraphs_replaced": 1,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "1 index_put_ scatter(s) functionalized; removes stream-capture blocker"
+            }
+          },
+          "vision_full_caveat": "graph traced for the fixed benchmark input (B=1, 512x512, all-ones mask; create_bidirectional_mask folds to None); explicit non-None patch_attention_mask routes to the eager original",
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_full_region_output",
+                  "producer": "vision_full_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region (embeddings+mask+body+connector): no cross-region CG output chain; output consumed by eager assembly only (same rationale as cg_consolidated)",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024089,
+            "B": 0.055759,
+            "C": 0.013857
+          },
+          "worst_vs_eager": 0.055759,
+          "stale_max_abs": 0.0,
+          "p50A": 25.413,
+          "raw_ms": [
+            25.254,
+            25.303,
+            25.325,
+            25.327,
+            25.331,
+            25.331,
+            25.347,
+            25.364,
+            25.372,
+            25.384,
+            25.39,
+            25.404,
+            25.404,
+            25.405,
+            25.409,
+            25.413,
+            25.416,
+            25.418,
+            25.423,
+            25.432,
+            25.432,
+            25.435,
+            25.444,
+            25.455,
+            25.47,
+            25.489,
+            25.493,
+            25.509,
+            25.57,
+            25.572
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024089,
+          "correct": true
+        },
+        "fs_ai": {
+          "round": 1,
+          "install_s": 5.76,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_full_caveat": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "worst_vs_eager": 0.042136,
+          "stale_max_abs": 0.0,
+          "p50A": 24.608,
+          "raw_ms": [
+            24.397,
+            24.426,
+            24.431,
+            24.445,
+            24.458,
+            24.484,
+            24.512,
+            24.513,
+            24.529,
+            24.56,
+            24.562,
+            24.563,
+            24.571,
+            24.574,
+            24.577,
+            24.608,
+            24.611,
+            24.616,
+            24.633,
+            24.634,
+            24.635,
+            24.638,
+            24.641,
+            24.643,
+            24.644,
+            24.661,
+            24.662,
+            24.698,
+            24.732,
+            24.95
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "fs_fullcap",
+        "fs_ai",
+        "fs_ai_dup"
+      ],
+      "arms": {
+        "fs_fullcap": {
+          "round": 2,
+          "install_s": 8.23,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_full_region",
+            "modules": [
+              "embeddings+mask+encoder+post_layernorm+connector (exported _VisionFullRegion)"
+            ],
+            "export": {
+              "graph_nodes": 523,
+              "index_put_before": 1,
+              "index_put_after": 0
+            },
+            "index_put_pass": {
+              "name": "functionalize_index_put",
+              "legal": true,
+              "legality_reason": "boolean-masked x[m]=y[m] -> where(m, y, x); exact for any mask",
+              "nodes_before": 523,
+              "nodes_after": 519,
+              "subgraphs_replaced": 1,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "1 index_put_ scatter(s) functionalized; removes stream-capture blocker"
+            }
+          },
+          "vision_full_caveat": "graph traced for the fixed benchmark input (B=1, 512x512, all-ones mask; create_bidirectional_mask folds to None); explicit non-None patch_attention_mask routes to the eager original",
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_full_region_output",
+                  "producer": "vision_full_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region (embeddings+mask+body+connector): no cross-region CG output chain; output consumed by eager assembly only (same rationale as cg_consolidated)",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024089,
+            "B": 0.055759,
+            "C": 0.013857
+          },
+          "worst_vs_eager": 0.055759,
+          "stale_max_abs": 0.0,
+          "p50A": 25.356,
+          "raw_ms": [
+            25.242,
+            25.25,
+            25.259,
+            25.269,
+            25.274,
+            25.278,
+            25.279,
+            25.28,
+            25.29,
+            25.291,
+            25.292,
+            25.295,
+            25.319,
+            25.321,
+            25.34,
+            25.356,
+            25.372,
+            25.374,
+            25.39,
+            25.397,
+            25.408,
+            25.414,
+            25.418,
+            25.423,
+            25.434,
+            25.444,
+            25.446,
+            25.473,
+            25.578,
+            25.65
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024089,
+          "correct": true
+        },
+        "fs_ai": {
+          "round": 2,
+          "install_s": 5.19,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_full_caveat": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "worst_vs_eager": 0.042136,
+          "stale_max_abs": 0.0,
+          "p50A": 23.858,
+          "raw_ms": [
+            23.717,
+            23.753,
+            23.794,
+            23.795,
+            23.8,
+            23.804,
+            23.81,
+            23.814,
+            23.824,
+            23.838,
+            23.852,
+            23.853,
+            23.853,
+            23.857,
+            23.857,
+            23.858,
+            23.873,
+            23.876,
+            23.879,
+            23.886,
+            23.887,
+            23.911,
+            23.955,
+            23.976,
+            23.977,
+            23.983,
+            24.005,
+            24.009,
+            24.044,
+            24.048
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_ai_dup": {
+          "round": 2,
+          "install_s": 5.22,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_full_caveat": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "worst_vs_eager": 0.042136,
+          "stale_max_abs": 0.0,
+          "p50A": 23.898,
+          "raw_ms": [
+            23.779,
+            23.781,
+            23.785,
+            23.801,
+            23.81,
+            23.814,
+            23.821,
+            23.822,
+            23.829,
+            23.833,
+            23.839,
+            23.842,
+            23.866,
+            23.878,
+            23.891,
+            23.898,
+            23.91,
+            23.925,
+            23.928,
+            23.929,
+            23.935,
+            23.939,
+            23.962,
+            23.986,
+            23.988,
+            24.018,
+            24.062,
+            24.103,
+            24.108,
+            24.109
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "fs_ai",
+        "fs_ai_dup",
+        "fs_fullcap"
+      ],
+      "arms": {
+        "fs_ai": {
+          "round": 3,
+          "install_s": 5.31,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_full_caveat": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "worst_vs_eager": 0.042136,
+          "stale_max_abs": 0.0,
+          "p50A": 24.494,
+          "raw_ms": [
+            24.279,
+            24.286,
+            24.31,
+            24.324,
+            24.37,
+            24.38,
+            24.393,
+            24.396,
+            24.398,
+            24.405,
+            24.436,
+            24.472,
+            24.473,
+            24.488,
+            24.489,
+            24.494,
+            24.501,
+            24.516,
+            24.526,
+            24.532,
+            24.564,
+            24.57,
+            24.578,
+            24.6,
+            24.617,
+            24.621,
+            24.639,
+            24.672,
+            24.69,
+            24.743
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_ai_dup": {
+          "round": 3,
+          "install_s": 5.22,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_full_caveat": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "worst_vs_eager": 0.042136,
+          "stale_max_abs": 0.0,
+          "p50A": 24.606,
+          "raw_ms": [
+            24.403,
+            24.454,
+            24.481,
+            24.485,
+            24.491,
+            24.502,
+            24.51,
+            24.527,
+            24.53,
+            24.535,
+            24.557,
+            24.56,
+            24.572,
+            24.584,
+            24.586,
+            24.606,
+            24.606,
+            24.622,
+            24.628,
+            24.634,
+            24.65,
+            24.65,
+            24.656,
+            24.668,
+            24.676,
+            24.687,
+            24.738,
+            24.854,
+            24.917,
+            26.887
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fullcap": {
+          "round": 3,
+          "install_s": 8.3,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_full_region",
+            "modules": [
+              "embeddings+mask+encoder+post_layernorm+connector (exported _VisionFullRegion)"
+            ],
+            "export": {
+              "graph_nodes": 523,
+              "index_put_before": 1,
+              "index_put_after": 0
+            },
+            "index_put_pass": {
+              "name": "functionalize_index_put",
+              "legal": true,
+              "legality_reason": "boolean-masked x[m]=y[m] -> where(m, y, x); exact for any mask",
+              "nodes_before": 523,
+              "nodes_after": 519,
+              "subgraphs_replaced": 1,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "1 index_put_ scatter(s) functionalized; removes stream-capture blocker"
+            }
+          },
+          "vision_full_caveat": "graph traced for the fixed benchmark input (B=1, 512x512, all-ones mask; create_bidirectional_mask folds to None); explicit non-None patch_attention_mask routes to the eager original",
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_full_region_output",
+                  "producer": "vision_full_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region (embeddings+mask+body+connector): no cross-region CG output chain; output consumed by eager assembly only (same rationale as cg_consolidated)",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024089,
+            "B": 0.055759,
+            "C": 0.013857
+          },
+          "worst_vs_eager": 0.055759,
+          "stale_max_abs": 0.0,
+          "p50A": 25.368,
+          "raw_ms": [
+            25.227,
+            25.228,
+            25.233,
+            25.237,
+            25.244,
+            25.247,
+            25.255,
+            25.258,
+            25.269,
+            25.271,
+            25.277,
+            25.29,
+            25.3,
+            25.305,
+            25.365,
+            25.368,
+            25.39,
+            25.399,
+            25.427,
+            25.437,
+            25.438,
+            25.466,
+            25.49,
+            25.575,
+            25.576,
+            26.491,
+            26.615,
+            26.833,
+            26.912,
+            27.079
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024089,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "fs_ai_dup",
+        "fs_fullcap",
+        "fs_ai"
+      ],
+      "arms": {
+        "fs_ai_dup": {
+          "round": 4,
+          "install_s": 5.22,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_full_caveat": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "worst_vs_eager": 0.042136,
+          "stale_max_abs": 0.0,
+          "p50A": 24.492,
+          "raw_ms": [
+            24.209,
+            24.223,
+            24.292,
+            24.293,
+            24.387,
+            24.4,
+            24.403,
+            24.436,
+            24.436,
+            24.439,
+            24.452,
+            24.452,
+            24.469,
+            24.489,
+            24.49,
+            24.492,
+            24.5,
+            24.504,
+            24.505,
+            24.506,
+            24.514,
+            24.539,
+            24.545,
+            24.548,
+            24.569,
+            24.596,
+            24.619,
+            24.62,
+            24.638,
+            25.048
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fullcap": {
+          "round": 4,
+          "install_s": 8.3,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_full_region",
+            "modules": [
+              "embeddings+mask+encoder+post_layernorm+connector (exported _VisionFullRegion)"
+            ],
+            "export": {
+              "graph_nodes": 523,
+              "index_put_before": 1,
+              "index_put_after": 0
+            },
+            "index_put_pass": {
+              "name": "functionalize_index_put",
+              "legal": true,
+              "legality_reason": "boolean-masked x[m]=y[m] -> where(m, y, x); exact for any mask",
+              "nodes_before": 523,
+              "nodes_after": 519,
+              "subgraphs_replaced": 1,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "1 index_put_ scatter(s) functionalized; removes stream-capture blocker"
+            }
+          },
+          "vision_full_caveat": "graph traced for the fixed benchmark input (B=1, 512x512, all-ones mask; create_bidirectional_mask folds to None); explicit non-None patch_attention_mask routes to the eager original",
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_full_region_output",
+                  "producer": "vision_full_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region (embeddings+mask+body+connector): no cross-region CG output chain; output consumed by eager assembly only (same rationale as cg_consolidated)",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024089,
+            "B": 0.055759,
+            "C": 0.013857
+          },
+          "worst_vs_eager": 0.055759,
+          "stale_max_abs": 0.0,
+          "p50A": 25.352,
+          "raw_ms": [
+            25.256,
+            25.263,
+            25.264,
+            25.275,
+            25.276,
+            25.279,
+            25.286,
+            25.302,
+            25.308,
+            25.313,
+            25.322,
+            25.329,
+            25.337,
+            25.338,
+            25.347,
+            25.352,
+            25.353,
+            25.365,
+            25.367,
+            25.376,
+            25.384,
+            25.385,
+            25.385,
+            25.39,
+            25.395,
+            25.403,
+            25.415,
+            25.489,
+            25.501,
+            25.513
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024089,
+          "correct": true
+        },
+        "fs_ai": {
+          "round": 4,
+          "install_s": 5.26,
+          "regions": null,
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_full_caveat": null,
+          "boundary_ownership": {
+            "kv": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "StaticCache.layers[]._prefix_k/_prefix_v (prefill KV)",
+                  "producer": "prefill_region_cudagraph",
+                  "consumer": "denoise_region_cudagraph",
+                  "policy": "clone_outside_capture",
+                  "why": "prefill CG output KV becomes a cudagraph static buffer; consuming it in the denoise CG region trips cudagraph_trees' 'output overwritten by a subsequent run' check (Task 4, 15/15)",
+                  "copies": 1,
+                  "bytes_per_request": 4935680,
+                  "shape_dtype": "32 tensors, first (1, 5, 241, 64):bfloat16"
+                }
+              ]
+            },
+            "vision": {
+              "policies": [
+                "none",
+                "clone_outside_capture",
+                "mark_step_begin"
+              ],
+              "entries": [
+                {
+                  "tensor": "vision_body_output",
+                  "producer": "vision_body_fused_cudagraph",
+                  "consumer": "eager_embed_prefix_assembly",
+                  "policy": "none",
+                  "why": "single fused region: no cross-region CG output chain; output consumed by eager assembly only",
+                  "copies": 0,
+                  "bytes_per_request": 0,
+                  "shape_dtype": ""
+                }
+              ]
+            }
+          },
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "worst_vs_eager": 0.042136,
+          "stale_max_abs": 0.0,
+          "p50A": 23.891,
+          "raw_ms": [
+            23.75,
+            23.799,
+            23.805,
+            23.811,
+            23.811,
+            23.813,
+            23.815,
+            23.817,
+            23.826,
+            23.826,
+            23.835,
+            23.846,
+            23.857,
+            23.871,
+            23.883,
+            23.891,
+            23.892,
+            23.892,
+            23.894,
+            23.895,
+            23.895,
+            23.899,
+            23.906,
+            23.912,
+            23.921,
+            23.927,
+            23.94,
+            23.995,
+            24.031,
+            24.059
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    }
+  ],
+  "analysis": {
+    "paired_fullcap_minus_ai": [
+      1.576,
+      0.805,
+      1.498,
+      0.874,
+      1.461
+    ],
+    "paired_noise_dup_minus_ai": [
+      -0.681,
+      -0.526,
+      0.04,
+      0.112,
+      0.601
+    ],
+    "p50A_per_round": {
+      "fs_ai": [
+        24.47,
+        24.608,
+        23.858,
+        24.494,
+        23.891
+      ],
+      "fs_ai_dup": [
+        23.789,
+        24.082,
+        23.898,
+        24.606,
+        24.492
+      ],
+      "fs_fullcap": [
+        26.046,
+        25.413,
+        25.356,
+        25.368,
+        25.352
+      ]
+    },
+    "median_paired_fullcap_minus_ai": 1.461,
+    "median_paired_noise_dup_minus_ai": 0.04,
+    "correctness": {
+      "fs_ai": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "worst_vs_eager": 0.042136,
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "fs_ai_dup": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "worst_vs_eager": 0.042136,
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "fs_fullcap": {
+        "max_abs_diff_A": 0.024089,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024089,
+          "B": 0.055759,
+          "C": 0.013857
+        },
+        "worst_vs_eager": 0.055759,
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      }
+    }
+  },
+  "cg_evidence": {
+    "fs_ai": {
+      "cuda_graph_launch_events": 12,
+      "kernel_launches": 4099,
+      "kernel_gpu_time_ms": 18.15
+    },
+    "fs_fullcap": {
+      "cuda_graph_launch_events": 15,
+      "kernel_launches": 4009,
+      "kernel_gpu_time_ms": 19.681
+    }
+  },
+  "negative_control_no_pass": {
+    "index_put_nodes": 1,
+    "pass_legal": true,
+    "pass_reason": "1 boolean-masked index_put_ node(s), all functionalizable",
+    "withpass": {
+      "ok": true,
+      "cuda_graph_launch_events": 4,
+      "captured": true
+    },
+    "nopass": {
+      "ok": true,
+      "cuda_graph_launch_events": 6,
+      "captured": true
+    }
+  }
+}
