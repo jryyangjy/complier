@@ -972,3 +972,61 @@ bug 已修并重跑。）
    可测假设（后续工作，非当前结论）：(a) prefill CUDA-graph 化消 per-call dispatch；
    (b) 增大 M 使 GPU 节省超过固定 dispatch 成本（交叉点实验）；(c) AI 全 cublas 拒绝
    lever（等价 default，基础设施已支持该决策）。**当前最优臂仍为 kernel_default。**
+
+## 10.9 Task 3：full denoise-loop CUDA Graph capture + LICM 组合（paired 判定）
+
+**目标**：检验指令中的区域方向——full denoising loop 整体 CUDA Graph capture
+（chunk_euler G=num_steps=10，整个 10 步循环编成一个单元）能否消编排开销，及
+per-request LICM 能否与之组合。kernel_tier 全臂固定 default，只变 region lever。
+
+**设计**：4 臂 paired（轮内旋转，5 轮，8 seeds × A,B,A',C）：
+perunit_unopt（Task 1.5 compiled_unopt 参照）/ fullloop_unopt / licm_perunit /
+licm_fullloop。每臂记录 regions_installed 审计（Q2 混杂教训）+ 请求 2-4 的
+dynamo 编译计数增量（同图复用探针——full-loop 会 trace LICM 请求状态 identity
+check 与 eager pre_gm，per-request 重编是真实风险）。
+
+**runs**：job 28704（t3full，3 轮）首跑暴露 harness 两个 bug（见第 6 点），结果
+无效仅留日志（eager 152.843ms；perunit 28.861/28.859/29.080；fullloop
+30.106/29.981/29.975；licm_perunit 27.945/27.879/29.175，且所有臂
+reuse_ok=False 系探针 bug 所致）→ 修复（commit ae1e9a7）→ job 28734（t3full2，
+5 轮）确认跑，结果 `results/task3_fullloop_t3full2.json`。
+
+**判定（全部实测）**：
+
+1. **full-loop capture 稳定更慢，假设证伪**：Δ(fullloop−perunit) =
+   [+1.099, +0.826, +1.259, +1.243, +1.274]ms，中位 **+1.243ms，5/5 全正**。
+   整循环单图 capture 不如 per-unit（每步一图）：per-unit 下 10 步图更小、可被
+   cudagraph_trees 以 input-mutation 安全复用；整循环图更大且无对应收益。
+   **用户指令中的 full-loop 方向经实测否定，per-unit 仍为最优区域策略。**
+2. **licm_fullloop 5/5 硬失败（安全机制拦截，非静默错误）**：
+   `RuntimeError: accessing tensor output of CUDAGraphs that has been overwritten
+   by a subsequent run` @ `compiler.py:258 licm_denoise_step`。根因：LICM 的
+   Python 侧请求状态（preheader 输出存于 `state["prefix_vals"]/["hoist_vals"]`，
+   跨请求持有）与整循环 capture 不兼容——cudagraph_trees 检测到输出 tensor 被
+   后续 run 覆写并显式报错。要组合 LICM 与 full-loop 需静态缓冲 preheader 设计
+   （把外提结果写入固定 buffer 而非 Python 引用）——未来工作，未测。
+3. **licm_perunit 修正 Task 1.5 结论**：Δ = [-0.687, +0.881, -0.297, -1.636,
+   -0.680]ms，中位 **-0.680ms，4/5 为负**（round 2 的 +0.881 为离群：该轮
+   p50A 29.842 明显高于其余轮 27.6-28.7）。Task 1.5 顺序臂曾记 LICM 比
+   compiled_unopt 慢 ~3.4ms——paired 协议下方向翻转为**中性偏正**，与 LICM
+   ~1.1ms 的 GPU 工作量削减（§10.5：20.5→19.4ms）同量级但被轮间方差部分掩盖。
+   诚实读法：LICM per-unit 在当前负载下不是显著墙钟优化，但也非回退。
+4. **工作臂质量探针全绿**：stale=0.0（A vs A' 逐位稳定）、vs_eager≈0.023
+   （编译路径 bf16 底噪，与 §10.4 一致）、**reuse_ok=True**（请求 2-4 零重编，
+   full-loop 的 per-request 重编风险未兑现——dynamo 计数增量 0）。eager 参照
+   p50=155.45ms。
+5. **regions_installed 审计四臂均与意图一致**：perunit=dynamo/per-unit/粒度1；
+   fullloop=chunk-euler/full-loop/粒度10；licm_perunit=ir/per-unit；
+   licm_fullloop=chunk-euler/full-loop+ir。（Q2 教训固化为常规审计。）
+6. **harness bug 修复（披露）**：(a) 复用探针原以 c0→c1 计数，把请求 1 的合法
+   编译计入，导致全臂 reuse_ok=False（无效）——改为请求 A 之后取基线，只计
+   请求 2-4；(b) licm_fullloop 全臂失败使 diff 列表为空，`_st.median` 抛
+   StatisticsError 使整个分析崩溃——加空值守卫并新增 error_arms 记录。
+   首跑 28704 因此 FAILED（exit 1），修复后 28734 COMPLETED。
+
+**净结论**：区域策略最优仍为 **per-unit CUDA Graph**（compiled_unopt /
+kernel_default 同族）；full-loop capture 实测 +1.2ms 证伪；LICM×full-loop 在
+当前设计下不可行（安全机制拦截），LICM×per-unit 中性偏正。Task 1.5 的
+"LICM 慢 3.4ms" 顺序臂结论被 paired 协议修正为中性。后续候选（未测）：
+(a) 静态缓冲 preheader 使 LICM 可入 full-loop；(b) Task 2 转正假设 (a) prefill
+CG 化消 per-call dispatch；(c) M-scaling 交叉点实验。

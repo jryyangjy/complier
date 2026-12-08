@@ -1,0 +1,2410 @@
+{
+  "protocol": {
+    "phase": "task3",
+    "seeds": 8,
+    "rounds": 5,
+    "iters": 15,
+    "warmup": 3,
+    "design": "paired rounds, rotated arm order; kernel_tier=default everywhere; compile-counter deltas for requests 2-4",
+    "region_base": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "scope": "default"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "cudagraph_scope": "per-unit"
+      },
+      "cache": "static_cache",
+      "kernel_tier": "default",
+      "source": "rules"
+    }
+  },
+  "eager_ref": {
+    "p50_ms": 155.45,
+    "ok": true
+  },
+  "rounds": [
+    {
+      "order": [
+        "perunit_unopt",
+        "fullloop_unopt",
+        "licm_perunit",
+        "licm_fullloop"
+      ],
+      "arms": {
+        "perunit_unopt": {
+          "install_s": 0.01,
+          "fingerprint": "1ad0a2b8a354512c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 28.922,
+              "raw_ms": [
+                28.73036766052246,
+                28.821664810180664,
+                28.83839988708496,
+                28.8450870513916,
+                28.86185646057129,
+                28.88751983642578,
+                28.913759231567383,
+                28.921823501586914,
+                29.002431869506836,
+                29.48966407775879,
+                30.118656158447266,
+                30.18899154663086,
+                30.439903259277344,
+                30.58470344543457,
+                31.19500732421875
+              ]
+            },
+            "B": {
+              "p50_ms": 29.875,
+              "raw_ms": [
+                28.78495979309082,
+                28.791296005249023,
+                28.878143310546875,
+                28.973087310791016,
+                29.02992057800293,
+                29.060895919799805,
+                29.579423904418945,
+                29.874591827392578,
+                30.689311981201172,
+                31.10041618347168,
+                31.2457275390625,
+                34.3350715637207,
+                36.86048126220703,
+                38.184993743896484,
+                38.277793884277344
+              ]
+            },
+            "C": {
+              "p50_ms": 30.985,
+              "raw_ms": [
+                29.7740478515625,
+                30.300031661987305,
+                30.387680053710938,
+                30.6079044342041,
+                30.78214454650879,
+                30.79408073425293,
+                30.96659278869629,
+                30.985408782958984,
+                31.025920867919922,
+                31.676063537597656,
+                31.89014434814453,
+                31.934528350830078,
+                32.55376052856445,
+                32.87366485595703,
+                35.308929443359375
+              ]
+            }
+          }
+        },
+        "fullloop_unopt": {
+          "install_s": 0.0,
+          "fingerprint": "187a393f2acbe218",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "chunk-euler",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "full-loop",
+              "granularity": 10,
+              "ir": false
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.022646,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.020565,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.022646,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015925,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.019267,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.01062,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.008984,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010459,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.014648,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 30.021,
+              "raw_ms": [
+                29.914112091064453,
+                29.914527893066406,
+                29.947999954223633,
+                29.984384536743164,
+                29.99407958984375,
+                30.000288009643555,
+                30.005247116088867,
+                30.021120071411133,
+                30.029407501220703,
+                30.03651237487793,
+                30.062015533447266,
+                30.066591262817383,
+                30.091936111450195,
+                30.09436798095703,
+                30.142303466796875
+              ]
+            },
+            "B": {
+              "p50_ms": 30.02,
+              "raw_ms": [
+                29.84592056274414,
+                29.93052864074707,
+                29.938016891479492,
+                29.939647674560547,
+                29.99603271484375,
+                30.008960723876953,
+                30.013343811035156,
+                30.01958465576172,
+                30.03107261657715,
+                30.038400650024414,
+                30.042463302612305,
+                30.044992446899414,
+                30.11187171936035,
+                30.11529541015625,
+                30.11846351623535
+              ]
+            },
+            "C": {
+              "p50_ms": 30.062,
+              "raw_ms": [
+                29.958303451538086,
+                29.95952033996582,
+                29.977279663085938,
+                29.994272232055664,
+                30.04047966003418,
+                30.055871963500977,
+                30.056224822998047,
+                30.061952590942383,
+                30.084896087646484,
+                30.162368774414062,
+                30.250783920288086,
+                30.278976440429688,
+                30.280479431152344,
+                30.468639373779297,
+                30.659744262695312
+              ]
+            }
+          }
+        },
+        "licm_perunit": {
+          "install_s": 4.83,
+          "fingerprint": "a9ce1517e82f9ce2",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "ir",
+              "cudagraph_scope": "per-unit",
+              "ir": true
+            }
+          },
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2592,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 28.235,
+              "raw_ms": [
+                27.693119049072266,
+                27.727840423583984,
+                27.795839309692383,
+                27.852127075195312,
+                27.860000610351562,
+                27.89811134338379,
+                28.072128295898438,
+                28.23529624938965,
+                28.25267219543457,
+                28.590431213378906,
+                28.663551330566406,
+                28.853248596191406,
+                29.063583374023438,
+                29.845279693603516,
+                30.316160202026367
+              ]
+            },
+            "B": {
+              "p50_ms": 27.995,
+              "raw_ms": [
+                27.733407974243164,
+                27.750463485717773,
+                27.8175048828125,
+                27.84000015258789,
+                27.853599548339844,
+                27.856351852416992,
+                27.950368881225586,
+                27.995328903198242,
+                28.00111961364746,
+                28.479520797729492,
+                28.808223724365234,
+                29.350271224975586,
+                29.689855575561523,
+                29.820735931396484,
+                30.075712203979492
+              ]
+            },
+            "C": {
+              "p50_ms": 27.916,
+              "raw_ms": [
+                27.69206428527832,
+                27.744096755981445,
+                27.744543075561523,
+                27.762720108032227,
+                27.777759552001953,
+                27.89129638671875,
+                27.90332794189453,
+                27.91606330871582,
+                28.264896392822266,
+                28.582815170288086,
+                28.718719482421875,
+                29.272319793701172,
+                29.87830352783203,
+                30.01043128967285,
+                30.73084831237793
+              ]
+            }
+          }
+        },
+        "licm_fullloop": {
+          "install_s": 4.67,
+          "fingerprint": "92985d53d2e8414c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "chunk-euler",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "full-loop",
+              "granularity": 10,
+              "ir": true
+            }
+          },
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2592,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/ai_compiler/compiler.py\", line 258, in licm_denoise_step\n    h"
+        }
+      }
+    },
+    {
+      "order": [
+        "fullloop_unopt",
+        "licm_perunit",
+        "licm_fullloop",
+        "perunit_unopt"
+      ],
+      "arms": {
+        "fullloop_unopt": {
+          "install_s": 0.0,
+          "fingerprint": "187a393f2acbe218",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "chunk-euler",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "full-loop",
+              "granularity": 10,
+              "ir": false
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.022646,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.020565,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.022646,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015925,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.019267,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.01062,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.008984,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010459,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.014648,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 29.787,
+              "raw_ms": [
+                29.635967254638672,
+                29.636608123779297,
+                29.741695404052734,
+                29.742111206054688,
+                29.74527931213379,
+                29.754783630371094,
+                29.782623291015625,
+                29.7871036529541,
+                29.790847778320312,
+                29.824607849121094,
+                29.93574333190918,
+                30.103391647338867,
+                30.105695724487305,
+                30.222976684570312,
+                32.04438400268555
+              ]
+            },
+            "B": {
+              "p50_ms": 30.079,
+              "raw_ms": [
+                29.896255493164062,
+                29.89967918395996,
+                29.908767700195312,
+                29.93164825439453,
+                29.939775466918945,
+                29.955263137817383,
+                30.006080627441406,
+                30.078752517700195,
+                30.083648681640625,
+                30.09267234802246,
+                30.12678337097168,
+                30.283039093017578,
+                30.434240341186523,
+                30.726943969726562,
+                31.684480667114258
+              ]
+            },
+            "C": {
+              "p50_ms": 30.185,
+              "raw_ms": [
+                30.045312881469727,
+                30.06015968322754,
+                30.06368064880371,
+                30.094911575317383,
+                30.108448028564453,
+                30.11452865600586,
+                30.1812801361084,
+                30.185279846191406,
+                30.214176177978516,
+                30.336511611938477,
+                30.412256240844727,
+                30.434080123901367,
+                30.453632354736328,
+                30.985599517822266,
+                31.56595230102539
+              ]
+            }
+          }
+        },
+        "licm_perunit": {
+          "install_s": 4.51,
+          "fingerprint": "a9ce1517e82f9ce2",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "ir",
+              "cudagraph_scope": "per-unit",
+              "ir": true
+            }
+          },
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2592,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 29.842,
+              "raw_ms": [
+                28.471519470214844,
+                29.308671951293945,
+                29.373952865600586,
+                29.389503479003906,
+                29.564767837524414,
+                29.596128463745117,
+                29.75529670715332,
+                29.842336654663086,
+                30.536352157592773,
+                31.396608352661133,
+                31.504671096801758,
+                33.299583435058594,
+                34.278175354003906,
+                34.29305648803711,
+                35.10838317871094
+              ]
+            },
+            "B": {
+              "p50_ms": 28.479,
+              "raw_ms": [
+                27.897823333740234,
+                27.969024658203125,
+                28.197792053222656,
+                28.258079528808594,
+                28.271743774414062,
+                28.323007583618164,
+                28.478431701660156,
+                28.479135513305664,
+                28.551488876342773,
+                28.887008666992188,
+                28.976160049438477,
+                29.034975051879883,
+                29.24687957763672,
+                29.298431396484375,
+                30.219839096069336
+              ]
+            },
+            "C": {
+              "p50_ms": 28.618,
+              "raw_ms": [
+                28.018720626831055,
+                28.052480697631836,
+                28.12112045288086,
+                28.19715118408203,
+                28.31350326538086,
+                28.38924789428711,
+                28.570655822753906,
+                28.6180477142334,
+                28.636127471923828,
+                28.922592163085938,
+                29.547840118408203,
+                29.67033576965332,
+                30.08940887451172,
+                30.839231491088867,
+                32.8001594543457
+              ]
+            }
+          }
+        },
+        "licm_fullloop": {
+          "install_s": 4.48,
+          "fingerprint": "92985d53d2e8414c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "chunk-euler",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "full-loop",
+              "granularity": 10,
+              "ir": true
+            }
+          },
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2592,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/ai_compiler/compiler.py\", line 258, in licm_denoise_step\n    h"
+        },
+        "perunit_unopt": {
+          "install_s": 0.0,
+          "fingerprint": "1ad0a2b8a354512c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 28.961,
+              "raw_ms": [
+                28.783071517944336,
+                28.80784034729004,
+                28.829919815063477,
+                28.835519790649414,
+                28.85139274597168,
+                28.86854362487793,
+                28.884607315063477,
+                28.961023330688477,
+                29.585695266723633,
+                29.72960090637207,
+                30.09052848815918,
+                30.325376510620117,
+                30.920255661010742,
+                30.964191436767578,
+                31.543392181396484
+              ]
+            },
+            "B": {
+              "p50_ms": 30.221,
+              "raw_ms": [
+                28.840768814086914,
+                28.899808883666992,
+                28.93951988220215,
+                28.97395133972168,
+                28.984128952026367,
+                29.10860824584961,
+                30.083871841430664,
+                30.22105598449707,
+                30.305824279785156,
+                30.5614070892334,
+                30.894559860229492,
+                31.590463638305664,
+                31.655231475830078,
+                32.23855972290039,
+                32.64108657836914
+              ]
+            },
+            "C": {
+              "p50_ms": 29.707,
+              "raw_ms": [
+                28.72982406616211,
+                28.847455978393555,
+                28.89254379272461,
+                28.91094398498535,
+                28.913055419921875,
+                28.958335876464844,
+                29.529823303222656,
+                29.707103729248047,
+                29.890592575073242,
+                30.049440383911133,
+                30.619199752807617,
+                31.001279830932617,
+                31.097919464111328,
+                32.58950424194336,
+                33.00406265258789
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "order": [
+        "licm_perunit",
+        "licm_fullloop",
+        "perunit_unopt",
+        "fullloop_unopt"
+      ],
+      "arms": {
+        "licm_perunit": {
+          "install_s": 4.52,
+          "fingerprint": "a9ce1517e82f9ce2",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "ir",
+              "cudagraph_scope": "per-unit",
+              "ir": true
+            }
+          },
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2592,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 28.659,
+              "raw_ms": [
+                28.399072647094727,
+                28.450624465942383,
+                28.479263305664062,
+                28.52854347229004,
+                28.53875160217285,
+                28.641632080078125,
+                28.642784118652344,
+                28.659231185913086,
+                28.84307289123535,
+                30.515487670898438,
+                30.59062385559082,
+                30.670400619506836,
+                30.912416458129883,
+                31.38812828063965,
+                31.435199737548828
+              ]
+            },
+            "B": {
+              "p50_ms": 29.056,
+              "raw_ms": [
+                28.16646385192871,
+                28.476255416870117,
+                28.494400024414062,
+                28.632991790771484,
+                28.65340805053711,
+                28.855712890625,
+                29.02787208557129,
+                29.055744171142578,
+                29.380128860473633,
+                30.143648147583008,
+                30.357887268066406,
+                30.812416076660156,
+                31.15795135498047,
+                31.558879852294922,
+                31.590784072875977
+              ]
+            },
+            "C": {
+              "p50_ms": 29.632,
+              "raw_ms": [
+                28.380895614624023,
+                28.549951553344727,
+                28.59164810180664,
+                28.600383758544922,
+                28.634784698486328,
+                28.878047943115234,
+                29.039295196533203,
+                29.632287979125977,
+                30.0,
+                30.334047317504883,
+                31.035968780517578,
+                31.107839584350586,
+                31.14784049987793,
+                31.159648895263672,
+                31.202112197875977
+              ]
+            }
+          }
+        },
+        "licm_fullloop": {
+          "install_s": 4.65,
+          "fingerprint": "92985d53d2e8414c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "chunk-euler",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "full-loop",
+              "granularity": 10,
+              "ir": true
+            }
+          },
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2592,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/ai_compiler/compiler.py\", line 258, in licm_denoise_step\n    h"
+        },
+        "perunit_unopt": {
+          "install_s": 0.0,
+          "fingerprint": "1ad0a2b8a354512c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 28.956,
+              "raw_ms": [
+                28.748096466064453,
+                28.797151565551758,
+                28.89958381652832,
+                28.905248641967773,
+                28.912031173706055,
+                28.92470359802246,
+                28.9334716796875,
+                28.955839157104492,
+                28.96169662475586,
+                28.972543716430664,
+                28.989215850830078,
+                28.99782371520996,
+                29.00592041015625,
+                29.01513671875,
+                29.395296096801758
+              ]
+            },
+            "B": {
+              "p50_ms": 29.143,
+              "raw_ms": [
+                28.90825653076172,
+                28.910463333129883,
+                28.913951873779297,
+                28.972063064575195,
+                28.986623764038086,
+                28.9998722076416,
+                29.05446434020996,
+                29.14303970336914,
+                29.194015502929688,
+                29.1977596282959,
+                29.543296813964844,
+                30.01571273803711,
+                30.035200119018555,
+                30.261568069458008,
+                30.521535873413086
+              ]
+            },
+            "C": {
+              "p50_ms": 28.965,
+              "raw_ms": [
+                28.730527877807617,
+                28.791648864746094,
+                28.861408233642578,
+                28.873504638671875,
+                28.918304443359375,
+                28.923328399658203,
+                28.93814468383789,
+                28.964576721191406,
+                28.991455078125,
+                29.008512496948242,
+                29.036895751953125,
+                29.056127548217773,
+                29.077407836914062,
+                29.10246467590332,
+                29.14614486694336
+              ]
+            }
+          }
+        },
+        "fullloop_unopt": {
+          "install_s": 0.0,
+          "fingerprint": "187a393f2acbe218",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "chunk-euler",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "full-loop",
+              "granularity": 10,
+              "ir": false
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.022646,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.020565,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.022646,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015925,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.019267,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.01062,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.008984,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010459,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.014648,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 30.215,
+              "raw_ms": [
+                29.93008041381836,
+                29.96169662475586,
+                29.98249626159668,
+                30.04128074645996,
+                30.04198455810547,
+                30.068159103393555,
+                30.08451271057129,
+                30.214624404907227,
+                30.261791229248047,
+                30.319135665893555,
+                31.547040939331055,
+                31.61084747314453,
+                31.9682559967041,
+                32.25408172607422,
+                32.276798248291016
+              ]
+            },
+            "B": {
+              "p50_ms": 29.925,
+              "raw_ms": [
+                29.75823974609375,
+                29.782047271728516,
+                29.80143928527832,
+                29.834144592285156,
+                29.854591369628906,
+                29.875295639038086,
+                29.921375274658203,
+                29.924896240234375,
+                29.92576026916504,
+                30.120128631591797,
+                30.133792877197266,
+                30.37727928161621,
+                32.1492805480957,
+                32.48915100097656,
+                32.49100875854492
+              ]
+            },
+            "C": {
+              "p50_ms": 30.155,
+              "raw_ms": [
+                29.8590087890625,
+                29.919519424438477,
+                29.94144058227539,
+                29.97203254699707,
+                30.027551651000977,
+                30.038047790527344,
+                30.138816833496094,
+                30.154592514038086,
+                31.249887466430664,
+                31.453567504882812,
+                31.50511932373047,
+                31.67888069152832,
+                31.80415916442871,
+                31.903743743896484,
+                32.34960174560547
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "order": [
+        "licm_fullloop",
+        "perunit_unopt",
+        "fullloop_unopt",
+        "licm_perunit"
+      ],
+      "arms": {
+        "licm_fullloop": {
+          "install_s": 4.64,
+          "fingerprint": "92985d53d2e8414c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "chunk-euler",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "full-loop",
+              "granularity": 10,
+              "ir": true
+            }
+          },
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2592,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/ai_compiler/compiler.py\", line 258, in licm_denoise_step\n    h"
+        },
+        "perunit_unopt": {
+          "install_s": 0.0,
+          "fingerprint": "1ad0a2b8a354512c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 29.277,
+              "raw_ms": [
+                29.109216690063477,
+                29.117759704589844,
+                29.1278076171875,
+                29.1279354095459,
+                29.146495819091797,
+                29.184064865112305,
+                29.22380828857422,
+                29.27689552307129,
+                29.606048583984375,
+                29.877023696899414,
+                29.983776092529297,
+                30.573312759399414,
+                30.735776901245117,
+                30.95132827758789,
+                31.13007926940918
+              ]
+            },
+            "B": {
+              "p50_ms": 29.419,
+              "raw_ms": [
+                29.106687545776367,
+                29.114559173583984,
+                29.13750457763672,
+                29.154239654541016,
+                29.187360763549805,
+                29.274208068847656,
+                29.411775588989258,
+                29.419231414794922,
+                29.486623764038086,
+                29.95903968811035,
+                30.198688507080078,
+                30.958816528320312,
+                31.344192504882812,
+                31.467615127563477,
+                31.589664459228516
+              ]
+            },
+            "C": {
+              "p50_ms": 30.418,
+              "raw_ms": [
+                29.122432708740234,
+                29.196992874145508,
+                29.204639434814453,
+                29.206527709960938,
+                29.27507209777832,
+                29.444095611572266,
+                29.797536849975586,
+                30.417984008789062,
+                30.702848434448242,
+                30.760543823242188,
+                30.809919357299805,
+                31.03049659729004,
+                31.434175491333008,
+                31.725536346435547,
+                31.993471145629883
+              ]
+            }
+          }
+        },
+        "fullloop_unopt": {
+          "install_s": 0.0,
+          "fingerprint": "187a393f2acbe218",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "chunk-euler",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "full-loop",
+              "granularity": 10,
+              "ir": false
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.022646,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.020565,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.022646,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015925,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.019267,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.01062,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.008984,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010459,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.014648,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 30.52,
+              "raw_ms": [
+                29.959392547607422,
+                29.972543716430664,
+                30.05945587158203,
+                30.09129524230957,
+                30.165311813354492,
+                30.22265625,
+                30.338367462158203,
+                30.519935607910156,
+                30.754112243652344,
+                31.603424072265625,
+                31.752288818359375,
+                32.00425720214844,
+                32.54790496826172,
+                33.98515319824219,
+                39.71535873413086
+              ]
+            },
+            "B": {
+              "p50_ms": 33.474,
+              "raw_ms": [
+                32.29814529418945,
+                32.302303314208984,
+                32.6695671081543,
+                32.856544494628906,
+                33.30873489379883,
+                33.31721496582031,
+                33.438560485839844,
+                33.4736328125,
+                34.01081466674805,
+                34.02998352050781,
+                34.617919921875,
+                34.622623443603516,
+                34.9455680847168,
+                35.20937728881836,
+                35.89894485473633
+              ]
+            },
+            "C": {
+              "p50_ms": 33.138,
+              "raw_ms": [
+                31.265600204467773,
+                32.01728057861328,
+                32.42041778564453,
+                32.6146240234375,
+                32.67593765258789,
+                32.730560302734375,
+                32.80329513549805,
+                33.13849639892578,
+                33.430206298828125,
+                33.59721755981445,
+                34.44063949584961,
+                34.60838317871094,
+                34.681663513183594,
+                35.330718994140625,
+                35.78201675415039
+              ]
+            }
+          }
+        },
+        "licm_perunit": {
+          "install_s": 4.5,
+          "fingerprint": "a9ce1517e82f9ce2",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "ir",
+              "cudagraph_scope": "per-unit",
+              "ir": true
+            }
+          },
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2592,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 27.641,
+              "raw_ms": [
+                27.431232452392578,
+                27.459871292114258,
+                27.51318359375,
+                27.52774429321289,
+                27.5548152923584,
+                27.563039779663086,
+                27.608800888061523,
+                27.641056060791016,
+                27.641727447509766,
+                27.64803123474121,
+                27.67728042602539,
+                27.67967987060547,
+                27.72140884399414,
+                27.730079650878906,
+                27.831008911132812
+              ]
+            },
+            "B": {
+              "p50_ms": 27.774,
+              "raw_ms": [
+                27.54003143310547,
+                27.619647979736328,
+                27.699359893798828,
+                27.743423461914062,
+                27.751583099365234,
+                27.75494384765625,
+                27.766048431396484,
+                27.773887634277344,
+                27.776479721069336,
+                27.78278350830078,
+                27.80134391784668,
+                27.887487411499023,
+                27.99113655090332,
+                28.088672637939453,
+                32.323265075683594
+              ]
+            },
+            "C": {
+              "p50_ms": 27.863,
+              "raw_ms": [
+                27.515039443969727,
+                27.65328025817871,
+                27.677024841308594,
+                27.713504791259766,
+                27.772192001342773,
+                27.779680252075195,
+                27.836576461791992,
+                27.863487243652344,
+                27.88390350341797,
+                27.887039184570312,
+                27.888704299926758,
+                27.951839447021484,
+                28.248416900634766,
+                28.31782341003418,
+                28.33020782470703
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "order": [
+        "perunit_unopt",
+        "fullloop_unopt",
+        "licm_perunit",
+        "licm_fullloop"
+      ],
+      "arms": {
+        "perunit_unopt": {
+          "install_s": 0.0,
+          "fingerprint": "1ad0a2b8a354512c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 28.947,
+              "raw_ms": [
+                28.651935577392578,
+                28.73504066467285,
+                28.764543533325195,
+                28.79020881652832,
+                28.811872482299805,
+                28.93894386291504,
+                28.94313621520996,
+                28.946815490722656,
+                28.968639373779297,
+                29.037248611450195,
+                29.0413761138916,
+                29.0545597076416,
+                29.065631866455078,
+                29.12291145324707,
+                29.131999969482422
+              ]
+            },
+            "B": {
+              "p50_ms": 29.058,
+              "raw_ms": [
+                28.972192764282227,
+                28.998079299926758,
+                29.00092887878418,
+                29.01862335205078,
+                29.02547264099121,
+                29.0262393951416,
+                29.054655075073242,
+                29.058080673217773,
+                29.059999465942383,
+                29.061023712158203,
+                29.07935905456543,
+                29.08742332458496,
+                29.10259246826172,
+                29.197568893432617,
+                29.226112365722656
+              ]
+            },
+            "C": {
+              "p50_ms": 29.038,
+              "raw_ms": [
+                28.952608108520508,
+                28.977439880371094,
+                28.98624038696289,
+                28.987104415893555,
+                29.00771141052246,
+                29.02230453491211,
+                29.026559829711914,
+                29.0382080078125,
+                29.054431915283203,
+                29.05459213256836,
+                29.071392059326172,
+                29.077760696411133,
+                29.14179229736328,
+                29.155231475830078,
+                29.170944213867188
+              ]
+            }
+          }
+        },
+        "fullloop_unopt": {
+          "install_s": 0.0,
+          "fingerprint": "187a393f2acbe218",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "chunk-euler",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "full-loop",
+              "granularity": 10,
+              "ir": false
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.022646,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.020565,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.022646,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015925,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.019267,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.01062,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.008984,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010459,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.014648,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 30.221,
+              "raw_ms": [
+                30.0230712890625,
+                30.057151794433594,
+                30.151424407958984,
+                30.158432006835938,
+                30.18764877319336,
+                30.191455841064453,
+                30.2076473236084,
+                30.22127914428711,
+                30.23036766052246,
+                30.312223434448242,
+                30.321311950683594,
+                30.32454490661621,
+                30.433792114257812,
+                30.70899200439453,
+                30.72118377685547
+              ]
+            },
+            "B": {
+              "p50_ms": 30.301,
+              "raw_ms": [
+                30.14227294921875,
+                30.17046356201172,
+                30.17478370666504,
+                30.24630355834961,
+                30.26915168762207,
+                30.272031784057617,
+                30.285568237304688,
+                30.30086326599121,
+                30.362207412719727,
+                30.370624542236328,
+                30.385568618774414,
+                30.517215728759766,
+                31.65443229675293,
+                32.1036491394043,
+                32.19184112548828
+              ]
+            },
+            "C": {
+              "p50_ms": 29.986,
+              "raw_ms": [
+                29.82364845275879,
+                29.87763214111328,
+                29.909439086914062,
+                29.962623596191406,
+                29.974720001220703,
+                29.97929573059082,
+                29.982240676879883,
+                29.98601531982422,
+                30.02124786376953,
+                30.07436752319336,
+                30.096864700317383,
+                30.108863830566406,
+                30.33795166015625,
+                30.579423904418945,
+                30.61177635192871
+              ]
+            }
+          }
+        },
+        "licm_perunit": {
+          "install_s": 4.47,
+          "fingerprint": "a9ce1517e82f9ce2",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "ir",
+              "cudagraph_scope": "per-unit",
+              "ir": true
+            }
+          },
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2592,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 28.267,
+              "raw_ms": [
+                27.922943115234375,
+                28.004255294799805,
+                28.04198455810547,
+                28.086719512939453,
+                28.091583251953125,
+                28.10748863220215,
+                28.132287979125977,
+                28.267263412475586,
+                28.278783798217773,
+                28.304704666137695,
+                28.312000274658203,
+                28.337568283081055,
+                28.338207244873047,
+                28.379615783691406,
+                28.617088317871094
+              ]
+            },
+            "B": {
+              "p50_ms": 28.216,
+              "raw_ms": [
+                27.982240676879883,
+                27.993408203125,
+                28.014400482177734,
+                28.092927932739258,
+                28.094112396240234,
+                28.147199630737305,
+                28.155424118041992,
+                28.2161922454834,
+                28.221599578857422,
+                28.257728576660156,
+                28.320735931396484,
+                28.34499168395996,
+                28.473024368286133,
+                28.48579216003418,
+                28.547775268554688
+              ]
+            },
+            "C": {
+              "p50_ms": 28.44,
+              "raw_ms": [
+                27.940128326416016,
+                28.093887329101562,
+                28.14851188659668,
+                28.18569564819336,
+                28.29644775390625,
+                28.326208114624023,
+                28.42153549194336,
+                28.43951988220215,
+                28.47337532043457,
+                28.480703353881836,
+                28.481216430664062,
+                28.556352615356445,
+                28.55779266357422,
+                28.768831253051758,
+                28.804927825927734
+              ]
+            }
+          }
+        },
+        "licm_fullloop": {
+          "install_s": 4.45,
+          "fingerprint": "92985d53d2e8414c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "default",
+              "prefill_compiled": true
+            },
+            "denoise": {
+              "strategy": "chunk-euler",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "full-loop",
+              "granularity": 10,
+              "ir": true
+            }
+          },
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2592,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/ai_compiler/compiler.py\", line 258, in licm_denoise_step\n    h"
+        }
+      }
+    }
+  ],
+  "analysis": {
+    "paired_diff_vs_perunit_ms": {
+      "fullloop_unopt": [
+        1.099,
+        0.826,
+        1.259,
+        1.243,
+        1.274
+      ],
+      "licm_perunit": [
+        -0.687,
+        0.881,
+        -0.297,
+        -1.636,
+        -0.68
+      ],
+      "licm_fullloop": []
+    },
+    "arms_summary": {
+      "perunit_unopt": {
+        "p50A_per_round": [
+          28.922,
+          28.961,
+          28.956,
+          29.277,
+          28.947
+        ],
+        "stale": 0.0,
+        "vs_eager": 0.023503,
+        "reuse_ok": true
+      },
+      "fullloop_unopt": {
+        "p50A_per_round": [
+          30.021,
+          29.787,
+          30.215,
+          30.52,
+          30.221
+        ],
+        "stale": 0.0,
+        "vs_eager": 0.022646,
+        "reuse_ok": true
+      },
+      "licm_perunit": {
+        "p50A_per_round": [
+          28.235,
+          29.842,
+          28.659,
+          27.641,
+          28.267
+        ],
+        "stale": 0.0,
+        "vs_eager": 0.023503,
+        "reuse_ok": true
+      },
+      "licm_fullloop": {
+        "p50A_per_round": [],
+        "stale": null,
+        "vs_eager": null,
+        "reuse_ok": null
+      }
+    },
+    "medians": {
+      "fullloop_unopt": 1.243,
+      "licm_perunit": -0.68
+    },
+    "error_arms": {
+      "licm_fullloop": [
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/ai_compiler/compiler.py\", line 258, in licm_denoise_step\n    h",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/ai_compiler/compiler.py\", line 258, in licm_denoise_step\n    h",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/ai_compiler/compiler.py\", line 258, in licm_denoise_step\n    h",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/ai_compiler/compiler.py\", line 258, in licm_denoise_step\n    h",
+        "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/ai_compiler/compiler.py\", line 258, in licm_denoise_step\n    h"
+      ]
+    }
+  }
+}
