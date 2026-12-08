@@ -32,7 +32,7 @@ Usage:
   python benchmarks/p2_multilevel.py --phase test --workloads 2/10 --plans-dir configs/p2_plans
 """
 from __future__ import annotations
-import argparse, copy, json, sys
+import argparse, copy, json, statistics, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import torch
@@ -130,6 +130,48 @@ def measure(policy, batch, noise, plan, warm=4, iters=30, ref=None):
 def load_policy():
     from lerobot.policies.smolvla import SmolVLAPolicy
     p = SmolVLAPolicy.from_pretrained(CKPT).to("cuda"); p.eval(); return p
+
+
+def _measure_many(policy, batch, noise, units, ref, reps, iters):
+    """Multi-rep ROTATED measurement of (key, plan) units (P1.4-v2 protocol).
+
+    Job 28398 showed same-plan spreads of 6.8-8.7ms (triton plans) vs 2.0-2.7ms
+    (default plans) with single reps — larger than the lever effects themselves.
+    Each rep walks the units in rotated order (transient node effects hit all units
+    roughly equally); the summary is the per-median with min/max spread."""
+    per = {k: [] for k, _ in units}
+    umap = dict(units)
+    for rep in range(reps):
+        order = units[rep % len(units):] + units[:rep % len(units)]
+        for k, _ in order:
+            try:
+                r = measure(policy, batch, noise, umap[k], ref=ref, iters=iters)
+                per[k].append(r)
+                print(f"rep{rep} {k:46s} p50={r['p50']:8.3f}", flush=True)
+            except Exception as ex:
+                per[k].append({"error": f"{type(ex).__name__}: {str(ex)[:160]}"})
+                print(f"rep{rep} {k:46s} ERR {ex}", flush=True)
+    out = {}
+    for k, rs in per.items():
+        oks = [r for r in rs if "p50" in r]
+        if not oks:
+            out[k] = rs[0] if rs else {"error": "not measured"}
+            continue
+        p50s = sorted(r["p50"] for r in oks)
+        summ = {"p50": statistics.median(p50s),
+                "p95": statistics.median([r["p95"] for r in oks]),
+                "p50_min": p50s[0], "p50_max": p50s[-1],
+                "reps_ok": len(oks), "reps": len(rs),
+                "finite": all(r["finite"] for r in oks),
+                "max_abs_diff": oks[0]["max_abs_diff"], "mae": oks[0]["mae"],
+                "peak_mem_mb": max(r["peak_mem_mb"] for r in oks),
+                "kernel_tier": oks[0]["kernel_tier"],
+                "patched_linears": oks[0]["patched_linears"],
+                "per_rep_p50": p50s}
+        if len(oks) < len(rs):
+            summ["errors"] = [r["error"] for r in rs if "error" in r]
+        out[k] = summ
+    return out
 
 
 def _cal_region_times():
@@ -277,6 +319,7 @@ def do_test(args):
         print("WARNING: no correct calibration candidate — fixed_best_cal/profile_guided absent")
     workloads = [tuple(map(int, w.split("/"))) for w in args.workloads.split(",")]
     policy = load_policy()
+    tag = f"_{args.tag}" if args.tag else ""
     for B, steps in workloads:
         torch.manual_seed(0); torch.cuda.manual_seed_all(0)
         g = torch.Generator().manual_seed(0)
@@ -285,43 +328,32 @@ def do_test(args):
             policy.config.num_steps = steps
         with torch.no_grad():
             ref = policy.predict_action_chunk(batch, noise=noise).cpu()
-        # candidate space at this workload -> measured oracle
-        space_res = {}
-        for name, plan in space.items():
-            try:
-                space_res[name] = measure(policy, batch, noise, plan, ref=ref,
-                                          iters=args.iters)
-                print(f"B{B}/{steps} space {name:44s} p50={space_res[name]['p50']}",
-                      flush=True)
-            except Exception as ex:
-                space_res[name] = {"error": f"{type(ex).__name__}: {str(ex)[:160]}"}
-                print(f"B{B}/{steps} space {name:44s} ERR {ex}", flush=True)
+        # candidate space at this workload -> measured oracle (multi-rep rotated)
+        space_res = _measure_many(policy, batch, noise, list(space.items()), ref,
+                                  args.reps, args.iters)
         ok = {n: r for n, r in space_res.items()
               if "p50" in r and r.get("finite")
               and (r.get("max_abs_diff") or 0) <= MAX_ABS_GATE}
         best = min(ok, key=lambda n: ok[n]["p50"]) if ok else None
         arms["oracle"] = space[best] if best else None
-        arm_res = {}
+        arm_units = [(a, p) for a, p in arms.items() if p is not None]
+        arm_res = _measure_many(policy, batch, noise, arm_units, ref,
+                                args.reps, args.iters)
         for aname, aplan in arms.items():
             if aplan is None:
                 arm_res[aname] = {"error": "no legal candidate to serve as oracle"}
-                continue
-            try:
-                r = measure(policy, batch, noise, aplan, ref=ref, iters=args.iters)
-                r["gap_to_best_ms"] = (round(r["p50"] - ok[best]["p50"], 3)
-                                       if best else None)
-                arm_res[aname] = r
-                print(f"B{B}/{steps} arm    {aname:16s} p50={r['p50']} "
-                      f"gap={r['gap_to_best_ms']}", flush=True)
-            except Exception as ex:
-                arm_res[aname] = {"error": f"{type(ex).__name__}: {str(ex)[:160]}"}
-                print(f"B{B}/{steps} arm    {aname:16s} ERR {ex}", flush=True)
+            elif "p50" in arm_res.get(aname, {}):
+                arm_res[aname]["gap_to_best_ms"] = (round(arm_res[aname]["p50"]
+                                                          - ok[best]["p50"], 3)
+                                                    if best else None)
         out = {"workload": f"B{B}_s{steps}",
+               "protocol": {"reps": args.reps, "iters": args.iters,
+                            "rotated_order": args.reps > 1},
                "best_in_space": best,
                "best_in_space_ms": ok.get(best, {}).get("p50") if best else None,
                "cal_best": best_cal,
                "candidate_space": space_res, "arms": arm_res}
-        op = ROOT / "results" / f"p2_test_B{B}_s{steps}.json"
+        op = ROOT / "results" / f"p2_test{tag}_B{B}_s{steps}.json"
         op.parent.mkdir(parents=True, exist_ok=True)
         op.write_text(json.dumps(out, indent=2))
         print("wrote", op, flush=True)
@@ -334,6 +366,10 @@ def main():
     ap.add_argument("--workloads", default="2/10,1/5,1/20")
     ap.add_argument("--plans-dir", default=str(ROOT / "configs" / "p2_plans"))
     ap.add_argument("--iters", type=int, default=30)
+    ap.add_argument("--reps", type=int, default=1,
+                    help="measurement rounds with rotated unit order; summary = median")
+    ap.add_argument("--tag", default="",
+                    help="output file tag, e.g. --tag v2 -> p2_test_v2_B1_s10.json")
     args = ap.parse_args()
     (do_calibration if args.phase == "calibration" else do_test)(args)
 

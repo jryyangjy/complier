@@ -16,6 +16,9 @@ source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/co
 conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
 cd /cluster/home/yjy/FlowSpec
 # Split per workload if needed: sbatch --export=P2_WORKLOAD=1/5 scripts/slurm/p2_test.sbatch
+# Multi-rep protocol v2: sbatch --export=P2_REPS=3,P2_TAG=v2 scripts/slurm/p2_test.sbatch
 WORKLOAD=${P2_WORKLOAD:-2/10,1/5,1/20}
+REPS=${P2_REPS:-1}
+TAG=${P2_TAG:-}
 python benchmarks/p2_multilevel.py --phase test --workloads "$WORKLOAD" \
-    --plans-dir configs/p2_plans --iters 30
+    --plans-dir configs/p2_plans --iters 30 --reps "$REPS" --tag "$TAG"
