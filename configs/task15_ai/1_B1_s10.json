@@ -1,0 +1,8 @@
+{
+  "candidates": [
+    "no_hoist__prefill_cg__on__nokv",
+    "hoist__prefill_cg__off__clone",
+    "hoist__prefill_cgc__on__nokv"
+  ],
+  "rationale": "Current best on target is hoist__prefill_cg__on__nokv (25.525 ms): prefill CG saved ~14 ms over the eager baseline (40.053) and nokv saved another ~0.54 ms over clone. I spend this round on the three unexplored dimensions adjacent to that best config. (1) no_hoist__prefill_cg__on__nokv directly ablates the graph axis: the only evidence against hoist is the Task 8 prior (old pass, old space, B=2) which the context explicitly flags as non-transferring, so a paired target test decides whether the Phase-VI per_request_licm pass is a real win here. (2) hoist__prefill_cg__off__clone ablates msb on the best region: I have on/clone and on/nokv but no off datapoint, so this quantifies the step-boundary machinery and checks whether the off path beats 25.525 despite being forced to clone. (3) hoist__prefill_cgc__on__nokv opens the untried vision-cg_consolidated family in the strongest configuration; at B1 the prefill region is only 3.3 ms so upside is bounded, but it is the one region variant that could further cut prefill overhead. With 3/16 spent, 10 evaluations remain for refinement in later rounds."
+}
