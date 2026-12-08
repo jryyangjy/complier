@@ -1,0 +1,1193 @@
+{
+  "protocol": {
+    "phase": "task5_fullscope",
+    "seeds": 8,
+    "rounds": 5,
+    "iters": 15,
+    "warmup": 3,
+    "design": "paired rounds, rotated arm order; full_dup is a behaviorally-identical noise pair; denoise per-unit CG + static_cache constant; scope=full compiles embed_prefix + vlm forward (reduce-overhead)",
+    "region_base": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "scope": "default"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "cudagraph_scope": "per-unit"
+      },
+      "cache": "static_cache",
+      "kernel_tier": "default",
+      "source": "rules"
+    }
+  },
+  "eager_ref": {
+    "p50_ms": 189.719,
+    "ok": true
+  },
+  "rounds": [
+    {
+      "order": [
+        "pref_base",
+        "full_base",
+        "full_ai",
+        "full_dup"
+      ],
+      "arms": {
+        "pref_base": {
+          "install_s": 0.01,
+          "fingerprint": "1394d095fb253e3c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 31.004,
+              "raw_ms": [
+                30.908031463623047,
+                30.951648712158203,
+                30.95305633544922,
+                30.962976455688477,
+                30.976863861083984,
+                30.998559951782227,
+                31.002592086791992,
+                31.003999710083008,
+                31.023263931274414,
+                31.05411148071289,
+                31.055360794067383,
+                31.061376571655273,
+                31.06835174560547,
+                31.074783325195312,
+                31.104896545410156
+              ]
+            },
+            "B": {
+              "p50_ms": 31.04,
+              "raw_ms": [
+                30.960031509399414,
+                30.961280822753906,
+                30.9649600982666,
+                30.985248565673828,
+                31.021791458129883,
+                31.03615951538086,
+                31.038047790527344,
+                31.04025650024414,
+                31.058176040649414,
+                31.06278419494629,
+                31.073503494262695,
+                31.07721519470215,
+                31.081279754638672,
+                31.112991333007812,
+                31.125343322753906
+              ]
+            },
+            "C": {
+              "p50_ms": 31.067,
+              "raw_ms": [
+                30.955615997314453,
+                30.966655731201172,
+                30.97260856628418,
+                31.003999710083008,
+                31.014848709106445,
+                31.05766487121582,
+                31.065536499023438,
+                31.066848754882812,
+                31.07267189025879,
+                31.093664169311523,
+                31.11894416809082,
+                31.12396812438965,
+                31.139808654785156,
+                31.176288604736328,
+                31.37401580810547
+              ]
+            }
+          }
+        },
+        "full_base": {
+          "install_s": 0.01,
+          "fingerprint": "1597804f101b4e00",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "full_ai": {
+          "install_s": 0.06,
+          "fingerprint": "55bd95314606f700",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "full_dup": {
+          "install_s": 0.01,
+          "fingerprint": "1597804f101b4e00",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        }
+      }
+    },
+    {
+      "order": [
+        "full_base",
+        "full_ai",
+        "full_dup",
+        "pref_base"
+      ],
+      "arms": {
+        "full_base": {
+          "install_s": 0.01,
+          "fingerprint": "1597804f101b4e00",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "full_ai": {
+          "install_s": 0.03,
+          "fingerprint": "55bd95314606f700",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "full_dup": {
+          "install_s": 0.01,
+          "fingerprint": "1597804f101b4e00",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "pref_base": {
+          "install_s": 0.01,
+          "fingerprint": "1394d095fb253e3c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 32.227,
+              "raw_ms": [
+                32.12793731689453,
+                32.1644172668457,
+                32.192352294921875,
+                32.201568603515625,
+                32.21043014526367,
+                32.212223052978516,
+                32.21500778198242,
+                32.227169036865234,
+                32.22982406616211,
+                32.247711181640625,
+                32.25017547607422,
+                32.26163101196289,
+                32.2657585144043,
+                32.29228973388672,
+                32.44655990600586
+              ]
+            },
+            "B": {
+              "p50_ms": 32.597,
+              "raw_ms": [
+                32.159393310546875,
+                32.33305740356445,
+                32.41164779663086,
+                32.41775894165039,
+                32.42214584350586,
+                32.45568084716797,
+                32.52540969848633,
+                32.59715270996094,
+                32.687583923339844,
+                32.78166580200195,
+                32.7968635559082,
+                32.92835235595703,
+                32.98835372924805,
+                32.99039840698242,
+                33.00755310058594
+              ]
+            },
+            "C": {
+              "p50_ms": 32.393,
+              "raw_ms": [
+                32.2369270324707,
+                32.259071350097656,
+                32.26838302612305,
+                32.287391662597656,
+                32.292606353759766,
+                32.31244659423828,
+                32.33488082885742,
+                32.39311981201172,
+                32.41484832763672,
+                32.419742584228516,
+                32.48419189453125,
+                32.66694259643555,
+                32.77164840698242,
+                32.778785705566406,
+                32.903297424316406
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "order": [
+        "full_ai",
+        "full_dup",
+        "pref_base",
+        "full_base"
+      ],
+      "arms": {
+        "full_ai": {
+          "install_s": 0.05,
+          "fingerprint": "55bd95314606f700",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "full_dup": {
+          "install_s": 0.01,
+          "fingerprint": "1597804f101b4e00",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "pref_base": {
+          "install_s": 0.01,
+          "fingerprint": "1394d095fb253e3c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 32.547,
+              "raw_ms": [
+                32.43904113769531,
+                32.48275375366211,
+                32.485599517822266,
+                32.486175537109375,
+                32.512672424316406,
+                32.5335693359375,
+                32.53926467895508,
+                32.546878814697266,
+                32.547359466552734,
+                32.56169509887695,
+                32.56332778930664,
+                32.56550216674805,
+                32.570655822753906,
+                32.60019302368164,
+                32.63151931762695
+              ]
+            },
+            "B": {
+              "p50_ms": 32.546,
+              "raw_ms": [
+                32.50038528442383,
+                32.50467300415039,
+                32.508544921875,
+                32.519649505615234,
+                32.522335052490234,
+                32.5230712890625,
+                32.52544021606445,
+                32.54560089111328,
+                32.550113677978516,
+                32.557952880859375,
+                32.565025329589844,
+                32.571006774902344,
+                32.57219314575195,
+                32.57785415649414,
+                32.621280670166016
+              ]
+            },
+            "C": {
+              "p50_ms": 32.547,
+              "raw_ms": [
+                32.43628692626953,
+                32.46665573120117,
+                32.507328033447266,
+                32.50944137573242,
+                32.52275085449219,
+                32.52822494506836,
+                32.530879974365234,
+                32.54723358154297,
+                32.548126220703125,
+                32.54947280883789,
+                32.565216064453125,
+                32.5912971496582,
+                32.606815338134766,
+                32.61628723144531,
+                32.634559631347656
+              ]
+            }
+          }
+        },
+        "full_base": {
+          "install_s": 0.01,
+          "fingerprint": "1597804f101b4e00",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        }
+      }
+    },
+    {
+      "order": [
+        "full_dup",
+        "pref_base",
+        "full_base",
+        "full_ai"
+      ],
+      "arms": {
+        "full_dup": {
+          "install_s": 0.01,
+          "fingerprint": "1597804f101b4e00",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "pref_base": {
+          "install_s": 0.01,
+          "fingerprint": "1394d095fb253e3c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 32.642,
+              "raw_ms": [
+                32.57155227661133,
+                32.617183685302734,
+                32.62566375732422,
+                32.63065719604492,
+                32.63801574707031,
+                32.63868713378906,
+                32.64012908935547,
+                32.641632080078125,
+                32.64524841308594,
+                32.664608001708984,
+                32.66934585571289,
+                32.683006286621094,
+                32.685760498046875,
+                32.68716812133789,
+                32.70985412597656
+              ]
+            },
+            "B": {
+              "p50_ms": 32.651,
+              "raw_ms": [
+                32.590911865234375,
+                32.61376190185547,
+                32.619136810302734,
+                32.6212158203125,
+                32.624446868896484,
+                32.63363265991211,
+                32.639678955078125,
+                32.65087890625,
+                32.65203094482422,
+                32.65315246582031,
+                32.65987014770508,
+                32.66067123413086,
+                32.66239929199219,
+                32.66342544555664,
+                33.06371307373047
+              ]
+            },
+            "C": {
+              "p50_ms": 32.645,
+              "raw_ms": [
+                32.55766296386719,
+                32.57600021362305,
+                32.583038330078125,
+                32.602752685546875,
+                32.606815338134766,
+                32.62041473388672,
+                32.6297607421875,
+                32.64543914794922,
+                32.661598205566406,
+                32.66767883300781,
+                32.68278503417969,
+                32.70854568481445,
+                32.783424377441406,
+                32.8109130859375,
+                32.89558410644531
+              ]
+            }
+          }
+        },
+        "full_base": {
+          "install_s": 0.01,
+          "fingerprint": "1597804f101b4e00",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "full_ai": {
+          "install_s": 0.03,
+          "fingerprint": "55bd95314606f700",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        }
+      }
+    },
+    {
+      "order": [
+        "pref_base",
+        "full_base",
+        "full_ai",
+        "full_dup"
+      ],
+      "arms": {
+        "pref_base": {
+          "install_s": 0.01,
+          "fingerprint": "1394d095fb253e3c",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "prefill",
+              "mode": "reduce-overhead",
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "worst_stale_max_abs": 0.0,
+          "worst_vs_eager_max_abs": 0.023503,
+          "max_req2_4_compile_delta": 0,
+          "same_graph_reuse_ok": true,
+          "per_seed": [
+            {
+              "seed": 0,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.021723,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 1,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.023503,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 2,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.015623,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 3,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.018351,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 4,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010776,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 5,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.011202,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 6,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.010566,
+              "req2_4_compile_delta": 0
+            },
+            {
+              "seed": 7,
+              "stale_max_abs": 0.0,
+              "vs_eager_A": 0.016444,
+              "req2_4_compile_delta": 0
+            }
+          ],
+          "latency": {
+            "A": {
+              "p50_ms": 32.896,
+              "raw_ms": [
+                32.813758850097656,
+                32.849822998046875,
+                32.867584228515625,
+                32.87052917480469,
+                32.875423431396484,
+                32.882686614990234,
+                32.882911682128906,
+                32.89593505859375,
+                32.898399353027344,
+                32.90176010131836,
+                32.90524673461914,
+                32.90671920776367,
+                32.90854263305664,
+                32.91513442993164,
+                32.91856002807617
+              ]
+            },
+            "B": {
+              "p50_ms": 32.927,
+              "raw_ms": [
+                32.84550476074219,
+                32.86195373535156,
+                32.876670837402344,
+                32.90092849731445,
+                32.9128303527832,
+                32.9200325012207,
+                32.92387390136719,
+                32.92710494995117,
+                32.93529510498047,
+                32.95695877075195,
+                32.971168518066406,
+                32.97196960449219,
+                32.98998260498047,
+                33.00099182128906,
+                33.03673553466797
+              ]
+            },
+            "C": {
+              "p50_ms": 32.943,
+              "raw_ms": [
+                32.84022521972656,
+                32.89424133300781,
+                32.90233612060547,
+                32.920257568359375,
+                32.92758560180664,
+                32.92780685424805,
+                32.9304313659668,
+                32.94259262084961,
+                32.94393539428711,
+                32.94838333129883,
+                32.94851303100586,
+                32.95296096801758,
+                32.95657730102539,
+                32.98988723754883,
+                33.02540969848633
+              ]
+            }
+          }
+        },
+        "full_base": {
+          "install_s": 0.01,
+          "fingerprint": "1597804f101b4e00",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "full_ai": {
+          "install_s": 0.03,
+          "fingerprint": "55bd95314606f700",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        },
+        "full_dup": {
+          "install_s": 0.01,
+          "fingerprint": "1597804f101b4e00",
+          "regions_installed": {
+            "prefill": {
+              "compile": true,
+              "scope": "full",
+              "mode": "reduce-overhead",
+              "embed_compiled": true,
+              "prefill_compiled": true,
+              "clone_kv": true
+            },
+            "denoise": {
+              "strategy": "dynamo",
+              "mode": "reduce-overhead",
+              "cudagraph_scope": "per-unit",
+              "granularity": 1
+            }
+          },
+          "passes": [],
+          "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+        }
+      }
+    }
+  ],
+  "analysis": {
+    "paired_diff_vs_pref_base_ms": {
+      "full_base": [],
+      "full_ai": [],
+      "full_dup": []
+    },
+    "arms_summary": {
+      "pref_base": {
+        "p50A_per_round": [
+          31.004,
+          32.227,
+          32.547,
+          32.642,
+          32.896
+        ],
+        "stale": 0.0,
+        "vs_eager": 0.023503,
+        "reuse_ok": true,
+        "install_s_per_round": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      },
+      "full_base": {
+        "p50A_per_round": [],
+        "stale": null,
+        "vs_eager": null,
+        "reuse_ok": null,
+        "install_s_per_round": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      },
+      "full_ai": {
+        "p50A_per_round": [],
+        "stale": null,
+        "vs_eager": null,
+        "reuse_ok": null,
+        "install_s_per_round": [
+          0.06,
+          0.03,
+          0.05,
+          0.03,
+          0.03
+        ]
+      },
+      "full_dup": {
+        "p50A_per_round": [],
+        "stale": null,
+        "vs_eager": null,
+        "reuse_ok": null,
+        "install_s_per_round": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    "medians": {},
+    "kernel_lever_under_full_cg_ms": {
+      "values": [],
+      "median_ms": null
+    },
+    "noise_calibration": {
+      "values": [],
+      "median_ms": null
+    },
+    "error_arms": {
+      "full_base": [
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+      ],
+      "full_ai": [
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+      ],
+      "full_dup": [
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+        "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i"
+      ]
+    }
+  }
+}

@@ -1123,3 +1123,55 @@ AI 数据驱动的内核决策应据此**拒绝 Triton lever（保留 cuBLAS）*
 开销），判断 Triton 是否可能被调成净胜；(b) 既然 prefill CG 收益稳健，探测
 denoise 侧是否还有区域级优化空间（当前 28.0ms vs GPU kernel ~20ms，仍有 ~8ms
 非 kernel 开销）。
+
+### 10.12 Task 5（scope=full，捕获 vision tower）：不可行——`index_put_` 不兼容 CUDA Graph 捕获；内核 lever 终局判定
+
+**动机**：§10.11 的未解张力——内核 Triton lever 在 prefill CG 下仍净负 +2.33ms，
+而 24 个被 patch 的 Triton Linear 全部位于 `embed_prefix`（vision tower，
+modeling_smolvla.py:632 `embed_image`），scope=prefill 根本不编译该区域 →
+Triton launch 的 CPU dispatch 不在 CG 内。若能把 embed_prefix 也 CG 化
+（scope=full），dispatch 应被消除，内核 lever 可能转正。
+
+**实验（job 29049，tag t5full，5 轮 paired，臂 pref_base/full_base/full_ai/full_dup）**：
+pref_base = Task 4b 最优（scope=prefill + reduce-overhead + clone）；
+full_* = scope=full（embed_prefix 与 vlm forward 都以 reduce-overhead 编译捕获）；
+full_ai 另加 AI KernelSchedule（Triton vision Linears）；full_dup 为噪声对。
+
+**结果：3 个 full 臂 15/15 全部硬失败**：
+
+```
+AcceleratorError: CUDA error: operation failed due to a previous error during capture
+(cudaErrorStreamCaptureInvalidated)
+```
+
+完整机制（traceback 取证）：失败发生在**编译后的 embed_prefix 首次 CUDA graph
+capture** 阶段，触发点是 inductor 生成代码中的
+`aten.index_put_(arg1_1, [reinterpret_tensor(arg0_1,(1,1024),(1024,1),0)], arg2_1, False)`
+（inductor 缓存文件 cjjxlcttlsw…py:98），调用链 `embed_prefix`（编译入口）→
+modeling_smolvla.py:632 `embed_image` → smolvlm_with_expert.py:211 的 vision
+tower 内部 scatter。**vision tower 的 `index_put_` 散射写本质不可被 stream
+capture**（cudaErrorStreamCaptureUnsupported → 整个 capture 流被 invalidate）。
+pref_base 臂全程健康（5/5 轮 stale=0.0、vs_eager=0.023503、reuse_ok=True，
+p50 31.0-32.9ms——本 job 节点有争用，eager 参照 189.7ms 比 job 29048 的
+152.3ms 慢 ~20%，跨 job 绝对值不可比，仅用 job 内证据）。
+
+**内核 lever 终局判定（数据驱动，三层证据）**：
+
+1. **捕获路径堵死**：vision tower 含不可捕获的 `index_put_` → scope=full 不可行；
+   要修复需改 third_party 模型代码（把 scatter 移出被捕获区），超出 FlowSpec
+   自有编译器边界。
+2. **收益上限不足**：Triton vision kernel 相对 cuBLAS 的 GPU 时间节省 ~0.3ms
+   （P1.3 校准），而 72 次 Triton launch 的 eager dispatch ~2.3ms——即使全部
+   dispatch 被消除，收益也必须 > 2.3ms 才能净胜；即使做算子融合把 72 launch
+   压到 24（~0.64ms dispatch），仍 < GPU 侧 Triton 代价（ai_cg−base_cg=+2.33ms
+   中已含 GPU/图开销）。**数学上不可能净胜。**
+3. **AI 决策正确**：AI 数据驱动拒绝 Triton、保留 cuBLAS（kernel_default）是
+   当前证据下的最优决策。"AI-assisted" 的价值叙事 = 多级数据驱动决策：区域级
+   采纳 prefill CG+clone（−4.9%），内核级否决 Triton（避免 +2.3ms）→ 28.0ms。
+
+**净结论**：内核 lever 方向关闭（在当前模型代码下）。当前最优保持不变：
+**prefill CG + router-clone + cuBLAS ≈ 28.0ms**。未来若重开此方向，前置条件是
+模型侧把 vision tower 的 scatter/index_put_ 重构为可捕获形式（或 FlowSpec 提供
+eager-island 式子区域编译），且 Triton kernel GPU 代价被调到低于此路径可消的
+dispatch 上限。结果文件：results/task5_fullscope_t5full.json（原始 5 轮数据
+含逐臂 traceback）。
