@@ -1,0 +1,6 @@
+{
+  "prefill": {"compile": true, "mode": "default", "scope": "full"},
+  "denoise": {"compile": true, "mode": "reduce-overhead", "cudagraph": true,
+              "granularity": 1, "cudagraph_scope": "per-unit"},
+  "source": "ai-region"
+}

@@ -116,7 +116,8 @@ def parse_plan(raw, arm, baseline: CompilePlan) -> CompilePlan:
             if not isinstance(v, dict):
                 raise ValueError(f"{k} must be an object")
             r = getattr(plan, k)
-            for f in ("compile", "mode", "cudagraph", "granularity"):
+            for f in ("compile", "mode", "cudagraph", "granularity",
+                      "scope", "cudagraph_scope"):
                 if f in v and hasattr(r, f):
                     setattr(r, f, v[f])
     probs = plan.validate()

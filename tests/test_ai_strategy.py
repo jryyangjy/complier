@@ -34,11 +34,15 @@ def test_scope_mask_rejects_out_of_scope():
 
 def test_ai_region_sets_regions():
     b = _baseline()
-    p = ai.parse_plan({"denoise": {"granularity": 5},
-                       "prefill": {"mode": "max-autotune-no-cudagraphs"}},
+    p = ai.parse_plan({"denoise": {"granularity": 5, "cudagraph_scope": "full-loop"},
+                       "prefill": {"mode": "max-autotune-no-cudagraphs",
+                                   "scope": "full"}},
                       "ai-region", b)
     assert p.denoise.granularity == 5
     assert p.prefill.mode == "max-autotune-no-cudagraphs"
+    # scope / cudagraph_scope must propagate too (P2 region-tier plans set them)
+    assert p.prefill.scope == "full"
+    assert p.denoise.cudagraph_scope == "full-loop"
     assert p.graph_passes == []                 # passes out of scope for ai-region
     assert p.validate() == []
 
