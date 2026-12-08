@@ -42,10 +42,19 @@ def test_kv_clone_backward_compat_and_roundtrip():
 
 
 def test_kv_clone_false_plan():
+    # Task 15 update: kv_clone=False under prefill CG now requires the
+    # plan-level mark_step_begin axis (the Task-13 winning configuration
+    # expressed entirely in the plan). The nokv-only corner — what the
+    # Task-13 harness expressed with an out-of-plan wrapper — is rejected by
+    # validate() (Task 4 infeasible corner without explicit step boundaries).
     d = _base()
     d["prefill"]["kv_clone"] = False
+    p_rej = CompilePlan.from_dict(d)
+    assert p_rej.prefill.kv_clone is False
+    assert any("mark_step_begin" in x for x in p_rej.validate())
+    d["mark_step_begin"] = True
     p = CompilePlan.from_dict(d)
-    assert p.prefill.kv_clone is False
+    assert p.prefill.kv_clone is False and p.mark_step_begin is True
     problems = p.validate()
     assert not problems, problems
     p2 = CompilePlan.from_dict(p.to_dict())

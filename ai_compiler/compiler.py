@@ -757,6 +757,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
     orig_denoise = model.denoise_step
     orig_vlmf = model.vlm_with_expert.forward
     orig_embed = model.embed_prefix
+    orig_pac = policy.predict_action_chunk   # Task 15: msB wrapper target
     uninstall_cache = None
     uninstall_chunk = None
     restore_kernel = None
@@ -768,6 +769,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         model.denoise_step = orig_denoise
         model.vlm_with_expert.forward = orig_vlmf
         model.embed_prefix = orig_embed
+        policy.predict_action_chunk = orig_pac
         for L, f in _saved_layers:
             L.forward = f
         for parent, attr, orig in _saved_attrs:
@@ -963,6 +965,20 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         else:
             report["regions"]["denoise"] = {"strategy": "ir" if used_ir else "none",
                                             "cudagraph_scope": den.cudagraph_scope, "ir": used_ir}
+
+        # 4) Phase VI Task 15 (plan-expressible Task 13 lever): explicit step
+        # boundaries for cudagraph_trees — mark_step_begin() around EVERY
+        # predict_action_chunk call (the API call itself is inside the measured
+        # region, exactly as the Task-13 harness measured it). Installed last so
+        # it wraps whatever region installs produced; _rollback restores it.
+        if plan.mark_step_begin:
+            def _msb_predict(*a, __o=orig_pac, **k):
+                torch.compiler.cudagraph_mark_step_begin()
+                return __o(*a, **k)
+            policy.predict_action_chunk = _msb_predict
+            report["mark_step_begin"] = True
+        else:
+            report["mark_step_begin"] = False
     except Exception:
         try:
             _rollback()

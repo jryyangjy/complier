@@ -141,6 +141,13 @@ class CompilePlan:
     kernel_schedule: KernelSchedule = field(default_factory=KernelSchedule)
     kernel_tier: str = "default"   # KERNEL_TIERS; executor: ai_compiler.kernel_patch
     licm: LicmSpec = field(default_factory=LicmSpec)
+    # Phase VI Task 15: torch.compiler.cudagraph_mark_step_begin() around every
+    # predict_action_chunk call (installed by execute_plan, rolled back with it).
+    # Task 13 (§10.20): makes cudagraph_trees generation bookkeeping explicit —
+    # −0.7ms E2E on its own AND unlocks prefill.kv_clone=False (Task-4 config);
+    # the trees live-output failure family requires explicit step boundaries
+    # when the KV clone is dropped (validate() enforces the dependency).
+    mark_step_begin: bool = False
     source: str = "rules"
 
     @classmethod
@@ -156,6 +163,7 @@ class CompilePlan:
             kernel_schedule=_kernel_from_dict(d),
             kernel_tier=str(d.get("kernel_tier", "default")),
             licm=LicmSpec.from_dict(d.get("licm")),
+            mark_step_begin=bool(d.get("mark_step_begin", False)),
             source=str(source or d.get("source", "rules")),
         )
 
@@ -164,6 +172,7 @@ class CompilePlan:
                 "prefill": self.prefill.to_dict(), "denoise": self.denoise.to_dict(),
                 "cache": self.cache.functionalize, "source": self.source,
                 "kernel_tier": self.kernel_tier, "licm": self.licm.to_dict(),
+                "mark_step_begin": self.mark_step_begin,
                 "kernel_schedule": self.kernel_schedule.to_dict()}
 
     def execution_dict(self):
@@ -176,6 +185,9 @@ class CompilePlan:
                 "cache": self.cache.functionalize,
                 "kernel_tier": self.kernel_tier,
                 "licm": self.licm.to_dict(),
+                # mark_step_begin changes the execution (per-call trees step
+                # boundary), so it MUST participate in the fingerprint.
+                "mark_step_begin": self.mark_step_begin,
                 # kernel_schedule is execution-relevant: the Task-2 executor
                 # (kernel_patch.apply_kernel_schedule) consumes it, so two plans with
                 # different schedules run different kernels and MUST get distinct
@@ -213,6 +225,19 @@ class CompilePlan:
                     f"(got {r.mode}); the compiler will force reduce-overhead")
         if self.prefill.compile and self.prefill.scope not in PREFILL_SCOPES:
             problems.append(f"prefill.scope={self.prefill.scope!r} not in {sorted(PREFILL_SCOPES)}")
+        # Phase VI Task 13/15: dropping the KV clone is only safe WITH explicit
+        # step boundaries — measured: Task 4 (no clone, no msB) 15/15 hard
+        # cudagraph_trees failures; Task 13 (§10.20) the same config works with
+        # mark_step_begin per predict and wins another −0.34~−0.42ms. Encode the
+        # dependency so the search space filters the infeasible corner.
+        _prefill_cg = (self.prefill.compile
+                       and self.prefill.mode in ("reduce-overhead", "max-autotune"))
+        if self.prefill.kv_clone is False and _prefill_cg and not self.mark_step_begin:
+            problems.append(
+                "prefill.kv_clone=False requires mark_step_begin=True when the "
+                "prefill region uses reduce-overhead/max-autotune (cudagraph_trees "
+                "live-output failure family without explicit step boundaries; "
+                "Task 4 vs Task 13)")
         if self.prefill.vision not in VISION_MODES:
             problems.append(f"prefill.vision={self.prefill.vision!r} not in {sorted(VISION_MODES)}")
         if self.denoise.vision not in VISION_MODES:
