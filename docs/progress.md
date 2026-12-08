@@ -862,6 +862,31 @@ no-stub 断言在登录节点失败——Task 1 的 `per_request_licm.py` 顶层
 stdlib-only 契约（CANDIDATE_PASSES == _IMPLEMENTED 表）+ torch 可用时才查 stub
 description。GPU 环境行为不变。
 
-**GPU 验收（TBD，未跑）**：ai-kernel 臂 per-op schedule 的真实编译 + TTIR/PTX 证据
-落盘 + 对 compiled_unopt/Inductor+CG 基线的多轮 E2E 测量。待 GPU job 提交后记录真实
-数字。
+## 10.7 Task 2 GPU 验收：context+smoke 完成（job 28594），AI 决策已产出，accept 运行中（job 28621）
+
+**context+smoke（job 28594，RTX 5090，真实结果）**：
+- 真实 AI 上下文：2592 FX 节点直方图、P1.3 四 shape verdicts、Task 1.5 历史性能、
+  真实 batch shapes（3×256×256 相机 + 48 token 语言 + 6 维 state）；
+  prompt 落盘 artifacts/task2/prompt_ai_kernel.txt（sha256 8b60a32d…）。
+- **smoke 全绿（ok=true）**：empty schedule 下 selective 规则 patch **24 个 Linear**
+  （12 vision 层 × mlp_up/mlp_down；attn_proj 0.541x 被跳过）；**runtime M=1024**
+  （与 P1.3 调优 M 完全一致——调优配置在运行时直接适用）；profile 证实 **72 次
+  gemm_kn/gemm_nk Triton launch、GPU 共 2.265ms**（patch 路径真实执行，vision GEMM
+  占 E2E 比例可测）；TTIR/PTX 证据逐 shape 非空且 tile 与 applied tile 一致。
+
+**one-shot AI 决策（pipeline LLM 从上述真实上下文产出，configs/task2_plans/）**：
+- `ai_kernel`（确认臂）：attn_proj→**cublas**（实测 0.541x，数据驱动拒绝）；
+  mlp_up→winner [64,64,32,4,3]（1.153x）；mlp_down→winner [64,32,64,4,3]（1.003x）。
+- `ai_kernel_explore`（探索臂，scope 明确允许）：block_M 64→128 + 8 warps，把 winner
+  grid 从 768/384 blocks 减半（170 SM 上 ~4.5→~2.2 waves 假设）——未测配置，
+  verdict 保持经验性（accept job 实测裁决）。
+- 两片段本地过 ai-kernel scope mask + validate + fingerprint 分离（commit f1dd735）。
+
+**accept 协议（冻结后测量，job 28621，tag t2acc）**：5 臂共享 Task 1.5 compiled_unopt
+区域规格（prefill scope=prefill + denoise RO per-unit CG），仅 kernel lever 变化：
+eager / kernel_default / kernel_legacy（P1.3 winners selective）/ ai_kernel /
+ai_kernel_explore。8 seeds × A,B,A',C（stale+numerics vs eager & vs kernel_default）；
+CUDA-event 延迟（warmup 3 + 15 iters ×3 obs）；逐臂 Triton kernel 归因 + 证据校验。
+**结果 TBD（job 28621 运行中）**。诚实预期：P1.3 per-GEMM 节省绝对量小（mlp_up
+~4.2µs/层 × 12 层 ≈ 50µs，占 ~28ms 管线 ~0.2%），E2E 效应可能处于噪声边缘——
+以实测为准。
