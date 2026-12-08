@@ -13,7 +13,7 @@ Usage (GPU): python benchmarks/task7_clone_microbench.py [--src results/...]
 Writes: results/task7_clone_microbench_<tag>.json
 """
 from __future__ import annotations
-import argparse, gc, json, re, statistics, time
+import argparse, gc, json, math, re, statistics, time
 from pathlib import Path
 
 import torch
@@ -54,7 +54,7 @@ def main():
     if shape is None:
         raise SystemExit(f"cannot parse shape_dtype {e0.get('shape_dtype')!r}")
 
-    one_bytes = shape.numel() * torch.empty(0, dtype=dtype).element_size()
+    one_bytes = math.prod(shape) * torch.empty(0, dtype=dtype).element_size()
     total_bytes = e0["bytes_per_request"]
     assert one_bytes * n_ten == total_bytes, \
         f"bytes mismatch: {n_ten}x{one_bytes} != {total_bytes}"
