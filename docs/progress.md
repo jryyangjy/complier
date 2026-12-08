@@ -733,3 +733,55 @@ reps=3 + 轮转，无指纹共享——正是 Task 0 要修的对象，数据仍
    (b) 指纹去重（Task 0 已落地）、(c) 优先选择方差已收敛的负载族（B2 类）或加大 iters
    的条件下做，否则任何 arm 间比较都无法与噪声区分。P2 的 24-config 网格排序在 B1
    负载上不应再被引用为迁移证据。
+
+## 10.4 Task 1.5 GPU 验收完成（job 28410，default 模式，8 seeds；LICM 三层 bug 已修）
+
+**前置修复**（GPU 阻塞根因，均已提交 + CPU 测试锁定）：
+1. **export codegen 签名**（245ed9a）：导出模块 forward 由 pinned
+   `graph._codegen.pytree_info` 生成，原地加 placeholder 后必须重建 codegen
+   （`_PyTreeCodeGen(_PyTreeInfo(new_ph_names, new_in_spec, old_out_spec))`）再
+   `recompile()`，否则报 "forward() takes N args but M were given"。新增 CPU 回归
+   `test_per_request_licm_exported_module_signature_grows`：真实 `torch.export`，
+   断言签名 `['xt','t']→['xt','t','pfx_0_k']`、`_in_spec.num_children==3`、约束
+   hook 移除、对新 prefix 输入数值精确。
+2. **链种子命名**（ce858fa）：真实导出根属性是 `_m` + ModuleList 点分整数索引，
+   合成测试是 `_model`——`_chain_seed` 改为按权重路径**尾段 endswith** 匹配，
+   合法性仍由依赖分析裁决（松种子撞车会被拒，绝不静默外提）。
+3. **preheader 烘焙 bug**（ce858fa，读代码发现的潜伏缺陷）：preheader 的 get_attr
+   循环曾把 prefix 节点也烘成 buffer = 捕获期旧值（正是本 pass 要消除的 stale）。
+   改为 prefix 节点映射成 preheader 的**输入** placeholder，仅权重共享 buffer。
+   对应测试改用与烘焙张量**不同**的输入喂 preheader——烘焙回归必失败。
+
+**验收结果**（`results/p6_graph_experiment_t1acc_nocg.json`，8 seeds × A/B/A'/C 交错，
+A' 重复 A 做 stale 检测，gate 1e-4；同 inductor backend、default=无 CUDA-graph scope）：
+
+| arm | stale(A vs A') | vs_compiled | 同图复用 | GPU kernel ms | GEMM kernels | launches | FX nodes | p50 A/B/C (ms) |
+|---|---|---|---|---|---|---|---|---|
+| eager（参照） | — | — | — | — | — | — | — | 154.19 |
+| compiled_unopt | 0.0 | — | ✓ Δ0 | 20.675 | 1968 | 4587 | 2592 | 47.35 / 47.29 / 46.13 |
+| licm_promote_only | 0.0 | 0.0 | ✓ Δ0 | 20.588 | 1968 | 4586 | 2233 | 60.45 / 59.11 / 58.71 |
+| licm_full | 0.0 | 0.0 | ✓ Δ0 | **19.581** | **1824** | **4154** | **2169** | 55.99 / 56.52 / 56.36 |
+
+- `stale_ok=True`、`same_graph_reuse_ok=True`、`max_later_request_compile_delta=0`
+  对**全部 8 seeds、全部编译臂**成立：同一编译图服务 A/B/A'/C 无跨请求数值污染、
+  后续请求零重编译（dynamo 精确整数计数器逐请求 delta 为 0）。
+- licm_full 经依赖分析**提升 16 条投影链**（layers 1,3,5,7,9,11,13,15 × {k,v}，
+  即 SmolVLA 交叉注意力层）+ **32 个 prefix 常量提升为显式输入**，**0 个种子被拒**。
+- **vs_compiled=0.0（逐 seed 精确相等）**：LICM 对无优化编译基线数值恒等，不引入
+  任何额外偏差。
+
+**诚实结论**：
+1. **Task 1 核心目标（请求正确性）达成**：stale=0 + 逐请求与 eager 对齐，证明
+   per-request LICM 消除了 ir_kv_hoist 的捕获期烘焙 stale 反模式（§10.2 代码证据）；
+   同一编译图跨请求复用、只有 shape guard 才触发重编译。
+2. **vs_eager ≤0.047 是编译路径自身偏差，非 LICM 缺陷**：无 LICM 的 compiled_unopt
+   给出**完全相同**的 vs_eager 序列（bf16 + inductor kernel 融合精度差，逐 seed
+   worst 0.018–0.047）。vs_compiled=0.0 证明 LICM 在此基线上零增量。0.03 gate 是 P2
+   语境标定的；本负载编译-vs-eager 底噪即超 gate——如实报告，不事后放宽 gate。
+3. **LICM 确实减少 GPU 工作量**：licm_full 比 compiled_unopt 少 **144 个 GEMM kernel
+   发射**、少 433 次 launch，GPU kernel 时间 20.675→**19.581ms**，FX 节点 2592→**2169**。
+4. **诚实负结果（default/无 CG 模式）**：LICM 臂 wall-clock p50 反而高于
+   compiled_unopt（56/60 vs 47ms）。GPU 干得更少但墙钟更高 → 开销在 CPU 侧编排
+   （once-per-request preheader 调用 + 32 个显式输入传参/图边界），default 模式逐
+   launch CPU 开销主导。**本模式下 LICM 的价值是"保正确性的外提"，不是单请求墙钟
+   提速**；reduce-overhead（CUDA-graph，sbatch 默认）模式能否翻盘待补测。
