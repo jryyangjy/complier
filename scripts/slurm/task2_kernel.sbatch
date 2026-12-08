@@ -20,10 +20,11 @@ echo "code version: $(git rev-parse HEAD)"
 PHASE=${TASK2_PHASE:-context}
 SEEDS=${TASK2_SEEDS:-8}
 TAG=${TASK2_TAG:-$PHASE}
-if [ "$PHASE" = "accept" ]; then
-    python benchmarks/task2_kernel_schedule.py --phase accept \
-        --seeds "$SEEDS" --iters 15 --warmup 3 --tag "$TAG" \
-        --plans-dir "${TASK2_PLANS_DIR:-configs/task2_plans}"
-else
-    python benchmarks/task2_kernel_schedule.py --phase context
-fi
+case "$PHASE" in
+    accept|diag)
+        python benchmarks/task2_kernel_schedule.py --phase "$PHASE" \
+            --seeds "$SEEDS" --iters 15 --warmup 3 --tag "$TAG" \
+            --plans-dir "${TASK2_PLANS_DIR:-configs/task2_plans}" ;;
+    *)
+        python benchmarks/task2_kernel_schedule.py --phase context ;;
+esac

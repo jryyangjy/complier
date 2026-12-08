@@ -184,9 +184,12 @@ def do_context(args):
                                               apply_kernel_schedule)
         winners = load_winning_configs()
         # ONE install serves both the recorder predict and the profiled predict
+        # (apply_kernel_schedule takes policy.model — the VLAFlowMatching that owns
+        # vlm_with_expert; same object execute_plan passes)
+        model = policy.model
         rep1 = {}
         n_patched, restore = apply_kernel_schedule(
-            policy, CompilePlan().kernel_schedule, rep1, winners=winners,
+            model, CompilePlan().kernel_schedule, rep1, winners=winners,
             evidence=True)
         # record the REAL M (rows) hitting each patched shape during one predict
         seen_m = {}
@@ -383,9 +386,151 @@ def do_accept(args):
     print("wrote", op)
 
 
+# ------------------------------------------------------------------ diag phase
+def _counter_delta(a, b):
+    keys = set(a) | set(b)
+    d = {k: b.get(k, 0) - a.get(k, 0) for k in keys}
+    return {k: v for k, v in sorted(d.items()) if v != 0}
+
+
+def _interesting(counters):
+    return {k: v for k, v in counters.items()
+            if any(t in k for t in ("break", "frame", "graph", "compile", "guard"))}
+
+
+def do_diag(args):
+    """Mechanism diagnosis of the Task 2 accept finding (triton arms 4.4-6.8ms
+    slower than stock under compiled prefill, identical GPU work, bit-identical
+    outputs):
+
+      Q1: dynamo counters under the ai_kernel arm with COMPILED prefill — if the
+          regression is graph breaks around the opaque Triton calls, the break
+          counter must be large and grow per call at steady state.
+      Q2: the same A/B with EAGER prefill (no dynamo interference), 2 rounds in
+          REVERSED arm order (drift control): does the kernel lever win when it
+          does not fight the compiler?
+    """
+    assert torch.cuda.is_available(), "GPU node required"
+    torch.manual_seed(0); torch.cuda.manual_seed_all(0)
+    policy = load_policy()
+    obs = {}
+    for s in range(args.seeds):
+        for name, off in (("A", 0), ("B", 101), ("C", 202)):
+            g = torch.Generator().manual_seed(1000 * s + off)
+            obs[(s, name)] = build_batch(policy, "cuda", g, B=1)
+
+    out = {"protocol": {"phase": "diag", "seeds": args.seeds, "iters": args.iters,
+                        "warmup": args.warmup, "tag": args.tag}}
+    from p6_graph_experiment import _dynamo_counters
+
+    raw = json.loads((ROOT / "configs" / "task2_plans" / "ai_kernel.json").read_text())
+    frag = {k: v for k, v in raw.items() if k != "_provenance"}
+    ai_plan = ai_strategy.parse_plan(frag, "ai-kernel",
+                                     CompilePlan.from_dict(_region_base()))
+
+    # ---- Q1: dynamo counters, compiled prefill + ai_kernel --------------------
+    q1 = {"error": None}
+    try:
+        _s, report, cleanup = execute_plan(policy, obs[(0, "A")][0],
+                                           obs[(0, "A")][1], ai_plan)
+        try:
+            with torch.inference_mode():
+                c0 = _dynamo_counters()
+                policy.predict_action_chunk(obs[(0, "A")][0],
+                                            noise=obs[(0, "A")][1])   # compiles
+                torch.cuda.synchronize()
+                c1 = _dynamo_counters()
+                for _ in range(5):
+                    policy.predict_action_chunk(obs[(0, "A")][0],
+                                                noise=obs[(0, "A")][1])
+                torch.cuda.synchronize()
+                c2 = _dynamo_counters()
+            first = _counter_delta(c0, c1)
+            steady = _counter_delta(c1, c2)
+            q1["first_predict_counters"] = _interesting(first)
+            q1["steady_5_predicts_counters"] = _interesting(steady)
+            q1["steady_per_call"] = {k: round(v / 5.0, 2)
+                                     for k, v in _interesting(steady).items()}
+        finally:
+            cleanup()
+            gc.collect(); torch.cuda.empty_cache()
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        q1["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+    out["q1_dynamo_compiled_prefill"] = q1
+    print("[q1]", json.dumps(q1.get("steady_per_call") or q1.get("error")), flush=True)
+
+    # ---- Q2: eager-prefill A/B, 2 rounds reversed ------------------------------
+    import copy as _copy
+    dflt = CompilePlan.from_dict(_region_base())
+    ai_eager = _copy.deepcopy(ai_plan)
+    ai_eager.prefill.scope = "eager"
+    ai_eager.prefill.compile = False
+    arms = [("default_eagerprefill", dflt), ("ai_eagerprefill", ai_eager)]
+    q2 = {"rounds": [], "error": None}
+    try:
+        for rnd, order in enumerate([arms, list(reversed(arms))]):
+            rrec = {"order": [n for n, _ in order], "arms": {}, "outputs": {}}
+            for aname, aplan in order:
+                t0 = time.perf_counter()
+                _s, report, cleanup = execute_plan(policy, obs[(0, "A")][0],
+                                                   obs[(0, "A")][1], aplan)
+                rec = {"install_s": round(time.perf_counter() - t0, 2),
+                       "kernel_report": report.get("kernel_tier")}
+                with torch.inference_mode():
+                    worst_stale = 0.0
+                    per_seed = []
+                    for s in range(args.seeds):
+                        seq = {}
+                        for rq in ("A", "B", "A2", "C"):
+                            key = (s, "A" if rq.startswith("A") else rq)
+                            b, n = obs[key]
+                            seq[rq] = policy.predict_action_chunk(b, noise=n).cpu()
+                            if rq in ("A", "A2"):
+                                rrec["outputs"][(aname, s)] = seq[rq]
+                        stale = round((seq["A"].float() - seq["A2"].float())
+                                      .abs().max().item(), 6)
+                        worst_stale = max(worst_stale, stale)
+                        per_seed.append({"seed": s, "stale_max_abs": stale})
+                    lat = {}
+                    for name in ("A", "B", "C"):
+                        b, n = obs[(0, name)]
+                        p50, raw_ms = _time_predict(policy, b, n, args.iters,
+                                                    args.warmup)
+                        lat[name] = {"p50_ms": p50, "raw_ms": raw_ms}
+                rec["worst_stale_max_abs"] = worst_stale
+                rec["per_seed"] = per_seed
+                rec["latency"] = lat
+                cleanup()
+                gc.collect(); torch.cuda.empty_cache()
+                rrec["arms"][aname] = rec
+                print(f"[q2 r{rnd}] {aname}: p50A={lat['A']['p50_ms']} "
+                      f"stale={worst_stale}", flush=True)
+            # cross-arm bit-identity within this round
+            diffs = {}
+            for s in range(args.seeds):
+                o1 = rrec["outputs"].get((arms[0][0], s))
+                o2 = rrec["outputs"].get((arms[1][0], s))
+                if o1 is not None and o2 is not None:
+                    diffs[f"seed{s}"] = round((o1.float() - o2.float())
+                                              .abs().max().item(), 6)
+            rrec["cross_arm_max_abs"] = diffs
+            rrec["worst_cross_arm_max_abs"] = max(diffs.values()) if diffs else None
+            rrec.pop("outputs")
+            q2["rounds"].append(rrec)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        q2["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+    out["q2_eager_prefill_ab"] = q2
+
+    op = ROOT / "results" / f"task2_kernel_diag_{args.tag}.json"
+    op.write_text(json.dumps(out, indent=2))
+    print("wrote", op)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", required=True, choices=["context", "accept"])
+    ap.add_argument("--phase", required=True, choices=["context", "accept", "diag"])
     ap.add_argument("--seeds", type=int, default=8)
     ap.add_argument("--iters", type=int, default=15)
     ap.add_argument("--warmup", type=int, default=3)
@@ -394,7 +539,7 @@ def main():
     args = ap.parse_args()
     if args.tag is None:
         args.tag = args.phase
-    (do_context if args.phase == "context" else do_accept)(args)
+    {"context": do_context, "accept": do_accept, "diag": do_diag}[args.phase](args)
 
 
 if __name__ == "__main__":
