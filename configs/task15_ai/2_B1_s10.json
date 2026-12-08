@@ -1,0 +1,8 @@
+{
+  "candidates": [
+    "hoist__prefill_cgc__off__clone",
+    "hoist__prefill_cgc__on__clone",
+    "hoist__prefill_nocg__off__clone"
+  ],
+  "rationale": "My 6 target results show: (1) hoist clearly helps (25.525 vs 26.688 at prefill_cg__on__nokv), (2) prefill CG is worth ~15ms over eager (25.5 vs 40.05), and (3) the consolidated-vision CG family wins by a clear ~2.1ms margin: hoist__prefill_cgc__on__nokv = 23.395 is the best measured point. This round completes the winning cgc family by measuring its two unmeasured cells: cgc__off__clone (likely the strongest remaining candidate - off beat on by ~0.3ms under clone at prefill_cg, and clone costs ~0.5ms vs nokv) and cgc__on__clone (isolates the clone penalty inside the best family). The third slot probes the one untried region axis, hoist__prefill_nocg__off__clone, to check whether a compiled-no-CG prefill forms a competitive third family before further budget is spent; if it is clearly worse, remaining rounds stay in the cgc corner."
+}

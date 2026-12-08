@@ -1,0 +1,211 @@
+{
+  "phase": "ai_feedback",
+  "round": "2",
+  "workload": "1/10",
+  "wl_tag": "B1_s10",
+  "rationale": "My 6 target results show: (1) hoist clearly helps (25.525 vs 26.688 at prefill_cg__on__nokv), (2) prefill CG is worth ~15ms over eager (25.5 vs 40.05), and (3) the consolidated-vision CG family wins by a clear ~2.1ms margin: hoist__prefill_cgc__on__nokv = 23.395 is the best measured point. This round completes the winning cgc family by measuring its two unmeasured cells: cgc__off__clone (likely the strongest remaining candidate - off beat on by ~0.3ms under clone at prefill_cg, and clone costs ~0.5ms vs nokv) and cgc__on__clone (isolates the clone penalty inside the best family). The third slot probes the one untried region axis, hoist__prefill_nocg__off__clone, to check whether a compiled-no-CG prefill forms a competitive third family before further budget is spent; if it is clearly worse, remaining rounds stay in the cgc corner.",
+  "evaluated": [
+    "hoist__prefill_cgc__off__clone",
+    "hoist__prefill_cgc__on__clone",
+    "hoist__prefill_nocg__off__clone"
+  ],
+  "total_evaluated": 9,
+  "total_budget": 16,
+  "best_candidate": "hoist__prefill_cgc__on__clone",
+  "best_ms": 23.887,
+  "invalid_ratio": 0.0,
+  "search_wall_s": 31.5,
+  "trace": [
+    {
+      "candidate": "hoist__prefill_cgc__off__clone",
+      "cum_evals": 7,
+      "status": "ok",
+      "p50": 24.518,
+      "p95": 24.625,
+      "wall_p50_ms": 24.518,
+      "finite": true,
+      "max_abs_diff": 0.024583,
+      "mae": 0.005719,
+      "peak_mem_mb": 979.6,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 6.26,
+        "first_call_s": 4.65,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 11.73,
+      "best_so_far_ms": 24.518
+    },
+    {
+      "candidate": "hoist__prefill_cgc__on__clone",
+      "cum_evals": 8,
+      "status": "ok",
+      "p50": 23.887,
+      "p95": 24.043,
+      "wall_p50_ms": 23.891,
+      "finite": true,
+      "max_abs_diff": 0.024583,
+      "mae": 0.005719,
+      "peak_mem_mb": 989.8,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 5.36,
+        "first_call_s": 4.26,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 10.53,
+      "best_so_far_ms": 23.887
+    },
+    {
+      "candidate": "hoist__prefill_nocg__off__clone",
+      "cum_evals": 9,
+      "status": "ok",
+      "p50": 29.035,
+      "p95": 29.244,
+      "wall_p50_ms": 29.042,
+      "finite": true,
+      "max_abs_diff": 0.021723,
+      "mae": 0.004465,
+      "peak_mem_mb": 988.9,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 4.05,
+        "first_call_s": 4.27,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 9.29,
+      "best_so_far_ms": 23.887
+    }
+  ],
+  "plans": {
+    "hoist__prefill_cgc__off__clone": {
+      "graph_passes": [
+        "per_request_licm"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "cg_consolidated",
+        "kv_clone": true
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": false,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "hoist__prefill_cgc__on__clone": {
+      "graph_passes": [
+        "per_request_licm"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "cg_consolidated",
+        "kv_clone": true
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": true,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "hoist__prefill_nocg__off__clone": {
+      "graph_passes": [
+        "per_request_licm"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": false,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    }
+  }
+}
