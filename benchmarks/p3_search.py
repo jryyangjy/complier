@@ -214,8 +214,16 @@ def _eval_one(policy, batch, noise, plan, ref):
     return rec
 
 
+_SETUP_CACHE = {}
+
+
 def _setup_target(args):
-    """Load policy + build the target workload batch + eager numeric reference."""
+    """Load policy + build the target workload batch + eager numeric reference.
+    Cached per workload so a `suite` run (oracle + several strategies in one process)
+    loads the policy only once."""
+    key = args.workload
+    if key in _SETUP_CACHE:
+        return _SETUP_CACHE[key]
     B, steps = (int(x) for x in args.workload.split("/"))
     torch.manual_seed(0); torch.cuda.manual_seed_all(0)
     g = torch.Generator().manual_seed(0)
@@ -225,7 +233,8 @@ def _setup_target(args):
     batch, noise = build_batch(policy, "cuda", g, B=B)
     with torch.no_grad():
         ref = policy.predict_action_chunk(batch, noise=noise).cpu()
-    return policy, batch, noise, ref
+    _SETUP_CACHE[key] = (policy, batch, noise, ref)
+    return _SETUP_CACHE[key]
 
 
 def _trace_entry(rec, name, cum, trace):
@@ -526,10 +535,22 @@ def do_report(args):
     print("wrote", op)
 
 
+def do_suite(args):
+    """One-process suite: oracle + the three automated strategies (policy loaded once
+    via the _setup_target cache). Each strategy runs its full budget-16 trajectory;
+    the report phase reads off the 1/4/8/16 budget points from it."""
+    do_oracle(args)
+    for strat in ("random", "profile_guided", "coordinate"):
+        args.strategy = strat
+        args.budget = 16
+        do_search(args)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--phase", required=True,
-                    choices=["oracle", "search", "ai_prompt", "ai_eval", "report"])
+                    choices=["oracle", "search", "suite", "ai_prompt", "ai_eval",
+                             "report"])
     ap.add_argument("--strategy", default="random",
                     choices=["random", "profile_guided", "coordinate"])
     ap.add_argument("--workload", default="2/10", help="B/steps (e.g. 2/10)")
@@ -540,8 +561,9 @@ def main():
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--iters", type=int, default=30)
     args = ap.parse_args()
-    {"oracle": do_oracle, "search": do_search, "ai_prompt": do_ai_prompt,
-     "ai_eval": do_ai_eval, "report": do_report}[args.phase](args)
+    {"oracle": do_oracle, "search": do_search, "suite": do_suite,
+     "ai_prompt": do_ai_prompt, "ai_eval": do_ai_eval,
+     "report": do_report}[args.phase](args)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,15 @@ TAG=${TASK2_TAG:-$PHASE}
 case "$PHASE" in
     task6probe)
         python benchmarks/task6_probe.py ;;
+    task8)
+        # Task 8 leak-free compilation search (benchmarks/p3_search.py).
+        # TASK8_SUBPHASE: suite|oracle|search|ai_eval|report (default suite).
+        python benchmarks/p3_search.py --phase "${TASK8_SUBPHASE:-suite}" \
+            --workload "${TASK8_WORKLOAD:-2/10}" \
+            --budget "${TASK8_BUDGET:-16}" \
+            --round "${TASK8_ROUND:-0}" \
+            --total-budget "${TASK8_TOTAL_BUDGET:-16}" \
+            --reps "${TASK8_REPS:-3}" --iters "${TASK8_ITERS:-30}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
