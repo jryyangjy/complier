@@ -15,4 +15,4 @@ export TRANSFORMERS_OFFLINE=1
 source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh
 conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
 cd /cluster/home/yjy/FlowSpec
-python benchmarks/p1_e2e_integration.py --iters 30 --out results/p1_e2e_integration.json
+python benchmarks/p1_e2e_integration.py --iters 30 --reps 3 --out results/p1_e2e_integration.json
