@@ -871,12 +871,17 @@ def do_task3(args):
                     worst_recompile = 0
                     per_seed = []
                     for s in range(seeds):
-                        c0 = _dynamo_counters()
                         seq = {}
+                        c_a = None
                         for rq in ("A", "B", "A2", "C"):
                             key = (s, "A" if rq.startswith("A") else rq)
                             b, n = obs[key]
                             seq[rq] = policy.predict_action_chunk(b, noise=n).cpu()
+                            if rq == "A":
+                                # counter baseline AFTER request A: the reuse probe
+                                # must only see requests 2-4 (request 1 legitimately
+                                # compiles; counting it made every arm look non-reused)
+                                c_a = _dynamo_counters()
                         c1 = _dynamo_counters()
                         stale = round((seq["A"].float() - seq["A2"].float())
                                       .abs().max().item(), 6)
@@ -884,7 +889,7 @@ def do_task3(args):
                                     .abs().max().item(), 6) if ref else None
                         # requests 2-4 compile deltas (same-graph reuse probe)
                         later = sum(
-                            v for k, v in _counter_delta(c0, c1).items()
+                            v for k, v in _counter_delta(c_a, c1).items()
                             if k in ("frames.ok", "frames.total",
                                      "stats.unique_graphs", "aot_autograd.ok"))
                         worst_stale = max(worst_stale, stale)
@@ -941,7 +946,12 @@ def do_task3(args):
         ana["arms_summary"][aname] = summ
     import statistics as _st
     ana["medians"] = {k: round(_st.median(v), 3)
-                      for k, v in ana["paired_diff_vs_perunit_ms"].items()}
+                      for k, v in ana["paired_diff_vs_perunit_ms"].items() if v}
+    ana["error_arms"] = {aname: [r["arms"].get(aname, {}).get("error")
+                                 for r in out["rounds"]
+                                 if r["arms"].get(aname, {}).get("error")]
+                         for aname in names}
+    ana["error_arms"] = {k: v for k, v in ana["error_arms"].items() if v}
     out["analysis"] = ana
 
     op = ROOT / "results" / f"task3_fullloop_{args.tag}.json"
