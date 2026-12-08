@@ -23,6 +23,11 @@ TAG=${TASK2_TAG:-$PHASE}
 case "$PHASE" in
     task6probe)
         python benchmarks/task6_probe.py ;;
+    task9)
+        # Phase VI Task 9: unified frozen-system benchmark + ablation ladder.
+        python benchmarks/task9_unified.py \
+            --rounds "${TASK9_ROUNDS:-5}" --iters "${TASK9_ITERS:-30}" \
+            --warmup "${TASK9_WARMUP:-5}" --tag "${TASK9_TAG:-t9uni}" ;;
     task8)
         # Task 8 leak-free compilation search (benchmarks/p3_search.py).
         # TASK8_SUBPHASE: suite|oracle|search|ai_eval|report (default suite).
