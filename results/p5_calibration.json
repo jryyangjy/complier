@@ -1,0 +1,94 @@
+{
+  "workload": "calibration B=1 steps=10",
+  "device": "NVIDIA GeForce RTX 5090",
+  "capability": [
+    12,
+    0
+  ],
+  "region_times_ms": {
+    "embed_prefix_ms": 12.594,
+    "prefill_vlmf_ms": 3.366,
+    "denoise_ms": 13.647,
+    "note": "from P1 profile_best.json (B=1, 10 steps)"
+  },
+  "historical_perf": {
+    "eager": {
+      "p50": 161.49,
+      "p95": 169.675,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "peak_mem_mb": 974.1
+    },
+    "dynamo_base": {
+      "p50": 39.728,
+      "p95": 44.772,
+      "finite": true,
+      "max_abs_diff": 0.004576325416564941,
+      "peak_mem_mb": 974.1
+    },
+    "prefill_perunit": {
+      "p50": 30.712,
+      "p95": 31.729,
+      "finite": true,
+      "max_abs_diff": 0.021722793579101562,
+      "peak_mem_mb": 974.1
+    },
+    "full_perunit": {
+      "p50": 39.164,
+      "p95": 41.936,
+      "finite": true,
+      "max_abs_diff": 0.018280446529388428,
+      "peak_mem_mb": 974.1
+    },
+    "prefill_fullloop": {
+      "p50": 40.193,
+      "p95": 43.205,
+      "finite": true,
+      "max_abs_diff": 0.0205649733543396,
+      "peak_mem_mb": 974.1
+    },
+    "ir_hoist": {
+      "p50": 51.887,
+      "p95": 63.77,
+      "finite": true,
+      "max_abs_diff": 0.021722793579101562,
+      "peak_mem_mb": 979.0
+    }
+  },
+  "legal_passes": {
+    "loop_invariant_hoisting": {
+      "legal": true,
+      "benefit_class": "negative",
+      "note": "measured Phase III: regresses unless prefill is also compiled (regime-dependent); keeps stale-cache caveat"
+    },
+    "temporal_partial_evaluation": {
+      "legal": true,
+      "benefit_class": "unknown",
+      "note": "pattern matches; benefit not measured"
+    },
+    "mask_position_specialization": {
+      "legal": true,
+      "benefit_class": "unknown",
+      "note": "pattern matches; benefit not measured"
+    },
+    "static_buffer_planning": {
+      "legal": true,
+      "benefit_class": "unknown",
+      "note": "pattern matches; benefit not measured"
+    },
+    "redundant_cast_elimination": {
+      "legal": true,
+      "benefit_class": "unknown",
+      "note": "pattern matches; benefit not measured"
+    },
+    "pattern_rewrite": {
+      "legal": true,
+      "benefit_class": "unknown",
+      "note": "pattern matches; benefit not measured"
+    }
+  },
+  "ir": {
+    "fx_nodes_denoise": 2592,
+    "cross_layers": 8
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "latency_bound (n=1000)": {
+    "best": "full_per-unit",
+    "ranking": [
+      [
+        "full_per-unit",
+        30.186
+      ],
+      [
+        "prefill_per-unit",
+        30.5405
+      ],
+      [
+        "prefill_full-loop",
+        31.246
+      ],
+      [
+        "full_full-loop",
+        31.342
+      ],
+      [
+        "embed_per-unit",
+        41.614
+      ],
+      [
+        "eager_baseline",
+        168.8
+      ]
+    ],
+    "problems": []
+  },
+  "latency_strict (n=1000, diff<=0.01)": {
+    "best": "eager_baseline",
+    "ranking": [
+      [
+        "eager_baseline",
+        168.8
+      ]
+    ],
+    "problems": [
+      "dropped (correctness gate): prefill_per-unit,embed_per-unit,full_per-unit,prefill_full-loop,full_full-loop"
+    ]
+  },
+  "cold_start (n=1)": {
+    "best": "full_per-unit",
+    "ranking": [
+      [
+        "full_per-unit",
+        0.001509
+      ],
+      [
+        "prefill_full-loop",
+        0.001562
+      ],
+      [
+        "full_full-loop",
+        0.001567
+      ],
+      [
+        "embed_per-unit",
+        0.002081
+      ],
+      [
+        "eager_baseline",
+        0.00844
+      ],
+      [
+        "prefill_per-unit",
+        0.011527
+      ]
+    ],
+    "problems": []
+  },
+  "memory_bound (n=100)": {
+    "best": "full_per-unit",
+    "ranking": [
+      [
+        "full_per-unit",
+        3.9945
+      ],
+      [
+        "prefill_per-unit",
+        4.0381
+      ],
+      [
+        "prefill_full-loop",
+        4.1811
+      ],
+      [
+        "full_full-loop",
+        4.1907
+      ],
+      [
+        "embed_per-unit",
+        5.1373
+      ],
+      [
+        "eager_baseline",
+        17.854
+      ]
+    ],
+    "problems": []
+  }
+}

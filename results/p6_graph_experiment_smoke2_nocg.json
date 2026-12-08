@@ -1,0 +1,523 @@
+{
+  "protocol": {
+    "seeds": 1,
+    "mode": "default",
+    "iters": 15,
+    "warmup": 3,
+    "max_abs_gate": 0.03,
+    "stale_gate": 0.0001,
+    "sequence": "A,B,A',C per seed",
+    "gemm_regex": "(gemm|sgemm|hgemm|cutlass|addmm|matmul|baddbmm|s16816|wgrad|dgrad|nn\\.pack)"
+  },
+  "arms": {
+    "eager": {
+      "p50_ms": 151.705,
+      "install_s": 3.86
+    },
+    "compiled_unopt": {
+      "fingerprint": "c1df347555ccab8f",
+      "install_s": 0.01,
+      "report": {
+        "passes": []
+      },
+      "correctness": {
+        "worst_stale_max_abs": 0.0,
+        "worst_vs_eager_max_abs": 0.032693,
+        "worst_vs_compiled_max_abs": null,
+        "stale_ok": true,
+        "numerics_ok": false,
+        "max_later_request_compile_delta": 0,
+        "same_graph_reuse_ok": true,
+        "per_seed": [
+          {
+            "seed": 0,
+            "stale_max_abs": 0.0,
+            "vs_eager_A": 0.021723,
+            "vs_eager_B": 0.026402,
+            "vs_eager_C": 0.032693,
+            "vs_compiled_A": null,
+            "counter_delta_req1": {
+              "aot_autograd.autograd_cache_hit": 3,
+              "aot_autograd.ok": 3,
+              "aot_autograd.total": 3,
+              "frames.ok": 3,
+              "frames.total": 3,
+              "inductor.async_compile_cache_hit": 146,
+              "inductor.async_compile_cache_miss": 219,
+              "inductor.extern_calls": 440,
+              "inductor.fxgraph_cache_hit": 3,
+              "inductor.pattern_matcher_count": 54,
+              "inductor.pattern_matcher_nodes": 198,
+              "inductor.triton_bundler_load_static_autotuner": 73,
+              "stats.calls_captured": 5216,
+              "stats.unique_graphs": 3
+            },
+            "counter_deltas_req2_4": [
+              {},
+              {},
+              {}
+            ],
+            "later_request_compile_delta": 0
+          }
+        ]
+      },
+      "latency": {
+        "A": {
+          "p50_ms": 47.055,
+          "raw_ms": [
+            45.393089294433594,
+            45.534175872802734,
+            45.840030670166016,
+            46.35094451904297,
+            46.81843185424805,
+            46.955841064453125,
+            46.958465576171875,
+            47.055233001708984,
+            47.10588836669922,
+            47.116031646728516,
+            47.12006378173828,
+            47.40188980102539,
+            47.526206970214844,
+            47.59443283081055,
+            62.310176849365234
+          ]
+        },
+        "B": {
+          "p50_ms": 47.243,
+          "raw_ms": [
+            46.4791374206543,
+            46.55644989013672,
+            46.685951232910156,
+            46.82441711425781,
+            46.87324905395508,
+            46.893856048583984,
+            47.06745529174805,
+            47.24332809448242,
+            47.324737548828125,
+            47.498497009277344,
+            47.73542404174805,
+            47.84012985229492,
+            48.47964859008789,
+            49.41289520263672,
+            49.603904724121094
+          ]
+        },
+        "C": {
+          "p50_ms": 48.03,
+          "raw_ms": [
+            47.050750732421875,
+            47.073726654052734,
+            47.26444625854492,
+            47.39155197143555,
+            47.63587188720703,
+            47.926143646240234,
+            48.01366424560547,
+            48.03004837036133,
+            48.040672302246094,
+            48.06630325317383,
+            48.28236770629883,
+            48.30851364135742,
+            48.920928955078125,
+            48.988224029541016,
+            49.91788864135742
+          ]
+        }
+      },
+      "profile": {
+        "kernel_launches": 4587,
+        "gemm_like_kernels": 1968,
+        "kernel_gpu_time_ms": 20.651,
+        "gemm_regex": "(gemm|sgemm|hgemm|cutlass|addmm|matmul|baddbmm|s16816|wgrad|dgrad|nn\\.pack)"
+      }
+    },
+    "licm_promote_only": {
+      "fingerprint": "76686f24583a2fb0",
+      "install_s": 5.0,
+      "report": {
+        "fx_nodes_before": 2592,
+        "fx_nodes_after": 2233,
+        "fx_gemm_nodes_before": 0,
+        "fx_gemm_nodes_after": 0,
+        "passes": [
+          {
+            "name": "per_request_licm",
+            "legal": true,
+            "legality_reason": "promotion-only mode: 32 prefix constants promoted to explicit inputs; chain hoisting disabled",
+            "nodes_before": 2592,
+            "nodes_after": 2233,
+            "subgraphs_replaced": 0,
+            "cache_mem_delta_bytes": 0,
+            "benefit_class": "unknown",
+            "benefit_evidence": "0 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+          }
+        ],
+        "licm": {
+          "hoist_chains": false,
+          "hoisted": [],
+          "prefix_inputs": [
+            "0_k",
+            "0_v",
+            "1_k",
+            "1_v",
+            "2_k",
+            "2_v",
+            "3_k",
+            "3_v",
+            "4_k",
+            "4_v",
+            "5_k",
+            "5_v",
+            "6_k",
+            "6_v",
+            "7_k",
+            "7_v",
+            "8_k",
+            "8_v",
+            "9_k",
+            "9_v",
+            "10_k",
+            "10_v",
+            "11_k",
+            "11_v",
+            "12_k",
+            "12_v",
+            "13_k",
+            "13_v",
+            "14_k",
+            "14_v",
+            "15_k",
+            "15_v"
+          ],
+          "compile_mode": "default",
+          "rejected_seeds": []
+        },
+        "per_request_licm": true,
+        "fx_ir_dir": "/cluster/data/users/yjy/FlowSpec/artifacts/fx_ir/task1"
+      },
+      "correctness": {
+        "worst_stale_max_abs": 0.0,
+        "worst_vs_eager_max_abs": 0.032693,
+        "worst_vs_compiled_max_abs": 0.0,
+        "stale_ok": true,
+        "numerics_ok": false,
+        "max_later_request_compile_delta": 0,
+        "same_graph_reuse_ok": true,
+        "per_seed": [
+          {
+            "seed": 0,
+            "stale_max_abs": 0.0,
+            "vs_eager_A": 0.021723,
+            "vs_eager_B": 0.026402,
+            "vs_eager_C": 0.032693,
+            "vs_compiled_A": 0.0,
+            "counter_delta_req1": {
+              "aot_autograd.autograd_cache_hit": 2,
+              "aot_autograd.ok": 2,
+              "aot_autograd.total": 2,
+              "frames.ok": 2,
+              "frames.total": 2,
+              "inductor.async_compile_cache_hit": 112,
+              "inductor.async_compile_cache_miss": 168,
+              "inductor.extern_calls": 296,
+              "inductor.fxgraph_cache_hit": 2,
+              "inductor.pattern_matcher_count": 38,
+              "inductor.pattern_matcher_nodes": 134,
+              "inductor.triton_bundler_load_static_autotuner": 56,
+              "stats.calls_captured": 4084,
+              "stats.unique_graphs": 2
+            },
+            "counter_deltas_req2_4": [
+              {},
+              {},
+              {}
+            ],
+            "later_request_compile_delta": 0
+          }
+        ]
+      },
+      "latency": {
+        "A": {
+          "p50_ms": 57.932,
+          "raw_ms": [
+            57.563392639160156,
+            57.5926399230957,
+            57.60764694213867,
+            57.61564636230469,
+            57.72636795043945,
+            57.79244613647461,
+            57.83686447143555,
+            57.931678771972656,
+            57.99407958984375,
+            58.03046417236328,
+            58.569278717041016,
+            59.522560119628906,
+            60.04118347167969,
+            60.15900802612305,
+            60.176673889160156
+          ]
+        },
+        "B": {
+          "p50_ms": 57.839,
+          "raw_ms": [
+            57.34745788574219,
+            57.51011276245117,
+            57.59455871582031,
+            57.69289779663086,
+            57.73081588745117,
+            57.8191032409668,
+            57.827903747558594,
+            57.83942413330078,
+            57.9516487121582,
+            57.95382308959961,
+            58.364479064941406,
+            58.46934509277344,
+            61.679935455322266,
+            62.39936065673828,
+            64.37586975097656
+          ]
+        },
+        "C": {
+          "p50_ms": 57.955,
+          "raw_ms": [
+            57.53740692138672,
+            57.65203094482422,
+            57.65894317626953,
+            57.689537048339844,
+            57.72828674316406,
+            57.74515151977539,
+            57.78521728515625,
+            57.9554557800293,
+            57.984256744384766,
+            58.94902420043945,
+            59.60243225097656,
+            59.667808532714844,
+            60.3007698059082,
+            61.09321594238281,
+            61.47087860107422
+          ]
+        }
+      },
+      "profile": {
+        "kernel_launches": 4586,
+        "gemm_like_kernels": 1968,
+        "kernel_gpu_time_ms": 20.595,
+        "gemm_regex": "(gemm|sgemm|hgemm|cutlass|addmm|matmul|baddbmm|s16816|wgrad|dgrad|nn\\.pack)"
+      }
+    },
+    "licm_full": {
+      "fingerprint": "aa77b369a385fb06",
+      "install_s": 4.84,
+      "report": {
+        "fx_nodes_before": 2592,
+        "fx_nodes_after": 2169,
+        "fx_gemm_nodes_before": 0,
+        "fx_gemm_nodes_after": 0,
+        "passes": [
+          {
+            "name": "per_request_licm",
+            "legal": true,
+            "legality_reason": "16 hoist chains validated by dependency analysis",
+            "nodes_before": 2592,
+            "nodes_after": 2169,
+            "subgraphs_replaced": 16,
+            "cache_mem_delta_bytes": 0,
+            "benefit_class": "unknown",
+            "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+          }
+        ],
+        "licm": {
+          "hoist_chains": true,
+          "hoisted": [
+            "1_k",
+            "1_v",
+            "3_k",
+            "3_v",
+            "5_k",
+            "5_v",
+            "7_k",
+            "7_v",
+            "9_k",
+            "9_v",
+            "11_k",
+            "11_v",
+            "13_k",
+            "13_v",
+            "15_k",
+            "15_v"
+          ],
+          "prefix_inputs": [
+            "0_k",
+            "0_v",
+            "1_k",
+            "1_v",
+            "2_k",
+            "2_v",
+            "3_k",
+            "3_v",
+            "4_k",
+            "4_v",
+            "5_k",
+            "5_v",
+            "6_k",
+            "6_v",
+            "7_k",
+            "7_v",
+            "8_k",
+            "8_v",
+            "9_k",
+            "9_v",
+            "10_k",
+            "10_v",
+            "11_k",
+            "11_v",
+            "12_k",
+            "12_v",
+            "13_k",
+            "13_v",
+            "14_k",
+            "14_v",
+            "15_k",
+            "15_v"
+          ],
+          "compile_mode": "default",
+          "rejected_seeds": []
+        },
+        "per_request_licm": true,
+        "fx_ir_dir": "/cluster/data/users/yjy/FlowSpec/artifacts/fx_ir/task1"
+      },
+      "correctness": {
+        "worst_stale_max_abs": 0.0,
+        "worst_vs_eager_max_abs": 0.032693,
+        "worst_vs_compiled_max_abs": 0.0,
+        "stale_ok": true,
+        "numerics_ok": false,
+        "max_later_request_compile_delta": 0,
+        "same_graph_reuse_ok": true,
+        "per_seed": [
+          {
+            "seed": 0,
+            "stale_max_abs": 0.0,
+            "vs_eager_A": 0.021723,
+            "vs_eager_B": 0.026402,
+            "vs_eager_C": 0.032693,
+            "vs_compiled_A": 0.0,
+            "counter_delta_req1": {
+              "aot_autograd.autograd_cache_hit": 1,
+              "aot_autograd.autograd_cache_miss": 1,
+              "aot_autograd.autograd_cache_saved": 1,
+              "aot_autograd.ok": 2,
+              "aot_autograd.total": 2,
+              "aten_mm_info.aten.addmm_50_32_720": 1,
+              "aten_mm_info.aten.addmm_50_720_32": 1,
+              "aten_mm_info.aten.bmm_15_50_241_64": 8,
+              "aten_mm_info.aten.bmm_15_50_291_64": 8,
+              "aten_mm_info.aten.bmm_15_50_64_241": 8,
+              "aten_mm_info.aten.bmm_15_50_64_291": 8,
+              "aten_mm_info.aten.mm_50_2048_720": 32,
+              "aten_mm_info.aten.mm_50_320_720": 16,
+              "aten_mm_info.aten.mm_50_720_1440": 1,
+              "aten_mm_info.aten.mm_50_720_2048": 16,
+              "aten_mm_info.aten.mm_50_720_720": 1,
+              "aten_mm_info.aten.mm_50_720_960": 16,
+              "aten_mm_info.aten.mm_50_960_720": 16,
+              "frames.ok": 2,
+              "frames.total": 2,
+              "inductor.async_compile_cache_hit": 81,
+              "inductor.async_compile_cache_miss": 135,
+              "inductor.extern_calls": 264,
+              "inductor.fxgraph_cache_hit": 1,
+              "inductor.fxgraph_cache_miss": 1,
+              "inductor.pattern_matcher_count": 623,
+              "inductor.pattern_matcher_nodes": 823,
+              "inductor.removed_pointless_view_pair": 48,
+              "inductor.triton_bundler_load_static_autotuner": 27,
+              "inductor.triton_bundler_save_kernel": 216,
+              "inductor.triton_bundler_save_static_autotuner": 1,
+              "stats.calls_captured": 3956,
+              "stats.unique_graphs": 2
+            },
+            "counter_deltas_req2_4": [
+              {},
+              {},
+              {}
+            ],
+            "later_request_compile_delta": 0
+          }
+        ]
+      },
+      "latency": {
+        "A": {
+          "p50_ms": 55.734,
+          "raw_ms": [
+            55.29119873046875,
+            55.461185455322266,
+            55.463966369628906,
+            55.50624084472656,
+            55.66534423828125,
+            55.69804763793945,
+            55.70479965209961,
+            55.73408126831055,
+            55.81808090209961,
+            55.87372970581055,
+            57.43183898925781,
+            57.501312255859375,
+            58.407840728759766,
+            58.97087860107422,
+            59.880638122558594
+          ]
+        },
+        "B": {
+          "p50_ms": 55.476,
+          "raw_ms": [
+            54.66227340698242,
+            54.79606246948242,
+            55.19776153564453,
+            55.2308464050293,
+            55.38041687011719,
+            55.39484786987305,
+            55.45024108886719,
+            55.475582122802734,
+            55.47683334350586,
+            55.693599700927734,
+            55.78825759887695,
+            57.93251037597656,
+            58.692352294921875,
+            61.35590362548828,
+            62.69289779663086
+          ]
+        },
+        "C": {
+          "p50_ms": 54.699,
+          "raw_ms": [
+            53.81884765625,
+            54.42707061767578,
+            54.51766586303711,
+            54.5840950012207,
+            54.58454513549805,
+            54.614078521728516,
+            54.627071380615234,
+            54.699039459228516,
+            54.71046447753906,
+            54.92764663696289,
+            55.03523254394531,
+            55.09980773925781,
+            56.10102462768555,
+            57.53363037109375,
+            58.6544303894043
+          ]
+        }
+      },
+      "profile": {
+        "kernel_launches": 4152,
+        "gemm_like_kernels": 1824,
+        "kernel_gpu_time_ms": 19.547,
+        "gemm_regex": "(gemm|sgemm|hgemm|cutlass|addmm|matmul|baddbmm|s16816|wgrad|dgrad|nn\\.pack)"
+      }
+    }
+  },
+  "fingerprints": {
+    "compiled_unopt": "c1df347555ccab8f",
+    "licm_promote_only": "76686f24583a2fb0",
+    "licm_full": "aa77b369a385fb06"
+  }
+}

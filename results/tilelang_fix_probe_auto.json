@@ -1,0 +1,65 @@
+{
+  "override": "(auto)",
+  "cuda_home_env": "/cluster/data/users/yjy/FlowSpec/environments/cuda129",
+  "steps": [
+    {
+      "name": "add",
+      "ok": true,
+      "compile_s": 2.12,
+      "max_abs_diff": 0.0
+    },
+    {
+      "name": "vision_attn_proj",
+      "shape": [
+        1024,
+        768,
+        768
+      ],
+      "ok": true,
+      "compile_s": 2.24,
+      "max_abs_diff": 1.0,
+      "rel_diff": 0.007462686567164179,
+      "tilelang_ms": 0.0303,
+      "cublas_ms": 0.0145
+    },
+    {
+      "name": "vision_mlp_up",
+      "shape": [
+        1024,
+        3072,
+        768
+      ],
+      "ok": true,
+      "compile_s": 1.87,
+      "max_abs_diff": 0.0,
+      "rel_diff": 0.0,
+      "tilelang_ms": 0.0584,
+      "cublas_ms": 0.033
+    },
+    {
+      "name": "vlm_prefill_proj",
+      "shape": [
+        241,
+        960,
+        960
+      ],
+      "ok": true,
+      "compile_s": 2.19,
+      "max_abs_diff": 0.0,
+      "rel_diff": 0.0,
+      "tilelang_ms": 0.0371,
+      "cublas_ms": 0.0142
+    }
+  ],
+  "device": "NVIDIA GeForce RTX 5090",
+  "capability": [
+    12,
+    0
+  ],
+  "nvcc_path": "/cluster/data/users/yjy/FlowSpec/environments/cuda129/bin/nvcc",
+  "nvcc_version": "Build cuda_12.9.r12.9/compiler.36037853_0",
+  "tilelang_version": "0.1.16",
+  "tilelang_cuda_home": "/cluster/data/users/yjy/FlowSpec/environments/cuda129",
+  "resolved_target": "{\"kind\":\"cuda\",\"tag\":\"\",\"keys\":[\"cuda\",\"gpu\"],\"max_num_threads\":1024,\"thread_warp_size\":32,\"arch\":\"sm_120a\"}",
+  "conclusion": "FIX WORKS: sm_120 override compiles+runs on sm_120 device"
+}

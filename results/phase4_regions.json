@@ -1,0 +1,181 @@
+[
+  {
+    "name": "prefill_per-unit",
+    "prefill": "prefill",
+    "denoise_cudagraph_scope": "per-unit",
+    "granularity": 1,
+    "cold_compile_s": 0.01,
+    "p50": 30.54,
+    "p95": 31.756,
+    "finite": true,
+    "max_abs_diff": 0.021722793579101562,
+    "peak_mem_mb": 974.1,
+    "report": {
+      "source": "ai-region",
+      "passes": [],
+      "regions": {
+        "prefill": {
+          "compile": true,
+          "scope": "prefill",
+          "mode": "default",
+          "prefill_compiled": true
+        },
+        "denoise": {
+          "strategy": "dynamo",
+          "mode": "reduce-overhead",
+          "cudagraph_scope": "per-unit",
+          "granularity": 1
+        }
+      },
+      "stale_cache_caveat": false,
+      "cache": "static_cache"
+    }
+  },
+  {
+    "name": "embed_per-unit",
+    "prefill": "embed",
+    "denoise_cudagraph_scope": "per-unit",
+    "granularity": 1,
+    "cold_compile_s": 0.0,
+    "p50": 41.614,
+    "p95": 41.813,
+    "finite": true,
+    "max_abs_diff": 0.018903374671936035,
+    "peak_mem_mb": 975.9,
+    "report": {
+      "source": "ai-region",
+      "passes": [],
+      "regions": {
+        "prefill": {
+          "compile": true,
+          "scope": "embed",
+          "mode": "default",
+          "embed_compiled": true
+        },
+        "denoise": {
+          "strategy": "dynamo",
+          "mode": "reduce-overhead",
+          "cudagraph_scope": "per-unit",
+          "granularity": 1
+        }
+      },
+      "stale_cache_caveat": false,
+      "cache": "static_cache"
+    }
+  },
+  {
+    "name": "full_per-unit",
+    "prefill": "full",
+    "denoise_cudagraph_scope": "per-unit",
+    "granularity": 1,
+    "cold_compile_s": 0.0,
+    "p50": 30.186,
+    "p95": 30.26,
+    "finite": true,
+    "max_abs_diff": 0.018280446529388428,
+    "peak_mem_mb": 975.9,
+    "report": {
+      "source": "ai-region",
+      "passes": [],
+      "regions": {
+        "prefill": {
+          "compile": true,
+          "scope": "full",
+          "mode": "default",
+          "embed_compiled": true,
+          "prefill_compiled": true
+        },
+        "denoise": {
+          "strategy": "dynamo",
+          "mode": "reduce-overhead",
+          "cudagraph_scope": "per-unit",
+          "granularity": 1
+        }
+      },
+      "stale_cache_caveat": false,
+      "cache": "static_cache"
+    }
+  },
+  {
+    "name": "prefill_full-loop",
+    "prefill": "prefill",
+    "denoise_cudagraph_scope": "full-loop",
+    "granularity": 1,
+    "cold_compile_s": 0.0,
+    "p50": 31.246,
+    "p95": 31.467,
+    "finite": true,
+    "max_abs_diff": 0.0205649733543396,
+    "peak_mem_mb": 1056.5,
+    "report": {
+      "source": "ai-region",
+      "passes": [],
+      "regions": {
+        "prefill": {
+          "compile": true,
+          "scope": "prefill",
+          "mode": "default",
+          "prefill_compiled": true
+        },
+        "denoise": {
+          "strategy": "chunk-euler",
+          "mode": "reduce-overhead",
+          "cudagraph_scope": "full-loop",
+          "granularity": 10,
+          "ir": false
+        }
+      },
+      "stale_cache_caveat": false,
+      "cache": "static_cache"
+    }
+  },
+  {
+    "name": "full_full-loop",
+    "prefill": "full",
+    "denoise_cudagraph_scope": "full-loop",
+    "granularity": 1,
+    "cold_compile_s": 0.0,
+    "p50": 31.342,
+    "p95": 31.461,
+    "finite": true,
+    "max_abs_diff": 0.01725161075592041,
+    "peak_mem_mb": 1056.5,
+    "report": {
+      "source": "ai-region",
+      "passes": [],
+      "regions": {
+        "prefill": {
+          "compile": true,
+          "scope": "full",
+          "mode": "default",
+          "embed_compiled": true,
+          "prefill_compiled": true
+        },
+        "denoise": {
+          "strategy": "chunk-euler",
+          "mode": "reduce-overhead",
+          "cudagraph_scope": "full-loop",
+          "granularity": 10,
+          "ir": false
+        }
+      },
+      "stale_cache_caveat": false,
+      "cache": "static_cache"
+    }
+  },
+  {
+    "name": "prefill_groupedg5",
+    "prefill": "prefill",
+    "denoise_cudagraph_scope": "grouped",
+    "granularity": 5,
+    "cold_compile_s": 0.0,
+    "error": "RuntimeError: Error: accessing tensor output of CUDAGraphs that has been overwritten by a subsequent run. Stack trace: File \"/cluster/home/yjy/FlowSpec/ai_compiler/chunk_euler.py\", line 58, in chunk\n    x_t = x_t +"
+  },
+  {
+    "name": "layerwise_per-unit",
+    "prefill": "layerwise",
+    "denoise_cudagraph_scope": "per-unit",
+    "granularity": 1,
+    "error": "AttributeError: 'SmolVLMWithExpertModel' object has no attribute 'vlm_layers'"
+  }
+]

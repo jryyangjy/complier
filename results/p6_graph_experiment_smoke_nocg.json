@@ -1,0 +1,337 @@
+{
+  "protocol": {
+    "seeds": 1,
+    "mode": "default",
+    "iters": 15,
+    "warmup": 3,
+    "max_abs_gate": 0.03,
+    "stale_gate": 0.0001,
+    "sequence": "A,B,A',C per seed",
+    "gemm_regex": "(gemm|sgemm|hgemm|cutlass|addmm|matmul|baddbmm|s16816|wgrad|dgrad|nn\\.pack)"
+  },
+  "arms": {
+    "eager": {
+      "p50_ms": 154.108,
+      "install_s": 4.01
+    },
+    "compiled_unopt": {
+      "fingerprint": "c1df347555ccab8f",
+      "install_s": 0.01,
+      "report": {
+        "passes": []
+      },
+      "correctness": {
+        "worst_stale_max_abs": 0.0,
+        "worst_vs_eager_max_abs": 0.032693,
+        "worst_vs_compiled_max_abs": null,
+        "stale_ok": true,
+        "numerics_ok": false,
+        "max_later_request_compile_delta": 0,
+        "same_graph_reuse_ok": true,
+        "per_seed": [
+          {
+            "seed": 0,
+            "stale_max_abs": 0.0,
+            "vs_eager_A": 0.021723,
+            "vs_eager_B": 0.026402,
+            "vs_eager_C": 0.032693,
+            "vs_compiled_A": null,
+            "counter_delta_req1": {
+              "aot_autograd.autograd_cache_hit": 3,
+              "aot_autograd.ok": 3,
+              "aot_autograd.total": 3,
+              "frames.ok": 3,
+              "frames.total": 3,
+              "inductor.async_compile_cache_hit": 146,
+              "inductor.async_compile_cache_miss": 219,
+              "inductor.extern_calls": 440,
+              "inductor.fxgraph_cache_hit": 3,
+              "inductor.pattern_matcher_count": 54,
+              "inductor.pattern_matcher_nodes": 198,
+              "inductor.triton_bundler_load_static_autotuner": 73,
+              "stats.calls_captured": 5216,
+              "stats.unique_graphs": 3
+            },
+            "counter_deltas_req2_4": [
+              {},
+              {},
+              {}
+            ],
+            "later_request_compile_delta": 0
+          }
+        ]
+      },
+      "latency": {
+        "A": {
+          "p50_ms": 47.113,
+          "raw_ms": [
+            46.40060806274414,
+            46.538719177246094,
+            46.54230499267578,
+            46.64329528808594,
+            46.68582534790039,
+            46.757728576660156,
+            47.02431869506836,
+            47.112735748291016,
+            47.55263900756836,
+            47.7022705078125,
+            48.18124771118164,
+            48.51852798461914,
+            49.08643341064453,
+            50.465633392333984,
+            54.39276885986328
+          ]
+        },
+        "B": {
+          "p50_ms": 47.39,
+          "raw_ms": [
+            46.61763381958008,
+            46.74825668334961,
+            46.79935836791992,
+            46.88880157470703,
+            46.910945892333984,
+            47.051902770996094,
+            47.10790252685547,
+            47.39039993286133,
+            48.828670501708984,
+            49.348480224609375,
+            49.837310791015625,
+            49.968448638916016,
+            50.248321533203125,
+            50.249855041503906,
+            55.43209457397461
+          ]
+        },
+        "C": {
+          "p50_ms": 47.88,
+          "raw_ms": [
+            46.932159423828125,
+            47.268798828125,
+            47.57107162475586,
+            47.65478515625,
+            47.76278305053711,
+            47.76345443725586,
+            47.82009506225586,
+            47.880126953125,
+            47.90620803833008,
+            49.54515075683594,
+            49.551841735839844,
+            49.594303131103516,
+            49.81836700439453,
+            49.89116668701172,
+            50.331966400146484
+          ]
+        }
+      },
+      "profile": {
+        "kernel_launches": 4587,
+        "gemm_like_kernels": 1968,
+        "kernel_gpu_time_ms": 20.647,
+        "gemm_regex": "(gemm|sgemm|hgemm|cutlass|addmm|matmul|baddbmm|s16816|wgrad|dgrad|nn\\.pack)"
+      }
+    },
+    "licm_promote_only": {
+      "fingerprint": "76686f24583a2fb0",
+      "install_s": 4.89,
+      "report": {
+        "fx_nodes_before": 2592,
+        "fx_nodes_after": 2233,
+        "fx_gemm_nodes_before": 0,
+        "fx_gemm_nodes_after": 0,
+        "passes": [
+          {
+            "name": "per_request_licm",
+            "legal": true,
+            "legality_reason": "promotion-only mode: 32 prefix constants promoted to explicit inputs; chain hoisting disabled",
+            "nodes_before": 2592,
+            "nodes_after": 2233,
+            "subgraphs_replaced": 0,
+            "cache_mem_delta_bytes": 0,
+            "benefit_class": "unknown",
+            "benefit_evidence": "0 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+          }
+        ],
+        "licm": {
+          "hoist_chains": false,
+          "hoisted": [],
+          "prefix_inputs": [
+            "0_k",
+            "0_v",
+            "1_k",
+            "1_v",
+            "2_k",
+            "2_v",
+            "3_k",
+            "3_v",
+            "4_k",
+            "4_v",
+            "5_k",
+            "5_v",
+            "6_k",
+            "6_v",
+            "7_k",
+            "7_v",
+            "8_k",
+            "8_v",
+            "9_k",
+            "9_v",
+            "10_k",
+            "10_v",
+            "11_k",
+            "11_v",
+            "12_k",
+            "12_v",
+            "13_k",
+            "13_v",
+            "14_k",
+            "14_v",
+            "15_k",
+            "15_v"
+          ],
+          "compile_mode": "default",
+          "rejected_seeds": []
+        },
+        "per_request_licm": true,
+        "fx_ir_dir": "/cluster/data/users/yjy/FlowSpec/artifacts/fx_ir/task1"
+      },
+      "correctness": {
+        "worst_stale_max_abs": 0.0,
+        "worst_vs_eager_max_abs": 0.032693,
+        "worst_vs_compiled_max_abs": 0.0,
+        "stale_ok": true,
+        "numerics_ok": false,
+        "max_later_request_compile_delta": 0,
+        "same_graph_reuse_ok": true,
+        "per_seed": [
+          {
+            "seed": 0,
+            "stale_max_abs": 0.0,
+            "vs_eager_A": 0.021723,
+            "vs_eager_B": 0.026402,
+            "vs_eager_C": 0.032693,
+            "vs_compiled_A": 0.0,
+            "counter_delta_req1": {
+              "aot_autograd.autograd_cache_hit": 1,
+              "aot_autograd.autograd_cache_miss": 1,
+              "aot_autograd.autograd_cache_saved": 1,
+              "aot_autograd.ok": 2,
+              "aot_autograd.total": 2,
+              "aten_mm_info.aten.addmm_50_32_720": 1,
+              "aten_mm_info.aten.addmm_50_720_32": 1,
+              "aten_mm_info.aten.bmm_15_50_241_64": 8,
+              "aten_mm_info.aten.bmm_15_50_291_64": 8,
+              "aten_mm_info.aten.bmm_15_50_64_241": 8,
+              "aten_mm_info.aten.bmm_15_50_64_291": 8,
+              "aten_mm_info.aten.mm_241_320_320": 16,
+              "aten_mm_info.aten.mm_50_2048_720": 32,
+              "aten_mm_info.aten.mm_50_320_720": 16,
+              "aten_mm_info.aten.mm_50_720_1440": 1,
+              "aten_mm_info.aten.mm_50_720_2048": 16,
+              "aten_mm_info.aten.mm_50_720_720": 1,
+              "aten_mm_info.aten.mm_50_720_960": 16,
+              "aten_mm_info.aten.mm_50_960_720": 16,
+              "frames.ok": 2,
+              "frames.total": 2,
+              "inductor.async_compile_cache_hit": 84,
+              "inductor.async_compile_cache_miss": 140,
+              "inductor.extern_calls": 296,
+              "inductor.fxgraph_cache_hit": 1,
+              "inductor.fxgraph_cache_miss": 1,
+              "inductor.pattern_matcher_count": 719,
+              "inductor.pattern_matcher_nodes": 951,
+              "inductor.removed_pointless_view_pair": 48,
+              "inductor.triton_bundler_load_static_autotuner": 28,
+              "inductor.triton_bundler_save_kernel": 224,
+              "inductor.triton_bundler_save_static_autotuner": 1,
+              "stats.calls_captured": 4084,
+              "stats.unique_graphs": 2
+            },
+            "counter_deltas_req2_4": [
+              {},
+              {},
+              {}
+            ],
+            "later_request_compile_delta": 0
+          }
+        ]
+      },
+      "latency": {
+        "A": {
+          "p50_ms": 62.631,
+          "raw_ms": [
+            58.75455856323242,
+            58.7916145324707,
+            58.845855712890625,
+            60.03628921508789,
+            60.82128143310547,
+            61.581790924072266,
+            62.262367248535156,
+            62.63068771362305,
+            63.586334228515625,
+            63.65331268310547,
+            63.66454315185547,
+            63.86707305908203,
+            65.8016357421875,
+            66.35225677490234,
+            67.09833526611328
+          ]
+        },
+        "B": {
+          "p50_ms": 65.968,
+          "raw_ms": [
+            58.815425872802734,
+            58.82252883911133,
+            61.42019271850586,
+            62.676513671875,
+            64.90953826904297,
+            64.96685028076172,
+            64.97465515136719,
+            65.96844482421875,
+            67.60406494140625,
+            68.50863647460938,
+            68.68335723876953,
+            69.02825927734375,
+            69.61772918701172,
+            69.73942565917969,
+            72.59833526611328
+          ]
+        },
+        "C": {
+          "p50_ms": 59.356,
+          "raw_ms": [
+            58.455039978027344,
+            58.68076705932617,
+            58.787071228027344,
+            59.14022445678711,
+            59.22825622558594,
+            59.22883224487305,
+            59.331199645996094,
+            59.35609436035156,
+            60.350433349609375,
+            62.072288513183594,
+            63.063262939453125,
+            63.15990447998047,
+            63.16553497314453,
+            67.37715148925781,
+            68.29535675048828
+          ]
+        }
+      },
+      "profile": {
+        "kernel_launches": 4586,
+        "gemm_like_kernels": 1968,
+        "kernel_gpu_time_ms": 20.574,
+        "gemm_regex": "(gemm|sgemm|hgemm|cutlass|addmm|matmul|baddbmm|s16816|wgrad|dgrad|nn\\.pack)"
+      }
+    },
+    "licm_full": {
+      "fingerprint": "aa77b369a385fb06",
+      "error": "RuntimeError: per_request_licm was rejected; refusing to run the 3-input export through the 2-arg fallback: per_request_licm: no hoist chain passed dependency validation: layer 1 k: weight get_attr not found; layer 1 v: weight get_attr not found; layer 3 k: weight get_attr not found; layer 3 v: weight get_attr no"
+    }
+  },
+  "fingerprints": {
+    "compiled_unopt": "c1df347555ccab8f",
+    "licm_promote_only": "76686f24583a2fb0",
+    "licm_full": "aa77b369a385fb06"
+  }
+}

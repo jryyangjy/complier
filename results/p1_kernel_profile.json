@@ -1,0 +1,1787 @@
+{
+  "config": "flowspec_prefill (static cache + compiled prefill vlmf + denoise RO per-unit)",
+  "region_ms": {
+    "embed_prefix_ms": 13.041,
+    "prefill_vlmf_ms": 3.314,
+    "denoise_loop_total_ms": 13.682,
+    "denoise_per_step_ms": 1.368,
+    "wall_ms": 30.63
+  },
+  "e2e_profiler": {
+    "top_kernels": [
+      [
+        "## Call CompiledFxGraph fhdf7vwmuz2s7isjlggloe3badidw4cysvbxdzgni2zqqvirqcc3 ##",
+        30,
+        43.298,
+        "cudagraph_replay"
+      ],
+      [
+        "Torch-Compiled Region: 1/1",
+        30,
+        38.567,
+        "other"
+      ],
+      [
+        "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2_tn_align8",
+        2601,
+        18.413,
+        "gemm"
+      ],
+      [
+        "## Call CompiledFxGraph fu44t6akmjjckxb7r22zl47s52bvtmxlkvjyza2mbcbfa5vkrfnj ##",
+        3,
+        17.424,
+        "cudagraph_replay"
+      ],
+      [
+        "aten::addmm",
+        651,
+        11.767,
+        "gemm"
+      ],
+      [
+        "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x64_32x6_tn_align8>",
+        588,
+        9.242,
+        "gemm"
+      ],
+      [
+        "void magma_sgemmEx_kernel<float, float, float, true, false, 6, 4, 6, 3, 4>(int, int, int, ",
+        528,
+        3.57,
+        "gemm"
+      ],
+      [
+        "aten::_flash_attention_forward",
+        108,
+        3.325,
+        "attention"
+      ],
+      [
+        "aten::mm",
+        345,
+        3.262,
+        "gemm"
+      ],
+      [
+        "void cutlass::Kernel2<cutlass_80_simt_sgemm_64x64_8x5_tn_align1>(cutlass_80_simt_sgemm_64x",
+        570,
+        3.144,
+        "gemm"
+      ],
+      [
+        "aten::copy_",
+        1377,
+        3.054,
+        "copy/cast/alloc"
+      ],
+      [
+        "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x6_tn_align8>(",
+        108,
+        2.944,
+        "gemm"
+      ],
+      [
+        "void pytorch_flash::flash_fwd_splitkv_kernel<Flash_fwd_kernel_traits<64, 64, 256, 4, false",
+        108,
+        2.853,
+        "attention"
+      ],
+      [
+        "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align8",
+        480,
+        2.45,
+        "gemm"
+      ],
+      [
+        "void cutlass::Kernel2<cutlass_80_simt_sgemm_64x64_8x5_nn_align1>(cutlass_80_simt_sgemm_64x",
+        240,
+        2.218,
+        "gemm"
+      ],
+      [
+        "aten::add",
+        264,
+        1.999,
+        "other"
+      ],
+      [
+        "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_cumsum_div_empty_like_mul_pow_s",
+        240,
+        1.979,
+        "triton_or_compiled"
+      ],
+      [
+        "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native:",
+        234,
+        1.965,
+        "copy/cast/alloc"
+      ],
+      [
+        "void cutlass::Kernel2<cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_nn_align1>(cutlass_75_",
+        288,
+        1.947,
+        "gemm"
+      ],
+      [
+        "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native:",
+        243,
+        1.922,
+        "copy/cast/alloc"
+      ],
+      [
+        "aten::cudnn_convolution",
+        9,
+        1.865,
+        "other"
+      ],
+      [
+        "void cutlass__5x_cudnn::Kernel<cutlass_tensorop_bf16_s16816fprop_optimized_bf16_128x128_32",
+        9,
+        1.692,
+        "gemm"
+      ],
+      [
+        "Memcpy DtoD (Device -> Device)",
+        1065,
+        1.077,
+        "copy/cast/alloc"
+      ],
+      [
+        "void cublasLt::splitKreduce_kernel<32, 16, int, __nv_bfloat16, __nv_bfloat16, float, __nv_",
+        633,
+        0.964,
+        "gemm"
+      ],
+      [
+        "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4_tn_align8",
+        96,
+        0.91,
+        "gemm"
+      ]
+    ],
+    "categories_ms": {
+      "gemm": {
+        "count": 7866,
+        "cuda_ms": 64.27
+      },
+      "cudagraph_replay": {
+        "count": 33,
+        "cuda_ms": 60.72
+      },
+      "other": {
+        "count": 895,
+        "cuda_ms": 43.65
+      },
+      "copy/cast/alloc": {
+        "count": 3525,
+        "cuda_ms": 9.0
+      },
+      "triton_or_compiled": {
+        "count": 5880,
+        "cuda_ms": 8.98
+      },
+      "attention": {
+        "count": 324,
+        "cuda_ms": 6.65
+      },
+      "norm/math": {
+        "count": 492,
+        "cuda_ms": 1.59
+      }
+    },
+    "shape_inventory": [
+      {
+        "op": "aten::addmm",
+        "input_shapes": [
+          [
+            768
+          ],
+          [
+            1024,
+            768
+          ],
+          [
+            768,
+            768
+          ],
+          [],
+          []
+        ],
+        "count": 432,
+        "cpu_ms": 6.722
+      },
+      {
+        "op": "aten::scaled_dot_product_attention",
+        "input_shapes": [
+          [
+            1,
+            12,
+            1024,
+            64
+          ],
+          [
+            1,
+            12,
+            1024,
+            64
+          ],
+          [
+            1,
+            12,
+            1024,
+            64
+          ],
+          [],
+          [],
+          [],
+          [],
+          []
+        ],
+        "count": 108,
+        "cpu_ms": 0.714
+      },
+      {
+        "op": "aten::_scaled_dot_product_flash_attention",
+        "input_shapes": [
+          [
+            1,
+            12,
+            1024,
+            64
+          ],
+          [
+            1,
+            12,
+            1024,
+            64
+          ],
+          [
+            1,
+            12,
+            1024,
+            64
+          ],
+          [],
+          [],
+          [],
+          []
+        ],
+        "count": 108,
+        "cpu_ms": 0.634
+      },
+      {
+        "op": "aten::addmm",
+        "input_shapes": [
+          [
+            3072
+          ],
+          [
+            1024,
+            768
+          ],
+          [
+            768,
+            3072
+          ],
+          [],
+          []
+        ],
+        "count": 108,
+        "cpu_ms": 1.944
+      },
+      {
+        "op": "aten::addmm",
+        "input_shapes": [
+          [
+            768
+          ],
+          [
+            1024,
+            3072
+          ],
+          [
+            3072,
+            768
+          ],
+          [],
+          []
+        ],
+        "count": 108,
+        "cpu_ms": 1.473
+      },
+      {
+        "op": "aten::mm",
+        "input_shapes": [
+          [
+            241,
+            960
+          ],
+          [
+            960,
+            960
+          ],
+          [
+            241,
+            960
+          ]
+        ],
+        "count": 96,
+        "cpu_ms": 0.975
+      },
+      {
+        "op": "aten::mm",
+        "input_shapes": [
+          [
+            241,
+            960
+          ],
+          [
+            960,
+            320
+          ],
+          [
+            241,
+            320
+          ]
+        ],
+        "count": 96,
+        "cpu_ms": 0.891
+      },
+      {
+        "op": "aten::mm",
+        "input_shapes": [
+          [
+            241,
+            960
+          ],
+          [
+            960,
+            2560
+          ],
+          [
+            241,
+            2560
+          ]
+        ],
+        "count": 96,
+        "cpu_ms": 0.915
+      },
+      {
+        "op": "aten::bmm",
+        "input_shapes": [
+          [
+            15,
+            241,
+            64
+          ],
+          [
+            15,
+            64,
+            241
+          ],
+          [
+            15,
+            241,
+            241
+          ]
+        ],
+        "count": 48,
+        "cpu_ms": 0.57
+      },
+      {
+        "op": "aten::bmm",
+        "input_shapes": [
+          [
+            15,
+            241,
+            241
+          ],
+          [
+            15,
+            241,
+            64
+          ],
+          [
+            15,
+            241,
+            64
+          ]
+        ],
+        "count": 48,
+        "cpu_ms": 0.516
+      },
+      {
+        "op": "aten::mm",
+        "input_shapes": [
+          [
+            241,
+            2560
+          ],
+          [
+            2560,
+            960
+          ],
+          [
+            241,
+            960
+          ]
+        ],
+        "count": 48,
+        "cpu_ms": 0.509
+      },
+      {
+        "op": "aten::conv2d",
+        "input_shapes": [
+          [
+            1,
+            3,
+            512,
+            512
+          ],
+          [
+            768,
+            3,
+            16,
+            16
+          ],
+          [
+            768
+          ],
+          [],
+          [],
+          [],
+          []
+        ],
+        "count": 9,
+        "cpu_ms": 0.033
+      },
+      {
+        "op": "aten::convolution",
+        "input_shapes": [
+          [
+            1,
+            3,
+            512,
+            512
+          ],
+          [
+            768,
+            3,
+            16,
+            16
+          ],
+          [
+            768
+          ],
+          [],
+          [],
+          [],
+          [],
+          [],
+          []
+        ],
+        "count": 9,
+        "cpu_ms": 0.057
+      },
+      {
+        "op": "aten::_convolution",
+        "input_shapes": [
+          [
+            1,
+            3,
+            512,
+            512
+          ],
+          [
+            768,
+            3,
+            16,
+            16
+          ],
+          [
+            768
+          ],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          []
+        ],
+        "count": 9,
+        "cpu_ms": 0.102
+      },
+      {
+        "op": "aten::matmul",
+        "input_shapes": [
+          [
+            1,
+            64,
+            12288
+          ],
+          [
+            12288,
+            960
+          ]
+        ],
+        "count": 9,
+        "cpu_ms": 0.042
+      },
+      {
+        "op": "aten::mm",
+        "input_shapes": [
+          [
+            64,
+            12288
+          ],
+          [
+            12288,
+            960
+          ]
+        ],
+        "count": 9,
+        "cpu_ms": 0.228
+      },
+      {
+        "op": "aten::addmm",
+        "input_shapes": [
+          [
+            960
+          ],
+          [
+            1,
+            32
+          ],
+          [
+            32,
+            960
+          ],
+          [],
+          []
+        ],
+        "count": 3,
+        "cpu_ms": 0.082
+      }
+    ]
+  },
+  "isolated_regions": {
+    "embed": {
+      "iters": 20,
+      "top_kernels": [
+        [
+          "aten::addmm",
+          4340,
+          78.418,
+          "gemm"
+        ],
+        [
+          "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x64_32x6_tn_align8>",
+          3600,
+          58.709,
+          "gemm"
+        ],
+        [
+          "aten::_flash_attention_forward",
+          720,
+          22.145,
+          "attention"
+        ],
+        [
+          "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x6_tn_align8>(",
+          720,
+          19.667,
+          "gemm"
+        ],
+        [
+          "void pytorch_flash::flash_fwd_splitkv_kernel<Flash_fwd_kernel_traits<64, 64, 256, 4, false",
+          720,
+          18.978,
+          "attention"
+        ],
+        [
+          "aten::copy_",
+          2060,
+          13.168,
+          "copy/cast/alloc"
+        ],
+        [
+          "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native:",
+          1560,
+          13.146,
+          "copy/cast/alloc"
+        ],
+        [
+          "aten::add",
+          1560,
+          13.073,
+          "other"
+        ],
+        [
+          "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native:",
+          1620,
+          12.817,
+          "copy/cast/alloc"
+        ],
+        [
+          "aten::cudnn_convolution",
+          60,
+          12.44,
+          "other"
+        ],
+        [
+          "void cutlass__5x_cudnn::Kernel<cutlass_tensorop_bf16_s16816fprop_optimized_bf16_128x128_32",
+          60,
+          11.297,
+          "gemm"
+        ],
+        [
+          "aten::native_layer_norm",
+          1500,
+          5.077,
+          "norm/math"
+        ],
+        [
+          "void at::native::(anonymous namespace)::vectorized_layer_norm_kernel<c10::BFloat16, float,",
+          1500,
+          5.077,
+          "norm/math"
+        ],
+        [
+          "void pytorch_flash::flash_fwd_splitkv_combine_kernel<Flash_fwd_kernel_traits<64, 64, 256, ",
+          720,
+          3.168,
+          "attention"
+        ],
+        [
+          "aten::gelu",
+          720,
+          2.282,
+          "other"
+        ]
+      ],
+      "categories_ms": {
+        "gemm": {
+          "count": 8920,
+          "cuda_ms": 170.61
+        },
+        "copy/cast/alloc": {
+          "count": 8100,
+          "cuda_ms": 44.4
+        },
+        "attention": {
+          "count": 2160,
+          "cuda_ms": 44.29
+        },
+        "other": {
+          "count": 4762,
+          "cuda_ms": 31.81
+        },
+        "norm/math": {
+          "count": 3240,
+          "cuda_ms": 10.51
+        }
+      },
+      "shape_inventory": [
+        {
+          "op": "aten::addmm",
+          "input_shapes": [
+            [
+              768
+            ],
+            [
+              1024,
+              768
+            ],
+            [
+              768,
+              768
+            ],
+            [],
+            []
+          ],
+          "count": 2880,
+          "cpu_ms": 44.688
+        },
+        {
+          "op": "aten::scaled_dot_product_attention",
+          "input_shapes": [
+            [
+              1,
+              12,
+              1024,
+              64
+            ],
+            [
+              1,
+              12,
+              1024,
+              64
+            ],
+            [
+              1,
+              12,
+              1024,
+              64
+            ],
+            [],
+            [],
+            [],
+            [],
+            []
+          ],
+          "count": 720,
+          "cpu_ms": 4.945
+        },
+        {
+          "op": "aten::_scaled_dot_product_flash_attention",
+          "input_shapes": [
+            [
+              1,
+              12,
+              1024,
+              64
+            ],
+            [
+              1,
+              12,
+              1024,
+              64
+            ],
+            [
+              1,
+              12,
+              1024,
+              64
+            ],
+            [],
+            [],
+            [],
+            []
+          ],
+          "count": 720,
+          "cpu_ms": 4.681
+        },
+        {
+          "op": "aten::addmm",
+          "input_shapes": [
+            [
+              3072
+            ],
+            [
+              1024,
+              768
+            ],
+            [
+              768,
+              3072
+            ],
+            [],
+            []
+          ],
+          "count": 720,
+          "cpu_ms": 12.94
+        },
+        {
+          "op": "aten::addmm",
+          "input_shapes": [
+            [
+              768
+            ],
+            [
+              1024,
+              3072
+            ],
+            [
+              3072,
+              768
+            ],
+            [],
+            []
+          ],
+          "count": 720,
+          "cpu_ms": 9.806
+        },
+        {
+          "op": "aten::conv2d",
+          "input_shapes": [
+            [
+              1,
+              3,
+              512,
+              512
+            ],
+            [
+              768,
+              3,
+              16,
+              16
+            ],
+            [
+              768
+            ],
+            [],
+            [],
+            [],
+            []
+          ],
+          "count": 60,
+          "cpu_ms": 0.15
+        },
+        {
+          "op": "aten::convolution",
+          "input_shapes": [
+            [
+              1,
+              3,
+              512,
+              512
+            ],
+            [
+              768,
+              3,
+              16,
+              16
+            ],
+            [
+              768
+            ],
+            [],
+            [],
+            [],
+            [],
+            [],
+            []
+          ],
+          "count": 60,
+          "cpu_ms": 0.29
+        },
+        {
+          "op": "aten::_convolution",
+          "input_shapes": [
+            [
+              1,
+              3,
+              512,
+              512
+            ],
+            [
+              768,
+              3,
+              16,
+              16
+            ],
+            [
+              768
+            ],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            []
+          ],
+          "count": 60,
+          "cpu_ms": 0.601
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              64,
+              12288
+            ],
+            [
+              12288,
+              960
+            ]
+          ],
+          "count": 60,
+          "cpu_ms": 0.266
+        },
+        {
+          "op": "aten::mm",
+          "input_shapes": [
+            [
+              64,
+              12288
+            ],
+            [
+              12288,
+              960
+            ]
+          ],
+          "count": 60,
+          "cpu_ms": 1.364
+        },
+        {
+          "op": "aten::addmm",
+          "input_shapes": [
+            [
+              960
+            ],
+            [
+              1,
+              32
+            ],
+            [
+              32,
+              960
+            ],
+            [],
+            []
+          ],
+          "count": 20,
+          "cpu_ms": 0.496
+        }
+      ]
+    },
+    "prefill": {
+      "iters": 20,
+      "top_kernels": [
+        [
+          "aten::mm",
+          2240,
+          20.429,
+          "gemm"
+        ],
+        [
+          "aten::copy_",
+          6740,
+          9.641,
+          "copy/cast/alloc"
+        ],
+        [
+          "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2_tn_align8",
+          1280,
+          9.132,
+          "gemm"
+        ],
+        [
+          "aten::mul",
+          4840,
+          6.223,
+          "other"
+        ],
+        [
+          "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4_tn_align8",
+          640,
+          6.057,
+          "gemm"
+        ],
+        [
+          "aten::bmm",
+          640,
+          5.269,
+          "gemm"
+        ],
+        [
+          "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::Tenso",
+          2560,
+          4.643,
+          "copy/cast/alloc"
+        ],
+        [
+          "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native:",
+          3220,
+          3.915,
+          "copy/cast/alloc"
+        ],
+        [
+          "void magma_sgemmEx_kernel<float, float, float, true, false, 6, 4, 6, 3, 4>(int, int, int, ",
+          320,
+          3.335,
+          "gemm"
+        ],
+        [
+          "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x64_32x6_tn_align8>",
+          320,
+          2.827,
+          "gemm"
+        ],
+        [
+          "void cublasLt::splitKreduce_kernel<32, 16, int, __nv_bfloat16, __nv_bfloat16, float, __nv_",
+          960,
+          2.413,
+          "gemm"
+        ],
+        [
+          "void cutlass::Kernel2<cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_nn_align1>(cutlass_75_",
+          320,
+          1.934,
+          "gemm"
+        ],
+        [
+          "aten::mean",
+          660,
+          1.803,
+          "norm/math"
+        ],
+        [
+          "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::MeanOps<flo",
+          660,
+          1.803,
+          "norm/math"
+        ],
+        [
+          "void at::native::vectorized_elementwise_kernel<4, at::native::bfloat16_copy_kernel_cuda(at",
+          1620,
+          1.728,
+          "copy/cast/alloc"
+        ]
+      ],
+      "categories_ms": {
+        "gemm": {
+          "count": 6720,
+          "cuda_ms": 51.4
+        },
+        "copy/cast/alloc": {
+          "count": 30219,
+          "cuda_ms": 38.69
+        },
+        "other": {
+          "count": 13523,
+          "cuda_ms": 16.27
+        },
+        "norm/math": {
+          "count": 2940,
+          "cuda_ms": 5.42
+        }
+      },
+      "shape_inventory": [
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              241,
+              960
+            ],
+            [
+              960,
+              960
+            ]
+          ],
+          "count": 640,
+          "cpu_ms": 2.932
+        },
+        {
+          "op": "aten::mm",
+          "input_shapes": [
+            [
+              241,
+              960
+            ],
+            [
+              960,
+              960
+            ]
+          ],
+          "count": 640,
+          "cpu_ms": 10.737
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              241,
+              960
+            ],
+            [
+              960,
+              320
+            ]
+          ],
+          "count": 640,
+          "cpu_ms": 2.11
+        },
+        {
+          "op": "aten::mm",
+          "input_shapes": [
+            [
+              241,
+              960
+            ],
+            [
+              960,
+              320
+            ]
+          ],
+          "count": 640,
+          "cpu_ms": 6.306
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              241,
+              960
+            ],
+            [
+              960,
+              2560
+            ]
+          ],
+          "count": 640,
+          "cpu_ms": 2.599
+        },
+        {
+          "op": "aten::mm",
+          "input_shapes": [
+            [
+              241,
+              960
+            ],
+            [
+              960,
+              2560
+            ]
+          ],
+          "count": 640,
+          "cpu_ms": 10.294
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              15,
+              241,
+              64
+            ],
+            [
+              1,
+              15,
+              64,
+              241
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 2.261
+        },
+        {
+          "op": "aten::bmm",
+          "input_shapes": [
+            [
+              15,
+              241,
+              64
+            ],
+            [
+              15,
+              64,
+              241
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 5.728
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              15,
+              241,
+              241
+            ],
+            [
+              1,
+              15,
+              241,
+              64
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 2.267
+        },
+        {
+          "op": "aten::bmm",
+          "input_shapes": [
+            [
+              15,
+              241,
+              241
+            ],
+            [
+              15,
+              241,
+              64
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 5.828
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              241,
+              2560
+            ],
+            [
+              2560,
+              960
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 1.201
+        },
+        {
+          "op": "aten::mm",
+          "input_shapes": [
+            [
+              241,
+              2560
+            ],
+            [
+              2560,
+              960
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 3.96
+        }
+      ]
+    },
+    "denoise": {
+      "iters": 20,
+      "top_kernels": [
+        [
+          "aten::mm",
+          2240,
+          13.148,
+          "gemm"
+        ],
+        [
+          "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2_tn_align8",
+          1600,
+          9.001,
+          "gemm"
+        ],
+        [
+          "aten::copy_",
+          6200,
+          8.522,
+          "copy/cast/alloc"
+        ],
+        [
+          "aten::mul",
+          4160,
+          4.96,
+          "other"
+        ],
+        [
+          "aten::bmm",
+          640,
+          4.642,
+          "gemm"
+        ],
+        [
+          "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::Tenso",
+          2440,
+          4.425,
+          "copy/cast/alloc"
+        ],
+        [
+          "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native:",
+          2580,
+          2.831,
+          "copy/cast/alloc"
+        ],
+        [
+          "void cutlass::Kernel2<cutlass_80_simt_sgemm_64x64_8x5_tn_align1>(cutlass_80_simt_sgemm_64x",
+          379,
+          2.284,
+          "gemm"
+        ],
+        [
+          "void magma_sgemmEx_kernel<float, float, float, true, false, 6, 4, 6, 3, 4>(int, int, int, ",
+          320,
+          2.052,
+          "gemm"
+        ],
+        [
+          "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native:",
+          1440,
+          1.652,
+          "copy/cast/alloc"
+        ],
+        [
+          "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align8",
+          320,
+          1.629,
+          "gemm"
+        ],
+        [
+          "aten::mean",
+          660,
+          1.486,
+          "norm/math"
+        ],
+        [
+          "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::MeanOps<flo",
+          660,
+          1.486,
+          "norm/math"
+        ],
+        [
+          "void cutlass::Kernel2<cutlass_80_simt_sgemm_64x64_8x5_nn_align1>(cutlass_80_simt_sgemm_64x",
+          160,
+          1.477,
+          "gemm"
+        ],
+        [
+          "aten::pow",
+          1660,
+          1.414,
+          "other"
+        ]
+      ],
+      "categories_ms": {
+        "gemm": {
+          "count": 6638,
+          "cuda_ms": 37.24
+        },
+        "copy/cast/alloc": {
+          "count": 27340,
+          "cuda_ms": 33.38
+        },
+        "other": {
+          "count": 12343,
+          "cuda_ms": 13.36
+        },
+        "norm/math": {
+          "count": 2880,
+          "cuda_ms": 4.65
+        }
+      },
+      "shape_inventory": [
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              50,
+              720
+            ],
+            [
+              720,
+              2048
+            ]
+          ],
+          "count": 640,
+          "cpu_ms": 2.631
+        },
+        {
+          "op": "aten::mm",
+          "input_shapes": [
+            [
+              50,
+              720
+            ],
+            [
+              720,
+              2048
+            ]
+          ],
+          "count": 640,
+          "cpu_ms": 9.557
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              50,
+              720
+            ],
+            [
+              720,
+              960
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 1.576
+        },
+        {
+          "op": "aten::mm",
+          "input_shapes": [
+            [
+              50,
+              720
+            ],
+            [
+              720,
+              960
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 5.785
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              50,
+              720
+            ],
+            [
+              720,
+              320
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 1.001
+        },
+        {
+          "op": "aten::mm",
+          "input_shapes": [
+            [
+              50,
+              720
+            ],
+            [
+              720,
+              320
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 3.459
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              50,
+              960
+            ],
+            [
+              960,
+              720
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 1.402
+        },
+        {
+          "op": "aten::mm",
+          "input_shapes": [
+            [
+              50,
+              960
+            ],
+            [
+              960,
+              720
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 5.737
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              50,
+              2048
+            ],
+            [
+              2048,
+              720
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 1.232
+        },
+        {
+          "op": "aten::mm",
+          "input_shapes": [
+            [
+              50,
+              2048
+            ],
+            [
+              2048,
+              720
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 3.893
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              241,
+              320
+            ],
+            [
+              320,
+              320
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 1.124
+        },
+        {
+          "op": "aten::mm",
+          "input_shapes": [
+            [
+              241,
+              320
+            ],
+            [
+              320,
+              320
+            ]
+          ],
+          "count": 320,
+          "cpu_ms": 5.092
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              15,
+              50,
+              64
+            ],
+            [
+              1,
+              15,
+              64,
+              291
+            ]
+          ],
+          "count": 160,
+          "cpu_ms": 1.049
+        },
+        {
+          "op": "aten::bmm",
+          "input_shapes": [
+            [
+              15,
+              50,
+              64
+            ],
+            [
+              15,
+              64,
+              291
+            ]
+          ],
+          "count": 160,
+          "cpu_ms": 2.881
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              15,
+              50,
+              291
+            ],
+            [
+              1,
+              15,
+              291,
+              64
+            ]
+          ],
+          "count": 160,
+          "cpu_ms": 1.032
+        },
+        {
+          "op": "aten::bmm",
+          "input_shapes": [
+            [
+              15,
+              50,
+              291
+            ],
+            [
+              15,
+              291,
+              64
+            ]
+          ],
+          "count": 160,
+          "cpu_ms": 3.036
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              15,
+              50,
+              64
+            ],
+            [
+              1,
+              15,
+              64,
+              241
+            ]
+          ],
+          "count": 160,
+          "cpu_ms": 1.023
+        },
+        {
+          "op": "aten::bmm",
+          "input_shapes": [
+            [
+              15,
+              50,
+              64
+            ],
+            [
+              15,
+              64,
+              241
+            ]
+          ],
+          "count": 160,
+          "cpu_ms": 2.792
+        },
+        {
+          "op": "aten::matmul",
+          "input_shapes": [
+            [
+              1,
+              15,
+              50,
+              241
+            ],
+            [
+              1,
+              15,
+              241,
+              64
+            ]
+          ],
+          "count": 160,
+          "cpu_ms": 0.968
+        },
+        {
+          "op": "aten::bmm",
+          "input_shapes": [
+            [
+              15,
+              50,
+              241
+            ],
+            [
+              15,
+              241,
+              64
+            ]
+          ],
+          "count": 160,
+          "cpu_ms": 2.794
+        },
+        {
+          "op": "aten::addmm",
+          "input_shapes": [
+            [
+              720
+            ],
+            [
+              50,
+              32
+            ],
+            [
+              32,
+              720
+            ],
+            [],
+            []
+          ],
+          "count": 20,
+          "cpu_ms": 0.365
+        },
+        {
+          "op": "aten::addmm",
+          "input_shapes": [
+            [
+              720
+            ],
+            [
+              50,
+              1440
+            ],
+            [
+              1440,
+              720
+            ],
+            [],
+            []
+          ],
+          "count": 20,
+          "cpu_ms": 0.475
+        },
+        {
+          "op": "aten::addmm",
+          "input_shapes": [
+            [
+              720
+            ],
+            [
+              50,
+              720
+            ],
+            [
+              720,
+              720
+            ],
+            [],
+            []
+          ],
+          "count": 20,
+          "cpu_ms": 0.324
+        },
+        {
+          "op": "aten::addmm",
+          "input_shapes": [
+            [
+              32
+            ],
+            [
+              50,
+              720
+            ],
+            [
+              720,
+              32
+            ],
+            [],
+            []
+          ],
+          "count": 20,
+          "cpu_ms": 0.588
+        }
+      ]
+    }
+  },
+  "peak_mem_mb": 990.4,
+  "device": "NVIDIA GeForce RTX 5090"
+}

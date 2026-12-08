@@ -1,0 +1,1958 @@
+{
+  "device": "NVIDIA GeForce RTX 5090",
+  "config": "flowspec_prefill",
+  "protocol": {
+    "reps": 3,
+    "iters": 30,
+    "rotated_order": true
+  },
+  "winners": {
+    "(768, 768)": {
+      "config": [
+        128,
+        32,
+        32,
+        2,
+        2
+      ],
+      "M_tuned": 1024,
+      "source": "bias_fusion",
+      "kernel_ms": 0.022,
+      "cublas_bias_ms": 0.0119,
+      "speedup_vs_addmm": 0.541
+    },
+    "(3072, 768)": {
+      "config": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "M_tuned": 1024,
+      "source": "bias_fusion",
+      "kernel_ms": 0.0275,
+      "cublas_bias_ms": 0.0317,
+      "speedup_vs_addmm": 1.153
+    },
+    "(768, 3072)": {
+      "config": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "M_tuned": 1024,
+      "source": "bias_fusion",
+      "kernel_ms": 0.0394,
+      "cublas_bias_ms": 0.0395,
+      "speedup_vs_addmm": 1.003
+    },
+    "(960, 960)": {
+      "config": [
+        128,
+        32,
+        32,
+        2,
+        2
+      ],
+      "M_tuned": 241,
+      "source": "bias_fusion",
+      "kernel_ms": 0.0164,
+      "cublas_bias_ms": 0.0106,
+      "speedup_vs_addmm": 0.646
+    }
+  },
+  "runs": {
+    "none": {
+      "p50_median": 36.251,
+      "p50_spread": [
+        35.733,
+        37.824
+      ],
+      "p95_median": 66.286,
+      "embed_ms_median": 16.853,
+      "embed_ms_spread": [
+        16.601,
+        18.364
+      ],
+      "max_abs": 0.021723,
+      "mae": 0.004465,
+      "finite": true,
+      "peak_mem_mb": 1155.5,
+      "patched_linears": 0,
+      "patched_detail": null,
+      "skipped_detail": null,
+      "per_rep": [
+        {
+          "p50": 35.733,
+          "p95": 66.286,
+          "embed_ms": 16.853,
+          "gpu": {
+            "host": "gpu5090",
+            "nvidia_smi_clkC_utilW": "2872, 3105, 50, 62, 259.98"
+          }
+        },
+        {
+          "p50": 36.251,
+          "p95": 62.451,
+          "embed_ms": 16.601,
+          "gpu": {
+            "host": "gpu5090",
+            "nvidia_smi_clkC_utilW": "2865, 3105, 51, 64, 257.86"
+          }
+        },
+        {
+          "p50": 37.824,
+          "p95": 67.166,
+          "embed_ms": 18.364,
+          "gpu": {
+            "host": "gpu5090",
+            "nvidia_smi_clkC_utilW": "2857, 3105, 53, 84, 300.82"
+          }
+        }
+      ]
+    },
+    "selective": {
+      "p50_median": 42.066,
+      "p50_spread": [
+        41.264,
+        48.367
+      ],
+      "p95_median": 67.854,
+      "embed_ms_median": 23.085,
+      "embed_ms_spread": [
+        20.487,
+        25.916
+      ],
+      "max_abs": 0.021723,
+      "mae": 0.004465,
+      "finite": true,
+      "peak_mem_mb": 1155.5,
+      "patched_linears": 24,
+      "patched_detail": [
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        }
+      ],
+      "skipped_detail": [
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        }
+      ],
+      "per_rep": [
+        {
+          "p50": 41.264,
+          "p95": 90.803,
+          "embed_ms": 25.916,
+          "gpu": {
+            "host": "gpu5090",
+            "nvidia_smi_clkC_utilW": "2872, 3105, 52, 82, 259.63"
+          }
+        },
+        {
+          "p50": 48.367,
+          "p95": 67.854,
+          "embed_ms": 23.085,
+          "gpu": {
+            "host": "gpu5090",
+            "nvidia_smi_clkC_utilW": "2857, 3105, 52, 81, 260.26"
+          }
+        },
+        {
+          "p50": 42.066,
+          "p95": 65.923,
+          "embed_ms": 20.487,
+          "gpu": {
+            "host": "gpu5090",
+            "nvidia_smi_clkC_utilW": "2857, 3105, 52, 78, 298.98"
+          }
+        }
+      ]
+    },
+    "all": {
+      "p50_median": 38.806,
+      "p50_spread": [
+        35.074,
+        46.841
+      ],
+      "p95_median": 63.622,
+      "embed_ms_median": 18.645,
+      "embed_ms_spread": [
+        17.452,
+        25.966
+      ],
+      "max_abs": 0.021723,
+      "mae": 0.004465,
+      "finite": true,
+      "peak_mem_mb": 1155.5,
+      "patched_linears": 72,
+      "patched_detail": [
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.k_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.v_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.q_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.out_proj",
+          "N": 768,
+          "K": 768,
+          "tile": [
+            128,
+            32,
+            32,
+            2,
+            2
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 0.541
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.mlp.fc1",
+          "N": 3072,
+          "K": 768,
+          "tile": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.153
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.mlp.fc2",
+          "N": 768,
+          "K": 3072,
+          "tile": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "bias_fusion",
+          "speedup_vs_addmm": 1.003
+        }
+      ],
+      "skipped_detail": [],
+      "per_rep": [
+        {
+          "p50": 35.074,
+          "p95": 63.622,
+          "embed_ms": 17.452,
+          "gpu": {
+            "host": "gpu5090",
+            "nvidia_smi_clkC_utilW": "2865, 3105, 53, 71, 260.94"
+          }
+        },
+        {
+          "p50": 38.806,
+          "p95": 62.728,
+          "embed_ms": 18.645,
+          "gpu": {
+            "host": "gpu5090",
+            "nvidia_smi_clkC_utilW": "2865, 3105, 50, 64, 247.88"
+          }
+        },
+        {
+          "p50": 46.841,
+          "p95": 76.099,
+          "embed_ms": 25.966,
+          "gpu": {
+            "host": "gpu5090",
+            "nvidia_smi_clkC_utilW": "2857, 3105, 53, 84, 286.89"
+          }
+        }
+      ]
+    }
+  },
+  "numerics_consistent_across_reps": true,
+  "delta": {
+    "selective": {
+      "p50_ms": 5.815,
+      "embed_ms": 6.232
+    },
+    "all": {
+      "p50_ms": 2.555,
+      "embed_ms": 1.792
+    }
+  }
+}

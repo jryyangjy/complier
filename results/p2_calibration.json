@@ -1,0 +1,389 @@
+{
+  "workload": "calibration B=1 steps=10",
+  "device": "NVIDIA GeForce RTX 5090",
+  "capability": [
+    12,
+    0
+  ],
+  "space": {
+    "graph": [
+      "no_hoist",
+      "hoist"
+    ],
+    "region": [
+      "eager_all",
+      "denoise_only",
+      "prefill_perunit",
+      "full_perunit",
+      "prefill_fullloop",
+      "full_fullloop"
+    ],
+    "kernel": [
+      "default",
+      "triton_vision"
+    ]
+  },
+  "default_candidate": "no_hoist__full_perunit__default",
+  "region_times": {
+    "embed_prefix_ms": 13.041,
+    "prefill_vlmf_ms": 3.314,
+    "denoise_ms": 13.682,
+    "note": "P1.1 per-region wall times (B=1, s10)"
+  },
+  "kernel_verdicts": {
+    "N768_K768": {
+      "config": [
+        128,
+        32,
+        32,
+        2,
+        2
+      ],
+      "source": "bias_fusion",
+      "kernel_ms": 0.022,
+      "cublas_bias_ms": 0.0119,
+      "speedup_vs_addmm": 0.541
+    },
+    "N768_K3072": {
+      "config": [
+        64,
+        32,
+        64,
+        4,
+        3
+      ],
+      "source": "bias_fusion",
+      "kernel_ms": 0.0394,
+      "cublas_bias_ms": 0.0395,
+      "speedup_vs_addmm": 1.003
+    },
+    "N960_K960": {
+      "config": [
+        128,
+        32,
+        32,
+        2,
+        2
+      ],
+      "source": "bias_fusion",
+      "kernel_ms": 0.0164,
+      "cublas_bias_ms": 0.0106,
+      "speedup_vs_addmm": 0.646
+    },
+    "N3072_K768": {
+      "config": [
+        64,
+        64,
+        32,
+        4,
+        3
+      ],
+      "source": "bias_fusion",
+      "kernel_ms": 0.0275,
+      "cublas_bias_ms": 0.0317,
+      "speedup_vs_addmm": 1.153
+    }
+  },
+  "legal_passes": {
+    "loop_invariant_hoisting": {
+      "benefit_class": "negative",
+      "description": "Hoist the 8 cross-layer k_proj/v_proj(prefix) GEMMs (loop-invariant over the 10-step denoise) into precomputed constants. Legal & lossless; measured neutral-negative on this launch-bound model."
+    },
+    "temporal_partial_evaluation": {
+      "benefit_class": "unknown",
+      "description": "registered candidate; not yet implemented"
+    },
+    "mask_position_specialization": {
+      "benefit_class": "unknown",
+      "description": "registered candidate; not yet implemented"
+    },
+    "static_buffer_planning": {
+      "benefit_class": "unknown",
+      "description": "registered candidate; not yet implemented"
+    },
+    "redundant_cast_elimination": {
+      "benefit_class": "unknown",
+      "description": "registered candidate; not yet implemented"
+    },
+    "pattern_rewrite": {
+      "benefit_class": "unknown",
+      "description": "registered candidate; not yet implemented"
+    }
+  },
+  "ir": {
+    "fx_nodes_denoise": 2592,
+    "cross_layers": 8
+  },
+  "historical_perf": {
+    "no_hoist__eager_all__default": {
+      "p50": 216.988,
+      "p95": 236.704,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 974.1,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__eager_all__triton_vision": {
+      "p50": 207.275,
+      "p95": 228.449,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 1089.9,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "no_hoist__denoise_only__default": {
+      "p50": 52.842,
+      "p95": 83.338,
+      "finite": true,
+      "max_abs_diff": 0.004576,
+      "mae": 0.001114,
+      "peak_mem_mb": 1089.9,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__denoise_only__triton_vision": {
+      "p50": 54.315,
+      "p95": 91.612,
+      "finite": true,
+      "max_abs_diff": 0.004576,
+      "mae": 0.001114,
+      "peak_mem_mb": 1095.5,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "no_hoist__prefill_perunit__default": {
+      "p50": 35.44,
+      "p95": 64.606,
+      "finite": true,
+      "max_abs_diff": 0.021723,
+      "mae": 0.004465,
+      "peak_mem_mb": 1095.5,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__prefill_perunit__triton_vision": {
+      "p50": 38.65,
+      "p95": 62.007,
+      "finite": true,
+      "max_abs_diff": 0.021723,
+      "mae": 0.004465,
+      "peak_mem_mb": 1095.5,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "no_hoist__full_perunit__default": {
+      "p50": 34.135,
+      "p95": 82.813,
+      "finite": true,
+      "max_abs_diff": 0.01828,
+      "mae": 0.004838,
+      "peak_mem_mb": 1095.5,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__full_perunit__triton_vision": {
+      "p50": 30.46,
+      "p95": 60.904,
+      "finite": true,
+      "max_abs_diff": 0.021301,
+      "mae": 0.005043,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "no_hoist__prefill_fullloop__default": {
+      "p50": 41.099,
+      "p95": 72.492,
+      "finite": true,
+      "max_abs_diff": 0.020565,
+      "mae": 0.004367,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__prefill_fullloop__triton_vision": {
+      "p50": 37.414,
+      "p95": 61.012,
+      "finite": true,
+      "max_abs_diff": 0.020565,
+      "mae": 0.004367,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "no_hoist__full_fullloop__default": {
+      "p50": 39.57,
+      "p95": 83.321,
+      "finite": true,
+      "max_abs_diff": 0.017252,
+      "mae": 0.004777,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "no_hoist__full_fullloop__triton_vision": {
+      "p50": 42.264,
+      "p95": 72.096,
+      "finite": true,
+      "max_abs_diff": 0.020535,
+      "mae": 0.004703,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__eager_all__default": {
+      "p50": 287.918,
+      "p95": 319.37,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__eager_all__triton_vision": {
+      "p50": 254.471,
+      "p95": 298.59,
+      "finite": true,
+      "max_abs_diff": 0.0,
+      "mae": 0.0,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__denoise_only__default": {
+      "p50": 94.291,
+      "p95": 111.97,
+      "finite": true,
+      "max_abs_diff": 0.004576,
+      "mae": 0.001114,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__denoise_only__triton_vision": {
+      "p50": 96.752,
+      "p95": 119.902,
+      "finite": true,
+      "max_abs_diff": 0.004576,
+      "mae": 0.001114,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__prefill_perunit__default": {
+      "p50": 133.227,
+      "p95": 147.858,
+      "finite": true,
+      "max_abs_diff": 0.021723,
+      "mae": 0.004465,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__prefill_perunit__triton_vision": {
+      "p50": 81.586,
+      "p95": 105.292,
+      "finite": true,
+      "max_abs_diff": 0.021723,
+      "mae": 0.004465,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__full_perunit__default": {
+      "p50": 68.795,
+      "p95": 87.651,
+      "finite": true,
+      "max_abs_diff": 0.01828,
+      "mae": 0.004838,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__full_perunit__triton_vision": {
+      "p50": 56.607,
+      "p95": 72.82,
+      "finite": true,
+      "max_abs_diff": 0.021301,
+      "mae": 0.005043,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__prefill_fullloop__default": {
+      "p50": 60.387,
+      "p95": 76.63,
+      "finite": true,
+      "max_abs_diff": 0.021723,
+      "mae": 0.004465,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__prefill_fullloop__triton_vision": {
+      "p50": 80.553,
+      "p95": 120.785,
+      "finite": true,
+      "max_abs_diff": 0.021723,
+      "mae": 0.004465,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    },
+    "hoist__full_fullloop__default": {
+      "p50": 61.227,
+      "p95": 80.461,
+      "finite": true,
+      "max_abs_diff": 0.01828,
+      "mae": 0.004838,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "default",
+      "patched_linears": 0
+    },
+    "hoist__full_fullloop__triton_vision": {
+      "p50": 76.224,
+      "p95": 102.93,
+      "finite": true,
+      "max_abs_diff": 0.021301,
+      "mae": 0.005043,
+      "peak_mem_mb": 1190.1,
+      "kernel_tier": "triton_vision",
+      "patched_linears": 24
+    }
+  },
+  "interaction": {
+    "kernel_effect_ms": {
+      "no_hoist__eager_all": 9.713,
+      "no_hoist__denoise_only": -1.473,
+      "no_hoist__prefill_perunit": -3.21,
+      "no_hoist__full_perunit": 3.675,
+      "no_hoist__prefill_fullloop": 3.685,
+      "no_hoist__full_fullloop": -2.694,
+      "hoist__eager_all": 33.447,
+      "hoist__denoise_only": -2.461,
+      "hoist__prefill_perunit": 51.641,
+      "hoist__full_perunit": 12.188,
+      "hoist__prefill_fullloop": -20.166,
+      "hoist__full_fullloop": -14.997
+    },
+    "hoist_effect_ms": {
+      "eager_all__default": -70.93,
+      "eager_all__triton_vision": -47.196,
+      "denoise_only__default": -41.449,
+      "denoise_only__triton_vision": -42.437,
+      "prefill_perunit__default": -97.787,
+      "prefill_perunit__triton_vision": -42.936,
+      "full_perunit__default": -34.66,
+      "full_perunit__triton_vision": -26.147,
+      "prefill_fullloop__default": -19.288,
+      "prefill_fullloop__triton_vision": -43.139,
+      "full_fullloop__default": -21.657,
+      "full_fullloop__triton_vision": -33.96
+    }
+  }
+}

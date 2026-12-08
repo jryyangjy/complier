@@ -1,0 +1,271 @@
+{
+  "protocol": {
+    "phase": "context",
+    "workload": "B=1 steps=10"
+  },
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "sm": 170,
+    "mem_gb": 33.7,
+    "capability": [
+      12,
+      0
+    ],
+    "dtype": "bfloat16"
+  },
+  "ir": {
+    "nodes": 2592,
+    "top_ops": [
+      [
+        "default",
+        1028
+      ],
+      [
+        "Tensor",
+        462
+      ],
+      [
+        "dtype",
+        268
+      ],
+      [
+        "int",
+        112
+      ],
+      [
+        "<built-in function getitem>",
+        64
+      ],
+      [
+        "dim",
+        41
+      ],
+      [
+        "Tensor_Scalar",
+        33
+      ],
+      [
+        "Scalar",
+        25
+      ],
+      [
+        "ScalarOther",
+        16
+      ],
+      [
+        "dim_IntList",
+        1
+      ]
+    ],
+    "dtype": "bfloat16"
+  },
+  "context": {
+    "ir": {
+      "nodes": 2592,
+      "top_ops": [
+        [
+          "default",
+          1028
+        ],
+        [
+          "Tensor",
+          462
+        ],
+        [
+          "dtype",
+          268
+        ],
+        [
+          "int",
+          112
+        ],
+        [
+          "<built-in function getitem>",
+          64
+        ],
+        [
+          "dim",
+          41
+        ],
+        [
+          "Tensor_Scalar",
+          33
+        ],
+        [
+          "Scalar",
+          25
+        ],
+        [
+          "ScalarOther",
+          16
+        ],
+        [
+          "dim_IntList",
+          1
+        ]
+      ],
+      "dtype": "bfloat16"
+    },
+    "shapes": {
+      "observation.images.camera1": [
+        1,
+        1,
+        3,
+        256,
+        256
+      ],
+      "observation.images.camera2": [
+        1,
+        1,
+        3,
+        256,
+        256
+      ],
+      "observation.images.camera3": [
+        1,
+        1,
+        3,
+        256,
+        256
+      ],
+      "observation.language.tokens": [
+        1,
+        48
+      ],
+      "observation.language.attention_mask": [
+        1,
+        48
+      ],
+      "observation.state": [
+        1,
+        1,
+        6
+      ]
+    },
+    "region_times_ms": {
+      "note": "P1 profile_best.json (B=1, 10 steps), carried in p2_calibration"
+    },
+    "hardware": {
+      "gpu": "NVIDIA GeForce RTX 5090",
+      "sm": 170,
+      "mem_gb": 33.7,
+      "capability": [
+        12,
+        0
+      ],
+      "dtype": "bfloat16"
+    },
+    "historical_perf": {
+      "eager": {
+        "p50_ms": 156.094,
+        "profile": null
+      },
+      "compiled_unopt": {
+        "p50_ms": null,
+        "profile": {
+          "kernel_launches": 4587,
+          "gemm_like_kernels": 1968,
+          "kernel_gpu_time_ms": 20.521,
+          "gemm_regex": "(gemm|sgemm|hgemm|cutlass|addmm|matmul|baddbmm|s16816|wgrad|dgrad|nn\\.pack)"
+        }
+      },
+      "licm_promote_only": {
+        "p50_ms": null,
+        "profile": {
+          "kernel_launches": 4585,
+          "gemm_like_kernels": 1968,
+          "kernel_gpu_time_ms": 20.497,
+          "gemm_regex": "(gemm|sgemm|hgemm|cutlass|addmm|matmul|baddbmm|s16816|wgrad|dgrad|nn\\.pack)"
+        }
+      },
+      "licm_full": {
+        "p50_ms": null,
+        "profile": {
+          "kernel_launches": 4151,
+          "gemm_like_kernels": 1824,
+          "kernel_gpu_time_ms": 19.406,
+          "gemm_regex": "(gemm|sgemm|hgemm|cutlass|addmm|matmul|baddbmm|s16816|wgrad|dgrad|nn\\.pack)"
+        }
+      }
+    },
+    "legal_passes": {
+      "loop_invariant_hoisting": {
+        "benefit_class": "negative",
+        "description": "Hoist the 8 cross-layer k_proj/v_proj(prefix) GEMMs (loop-invariant over the 10-step denoise) into precomputed constants. Legal & lossless; measured neutral-negative on this launch-bound model."
+      },
+      "per_request_licm": {
+        "benefit_class": "unknown",
+        "description": "Per-request LICM: promote per-request prefix constants to explicit graph inputs and hoist dependency-validated cross-layer k/v projection chains into a once-per-request preheader. The compiled loop graph holds no request-dependent constants; the same graph serves new observations of the same shape."
+      },
+      "redundant_cast_elimination": {
+        "benefit_class": "neutral",
+        "description": "Remove .to(dtype) casts whose input already has the target dtype (export FakeTensor meta verified). Strictly numerics-preserving."
+      },
+      "cse": {
+        "benefit_class": "positive",
+        "description": "Common-subexpression elimination on pure call_function nodes with identical structure and (meta-verified) identical output dtype/shape."
+      },
+      "functionalize_index_put": {
+        "benefit_class": "positive",
+        "description": "Rewrite x[bool_mask] = y[bool_mask] (aten.index_put_) to the exact functional torch.where(mask, y, x). Removes in-place scatters that block CUDA-graph capture; numerics identical for any boolean mask."
+      }
+    },
+    "kernel_verdicts": {
+      "768x768": {
+        "speedup_vs_addmm": 0.541,
+        "config_bm_bn_bk_nw_ns": [
+          128,
+          32,
+          32,
+          2,
+          2
+        ],
+        "source": "bias_fusion"
+      },
+      "3072x768": {
+        "speedup_vs_addmm": 1.153,
+        "config_bm_bn_bk_nw_ns": [
+          64,
+          64,
+          32,
+          4,
+          3
+        ],
+        "source": "bias_fusion"
+      },
+      "768x3072": {
+        "speedup_vs_addmm": 1.003,
+        "config_bm_bn_bk_nw_ns": [
+          64,
+          32,
+          64,
+          4,
+          3
+        ],
+        "source": "bias_fusion"
+      },
+      "960x960": {
+        "speedup_vs_addmm": 0.646,
+        "config_bm_bn_bk_nw_ns": [
+          128,
+          32,
+          32,
+          2,
+          2
+        ],
+        "source": "bias_fusion"
+      }
+    }
+  },
+  "smoke": {
+    "patches": 24,
+    "evidence": null,
+    "triton_kernels": null,
+    "runtime_m": {
+      "3072x768": 1024,
+      "768x3072": 1024
+    },
+    "error": "JSONDecodeError: Expecting ',' delimiter: line 566065 column 10 (char 22481680)",
+    "ok": false
+  }
+}

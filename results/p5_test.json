@@ -1,0 +1,320 @@
+{
+  "B2_s10": {
+    "best_in_space": "prefill_perunit",
+    "best_in_space_ms": 40.403,
+    "candidate_space": {
+      "eager": {
+        "p50": 318.553,
+        "p95": 415.116,
+        "finite": true,
+        "max_abs_diff": 0.0,
+        "peak_mem_mb": 1006.9
+      },
+      "dynamo_base": {
+        "p50": 112.333,
+        "p95": 174.148,
+        "finite": true,
+        "max_abs_diff": 0.007739245891571045,
+        "peak_mem_mb": 1080.2
+      },
+      "prefill_perunit": {
+        "p50": 40.403,
+        "p95": 41.62,
+        "finite": true,
+        "max_abs_diff": 0.014903232455253601,
+        "peak_mem_mb": 1083.6
+      },
+      "full_perunit": {
+        "p50": 82.702,
+        "p95": 85.195,
+        "finite": true,
+        "max_abs_diff": 0.01280122995376587,
+        "peak_mem_mb": 1108.1
+      },
+      "prefill_fullloop": {
+        "p50": 40.999,
+        "p95": 41.184,
+        "finite": true,
+        "max_abs_diff": 0.01579897105693817,
+        "peak_mem_mb": 1108.1
+      },
+      "ir_hoist": {
+        "p50": 60.594,
+        "p95": 60.988,
+        "finite": true,
+        "max_abs_diff": 0.014903232455253601,
+        "peak_mem_mb": 1108.1
+      }
+    },
+    "arms": {
+      "ai_full": {
+        "p50": 40.999,
+        "p95": 41.266,
+        "finite": true,
+        "max_abs_diff": 0.014903232455253601,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 0.596
+      },
+      "ai_graph": {
+        "p50": 43.319,
+        "p95": 43.555,
+        "finite": true,
+        "max_abs_diff": 0.012021362781524658,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 2.916
+      },
+      "ai_kernel": {
+        "p50": 65.801,
+        "p95": 66.267,
+        "finite": true,
+        "max_abs_diff": 0.01280122995376587,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 25.398
+      },
+      "ai_region": {
+        "p50": 59.937,
+        "p95": 60.532,
+        "finite": true,
+        "max_abs_diff": 0.014903232455253601,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 19.534
+      },
+      "default": {
+        "p50": 64.994,
+        "p95": 65.953,
+        "finite": true,
+        "max_abs_diff": 0.01280122995376587,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 24.591
+      },
+      "fixed_best_cal": {
+        "p50": 39.541,
+        "p95": 39.998,
+        "finite": true,
+        "max_abs_diff": 0.014903232455253601,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": -0.862
+      },
+      "profile_guided": {
+        "p50": 39.67,
+        "p95": 40.394,
+        "finite": true,
+        "max_abs_diff": 0.014903232455253601,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": -0.733
+      }
+    }
+  },
+  "B1_s5": {
+    "best_in_space": "prefill_perunit",
+    "best_in_space_ms": 24.252,
+    "candidate_space": {
+      "eager": {
+        "p50": 92.837,
+        "p95": 93.313,
+        "finite": true,
+        "max_abs_diff": 0.0,
+        "peak_mem_mb": 1108.1
+      },
+      "dynamo_base": {
+        "p50": 34.439,
+        "p95": 34.632,
+        "finite": true,
+        "max_abs_diff": 0.008942365646362305,
+        "peak_mem_mb": 1108.1
+      },
+      "prefill_perunit": {
+        "p50": 24.252,
+        "p95": 24.548,
+        "finite": true,
+        "max_abs_diff": 0.02393120527267456,
+        "peak_mem_mb": 1108.1
+      },
+      "full_perunit": {
+        "p50": 24.708,
+        "p95": 24.854,
+        "finite": true,
+        "max_abs_diff": 0.021876990795135498,
+        "peak_mem_mb": 1108.1
+      },
+      "prefill_fullloop": {
+        "p50": 25.771,
+        "p95": 26.108,
+        "finite": true,
+        "max_abs_diff": 0.020627617835998535,
+        "peak_mem_mb": 1108.1
+      },
+      "ir_hoist": {
+        "p50": 34.956,
+        "p95": 37.936,
+        "finite": true,
+        "max_abs_diff": 0.02393120527267456,
+        "peak_mem_mb": 1108.1
+      }
+    },
+    "arms": {
+      "ai_full": {
+        "p50": 24.134,
+        "p95": 26.79,
+        "finite": true,
+        "max_abs_diff": 0.02393120527267456,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": -0.118
+      },
+      "ai_graph": {
+        "p50": 26.687,
+        "p95": 27.187,
+        "finite": true,
+        "max_abs_diff": 0.019983947277069092,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 2.435
+      },
+      "ai_kernel": {
+        "p50": 39.105,
+        "p95": 42.733,
+        "finite": true,
+        "max_abs_diff": 0.021876990795135498,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 14.853
+      },
+      "ai_region": {
+        "p50": 35.086,
+        "p95": 67.107,
+        "finite": true,
+        "max_abs_diff": 0.02393120527267456,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 10.834
+      },
+      "default": {
+        "p50": 37.817,
+        "p95": 61.958,
+        "finite": true,
+        "max_abs_diff": 0.021876990795135498,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 13.565
+      },
+      "fixed_best_cal": {
+        "p50": 24.458,
+        "p95": 24.678,
+        "finite": true,
+        "max_abs_diff": 0.02393120527267456,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 0.206
+      },
+      "profile_guided": {
+        "p50": 24.203,
+        "p95": 63.286,
+        "finite": true,
+        "max_abs_diff": 0.02393120527267456,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": -0.049
+      }
+    }
+  },
+  "B1_s20": {
+    "best_in_space": "prefill_fullloop",
+    "best_in_space_ms": 43.881,
+    "candidate_space": {
+      "eager": {
+        "p50": 286.876,
+        "p95": 294.775,
+        "finite": true,
+        "max_abs_diff": 0.0,
+        "peak_mem_mb": 1108.1
+      },
+      "dynamo_base": {
+        "p50": 55.543,
+        "p95": 59.87,
+        "finite": true,
+        "max_abs_diff": 0.003440648317337036,
+        "peak_mem_mb": 1108.1
+      },
+      "prefill_perunit": {
+        "p50": 45.875,
+        "p95": 47.423,
+        "finite": true,
+        "max_abs_diff": 0.021320462226867676,
+        "peak_mem_mb": 1108.1
+      },
+      "full_perunit": {
+        "p50": 45.558,
+        "p95": 47.141,
+        "finite": true,
+        "max_abs_diff": 0.018819332122802734,
+        "peak_mem_mb": 1108.1
+      },
+      "prefill_fullloop": {
+        "p50": 43.881,
+        "p95": 43.99,
+        "finite": true,
+        "max_abs_diff": 0.020040571689605713,
+        "peak_mem_mb": 1108.1
+      },
+      "ir_hoist": {
+        "p50": 86.575,
+        "p95": 87.155,
+        "finite": true,
+        "max_abs_diff": 0.021320462226867676,
+        "peak_mem_mb": 1108.1
+      }
+    },
+    "arms": {
+      "ai_full": {
+        "p50": 43.515,
+        "p95": 43.68,
+        "finite": true,
+        "max_abs_diff": 0.021320462226867676,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": -0.366
+      },
+      "ai_graph": {
+        "p50": 44.416,
+        "p95": 44.904,
+        "finite": true,
+        "max_abs_diff": 0.019170522689819336,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 0.535
+      },
+      "ai_kernel": {
+        "p50": 91.49,
+        "p95": 93.227,
+        "finite": true,
+        "max_abs_diff": 0.018819332122802734,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 47.609
+      },
+      "ai_region": {
+        "p50": 88.636,
+        "p95": 91.655,
+        "finite": true,
+        "max_abs_diff": 0.021320462226867676,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 44.755
+      },
+      "default": {
+        "p50": 91.624,
+        "p95": 92.088,
+        "finite": true,
+        "max_abs_diff": 0.018819332122802734,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": 47.743
+      },
+      "fixed_best_cal": {
+        "p50": 43.623,
+        "p95": 47.137,
+        "finite": true,
+        "max_abs_diff": 0.021320462226867676,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": -0.258
+      },
+      "profile_guided": {
+        "p50": 43.363,
+        "p95": 43.979,
+        "finite": true,
+        "max_abs_diff": 0.021320462226867676,
+        "peak_mem_mb": 1108.1,
+        "gap_to_best_ms": -0.518
+      }
+    }
+  }
+}

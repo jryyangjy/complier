@@ -1,0 +1,130 @@
+{
+  "device": "NVIDIA GeForce RTX 5090",
+  "B": 1,
+  "steps": 10,
+  "configs": {
+    "eager": {
+      "p50": 200.599,
+      "p95": 241.304,
+      "max_abs": 0.0,
+      "mae": 0.0,
+      "rmse": 0.0,
+      "finite": true,
+      "peak_mem_mb": 974.1,
+      "report": {
+        "regions": {
+          "prefill": {
+            "compile": true,
+            "scope": "eager",
+            "mode": "default"
+          },
+          "denoise": {
+            "strategy": "none",
+            "cudagraph_scope": "per-unit",
+            "ir": false
+          }
+        }
+      }
+    },
+    "inductor_denoise": {
+      "p50": 39.483,
+      "p95": 39.814,
+      "max_abs": 0.004576,
+      "mae": 0.001114,
+      "rmse": 0.001114,
+      "finite": true,
+      "peak_mem_mb": 974.1,
+      "report": {
+        "regions": {
+          "prefill": {
+            "compile": true,
+            "scope": "eager",
+            "mode": "default"
+          },
+          "denoise": {
+            "strategy": "dynamo",
+            "mode": "reduce-overhead",
+            "cudagraph_scope": "per-unit",
+            "granularity": 1
+          }
+        }
+      }
+    },
+    "selective_prefill": {
+      "p50": 29.393,
+      "p95": 29.579,
+      "max_abs": 0.021723,
+      "mae": 0.004465,
+      "rmse": 0.004465,
+      "finite": true,
+      "peak_mem_mb": 974.1,
+      "report": {
+        "regions": {
+          "prefill": {
+            "compile": true,
+            "scope": "selective",
+            "mode": "default",
+            "prefill_compiled": true
+          },
+          "denoise": {
+            "strategy": "dynamo",
+            "mode": "reduce-overhead",
+            "cudagraph_scope": "per-unit",
+            "granularity": 1
+          }
+        }
+      }
+    },
+    "flowspec_prefill": {
+      "p50": 29.234,
+      "p95": 29.316,
+      "max_abs": 0.021723,
+      "mae": 0.004465,
+      "rmse": 0.004465,
+      "finite": true,
+      "peak_mem_mb": 979.0,
+      "report": {
+        "regions": {
+          "prefill": {
+            "compile": true,
+            "scope": "prefill",
+            "mode": "default",
+            "prefill_compiled": true
+          },
+          "denoise": {
+            "strategy": "dynamo",
+            "mode": "reduce-overhead",
+            "cudagraph_scope": "per-unit",
+            "granularity": 1
+          }
+        }
+      }
+    },
+    "flowspec_full": {
+      "p50": 30.674,
+      "p95": 31.62,
+      "max_abs": 0.01828,
+      "mae": 0.004838,
+      "rmse": 0.004838,
+      "finite": true,
+      "peak_mem_mb": 979.0,
+      "report": {
+        "regions": {
+          "prefill": {
+            "compile": true,
+            "scope": "full",
+            "mode": "default",
+            "embed_compiled": true,
+            "prefill_compiled": true
+          },
+          "denoise": {
+            "strategy": "dynamo",
+            "mode": "reduce-overhead",
+            "cudagraph_scope": "per-unit",
+            "granularity": 1
+          }
+        }
+      }
+    }
+  }
+}

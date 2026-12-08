@@ -1,0 +1,32 @@
+[
+  {
+    "shape": "denoise_mlp",
+    "M": 50,
+    "N": 2048,
+    "K": 720,
+    "torch_matmul_ms": 0.0169,
+    "tilelang_b128x128x32_t256_s2": {
+      "error": "RuntimeError: #if defined(_MSC_VER) && !defined(__clang__) && _MSC_VER < 1940\n#define _tl_orig_alignas alignas\n#define alignas(N) _tl_orig_alignas((N) <= 64 ? (N) : 64)\n#include <cuda.h>\n#undef alignas\n#define alignas _tl_orig_alignas\n#endif\n#include <tl_templates/cuda/instruction/mma.h>\n#include <tl_templates/cu"
+    }
+  },
+  {
+    "shape": "prefill_qkv",
+    "M": 1176,
+    "N": 2304,
+    "K": 768,
+    "torch_matmul_ms": 0.0577,
+    "tilelang_b128x128x32_t256_s2": {
+      "error": "RuntimeError: #if defined(_MSC_VER) && !defined(__clang__) && _MSC_VER < 1940\n#define _tl_orig_alignas alignas\n#define alignas(N) _tl_orig_alignas((N) <= 64 ? (N) : 64)\n#include <cuda.h>\n#undef alignas\n#define alignas _tl_orig_alignas\n#endif\n#include <tl_templates/cuda/instruction/mma.h>\n#include <tl_templates/cu"
+    }
+  },
+  {
+    "shape": "prefill_mlp",
+    "M": 1176,
+    "N": 5120,
+    "K": 768,
+    "torch_matmul_ms": 0.1125,
+    "tilelang_b128x128x32_t256_s2": {
+      "error": "RuntimeError: #if defined(_MSC_VER) && !defined(__clang__) && _MSC_VER < 1940\n#define _tl_orig_alignas alignas\n#define alignas(N) _tl_orig_alignas((N) <= 64 ? (N) : 64)\n#include <cuda.h>\n#undef alignas\n#define alignas _tl_orig_alignas\n#endif\n#include <tl_templates/cuda/instruction/mma.h>\n#include <tl_templates/cu"
+    }
+  }
+]
