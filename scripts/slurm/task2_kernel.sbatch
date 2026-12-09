@@ -80,6 +80,12 @@ case "$PHASE" in
             --rounds "${TASK16_ROUNDS:-5}" --iters "${TASK16_ITERS:-30}" \
             --warmup "${TASK16_WARMUP:-5}" --batch "${TASK16_BATCH:-2}" \
             --tag "${TASK16_TAG:-t16b2}" ;;
+    task18)
+        # Phase VI Task 18a: GEMM shape attribution on the best system
+        # (scoping profile for a horizontal-linear-fusion pass).
+        python benchmarks/task18_gemms.py \
+            --predicts "${TASK18_PREDICTS:-5}" --warmup "${TASK18_WARMUP:-5}" \
+            --batch "${TASK18_BATCH:-1}" --tag "${TASK18_TAG:-t18gemm}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
