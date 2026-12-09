@@ -1,0 +1,771 @@
+{
+ "format": "flowspec-autotune-pin-v1",
+ "meta": {
+  "torch": "2.9.1+cu128",
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "fp32_precision": "highest",
+  "captured_at": "2026-12-10T07:24:19",
+  "triton": "3.5.1",
+  "iter": 4
+ },
+ "choices": {
+  "mm": {
+   "[('cuda', 'torch.float32', 50, 1440, 1440, 1, 0), ('cuda', 'torch.float32', 1440, 720, 1, 1440, 0)]": {
+    "high": {
+     "mm-cqrjyn5jqdhj5q3lohxxeq3fxnpvy6qsigzdm2ykqas7fpkl7zrz": 0.01196799986064434,
+     "triton_mm-cf6pzfx66jpsiu2kmh4waiygtgxze3ap6wk2s6upv75ue4a6fkpr": 0.05628800019621849,
+     "triton_mm-c75w4g7ek4ri4r4rlm2qwll7bcj4dm62y2z4t4rqyrruwnvzwgjp": 0.017983999103307724,
+     "triton_mm-ch3i63kcsaiqgx6os7jtb2gm76qfjrbwsigfai2lipz2eiombwxi": 0.015968000516295433,
+     "triton_mm-c7qc7ynoictp5ffff2dr5v3kasg2og2hbmy7phku5ytd7luqwe4w": 0.013919999822974205,
+     "triton_mm-ck752vacrkifqf5ffmiyti452otwz7nlx4z67hjrp2p5whuebhea": 0.06345599889755249,
+     "triton_mm-cavbynfuxncoww3lqmcj56u3styeg6xpnohrg56pi4rcxxd54676": 0.04297599941492081,
+     "triton_mm-cxr7pbbsudq7rwkt6krvdbt3xrzjkh4xul2ebbzxuzmun3ovkxne": 0.02252800017595291,
+     "triton_mm-cc35uiehkeoecf65ns2pow6bqxzal3rs4m3cw3kavcfs4jod7err": 0.04054399952292442,
+     "triton_mm-cag62u3tt5k7brw2uh5ac7hbzdbrwec6rnlyjd2jdrjhwqkhlbia": 0.03686400130391121,
+     "triton_mm-coqxqzm73h7dqz7fvkbg43mwpv4lriay4wjss5umtek3zyjos7jh": 0.024512000381946564,
+     "triton_mm-cnm5u3bjbj6hsuqpvczvl7wogemmtzttwk4g75h7jmszbsg7ojtd": 0.02454400062561035,
+     "triton_mm-cn6myeextl3lxbljeyw6ucvl37klyer6bm25gyk4es7qr2yjrvpz": 0.057312000542879105
+    }
+   },
+   "[('cuda', 'torch.float32', 50, 720, 720, 1, 0), ('cuda', 'torch.float32', 720, 720, 1, 720, 0)]": {
+    "high": {
+     "mm-cqrjyn5jqdhj5q3lohxxeq3fxnpvy6qsigzdm2ykqas7fpkl7zrz": 0.009696000255644321,
+     "triton_mm-cz5q5xa44fxht7epo5mehbcrecaq6nzn2mwbvk75dedk2i6ka6wy": 0.03030399978160858,
+     "triton_mm-cgsvcijnzsogzfyadjqnzqs4mosqea3d3ikd6hizmjwfm4zl25bj": 0.011872000060975552,
+     "triton_mm-cnh3lw63xabl353ucjnedw6wsxfmhfw3qduame26ijpnnmfmv5ms": 0.010015999898314476,
+     "triton_mm-cfspg7ijidzfw4ieah4jptoxzvzdyey67chhsfzbhlaxtgwj6zpp": 0.009824000298976898,
+     "triton_mm-c7m2hwdburgx352whzzhtjwbfqccdqxe3tma5btlmpwxl7z4pgch": 0.03177599981427193,
+     "triton_mm-cjovrmma5jumllni7z26ejcgw2rohpllto4g2jgngf3arljfrzuf": 0.024191999807953835,
+     "triton_mm-cvfz5xnuxx2gp4mhgegnusrorjqku5yxhq5i62kjc4gupoyypta6": 0.01414399966597557,
+     "triton_mm-cw3kyxcjm6ew5jeqmcwd7lu36wluli6xnyuebwniyi6z5cskm3je": 0.023552000522613525,
+     "triton_mm-ctx2lf3rizbyev5cnajxwnxnb6ns5bhocdsz4uhfe6z3ak5ixyov": 0.021503999829292297,
+     "triton_mm-cauk25upstdr3bgn5w2xxuk5dnojqpvx2cgv7yz77javwjbs7rzh": 0.014336000196635723,
+     "triton_mm-clb3pikn44lwebnwoovl5uzbwqho4xax5wgkvgmfgf37szuly3ra": 0.014112000353634357,
+     "triton_mm-cdbhwdtwanieee4ywml7dun2pveak34zw353gaso7uk5vlzcos5m": 0.03171199932694435
+    }
+   },
+   "[('cuda', 'torch.bfloat16', 50, 960, 960, 1, 0), ('cuda', 'torch.bfloat16', 960, 720, 1, 960, 0)]": {
+    "high": {
+     "mm-cqrjyn5jqdhj5q3lohxxeq3fxnpvy6qsigzdm2ykqas7fpkl7zrz": 0.009664000011980534,
+     "triton_mm-c3lmqzdvxkiheedkplghb7lawfgslcuvthpzsqg4vjiyotk3jvab": 0.030688000842928886,
+     "triton_mm-ct5xqqe7herjfcjtrreq6rmirrterhh6uff3klnoc3uwfshryefs": 0.010048000141978264,
+     "triton_mm-cq6lj3rvzvuzp6exh5htoj4tq5mloojq3tyth3lsnl3s7g7p3zn6": 0.009184000082314014,
+     "triton_mm-csta2te4zmftddlck26iv2nwkusppuhlreodsijgstkr5xcfizvn": 0.0081599997356534,
+     "triton_mm-csojug7rmdmnej7ye6c6xenwzdowo7d44fmez3ohecyigpsshieq": 0.03478400036692619,
+     "triton_mm-c53pgnl5m4fcdnc25qs6pt57eewd5qzt4eg2nhg5dqqxrkwwdwy6": 0.022463999688625336,
+     "triton_mm-chdfnoazfj6ryxdrhzmxwsm53737ggfydx7cbekvifj4c7blo3x2": 0.010208000428974628,
+     "triton_mm-conl2yjn43v5lnis2qkplxoauplv6ntlc7grpblk3lu5onpw2vee": 0.01635199971497059,
+     "triton_mm-cedyiz4i6lcupgyp4fgxdtdp2vhshlacvn7ruuzs7357zbhybisd": 0.014303999952971935,
+     "triton_mm-c6im7a4b34jhjvdljlq7zlyvafqmucuurmz2hfgbh2x5lfqjpyoh": 0.015936000272631645,
+     "triton_mm-c5anmf4gqub4kny56u6cizl2giqgtxlviqbf3kujqub7nwwnbuip": 0.013311999849975109,
+     "triton_mm-cc3d6plglr6jziscpgbww3sdxvwy5dpgw6542zno53mrexzbddda": 0.010208000428974628,
+     "triton_mm-c2ryjxuy5iio54ascc3r26cmotuv4qxygqmet37ztllpslaitksj": 0.02659199945628643
+    }
+   },
+   "[('cuda', 'torch.bfloat16', 50, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720, 1600, 1, 720, 0)]": {
+    "high": {
+     "mm-cqrjyn5jqdhj5q3lohxxeq3fxnpvy6qsigzdm2ykqas7fpkl7zrz": 0.009759999811649323,
+     "triton_mm-cch7pdkxpb5exuza53v5i6odpqivyh2fksrb57ngeszhrqlzwyr5": 0.02659199945628643,
+     "triton_mm-cikcp223mpxmckkdylojj6niru53mmmgy6avknslxrsgy6tbpvhy": 0.010208000428974628,
+     "triton_mm-cvjaiixuuiebwib7y6kedwjm45zhepwsw4gtmu4jmbthbklxzwo3": 0.009824000298976898,
+     "triton_mm-c53augbfij5mwilsjs2dozvqn6rk3n2q2p2mdvlsz4p5pkwty2ud": 0.010208000428974628,
+     "triton_mm-cssx3te5oiedol3a233ix4lfuxqdcdzrcd5wkltsjfe4fhuzbtfk": 0.030688000842928886,
+     "triton_mm-chbojzo3gti2xaqoblb4wts3g7jid6xtfiatxbefeaml6hrc5qih": 0.02006400004029274,
+     "triton_mm-c5i7qwtlu5blkvigw7ypsc2xuovg2dbmeq7fo35xkrnspdgytxxf": 0.010015999898314476,
+     "triton_mm-cxli3tj5znj7yeuljaoijqpkpc3wzmpvclfcdcujobojtewgtzdm": 0.014303999952971935,
+     "triton_mm-cv2lzfefdmmzyplfewnbcu7rhfexqrewoyujpfmxw3e5m5fuec3l": 0.012256000190973282,
+     "triton_mm-cfqfz47l5awpzx7lncbsb5phu4ty4glxrlmqbyp25og5av5t2eqb": 0.01375999953597784,
+     "triton_mm-caz75mwsqdmgb7ojpi2haxji7j4swmgldrmybkhlgtsrtfvewhjc": 0.012256000190973282,
+     "triton_mm-cg7yqmnwp3wn5kbq2zi3srrnlyp7qridso37ilvrft7ttbie7vny": 0.010208000428974628,
+     "triton_mm-cqswukrudtmnecaur6cygrha36wflkkr44lexl4r5xoypfkfmhp7": 0.022495999932289124
+    }
+   },
+   "[('cuda', 'torch.bfloat16', 50, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720, 4096, 1, 720, 0)]": {
+    "high": {
+     "mm-cqrjyn5jqdhj5q3lohxxeq3fxnpvy6qsigzdm2ykqas7fpkl7zrz": 0.011839999817311764,
+     "triton_mm-ch427uxnvb2k3ih4fhrnp5p66hu3n46yr2qfetqcbkxk4gfvcscd": 0.03014400042593479,
+     "triton_mm-c7zq7ghfcsdjfe3icrsvhrxv5has5mc7jch52zejzy53ciki2ygl": 0.013791999779641628,
+     "triton_mm-ci34iqxlslrpwuhxcw3e3mhfm7suhh2xzeurprvcl73qdgzi2plf": 0.014303999952971935,
+     "triton_mm-cbzgkwudjjhjtfyzo6pkzlmcwhwdyrpm2jgcsnetduhthh6ya3ut": 0.01635199971497059,
+     "triton_mm-cgozkfedwozgdf7araqfeyf5irgrcrphr7yotfjepzsscoo5muyo": 0.032735999673604965,
+     "triton_mm-c6p4zzekcdajp62odi4g2cq4lmqcozr7v43r5tesxxu4oavvji7w": 0.02208000048995018,
+     "triton_mm-ckgg35w47a2ka3ax5nnmostg6xc6ll622rhtitj72b2yrsyuohjo": 0.014208000153303146,
+     "triton_mm-ca7qtcgkdee2mj3wobcpa4xwouomyzblf3awymsrvfhlrvk6vdow": 0.018400000408291817,
+     "triton_mm-cr4ionope6xbsij7p2e6nxj7vx5o7rwo3hktiu6yrblwjt2mmgvm": 0.01635199971497059,
+     "triton_mm-cgzv34dmq5oq3ctjtjrq76uv7jzcvk2uk2b47rjsxqlbbqqo7ddq": 0.015968000516295433,
+     "triton_mm-ctqjemstoehwbvs7u5r4vlulsb6jothmfbweteuvgjdvlwjwskhu": 0.018400000408291817,
+     "triton_mm-cmmtlfqfpxwzeief3jfdph5vgzknv6fbteutn7tnccr4n7lakzif": 0.01635199971497059,
+     "triton_mm-c7u32mgtopvzeorp2tcgaueplzynt7ieiqq43ajud3zban7fl533": 0.0244159996509552
+    }
+   },
+   "[('cuda', 'torch.bfloat16', 50, 2048, 2048, 1, 0), ('cuda', 'torch.bfloat16', 2048, 720, 1, 2048, 0)]": {
+    "high": {
+     "mm-cqrjyn5jqdhj5q3lohxxeq3fxnpvy6qsigzdm2ykqas7fpkl7zrz": 0.011648000217974186,
+     "triton_mm-czlrktu3d5nxsm44ukkztc27immsonxyjkqlmn45pnnu6gmd7qjz": 0.06492800265550613,
+     "triton_mm-cxjokqa3c7x7q2fyvxeesl3w4yzqrkbjglggd2kriwwjm27aaj5k": 0.016287999227643013,
+     "triton_mm-ctodulrdwrlah3pqi4ujahqcpyt4ap2jpdewkvyrlfihjdlxhsxx": 0.01635199971497059,
+     "triton_mm-ciaszciezyhipoen27vkvhk73gdt64qrnzyyzlntusuose76iw6s": 0.01532800029963255,
+     "triton_mm-cqawwvsafcm4ig5kxmf5sitd6l3d2k32dzxprmcn2ukjv2t2ia7v": 0.07372800260782242,
+     "triton_mm-cub2d5t4iwctv4sb4lrordrjy3kqjlaiqbtx2erynao5mbjpdntv": 0.04297599941492081,
+     "triton_mm-cadb6xmnviegg5s423blh7nuymx2spycwasqo66w5jddv7ckhpa3": 0.020447999238967896,
+     "triton_mm-c2hxwrc34m3zxz2p7zb5li24f4tpvzjjbi454h3ztmxnlohdkons": 0.03174399957060814,
+     "triton_mm-c3kqgdo6zvlprahm5xnfpssr4ow2d5gc4ldhebjl4i7aeujsh4el": 0.028511999174952507,
+     "triton_mm-cvbiebgavvca2s5xqos5jdl3mvfjqmfljibgup7w2ibegrr53khv": 0.028672000393271446,
+     "triton_mm-ctnnjm4g7iqzaplktnfbyn3glqjgerpg6enuk6etg6yastenn33i": 0.02659199945628643,
+     "triton_mm-cejvj2llcuizxxsihh46w2botuoyp2ybvzw2fboq43lbdelcc5sz": 0.020447999238967896,
+     "triton_mm-ck5ymfjegfjiwq256ua7zvxws6kurkbjy2yfwoadtuat6lhzxl72": 0.051231998950242996
+    }
+   },
+   "[('cuda', 'torch.bfloat16', 50, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720, 960, 1, 720, 0)]": {
+    "high": {
+     "mm-cqrjyn5jqdhj5q3lohxxeq3fxnpvy6qsigzdm2ykqas7fpkl7zrz": 0.007615999784320593,
+     "triton_mm-c7humu4rae32xfxpkxe33avkgmahtru6neth5numkvczpz2qztkv": 0.02454400062561035,
+     "triton_mm-c2u774qw3axbf6xs7o23zttmgmdfmf6tlemporfxe22tetgnxvnw": 0.0081599997356534,
+     "triton_mm-ck6ksd2lzgjvuqimgen2rgicoieo7vk727wd5p6jydzisinfu6lg": 0.0081599997356534,
+     "triton_mm-cm5yfu4hxlvdesf5gjnxb7o6ko5he34nhkige4nkmpidn7qjwp3g": 0.0081599997356534,
+     "triton_mm-cfxgijrcfoowiea5ojubus4ygiauxsrmibp52ckxdbcnq2pat3im": 0.02828799933195114,
+     "triton_mm-cjt4z3tqkjup5gbnfptlmqkly27nsx336l5isk2ylom7cofhhj2u": 0.0180479995906353,
+     "triton_mm-cnuramc3demsj3p4drikrc5yznm4wx7bpu75izvmkt3edb7xgryr": 0.00979200005531311,
+     "triton_mm-cg44rogka7ypxxm4u735riei4ektqcqvojwxghtl5lzmw34iuq6z": 0.01414399966597557,
+     "triton_mm-cy6ui2scadazncipn3ov7vuv526pa7xzeahdf2oakw3zuf6e6e5z": 0.012256000190973282,
+     "triton_mm-cjquefxcwqsv2pwc7ir6nzdvy46fe4qyx24dmupo3en2pmy3k7fa": 0.014303999952971935,
+     "triton_mm-cgv6wmy5cf7onl4fromsj4a3tft4nwsh7udppg52jkx3zxrhoeid": 0.011872000060975552,
+     "triton_mm-cmniykp74vwjgwpu6o3ohapavn5gni3a7rlbwwjwtm2twugetytp": 0.009759999811649323,
+     "triton_mm-ckr22ggeth534tio6limnj2utdsxt2fyz45li3pzocq6n3lzbhxg": 0.022143999114632607
+    }
+   }
+  },
+  "addmm": {
+   "[('cuda', 'torch.float32', 50, 720, 0, 1, 0), ('cuda', 'torch.float32', 50, 32, 32, 1, 0), ('cuda', 'torch.float32', 32, 720, 1, 32, 0)]": {
+    "high": {
+     "bias_addmm-alpha=1-beta=1-cerhccsn7p62bxt6dirza26j7mkx7guokt4gdhnc5pjhprnmw466": 0.0060800001956522465,
+     "addmm-alpha=1-beta=1-c4xxd3iocu4yt6z4udrlqnumays7q6mfnfd3qprh4fxgsvyhqdkf": 0.009696000255644321,
+     "triton_mm-cikbnrehmq73mpxhaw4esskq5i3p3pa25ftczyra6d3wxy4ps5a3": 0.0035840000491589308,
+     "triton_mm-cdx5izaudmc4ob3vzo2ovctpddxru3ullqlq6wqpgbxiwgexa5cn": 0.0035200000274926424,
+     "triton_mm-crhaltc5txhq5bultdnilxwdyd7zismcwndz2ihdkihjh3t6vgj5": 0.0035520000383257866,
+     "triton_mm-cs3ay6iuxhqnrl3sh2o2pfxy5u5p3vt3vgmnqzry7awf4zdvd3bx": 0.00342399999499321,
+     "triton_mm-ci3hitmhjca56dfsftnhjzftucft6kqoc5rl6ejd5h3k3hs4dkrp": 0.003648000070825219,
+     "triton_mm-ccd3fuwsxemzkdienhveqkbascgsdqvv2xdmfrgucyjxxvimhwnp": 0.005504000000655651,
+     "triton_mm-cpvr6cod5zb4qa6rhnsif6krhk2ffrutazyhslkaeet2bijwqctw": 0.003648000070825219,
+     "triton_mm-cabkmchd36yqdrwne64vqwnjmub6h6z2hfftfnrm7gb746cki4ls": 0.0036800000816583633,
+     "triton_mm-cyg7sisvkmlbrhm6uhzaijzvgukf5am7h53chccn6o3hzdpjrkte": 0.003648000070825219,
+     "triton_mm-cjshbjsldeoc7ufd333ulunwhgey5a3xi27ygl5vemsucf6zt257": 0.0055680000223219395,
+     "triton_mm-co4oyhhyumszgfr7bphawq42lnhbnjteblqovtiwomd4srpxpfj5": 0.004095999989658594,
+     "triton_mm-ceclwafycgcqzixcaq5wg3pfzx5yvupmuwm55tzessdf7htdvkhh": 0.005632000043988228,
+     "triton_mm-cnotfp43lxy2sy4fb22fxpuosjr523uxhjdniugweuxit6w24cnr": 0.003648000070825219,
+     "triton_mm-c7bkb2skfra6vuekmhln3gfxctadhsswfvnjzgfycpqoohltob4v": 0.0035200000274926424,
+     "triton_mm-c73caswhuupmmmvf5lqfkmbnao44ppboqvsrtr3eycgtlxpizjp4": 0.004095999989658594
+    }
+   },
+   "[('cuda', 'torch.float32', 50, 32, 0, 1, 0), ('cuda', 'torch.float32', 50, 720, 720, 1, 0), ('cuda', 'torch.float32', 720, 32, 1, 720, 0)]": {
+    "high": {
+     "bias_addmm-alpha=1-beta=1-cerhccsn7p62bxt6dirza26j7mkx7guokt4gdhnc5pjhprnmw466": 0.008191999979317188,
+     "addmm-alpha=1-beta=1-c4xxd3iocu4yt6z4udrlqnumays7q6mfnfd3qprh4fxgsvyhqdkf": 0.013791999779641628,
+     "triton_mm-cw55p2hpl6plc2ijydbtvv4ugde7ycwpkrdlqyyxd7nz2bsedkev": 0.026623999699950218,
+     "triton_mm-cttaqixygo6hpbhzoi6eje7ngmfdsytfad3p46spijbn6iud4v7m": 0.009727999567985535,
+     "triton_mm-cbhge3c57jnsoenyet6lcboobi2zfzaxulb5pmhyfvjhqxkvt5qg": 0.007648000027984381,
+     "triton_mm-csp7ryiar44rsaqmfjo6yh4qwh7fmiokcxtckhkgk7h77cixjwuw": 0.008191999979317188,
+     "triton_mm-csmbdejrvaxwif35gtlobdxpml3cve2dm7lrhi3os4lk62exvcgv": 0.027295999228954315,
+     "triton_mm-cmrzjueuwfujbtulrnklzp5jstxgqnrx4rb32ejbaztzij5wc6uz": 0.018432000651955605,
+     "triton_mm-cgbj2mn4vpo2sr53mmygbe262klwwwzre6gu6rnsrvmd7zb2ezh3": 0.009631999768316746,
+     "triton_mm-cvuxxkgaxpe7tx7d3lncnikkgvjatdn5wdnktlr4orijegjzagde": 0.010944000445306301,
+     "triton_mm-chcwqaoabgpkr5tdg7s56quifl7jh6exngex655n47p7zaly7k6y": 0.009664000011980534,
+     "triton_mm-cfmrh3d3eyaa3vcz5d4pzcjm5loeg2vbpblhvvipptdigisjajky": 0.009600000455975533,
+     "triton_mm-csrhdatapqzrazrxfomz5lljhqhpnybz3na62lyn7pzcxzhuey2m": 0.017855999991297722
+    }
+   }
+  },
+  "bmm": {
+   "[('cuda', 'torch.bfloat16', 15, 50, 64, 64, 960, 1, 0), ('cuda', 'torch.bfloat16', 15, 64, 291, 64, 1, 960, 0)]": {
+    "high": {
+     "bmm-cd5psz4hpk4zkst35kaqy4cinkar3isguqbvs5d5ipyx2iqstqib": 0.0055680000223219395,
+     "triton_bmm-cjgx3q7kwv2gmbpaq6fn2gbuwzwk5utudrkmluph3yqebpdonmfj": 0.006111999973654747,
+     "triton_bmm-ccoxmz4oepxjjhef3wckk3reroxgvusmxex4mplope6pnukqansp": 0.004064000211656094,
+     "triton_bmm-ca6nincquehwbxg7se233sa64ood3gef2dpxwwyvixv5han7xrwf": 0.004095999989658594,
+     "triton_bmm-ccujbuztcvywvp6czc72x7hf3hvuafo34dc3bovww5ygjwbsilwr": 0.005727999843657017,
+     "triton_bmm-cq6bt52m7ogbp4dxw53ih7prmj3uiwo2rbwo24hjrnrx4fgcaqum": 0.004064000211656094,
+     "triton_bmm-cogvdwdlp76sybhohp2atodnnaz5kirkdlcpe2rhpn2mjsquacwg": 0.006111999973654747,
+     "triton_bmm-cmrpyrd5ta33pjz4wsnuyhuodc75g5g76qileatc6ko5zfbrpm5l": 0.005152000114321709,
+     "triton_bmm-cnkucyph6xd5e4kl2rjtnowx32dtr7knziczhnl6j2ptth6tqp2u": 0.004095999989658594,
+     "triton_bmm-cfwlgeyvtvitbwxu7mv3zsh3piysqrmo4bzovfyshr5yvbef4qm6": 0.004064000211656094,
+     "triton_bmm-ceszppeb56mikhitfcwv3o4n6m62akadp5h4oov7nvmlpox3f473": 0.006111999973654747,
+     "triton_bmm-ckk44sbjsn2gnrmswubtg2nj4vu22oak655j4nkm4zbjqlcvuu7o": 0.005696000065654516,
+     "triton_bmm-cnc4e7nogmihgegxwdcjxgoxrcya6raphf34s4ami22q72zs3kd3": 0.006111999973654747,
+     "triton_bmm-cttrjqrhivx6v6lok54reaoyjathmkzqnhqbyah3gfrpbknqg6gt": 0.005663999821990728,
+     "triton_bmm-c6bgap7jktxco55t6jjey3j4kbx55hjowkqgge7yib3nsdsmmh26": 0.004095999989658594,
+     "triton_bmm-ck4skty33mg5wav2adjplaakeqlven3ytnrh2d3ojp6gmpxgl3zc": 0.004095999989658594,
+     "triton_bmm-cjgxliedbbsitvfld37lpxed3mlvzjswik4hhvgjuyacvpde7kcf": 0.005727999843657017
+    }
+   },
+   "[('cuda', 'torch.bfloat16', 15, 50, 291, 14592, 291, 1, 0), ('cuda', 'torch.bfloat16', 15, 291, 64, 64, 960, 1, 0)]": {
+    "high": {
+     "bmm-cd5psz4hpk4zkst35kaqy4cinkar3isguqbvs5d5ipyx2iqstqib": 0.013856000266969204,
+     "triton_bmm-crov3dfi2iq7avee6qmdwjrfoumtscwfl25zbvzjbqmfvs4ib2sq": 0.014303999952971935,
+     "triton_bmm-cgzikvifpidbzdc7ta3c2hmluabr2va5gvvjwvwim55pbiqma4ay": 0.006111999973654747,
+     "triton_bmm-cbar7uybitxakk6jmwbxttgisyafgixczdpkja47oyomc3onh5eq": 0.010208000428974628,
+     "triton_bmm-cxposeoknuybq7lfmmutql6muqmgjjxdkghnphfkbvohlmnfh7kc": 0.010048000141978264,
+     "triton_bmm-c7byq4ua7y6dcpcs4icw4xu24j5oglfaeclgs5navsqkvrhsael4": 0.014336000196635723,
+     "triton_bmm-cf5vuvuophxjahwmqla56xuvh6q32ir43yhhuwuewxhkztgkvmke": 0.010239999741315842,
+     "triton_bmm-cf4ztogywp73wzqd3ewx3po5237f4oltupraiseebjlqxtp3fqn6": 0.010208000428974628,
+     "triton_bmm-cemci3tqq3b7ot2rklzdprsd5iipy2rdle4zam6vj2fil5tzcrgh": 0.010239999741315842,
+     "triton_bmm-cr33clb6ghdnfo32n7cvqy5lor2uszj2teswuh73q46a5otakjkt": 0.010239999741315842,
+     "triton_bmm-cjqmqcocto2yv3ul4rxudycs5iqffgorkijyl7zagn5bjbtg6xby": 0.0081599997356534,
+     "triton_bmm-c233t5rkucxjcfc5lcl53u52wruuxpalpeyvdrf4aszuqezukapr": 0.010208000428974628,
+     "triton_bmm-c3zefordosxzl4jbhd4ex5flwgoqqodceklky5lwt4hikuq2jslz": 0.0081599997356534
+    }
+   },
+   "[('cuda', 'torch.bfloat16', 15, 50, 64, 64, 960, 1, 0), ('cuda', 'torch.bfloat16', 15, 64, 241, 15424, 1, 64, 0)]": {
+    "high": {
+     "bmm-cd5psz4hpk4zkst35kaqy4cinkar3isguqbvs5d5ipyx2iqstqib": 0.005632000043988228,
+     "triton_bmm-cq4lzku5dx5pea764sytildiogpu3o4k6sq23yiyumin7x2gscja": 0.005632000043988228,
+     "triton_bmm-cmz6s2beii5eppkgvlrsvvx6pznxvejsumqmyhicx2xp4m55pum5": 0.0036800000816583633,
+     "triton_bmm-crkymm3amk7zfkreoidl3gyp4cko2ojfxwhfsq5abr3mnglwuqkl": 0.004095999989658594,
+     "triton_bmm-cgn6omtlroixz4524llwsoyv4yocir6butayufn32eyb5haya7vx": 0.004095999989658594,
+     "triton_bmm-cy5mlpat37f5ph5gijiv2os4jofjsjfodddbr3tktxz74hrmkrpw": 0.004064000211656094,
+     "triton_bmm-cxvxdimaez2djg74in4b52nvwxoovo66d6mzqknpt2cjziqeqzfd": 0.006047999951988459,
+     "triton_bmm-cw5ywjishfc3f7t5bpaqeaov37pjxfxvjlxmses5xxhuuze4erxq": 0.005632000043988228,
+     "triton_bmm-cgfgza6bqmzt6yva2exktvmcx646ugmpr7ob3mqntpa5kg2ha6n7": 0.004095999989658594,
+     "triton_bmm-cvc6jjla2kzx73tevjg7jguetm2e2lmlvavcnccgmh6hj4e4fcme": 0.004064000211656094,
+     "triton_bmm-cozlcbwqcw7j4icvmgtsb6tkglynzgjtwttpzee5sjkzpiqkzxef": 0.005727999843657017,
+     "triton_bmm-cchrrm6udml4z3ogfephju7ojxlyaprns4apruiwoanvte2r6d2q": 0.005696000065654516,
+     "triton_bmm-c3dq5lyptmtutkqsm5sir5lzgsybutrmvq7wo2hizsvksimzvngr": 0.006111999973654747,
+     "triton_bmm-cjc2siuqdrcxdwpflshwesdmbsi7amlrglyrzao72xqxpm3x2w7k": 0.005727999843657017,
+     "triton_bmm-ciiovxvd5habn4x2k47b3zkkrwnumj5vwpu55esnxkyhdho6renf": 0.004095999989658594,
+     "triton_bmm-cxfd4fuc7wpfcmukxzsv6ijd3rvoinv63nje37hbdiysmsr3egvu": 0.00559999980032444,
+     "triton_bmm-coy6qicwxzn2c5wipjaulb73rpfzwobrya667ieytdgy5ubk26ph": 0.005760000087320805
+    }
+   },
+   "[('cuda', 'torch.bfloat16', 15, 50, 241, 12096, 241, 1, 0), ('cuda', 'torch.bfloat16', 15, 241, 64, 15424, 64, 1, 0)]": {
+    "high": {
+     "bmm-cd5psz4hpk4zkst35kaqy4cinkar3isguqbvs5d5ipyx2iqstqib": 0.009696000255644321,
+     "triton_bmm-c5n2bgrhoduqyw3afemlvteggg2rr2ommlz2azzht5vemq2sdlwq": 0.011839999817311764,
+     "triton_bmm-ca4clt3p2clxnuehkrtylsmo3hyo4jafyoaq3kceldvn4kijatva": 0.005696000065654516,
+     "triton_bmm-cihq5grgskb5achd3apj6ct6auf75qmzxelvwkpjsipk5tsy4kip": 0.006144000217318535,
+     "triton_bmm-c3vcdxb5v7tfimu2evketihxfjwszuiwedpm22jvouohglszrnte": 0.007712000049650669,
+     "triton_bmm-cgruhjsoojl6bjwvoaz42cnsgpg4af6rr27fzqpqjpyiodveucjm": 0.01190400030463934,
+     "triton_bmm-cqxddngp5oopweh6p35zulfh76zakne5txfhmdobug5rfv5s3is3": 0.0081599997356534,
+     "triton_bmm-ce3i5edipsfktffnyw5teyxcer3fffakuky2eetpdlqzcqk7b2em": 0.007327999919652939,
+     "triton_bmm-coa276zshr6vmw4lk2gfzuktmkgbnmaw4eo6fcimlki4oxmspioa": 0.0081599997356534,
+     "triton_bmm-cuaxfmyaaggbxfk2a2id6tz5gt6h6y6zgjvklodlmxi4so77m35f": 0.0081599997356534,
+     "triton_bmm-cfx7z2wonxurwn7lan4tovds6ilq5fqzw7idavkxnc2c23xsaet7": 0.00774399982765317,
+     "triton_bmm-cedqejj6xmzwoba23scay3kiatr4oulfv7nn62sh4367cvvf4b5m": 0.008191999979317188,
+     "triton_bmm-cmar6jrbtjmaj4tspyw3jr3ctn5dyxmqcs2ser3k3adeh6lck5p7": 0.006111999973654747
+    }
+   }
+  }
+ },
+ "descriptions": {
+  "mm-cqrjyn5jqdhj5q3lohxxeq3fxnpvy6qsigzdm2ykqas7fpkl7zrz": "",
+  "triton_mm-cf6pzfx66jpsiu2kmh4waiygtgxze3ap6wk2s6upv75ue4a6fkpr": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_mm-c75w4g7ek4ri4r4rlm2qwll7bcj4dm62y2z4t4rqyrruwnvzwgjp": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-ch3i63kcsaiqgx6os7jtb2gm76qfjrbwsigfai2lipz2eiombwxi": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-c7qc7ynoictp5ffff2dr5v3kasg2og2hbmy7phku5ytd7luqwe4w": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-ck752vacrkifqf5ffmiyti452otwz7nlx4z67hjrp2p5whuebhea": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cavbynfuxncoww3lqmcj56u3styeg6xpnohrg56pi4rcxxd54676": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cxr7pbbsudq7rwkt6krvdbt3xrzjkh4xul2ebbzxuzmun3ovkxne": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_mm-cc35uiehkeoecf65ns2pow6bqxzal3rs4m3cw3kavcfs4jod7err": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cag62u3tt5k7brw2uh5ac7hbzdbrwec6rnlyjd2jdrjhwqkhlbia": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-coqxqzm73h7dqz7fvkbg43mwpv4lriay4wjss5umtek3zyjos7jh": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cnm5u3bjbj6hsuqpvczvl7wogemmtzttwk4g75h7jmszbsg7ojtd": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-cn6myeextl3lxbljeyw6ucvl37klyer6bm25gyk4es7qr2yjrvpz": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "triton_mm-cz5q5xa44fxht7epo5mehbcrecaq6nzn2mwbvk75dedk2i6ka6wy": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_mm-cgsvcijnzsogzfyadjqnzqs4mosqea3d3ikd6hizmjwfm4zl25bj": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cnh3lw63xabl353ucjnedw6wsxfmhfw3qduame26ijpnnmfmv5ms": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-cfspg7ijidzfw4ieah4jptoxzvzdyey67chhsfzbhlaxtgwj6zpp": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-c7m2hwdburgx352whzzhtjwbfqccdqxe3tma5btlmpwxl7z4pgch": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cjovrmma5jumllni7z26ejcgw2rohpllto4g2jgngf3arljfrzuf": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cvfz5xnuxx2gp4mhgegnusrorjqku5yxhq5i62kjc4gupoyypta6": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_mm-cw3kyxcjm6ew5jeqmcwd7lu36wluli6xnyuebwniyi6z5cskm3je": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-ctx2lf3rizbyev5cnajxwnxnb6ns5bhocdsz4uhfe6z3ak5ixyov": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-cauk25upstdr3bgn5w2xxuk5dnojqpvx2cgv7yz77javwjbs7rzh": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-clb3pikn44lwebnwoovl5uzbwqho4xax5wgkvgmfgf37szuly3ra": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-cdbhwdtwanieee4ywml7dun2pveak34zw353gaso7uk5vlzcos5m": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "triton_mm-c3lmqzdvxkiheedkplghb7lawfgslcuvthpzsqg4vjiyotk3jvab": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_mm-ct5xqqe7herjfcjtrreq6rmirrterhh6uff3klnoc3uwfshryefs": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cq6lj3rvzvuzp6exh5htoj4tq5mloojq3tyth3lsnl3s7g7p3zn6": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-csta2te4zmftddlck26iv2nwkusppuhlreodsijgstkr5xcfizvn": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-csojug7rmdmnej7ye6c6xenwzdowo7d44fmez3ohecyigpsshieq": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-c53pgnl5m4fcdnc25qs6pt57eewd5qzt4eg2nhg5dqqxrkwwdwy6": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-chdfnoazfj6ryxdrhzmxwsm53737ggfydx7cbekvifj4c7blo3x2": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_mm-conl2yjn43v5lnis2qkplxoauplv6ntlc7grpblk3lu5onpw2vee": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cedyiz4i6lcupgyp4fgxdtdp2vhshlacvn7ruuzs7357zbhybisd": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-c6im7a4b34jhjvdljlq7zlyvafqmucuurmz2hfgbh2x5lfqjpyoh": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-c5anmf4gqub4kny56u6cizl2giqgtxlviqbf3kujqub7nwwnbuip": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cc3d6plglr6jziscpgbww3sdxvwy5dpgw6542zno53mrexzbddda": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-c2ryjxuy5iio54ascc3r26cmotuv4qxygqmet37ztllpslaitksj": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "bias_addmm-alpha=1-beta=1-cerhccsn7p62bxt6dirza26j7mkx7guokt4gdhnc5pjhprnmw466": "",
+  "addmm-alpha=1-beta=1-c4xxd3iocu4yt6z4udrlqnumays7q6mfnfd3qprh4fxgsvyhqdkf": "",
+  "triton_mm-cikbnrehmq73mpxhaw4esskq5i3p3pa25ftczyra6d3wxy4ps5a3": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_mm-cdx5izaudmc4ob3vzo2ovctpddxru3ullqlq6wqpgbxiwgexa5cn": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-crhaltc5txhq5bultdnilxwdyd7zismcwndz2ihdkihjh3t6vgj5": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-cs3ay6iuxhqnrl3sh2o2pfxy5u5p3vt3vgmnqzry7awf4zdvd3bx": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-ci3hitmhjca56dfsftnhjzftucft6kqoc5rl6ejd5h3k3hs4dkrp": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=4",
+  "triton_mm-ccd3fuwsxemzkdienhveqkbascgsdqvv2xdmfrgucyjxxvimhwnp": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cpvr6cod5zb4qa6rhnsif6krhk2ffrutazyhslkaeet2bijwqctw": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cabkmchd36yqdrwne64vqwnjmub6h6z2hfftfnrm7gb746cki4ls": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_mm-cyg7sisvkmlbrhm6uhzaijzvgukf5am7h53chccn6o3hzdpjrkte": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=4",
+  "triton_mm-cjshbjsldeoc7ufd333ulunwhgey5a3xi27ygl5vemsucf6zt257": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-co4oyhhyumszgfr7bphawq42lnhbnjteblqovtiwomd4srpxpfj5": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-ceclwafycgcqzixcaq5wg3pfzx5yvupmuwm55tzessdf7htdvkhh": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=4",
+  "triton_mm-cnotfp43lxy2sy4fb22fxpuosjr523uxhjdniugweuxit6w24cnr": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-c7bkb2skfra6vuekmhln3gfxctadhsswfvnjzgfycpqoohltob4v": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-c73caswhuupmmmvf5lqfkmbnao44ppboqvsrtr3eycgtlxpizjp4": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "triton_mm-cch7pdkxpb5exuza53v5i6odpqivyh2fksrb57ngeszhrqlzwyr5": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_mm-cikcp223mpxmckkdylojj6niru53mmmgy6avknslxrsgy6tbpvhy": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cvjaiixuuiebwib7y6kedwjm45zhepwsw4gtmu4jmbthbklxzwo3": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-c53augbfij5mwilsjs2dozvqn6rk3n2q2p2mdvlsz4p5pkwty2ud": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-cssx3te5oiedol3a233ix4lfuxqdcdzrcd5wkltsjfe4fhuzbtfk": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-chbojzo3gti2xaqoblb4wts3g7jid6xtfiatxbefeaml6hrc5qih": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-c5i7qwtlu5blkvigw7ypsc2xuovg2dbmeq7fo35xkrnspdgytxxf": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_mm-cxli3tj5znj7yeuljaoijqpkpc3wzmpvclfcdcujobojtewgtzdm": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cv2lzfefdmmzyplfewnbcu7rhfexqrewoyujpfmxw3e5m5fuec3l": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-cfqfz47l5awpzx7lncbsb5phu4ty4glxrlmqbyp25og5av5t2eqb": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-caz75mwsqdmgb7ojpi2haxji7j4swmgldrmybkhlgtsrtfvewhjc": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cg7yqmnwp3wn5kbq2zi3srrnlyp7qridso37ilvrft7ttbie7vny": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-cqswukrudtmnecaur6cygrha36wflkkr44lexl4r5xoypfkfmhp7": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "bmm-cd5psz4hpk4zkst35kaqy4cinkar3isguqbvs5d5ipyx2iqstqib": "",
+  "triton_bmm-cjgx3q7kwv2gmbpaq6fn2gbuwzwk5utudrkmluph3yqebpdonmfj": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_bmm-ccoxmz4oepxjjhef3wckk3reroxgvusmxex4mplope6pnukqansp": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-ca6nincquehwbxg7se233sa64ood3gef2dpxwwyvixv5han7xrwf": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_bmm-ccujbuztcvywvp6czc72x7hf3hvuafo34dc3bovww5ygjwbsilwr": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_bmm-cq6bt52m7ogbp4dxw53ih7prmj3uiwo2rbwo24hjrnrx4fgcaqum": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=4",
+  "triton_bmm-cogvdwdlp76sybhohp2atodnnaz5kirkdlcpe2rhpn2mjsquacwg": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-cmrpyrd5ta33pjz4wsnuyhuodc75g5g76qileatc6ko5zfbrpm5l": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-cnkucyph6xd5e4kl2rjtnowx32dtr7knziczhnl6j2ptth6tqp2u": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_bmm-cfwlgeyvtvitbwxu7mv3zsh3piysqrmo4bzovfyshr5yvbef4qm6": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=4",
+  "triton_bmm-ceszppeb56mikhitfcwv3o4n6m62akadp5h4oov7nvmlpox3f473": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_bmm-ckk44sbjsn2gnrmswubtg2nj4vu22oak655j4nkm4zbjqlcvuu7o": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_bmm-cnc4e7nogmihgegxwdcjxgoxrcya6raphf34s4ami22q72zs3kd3": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_bmm-cttrjqrhivx6v6lok54reaoyjathmkzqnhqbyah3gfrpbknqg6gt": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=4",
+  "triton_bmm-c6bgap7jktxco55t6jjey3j4kbx55hjowkqgge7yib3nsdsmmh26": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_bmm-ck4skty33mg5wav2adjplaakeqlven3ytnrh2d3ojp6gmpxgl3zc": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_bmm-cjgxliedbbsitvfld37lpxed3mlvzjswik4hhvgjuyacvpde7kcf": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "triton_bmm-crov3dfi2iq7avee6qmdwjrfoumtscwfl25zbvzjbqmfvs4ib2sq": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_bmm-cgzikvifpidbzdc7ta3c2hmluabr2va5gvvjwvwim55pbiqma4ay": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-cbar7uybitxakk6jmwbxttgisyafgixczdpkja47oyomc3onh5eq": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_bmm-cxposeoknuybq7lfmmutql6muqmgjjxdkghnphfkbvohlmnfh7kc": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_bmm-c7byq4ua7y6dcpcs4icw4xu24j5oglfaeclgs5navsqkvrhsael4": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-cf5vuvuophxjahwmqla56xuvh6q32ir43yhhuwuewxhkztgkvmke": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-cf4ztogywp73wzqd3ewx3po5237f4oltupraiseebjlqxtp3fqn6": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_bmm-cemci3tqq3b7ot2rklzdprsd5iipy2rdle4zam6vj2fil5tzcrgh": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_bmm-cr33clb6ghdnfo32n7cvqy5lor2uszj2teswuh73q46a5otakjkt": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_bmm-cjqmqcocto2yv3ul4rxudycs5iqffgorkijyl7zagn5bjbtg6xby": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_bmm-c233t5rkucxjcfc5lcl53u52wruuxpalpeyvdrf4aszuqezukapr": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "triton_bmm-c3zefordosxzl4jbhd4ex5flwgoqqodceklky5lwt4hikuq2jslz": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-ch427uxnvb2k3ih4fhrnp5p66hu3n46yr2qfetqcbkxk4gfvcscd": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_mm-c7zq7ghfcsdjfe3icrsvhrxv5has5mc7jch52zejzy53ciki2ygl": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-ci34iqxlslrpwuhxcw3e3mhfm7suhh2xzeurprvcl73qdgzi2plf": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-cbzgkwudjjhjtfyzo6pkzlmcwhwdyrpm2jgcsnetduhthh6ya3ut": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-cgozkfedwozgdf7araqfeyf5irgrcrphr7yotfjepzsscoo5muyo": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-c6p4zzekcdajp62odi4g2cq4lmqcozr7v43r5tesxxu4oavvji7w": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-ckgg35w47a2ka3ax5nnmostg6xc6ll622rhtitj72b2yrsyuohjo": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_mm-ca7qtcgkdee2mj3wobcpa4xwouomyzblf3awymsrvfhlrvk6vdow": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cr4ionope6xbsij7p2e6nxj7vx5o7rwo3hktiu6yrblwjt2mmgvm": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-cgzv34dmq5oq3ctjtjrq76uv7jzcvk2uk2b47rjsxqlbbqqo7ddq": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-ctqjemstoehwbvs7u5r4vlulsb6jothmfbweteuvgjdvlwjwskhu": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cmmtlfqfpxwzeief3jfdph5vgzknv6fbteutn7tnccr4n7lakzif": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-c7u32mgtopvzeorp2tcgaueplzynt7ieiqq43ajud3zban7fl533": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "triton_mm-czlrktu3d5nxsm44ukkztc27immsonxyjkqlmn45pnnu6gmd7qjz": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_mm-cxjokqa3c7x7q2fyvxeesl3w4yzqrkbjglggd2kriwwjm27aaj5k": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-ctodulrdwrlah3pqi4ujahqcpyt4ap2jpdewkvyrlfihjdlxhsxx": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-ciaszciezyhipoen27vkvhk73gdt64qrnzyyzlntusuose76iw6s": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-cqawwvsafcm4ig5kxmf5sitd6l3d2k32dzxprmcn2ukjv2t2ia7v": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cub2d5t4iwctv4sb4lrordrjy3kqjlaiqbtx2erynao5mbjpdntv": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cadb6xmnviegg5s423blh7nuymx2spycwasqo66w5jddv7ckhpa3": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_mm-c2hxwrc34m3zxz2p7zb5li24f4tpvzjjbi454h3ztmxnlohdkons": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-c3kqgdo6zvlprahm5xnfpssr4ow2d5gc4ldhebjl4i7aeujsh4el": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-cvbiebgavvca2s5xqos5jdl3mvfjqmfljibgup7w2ibegrr53khv": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-ctnnjm4g7iqzaplktnfbyn3glqjgerpg6enuk6etg6yastenn33i": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cejvj2llcuizxxsihh46w2botuoyp2ybvzw2fboq43lbdelcc5sz": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-ck5ymfjegfjiwq256ua7zvxws6kurkbjy2yfwoadtuat6lhzxl72": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "triton_mm-c7humu4rae32xfxpkxe33avkgmahtru6neth5numkvczpz2qztkv": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_mm-c2u774qw3axbf6xs7o23zttmgmdfmf6tlemporfxe22tetgnxvnw": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-ck6ksd2lzgjvuqimgen2rgicoieo7vk727wd5p6jydzisinfu6lg": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-cm5yfu4hxlvdesf5gjnxb7o6ko5he34nhkige4nkmpidn7qjwp3g": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-cfxgijrcfoowiea5ojubus4ygiauxsrmibp52ckxdbcnq2pat3im": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cjt4z3tqkjup5gbnfptlmqkly27nsx336l5isk2ylom7cofhhj2u": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cnuramc3demsj3p4drikrc5yznm4wx7bpu75izvmkt3edb7xgryr": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_mm-cg44rogka7ypxxm4u735riei4ektqcqvojwxghtl5lzmw34iuq6z": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cy6ui2scadazncipn3ov7vuv526pa7xzeahdf2oakw3zuf6e6e5z": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-cjquefxcwqsv2pwc7ir6nzdvy46fe4qyx24dmupo3en2pmy3k7fa": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cgv6wmy5cf7onl4fromsj4a3tft4nwsh7udppg52jkx3zxrhoeid": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-cmniykp74vwjgwpu6o3ohapavn5gni3a7rlbwwjwtm2twugetytp": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-ckr22ggeth534tio6limnj2utdsxt2fyz45li3pzocq6n3lzbhxg": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "triton_bmm-cq4lzku5dx5pea764sytildiogpu3o4k6sq23yiyumin7x2gscja": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_bmm-cmz6s2beii5eppkgvlrsvvx6pznxvejsumqmyhicx2xp4m55pum5": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-crkymm3amk7zfkreoidl3gyp4cko2ojfxwhfsq5abr3mnglwuqkl": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_bmm-cgn6omtlroixz4524llwsoyv4yocir6butayufn32eyb5haya7vx": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_bmm-cy5mlpat37f5ph5gijiv2os4jofjsjfodddbr3tktxz74hrmkrpw": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=4",
+  "triton_bmm-cxvxdimaez2djg74in4b52nvwxoovo66d6mzqknpt2cjziqeqzfd": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-cw5ywjishfc3f7t5bpaqeaov37pjxfxvjlxmses5xxhuuze4erxq": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-cgfgza6bqmzt6yva2exktvmcx646ugmpr7ob3mqntpa5kg2ha6n7": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_bmm-cvc6jjla2kzx73tevjg7jguetm2e2lmlvavcnccgmh6hj4e4fcme": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=4",
+  "triton_bmm-cozlcbwqcw7j4icvmgtsb6tkglynzgjtwttpzee5sjkzpiqkzxef": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_bmm-cchrrm6udml4z3ogfephju7ojxlyaprns4apruiwoanvte2r6d2q": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_bmm-c3dq5lyptmtutkqsm5sir5lzgsybutrmvq7wo2hizsvksimzvngr": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_bmm-cjc2siuqdrcxdwpflshwesdmbsi7amlrglyrzao72xqxpm3x2w7k": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=4",
+  "triton_bmm-ciiovxvd5habn4x2k47b3zkkrwnumj5vwpu55esnxkyhdho6renf": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_bmm-cxfd4fuc7wpfcmukxzsv6ijd3rvoinv63nje37hbdiysmsr3egvu": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_bmm-coy6qicwxzn2c5wipjaulb73rpfzwobrya667ieytdgy5ubk26ph": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "triton_bmm-c5n2bgrhoduqyw3afemlvteggg2rr2ommlz2azzht5vemq2sdlwq": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_bmm-ca4clt3p2clxnuehkrtylsmo3hyo4jafyoaq3kceldvn4kijatva": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-cihq5grgskb5achd3apj6ct6auf75qmzxelvwkpjsipk5tsy4kip": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_bmm-c3vcdxb5v7tfimu2evketihxfjwszuiwedpm22jvouohglszrnte": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_bmm-cgruhjsoojl6bjwvoaz42cnsgpg4af6rr27fzqpqjpyiodveucjm": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-cqxddngp5oopweh6p35zulfh76zakne5txfhmdobug5rfv5s3is3": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_bmm-ce3i5edipsfktffnyw5teyxcer3fffakuky2eetpdlqzcqk7b2em": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_bmm-coa276zshr6vmw4lk2gfzuktmkgbnmaw4eo6fcimlki4oxmspioa": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_bmm-cuaxfmyaaggbxfk2a2id6tz5gt6h6y6zgjvklodlmxi4so77m35f": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_bmm-cfx7z2wonxurwn7lan4tovds6ilq5fqzw7idavkxnc2c23xsaet7": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_bmm-cedqejj6xmzwoba23scay3kiatr4oulfv7nn62sh4367cvvf4b5m": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8",
+  "triton_bmm-cmar6jrbtjmaj4tspyw3jr3ctn5dyxmqcs2ser3k3adeh6lck5p7": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-cw55p2hpl6plc2ijydbtvv4ugde7ycwpkrdlqyyxd7nz2bsedkev": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=1, num_warps=2",
+  "triton_mm-cttaqixygo6hpbhzoi6eje7ngmfdsytfad3p46spijbn6iud4v7m": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cbhge3c57jnsoenyet6lcboobi2zfzaxulb5pmhyfvjhqxkvt5qg": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=32, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=4",
+  "triton_mm-csp7ryiar44rsaqmfjo6yh4qwh7fmiokcxtckhkgk7h77cixjwuw": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=5, num_warps=8",
+  "triton_mm-csmbdejrvaxwif35gtlobdxpml3cve2dm7lrhi3os4lk62exvcgv": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=16, BLOCK_M=64, BLOCK_N=32, EVEN_K=True, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cmrzjueuwfujbtulrnklzp5jstxgqnrx4rb32ejbaztzij5wc6uz": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=4",
+  "triton_mm-cgbj2mn4vpo2sr53mmygbe262klwwwzre6gu6rnsrvmd7zb2ezh3": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=8",
+  "triton_mm-cvuxxkgaxpe7tx7d3lncnikkgvjatdn5wdnktlr4orijegjzagde": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-chcwqaoabgpkr5tdg7s56quifl7jh6exngex655n47p7zaly7k6y": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=4, num_warps=8",
+  "triton_mm-cfmrh3d3eyaa3vcz5d4pzcjm5loeg2vbpblhvvipptdigisjajky": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=64, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=3, num_warps=4",
+  "triton_mm-csrhdatapqzrazrxfomz5lljhqhpnybz3na62lyn7pzcxzhuey2m": "ACC_TYPE='tl.float32', ALLOW_TF32=True, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, EVEN_K=False, GROUP_M=8, USE_FAST_ACCUM=False, num_stages=2, num_warps=8"
+ },
+ "pad": {
+  "((torch.Size([241, 2560]), (2560, 1), torch.bfloat16), (torch.Size([2560, 960]), (1, 2560), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.mm')>, None, None)": false,
+  "((torch.Size([241, 960]), (960, 1), torch.bfloat16), (torch.Size([960, 2560]), (1, 960), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.mm')>, None, None)": false,
+  "((torch.Size([241, 960]), (960, 1), torch.bfloat16), (torch.Size([960, 960]), (1, 960), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.mm')>, None, None)": false,
+  "((torch.Size([15, 241, 241]), (58081, 241, 1), torch.bfloat16), (torch.Size([15, 241, 64]), (64, 960, 1), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.bmm')>, None, None)": false,
+  "((torch.Size([15, 241, 64]), (64, 960, 1), torch.bfloat16), (torch.Size([15, 64, 241]), (64, 1, 960), torch.bfloat16), 'exclude_pad:False', 'exclude_pad:False', <OpOverloadPacket(op='aten.bmm')>, None, None)": false,
+  "((torch.Size([241, 960]), (960, 1), torch.bfloat16), (torch.Size([960, 320]), (1, 960), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.mm')>, None, None)": false,
+  "((torch.Size([50, 720]), (720, 1), torch.float32), (torch.Size([720, 32]), (1, 720), torch.float32), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.addmm')>, (torch.Size([32]), (1,), torch.float32), True)": false,
+  "((torch.Size([50, 2048]), (2048, 1), torch.bfloat16), (torch.Size([2048, 720]), (1, 2048), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.mm')>, None, None)": false,
+  "((torch.Size([50, 720]), (720, 1), torch.bfloat16), (torch.Size([720, 4096]), (1, 720), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.mm')>, None, None)": false,
+  "((torch.Size([50, 960]), (960, 1), torch.bfloat16), (torch.Size([960, 720]), (1, 960), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.mm')>, None, None)": false,
+  "((torch.Size([15, 50, 241]), (12050, 241, 1), torch.bfloat16), (torch.Size([15, 241, 64]), (64, 960, 1), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.bmm')>, None, None)": false,
+  "((torch.Size([15, 50, 64]), (64, 960, 1), torch.bfloat16), (torch.Size([15, 64, 241]), (64, 1, 960), torch.bfloat16), 'exclude_pad:False', 'exclude_pad:False', <OpOverloadPacket(op='aten.bmm')>, None, None)": false,
+  "((torch.Size([50, 720]), (720, 1), torch.bfloat16), (torch.Size([720, 960]), (1, 720), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.mm')>, None, None)": false,
+  "((torch.Size([15, 50, 291]), (14550, 291, 1), torch.bfloat16), (torch.Size([15, 291, 64]), (64, 960, 1), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.bmm')>, None, None)": false,
+  "((torch.Size([15, 50, 64]), (64, 960, 1), torch.bfloat16), (torch.Size([15, 64, 291]), (64, 1, 960), torch.bfloat16), 'exclude_pad:False', 'exclude_pad:False', <OpOverloadPacket(op='aten.bmm')>, None, None)": false,
+  "((torch.Size([50, 720]), (720, 1), torch.bfloat16), (torch.Size([720, 1600]), (1, 720), torch.bfloat16), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.mm')>, None, None)": false,
+  "((torch.Size([50, 720]), (720, 1), torch.float32), (torch.Size([720, 720]), (1, 720), torch.float32), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.addmm')>, (torch.Size([720]), (1,), torch.float32), True)": false,
+  "((torch.Size([50, 1440]), (1440, 1), torch.float32), (torch.Size([1440, 720]), (1, 1440), torch.float32), 'exclude_pad:True', 'exclude_pad:False', <OpOverloadPacket(op='aten.addmm')>, (torch.Size([720]), (1,), torch.float32), True)": false,
+  "((torch.Size([50, 32]), (32, 1), torch.float32), (torch.Size([32, 720]), (1, 32), torch.float32), 'exclude_pad:False', 'exclude_pad:False', <OpOverloadPacket(op='aten.addmm')>, (torch.Size([720]), (1,), torch.float32), True)": false
+ },
+ "base_mm_time": {},
+ "pointwise": {
+  "676144e53395fd64": {
+   "kernel_name": "triton_red_fused_add_addmm_native_layer_norm_view_7",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 8,
+     "R0_BLOCK": 256
+    },
+    "num_warps": 16,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "e0bf987cd6a3fb73": {
+   "kernel_name": "triton_poi_fused__to_copy_cat_cos_linspace_mul_pow_reciprocal_sin_unsqueeze_1",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 8
+    },
+    "num_warps": 1,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "854f4f0ef79cd3c1": {
+   "kernel_name": "triton_poi_fused__to_copy_cat_cos_expand_linspace_mul_pow_reciprocal_sin_unsqueeze_view_2",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 128
+    },
+    "num_warps": 16,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "7948b7502e24cdd7": {
+   "kernel_name": "triton_poi_fused__to_copy_cat_cos_expand_linspace_mul_pow_reciprocal_sin_unsqueeze_view_3",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 256
+    },
+    "num_warps": 8,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "2093077bce638a8d": {
+   "kernel_name": "triton_poi_fused_addmm_silu_view_4",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 2048
+    },
+    "num_warps": 16,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "d77cd90350260c41": {
+   "kernel_name": "triton_per_fused__to_copy_add_addmm_mean_mul_pow_rsqrt_view_5",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 1,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "79435f534cafa31a": {
+   "kernel_name": "triton_per_fused_sum_6",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 16,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "e6f14b19fb2cde50": {
+   "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_view_7",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 128
+    },
+    "num_warps": 4,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "abcd89409e676de3": {
+   "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_view_8",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 32
+    },
+    "num_warps": 8,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "6d77f9dba16f0a46": {
+   "kernel_name": "triton_poi_fused__to_copy_cat_clone_expand_transpose_unsqueeze_9",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 512
+    },
+    "num_warps": 8,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "eff1fa849966b223": {
+   "kernel_name": "triton_per_fused_cumsum_unsqueeze_11",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 4,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "30202793590e18ef": {
+   "kernel_name": "triton_per_fused__softmax__to_copy_bitwise_and_cat_exp_expand_le_mul_prepare_softmax_online_scalar_tensor_sub_unsqueeze_view_where_12",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 2,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "837d2cc3bc338d7d": {
+   "kernel_name": "triton_poi_fused__unsafe_view_cat_clone_expand_split_with_sizes_transpose_unsqueeze_view_13",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 512
+    },
+    "num_warps": 4,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "5a0af12b21e3eed9": {
+   "kernel_name": "triton_per_fused__to_copy__unsafe_view_add_addmm_mean_mul_pow_rsqrt_view_16",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 8,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "ba7f4d2708cfee7f": {
+   "kernel_name": "triton_poi_fused__unsafe_view_mul_silu_split_with_sizes_17",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 2048
+    },
+    "num_warps": 32,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "70fec62863c5d5af": {
+   "kernel_name": "triton_per_fused__to_copy__unsafe_view_add_addmm_mean_mul_pow_rsqrt_view_18",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 1,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "4f2b38c2b8714e4e": {
+   "kernel_name": "triton_per_fused_add_cumsum_min_sub_unsqueeze_19",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 16,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "4779b60da5a362a6": {
+   "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_20",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 128
+    },
+    "num_warps": 8,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "fcabfdc54277d2b4": {
+   "kernel_name": "triton_poi_fused__to_copy__unsafe_view_clone_expand_transpose_unsqueeze_21",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 4096
+    },
+    "num_warps": 16,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "feae46b072292204": {
+   "kernel_name": "triton_per_fused__softmax__to_copy_bitwise_and_cat_exp_expand_le_mul_prepare_softmax_online_scalar_tensor_slice_sub_unsqueeze_view_where_23",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 4,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "1b9fb9e52b916662": {
+   "kernel_name": "triton_per_fused__to_copy__unsafe_view_add_addmm_mean_mul_pow_rsqrt_view_25",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 8
+    },
+    "num_warps": 32,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "dd86551f90878649": {
+   "kernel_name": "triton_per_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_26",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 2,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "e43ac5633f387ede": {
+   "kernel_name": "triton_per_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_27",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 16,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "12af2e5a01cf6e7d": {
+   "kernel_name": "triton_per_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_28",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 4
+    },
+    "num_warps": 8,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "7cd1011517992ae8": {
+   "kernel_name": "triton_per_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_29",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 16,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  },
+  "70aa1a01dc7e57e5": {
+   "kernel_name": "triton_per_fused__to_copy__unsafe_view_add_mean_mul_pow_rsqrt_slice_30",
+   "config": {
+    "kwargs": {
+     "XBLOCK": 1
+    },
+    "num_warps": 2,
+    "num_stages": 1,
+    "num_ctas": 1,
+    "maxnreg": null
+   }
+  }
+ }
+}

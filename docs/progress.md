@@ -3142,3 +3142,41 @@ cudagraph=False——29522/29523/29525 三次崩溃的根源；w0 已证二者
 - 表落盘 artifacts/task25j/table_iter{N}.json；结果 →
   results/task25j_probe_t25j.json。in-process install ~20s，
   预计 15-25 min。
+
+**29535 判决（commit 见下）——Q1/Q2 双答，采纳协议成形**：
+- **Q1 忠实性（基准扰动实锤）**：6/6 迭代 capture 与 pin replay 的
+  选择指纹**完全相同**（pwfp_eq=True 且 gemmfp_eq=True——build_table
+  修复后 GEMM 指纹可比）但输出**逐位不同**（6/6 hash_eq=False）→
+  决策一致而数值不同 ⇒ capture install 自己的 autotune 基准
+  （跑在其第一次生产调用内部）扰动了其生产数值；pin replay
+  （零基准）才是该选择的**干净**数值。golden≠pin 缺口结案：
+  不是重放不忠实，是 capture 侧被自身基准污染；
+- **Q2 采纳协议**：pin replay 门限 1/6 过（A4：
+  A=0.028455 C=0.034502 D=0.036238 全在修订门限内），capture 0/6
+  ——capture 门限对 pin 门限**无预测力**（同一选择、不同数值），
+  采纳协议 = 迭代 {capture → 表 → pin replay} 直到 **PIN** 过门限
+  （每轮 ~2 min，in-process）；
+- **跨进程确定性 CONFIRMED**：B0 = 新进程重放 29534 golden 表 →
+  六 obs 哈希与 29534 pin replay **逐位相同**（True）；B1==B2
+  （同一张表 3 次重放逐位相同）；每 install pin 命中 pw 51/51 +
+  GEMM 400/400 + pad 344/344、零 miss/freeze/rebmk；
+- harness 小 bug：Phase B 的 dict 覆盖了 JSON 中 phase_B 的 xproc
+  记录（仅日志留证 "xproc vs 29534 pin hashes: True"），不影响结论；
+- **黄金表候选**：artifacts/task25j/table_iter4.json →
+  results/autotune_pin_denoise_t25jA4.json（26 pw + 13 GEMM 槽 +
+  19 pad），A4 pin replay 哈希 =
+  A:2da344061a2ff1b1 B:32bb98352f9dfe4a C:e1df933d3c941244
+  D:ce74fc9813e08b8f E:ed5e8b0b283026a4 F:e17efca27f583c1c。
+
+**Task 25k（运行中）：钉扎系统验收 = 表验证 + 配对性能重测**：
+- Phase V：新进程加载 A4 表，2 次 pin install——要求哈希逐位匹配
+  25j A4 pin replay + 过修订门限 + 零 miss/freeze/rebmk + 两次
+  install 互相同哈希（跨进程可复现性一并验证）；
+- Phase P：配对轮转 5 轮，base（denoise.mode=reduce-overhead，无
+  wrapper）vs pin（MA 计划 + A4 钉扎表）；每 arm：install_s（编译
+  墙钟）+ CUDA-event 计时（iters=30/warmup=5）+ 6-obs 数值门限 +
+  pin 哈希检查；
+- 预注册规则：**ADOPTED** = median(pin−base) p50A ≤ −0.3ms 且全部
+  pin arm 哈希逐位匹配 + 门限全过；**BLOCKED** = 性能赢但某 pin
+  arm 失败；**PERF-NEG** = 不赢。对照锚：25b 原生 MA 赢 median
+  −0.879ms——钉扎 pointwise 可能移动该值，这是验收测量。

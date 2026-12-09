@@ -270,6 +270,22 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25j_probe.py \
             --iters "${TASK25J_ITERS:-6}" --tag "${TASK25J_TAG:-t25j}" ;;
+    task25k)
+        # Phase VI Task 25k: pinned-system adoption. 25j answered Q1
+        # (capture-vs-pin decisions IDENTICAL, outputs differ => the
+        # capture install's own benchmarks perturbed its numerics; pin
+        # replay = clean numerics) and Q2 (pin-replay gate 1/6, iter A4
+        # golden); B0 = fresh-process replay of the 29534 table
+        # bit-matched its pin hashes (cross-process determinism).
+        # This job: V = validate results/autotune_pin_denoise_t25jA4.json
+        # (2 installs: bit-match 25j A4 hashes + revised gate + zero
+        # misses), P = paired rotated perf base(reduce-overhead) vs
+        # pin(MA+A4 table): ADOPTED iff median diff <= -0.3ms AND all
+        # pin arms bit-match + gate.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25k_pin_adopt.py \
+            --rounds "${TASK25K_ROUNDS:-5}" --iters "${TASK25K_ITERS:-30}" \
+            --warmup "${TASK25K_WARMUP:-5}" --tag "${TASK25K_TAG:-t25k}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
