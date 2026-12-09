@@ -2449,3 +2449,58 @@ stale 0.0；20/20 臂×轮 correct=True。
 **系统主张（双尺度确认）**：B=1 20.0ms / B=2 25.1ms（eager −87% /
 −84%）。跨 job 复现：B=1 两 job（29384/29385）−2.118/−2.113；B=2
 单 job（29386，噪声地板 0.005 极紧）。
+
+### 10.31 Task 23：post-Task-22 census 重排名 —— **首个相位拆分普查
+（jobs 29387/29388）：denoise 55% / vision 31% / text 10% / eager 5%；
+关键发现——176 个 fp32 sgemm 中 160 个在 denoise 图内（expert attention
+QK^T），§10.27-10.29 的聚合普查将其误归于文本侧**
+
+**方法修正（Task-22 E2E census 的教训）**：E2E harness 的 census 在
+fresh execute_plan 后的**首个 predict** 上 profiling，无 warmup——trace
+捕获到后台 autotuner 活动（4.4s kernel span、StaticAutotunerFuture.
+warm_precompile ×62）。聚合数字 dup 一致（机制方向性证据仍有效），但
+相位窗口不可用。Task 23 harness：unprofiled warmup 8 次后再 profile
+3 个 predict、按 predict 归一；相位归因用 **gpu_user_annotation 的
+CompiledFxGraph 设备窗口**（device-ts 包含判定，绕开 Task 19 已知的
+External-id join 在 CUDA-graph 下仅 0.6% 归因率的结构性限制）。
+
+**新最优系统稳态画像（B=1，per predict）**：wall **19.07ms**（干净
+稳态，快于 E2E 的 20.0——E2E 含轮内切换开销）/ kernel GPU 15.21ms /
+**残差 3.86ms**（Task 14 在 fuse/tf32/batch 前测 5.2ms——Task 22 去掉
+2 个 CG replay 的 host 工作后进一步收窄；仍为结构性）。
+
+| 图（calls/predict） | 总 ms | 构成 |
+|---|---|---|
+| **denoise**（flguxfxuil7e，×10） | **8.359（55%）** | gemm 2550/7.340 + **sgemm 160/1.019** |
+| **vision**（f5kkzfwbefmw，×1，已批处理） | **4.655（31%）** | gemm 92/2.164 + relu 25/1.840 + flash 12/0.651 |
+| **text**（fclnnkcrtkta，×1） | **1.490（10%）** | gemm 273/0.881 + relu 48/0.442 + sgemm 16/0.167 |
+| eager 胶水 | 0.707（5%） | conv 4/0.402（batched patch-embed）+ gemm 134/0.305 |
+
+B=2（job 29388）：wall 25.02 / GPU 20.48 / 残差 4.54；denoise 10.29 /
+prefill_graph 9.40 / eager 0.79。flash 12 = vision self_attn_every_n_
+layers=2（24L/2=12 attention 层 ✓）；text sgemm 16 = 16L QK^T ✓；
+denoise sgemm 160 = 10 replays × 16L ✓。
+
+**关键发现（重开 §10.27-10.29 章节的一个子问题）**：Task 21 的聚合
+census 显示 sgemm 176/1.19ms，§10.27 根因定位归于"文本侧 eager
+attention QK^T"。相位拆分证明 **160/176（91%）在 denoise 图内 =
+expert attention QK^T**（text+expert 共享 get_attention_interface →
+eager_attention_forward 的 fp32 upcast——Task 21 的 SDPA swap 同时
+清零两侧故聚合不可见相位）。**§10.29 的"eager attention 链 ~2.7-3.0ms
+是地板"结论针对文本侧（seq≈50 tiny）仍然成立**（fmha 固定成本定律），
+但 expert 侧是**不同的经济学**：160 个 sgemm 以 ~6.4µs/launch 在 CUDA
+cores 上跑（fp32_precision=high 下 cuBLASLt 对这些 bmm shape 仍选全
+fp32 kernel——tf32 转化 51% 后残余的正是它们）。
+
+**假设修正**：text prefill fuse 假设**死亡**——text 图仅 1.49ms（fuse
+即使省 30% 也仅 ~0.45ms，工程量大）。剩余排名：(1) denoise gemm 7.34ms
+（模型核心序贯计算，已 LICM+fuse+CG，Triton lever 关闭——max-autotune
+未 probe 但历史风险高）；(2) **denoise sgemm 1.02ms（bf16 QK^T swap
+——Task 21 证明 bf16 scores 过门且余量更好，其输在 fmha 开销而非
+dtype；"保 eager 链、只换 QK^T dtype"变体从未测过）**→ Task 24。
+
+**Task 24（job 29389 进行中）**：bf16 QK^T eager swap（链结构保留、
+无 fmha 开销、softmax/mask 保持 fp32、tensorop fp32 accumulate）。
+预注册判定：WIN = paired ≤ −0.3ms + 过门 + sgemm→~0 → 成 plan 轴 +
+B=2 验证；BLOCKED = 赢但过门失败 → expert-only 变体跟进（91% 质量在
+expert 侧，text 保持 fp32）；NEG = paired > −0.3ms → 关闭。
