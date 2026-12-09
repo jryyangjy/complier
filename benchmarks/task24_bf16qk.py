@@ -83,22 +83,15 @@ def _artifacts_root():
         "FLOWSPEC_ARTIFACTS", "/cluster/data/users/yjy/FlowSpec/artifacts"))
 
 
-def _swap_attention_to_bf16qk(policy):
-    """Patch we.get_attention_interface -> bf16-QK^T eager variant.
+def make_bf16qk_forward(H, Hkv, groups):
+    """Factory for the bf16-QK^T eager attention variant (pure function of
+    the head geometry — unit-testable without the full policy).
 
     The eager chain structure is preserved EXACTLY (same launches, no fmha):
     GQA expansion, mask/softmax in fp32, PV bmm in the query dtype — only
     the QK^T matmul runs on bf16 inputs (tensorop, fp32 accumulate) instead
-    of the fp32 upcast. Returns the original bound method for rollback.
+    of the fp32 upcast.
     """
-    we = policy.model.vlm_with_expert
-    orig = we.get_attention_interface
-    eager = orig()                       # bound eager_attention_forward
-    owner = eager.__self__
-    H = owner.num_attention_heads
-    Hkv = owner.num_key_value_heads
-    groups = H // Hkv
-
     def bf16qk_forward(attention_mask, batch_size, head_dim,
                        query_states, key_states, value_states):
         # GQA expansion — identical to eager_attention_forward
@@ -122,12 +115,29 @@ def _swap_attention_to_bf16qk(policy):
         masked = torch.where(attention_mask[:, None], att_weights, big_neg)
         probs = nn.functional.softmax(masked, dim=-1)
         probs = probs.to(v.dtype)
-        att_output = torch.matmul(probs, v.permute(0, 2, 1, 3))
+        # v is already [B, H, seq, D] (transposed above) — PV matmul directly,
+        # NO further permute (the original's value_states.permute(0,2,1,3)
+        # converts its untransposed [B, seq, H, D] layout; permuting again
+        # double-transposes -> broadcast failure, caught by dynamo job 29389).
+        att_output = torch.matmul(probs, v)
         att_output = att_output.permute(0, 2, 1, 3)
         att_output = att_output.reshape(batch_size, -1, H * head_dim)
         return att_output
 
-    we.get_attention_interface = lambda: bf16qk_forward
+    return bf16qk_forward
+
+
+def _swap_attention_to_bf16qk(policy):
+    """Patch we.get_attention_interface -> bf16-QK^T eager variant.
+    Returns the original bound method for rollback."""
+    we = policy.model.vlm_with_expert
+    orig = we.get_attention_interface
+    eager = orig()                       # bound eager_attention_forward
+    owner = eager.__self__
+    H = owner.num_attention_heads
+    Hkv = owner.num_key_value_heads
+    fn = make_bf16qk_forward(H, Hkv, H // Hkv)
+    we.get_attention_interface = lambda: fn
     return orig
 
 
