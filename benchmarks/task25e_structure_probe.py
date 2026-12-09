@@ -327,6 +327,123 @@ def main():
         finally:
             aot_mod.AOT_COUNTER = orig_counter
 
+    if "y6" in phases:
+        # y5 follow-up — initcheck verdict reframes the jitter. Job 29531
+        # (compute-sanitizer 12.9.79, full 506k-line log): ALL 4000 uninit
+        # accesses are cudaMemcpy SOURCES inside the autotune BENCHMARK
+        # HARNESS itself — coordinate_descent_tuning -> bench ->
+        # copy_args_to_cpu_if_needed -> maybe_copy snapshots MUTATED args
+        # (uninitialized empty output buffers, e.g. fp32 (16000,) = 50x5x64
+        # expert-RoPE half) BEFORE reset_to_zero_args. ZERO __global__
+        # kernel reads => production kernels never read garbage => the
+        # cross-install jitter cannot be pool-content contamination; it
+        # must be autotune SELECTION drift (timing-noise config flips on
+        # the pointwise/reduction side that pin does not cover).
+        # y6 = y5 (3 installs, AOT reset) + autotune-activity instrument:
+        #   * check_autotune_cache: cache state counts (hit/miss)
+        #   * CachingAutotuner.bench / benchmark_all_configs: benchmark
+        #     call counts, attributed by kernel_name
+        #   * _coordinate_descent_tuning: winning config per kernel
+        # Verdict: winners IDENTICAL across installs => selection
+        # exonerated (deeper execution nondeterminism — would contradict
+        # the clean-kernel finding); winners DIFFER => selection noise
+        # confirmed => deterministic pinning must extend to pointwise.
+        import collections
+        import itertools
+        import torch._functorch.aot_autograd as aot_mod
+        import torch._inductor.runtime.triton_heuristics as th
+        orig_counter = aot_mod.AOT_COUNTER
+        ACT = {"counters": collections.Counter(), "bench_by_kernel": {},
+               "winners": []}
+
+        def _reset6():
+            aot_mod.AOT_COUNTER = itertools.count(0)
+            ACT["counters"] = collections.Counter()
+            ACT["bench_by_kernel"] = {}
+            ACT["winners"] = []
+
+        _orig_check = th.check_autotune_cache
+
+        def _check(*a, **k):
+            configs, cache, info = _orig_check(*a, **k)
+            ACT["counters"]["cache_"
+                           + str(info.get("autotune_cache_state"))] += 1
+            return configs, cache, info
+
+        _orig_bench = th.CachingAutotuner.bench
+
+        def _bench(self, launcher, *args, **k):
+            ACT["counters"]["bench"] += 1
+            kn = str(self.inductor_meta.get("kernel_name", "?"))
+            ACT["bench_by_kernel"][kn] = \
+                ACT["bench_by_kernel"].get(kn, 0) + 1
+            return _orig_bench(self, launcher, *args, **k)
+
+        _orig_bac = th.CachingAutotuner.benchmark_all_configs
+
+        def _bac(self, *args, **k):
+            ACT["counters"]["greedy_all_configs"] += 1
+            return _bac_orig(self, *args, **k)
+
+        _bac_orig = _orig_bac
+        _orig_cdt = th.CachingAutotuner._coordinate_descent_tuning
+
+        def _cdt(self, launcher, *args, **k):
+            res = _orig_cdt(self, launcher, *args, **k)
+            kn = str(self.inductor_meta.get("kernel_name", "?"))
+            try:
+                cfg = str(sorted(res.config.kwargs.items()))
+            except Exception:
+                cfg = "<unknown>"
+            ACT["winners"].append(f"{kn} {cfg}")
+            return res
+
+        th.check_autotune_cache = _check
+        th.CachingAutotuner.bench = _bench
+        th.CachingAutotuner.benchmark_all_configs = _bac
+        th.CachingAutotuner._coordinate_descent_tuning = _cdt
+        try:
+            p = CompilePlan.from_dict(copy.deepcopy(pd))
+            assert not p.validate()
+            recs = []
+            for i in (1, 2, 3):
+                r = one_install(f"y6_{i}", p, pre=_reset6)
+                r["autotune_activity"] = {
+                    "counters": dict(ACT["counters"]),
+                    "bench_by_kernel": ACT["bench_by_kernel"],
+                    "n_winners": len(ACT["winners"]),
+                    "winners": sorted(ACT["winners"])}
+                recs.append(r)
+            hashes = [r.get("obs_bit_hashes") or {} for r in recs]
+            pairs = {}
+            for a, b in ((0, 1), (1, 2), (0, 2)):
+                pairs[f"i{a + 1}_vs_i{b + 1}"] = {
+                    nm: hashes[a].get(nm) == hashes[b].get(nm)
+                    for nm in OBS_NAMES}
+            wsets = [set(r["autotune_activity"]["winners"]) for r in recs]
+            winners_same = {
+                "i1_eq_i2": wsets[0] == wsets[1],
+                "i2_eq_i3": wsets[1] == wsets[2],
+                "i1_eq_i3": wsets[0] == wsets[2]}
+            out["phases"]["y6_instrumented"] = {
+                "installs": recs, "pairwise_hash_equal": pairs,
+                "winners_identical": winners_same,
+                "winners_only_i1": sorted(wsets[0] - wsets[1] - wsets[2]),
+                "winners_diff_i1_i2": sorted(wsets[0] ^ wsets[1])[:40]}
+            persist()
+            print(f"[y6] hashes i1==i2:{all(pairs['i1_vs_i2'].values())} "
+                  f"i2==i3:{all(pairs['i2_vs_i3'].values())} "
+                  f"i1==i3:{all(pairs['i1_vs_i3'].values())} "
+                  f"winners_same:{winners_same} "
+                  f"bench_counts:{[r['autotune_activity']['counters'].get('bench', 0) for r in recs]} "
+                  f"errs={[r.get('error') for r in recs]}", flush=True)
+        finally:
+            th.check_autotune_cache = _orig_check
+            th.CachingAutotuner.bench = _orig_bench
+            th.CachingAutotuner.benchmark_all_configs = _bac_orig
+            th.CachingAutotuner._coordinate_descent_tuning = _orig_cdt
+            aot_mod.AOT_COUNTER = orig_counter
+
     summ = {k: ("BIT-STABLE" if v.get("stable") else "BIT-JITTER")
             for k, v in out["phases"].items() if "stable" in v}
     out["verdict"] = {"per_phase": summ,
