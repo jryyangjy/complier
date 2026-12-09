@@ -188,7 +188,8 @@ def _agg(rows):
         key = (r["op"], r["M"], r["N"], r["K"], r["z"], r["dtype"])
         a = agg[key]
         a["count"] += 1
-        a["modules"][r["module"] or r["weight_target"] or "?"] += 1
+        a["modules"][r.get("module") or r.get("weight_target")
+                     or "+".join(m or "?" for m in r.get("modules") or ["?"])] += 1
     out = []
     for (op, M, N, K, z, dt), a in agg.items():
         flops = (2 * M * N * K * (z or 1)) if None not in (M, N, K) else None
@@ -273,6 +274,7 @@ def main():
             row = next(r for r in rows_prefuse if r["node"] == gr["members"][0])
             fused_rows.append({
                 "node": f"_fused_{gi}", "op": "linear(fused)",
+                "module": None, "weight_target": None,
                 "M": row["M"], "N": sum(gr["N_each"]), "K": gr["K"],
                 "z": None, "dtype": row["dtype"],
                 "count_per_step": 1, "modules": gr["modules"],
