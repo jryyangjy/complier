@@ -2976,6 +2976,30 @@ GEMM 选择按构造确定（与 base 相同的 cuBLAS 路径）却仍 BIT-JITTE
    系统不 autotune pointwise → base 稳定 ✓；
 5. **y4 预言**：每 install 前复位 `AOT_COUNTER=count(0)` → 模块内容
    跨 install 逐位一致 → 代码缓存命中 + `.best_config` 回放 →
-   **BIT-STABLE + ~0 新文件 + install 时间坍缩**。若成立，修复 =
-   确定性编译卫生补丁（复位计数器或剥离 AOT 注释），GEMM pin 表
-   之外的最后一块拼图。
+   BIT-STABLE。
+
+**y4 实测（job 29524）——部分成立但假说让位**：复位后 install1↔2
+模块漂移从 ~54 降到 **2**（1 个 triton_heuristics.template + 1 个
+persistent_reduction；install3 **0 新文件** = 完全内容命中），但
+**仍 BIT-JITTER**。AOT 漂移确实是缓存击穿的原因之一（真实缺陷，
+待修缓存卫生），但不是数值抖动的根因。
+
+**y5 三 install 判别（job 29526）——终裁**：i1≠i2、i2≠i3、i1≠i3
+**全对互异**，而 install2/3 模块内容相同、pin 全命中（400/400）→
+**选择层（GEMM+pointwise）完全无罪；相同代码 + 不同 pool 内容 =
+不同数值 → 未初始化/陈旧内存读取 CONFIRMED**（25e 系列唯一存活
+假设转正）。
+
+**25h initcheck 首次贯通（job 29527）**：vision=off + prefill
+compile=False（两处 dynamo reduce-overhead 的 cudagraph 无视 plan
+cudagraph=False——29522/29523/29525 三次崩溃的根源；w0 已证二者
+无罪）+ CUDA 12.9.79 独立 sanitizer（sm_120 支持）→ **跑通**：
+- plain 臂 44.7s，san 臂 instrumented 127.7s，**两臂哈希互异**
+  （8bc2a82a vs a776d08b——no-caching 改变 pool 内容即改变输出，
+  垃圾敏感性再证）；
+- **ERROR SUMMARY: 4000 errors**；打印的前 100 条全部是
+  `Uninitialized access ... on access by cudaMemcpy source`
+  （device 地址段 0x7b9…，D2H），host 栈全部指向 **denoise step 0**
+  （euler_integrate → licm_denoise_step → 编译图执行）；3900 条未
+  打印（默认 print-limit 100）→ 29528 用 `--print-limit 20000`
+  取全量，区分 memcpy 噪声与 `__global__` 内核读取。
