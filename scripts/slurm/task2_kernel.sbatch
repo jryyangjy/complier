@@ -223,8 +223,11 @@ case "$PHASE" in
         # (2025.2.1.0) verified working on this GPU (initcheck smoke, 0 err).
         SAN=/cluster/data/users/yjy/FlowSpec/tools/cs129/usr/local/cuda-12.9/bin/compute-sanitizer
         SANLOG="$ART/initcheck_$(date +%s).log"
+        # print-limit: job 29527 hit the 100-print default cap (4000 total,
+        # first 100 all cudaMemcpy-source at denoise step 0); need the full
+        # picture to separate memcpy noise from __global__ kernel reads.
         PYTORCH_NO_CUDA_MEMORY_CACHING=1 \
-        "$SAN" --tool initcheck \
+        "$SAN" --tool initcheck --print-limit 20000 \
             --error-exitcode 0 --log-file "$SANLOG" \
             python benchmarks/task25h_initcheck_run.py --tag san \
             || echo "sanitizer arm rc=$?"
