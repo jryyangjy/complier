@@ -2048,11 +2048,32 @@ GEMM GPU −1.48ms ≈ 总 kernel GPU −1.46ms——**赢全部来自 GEMM 本�
 wall −1.0 < GPU −1.46：部分 GPU 节省被其他关键路径遮蔽。输出 bit-
 identical（bf16 舍入恰好同值，与 Task 13 同现象；门是 max_abs 惯例）。
 
+**跨 job 复验 + B=2 验证（jobs 29371/29372，两 claim 全部落地）**：
+
+| | B=1 复验（29371，t18fuse3） | B=2 验证（29372，t18b2fuse） |
+|---|---|---|
+| paired fuse−best | [−0.847,−1.031,−0.978,−0.999,−0.383] **median −0.978（5/5 负）** | [−1.733,−2.023,−1.848,−1.976,−1.892] **median −1.892（5/5，−1.7~−2.0 紧带）** |
+| 噪声地板 | −0.061 / 0.128 | **−0.011 / −0.003**（B=2 极稳，Task 17 同现象） |
+| p50 | best 23.30-23.55 → fuse 22.45-23.05 | best 33.81-34.07 → fuse **32.05-32.18** |
+| census | 4097→3777 / GEMM 1390→1070 / kernel GPU 18.21→16.76（**精确复现 29370**） | 4234→3914 / GEMM 1390→1070 / kernel GPU 27.60→26.62（−0.98）/ GEMM GPU 18.89→17.86（−1.03） |
+| 正确性 | 全臂 0.024836 bit-identical | 全臂 **0.020786 bit-identical**（== Task 16 B=2 基线值） |
+
+B=2 赢幅 **~2×于 B=1**（−1.89 vs −0.98）且 wall 降（−1.89）> kernel
+时长降（−0.98）：GPU-bound 区间 GPU 节省近乎直通 wall，另加 320 个
+kernel 节点从 graph replay 调度中消失的**节点间间隙**（kernel 时长求和
+不含 gap）——与 Task 16/17 的"B=2 GPU-bound、host 节省被掩盖"图景一致，
+但方向相反：**减 GPU 工作的 lever 在 GPU-bound 区间收益放大**。
+B=2 fs_best 33.8-34.1 与 Task 17 oracle 33.954 跨 job 一致。
+
 **判定**：(1) **自 Task 6 以来首个纯 GPU-time 赢**——Task 13 系 host 侧
 （staging −0.86ms），Task 14 后 host-overhead 方向收益递减，本次是内核
 本体优化，且机制被 census 双向验证（launch 数与 GPU 时间同降）；
 (2) **新最优系统 = fs_msB_nokv + fuse_shared_input_linears**（graph_passes
-=[per_request_licm, fuse_shared_input_linears]）；(3) 静默拒绝→三连诊断
-→点分路径根因是 pass 开发的标准故障模式样本：**is_legal 的拒绝原因必须
-可诊断**（本靠 diag 子任务才看见 "not resolvable"）；(4) 跨 job 复验
-（job 29371，tag t18fuse3）进行中。
+=[per_request_licm, fuse_shared_input_linears]），**B=1 −1.0ms（两 job）
++B=2 −1.9ms 双尺度确认**——B=2 下 32.1ms 为 Phase VI 最优墙钟；
+(3) 静默拒绝→三连诊断→点分路径根因是 pass 开发的标准故障模式样本：
+**is_legal 的拒绝原因必须可诊断**（本靠 diag 子任务才看见 "not
+resolvable"）；(4) **lever 收益是 workload 机制的函数再次实证**：同一
+transform 在 launch-bound（B=1）与 GPU-bound（B=2）区间收益 2× 分化
+（对照 Task 16：host 侧 msB 在 B=2 归零）——减 GPU 工作的优化在
+GPU-bound 区间放大。

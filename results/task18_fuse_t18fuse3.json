@@ -1,0 +1,1627 @@
+{
+  "protocol": {
+    "phase": "task18b_fuse_paired",
+    "rounds": 5,
+    "iters": 30,
+    "warmup": 5,
+    "batch": 1,
+    "steps": 10,
+    "design": "paired rotated rounds; fuse arm adds fuse_shared_input_linears after per_request_licm",
+    "region_base": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "scope": "default"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "cudagraph_scope": "per-unit"
+      },
+      "cache": "static_cache",
+      "kernel_tier": "default",
+      "source": "rules"
+    }
+  },
+  "eager_ref": {
+    "p50_ms": 152.141,
+    "ok": true
+  },
+  "rounds": [
+    {
+      "order": [
+        "fs_best",
+        "fs_best_dup",
+        "fs_fuse",
+        "fs_fuse_dup"
+      ],
+      "arms": {
+        "fs_best": {
+          "round": 0,
+          "fuse": false,
+          "install_s": 6.35,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            132
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 23.302,
+          "raw_ms": [
+            23.198,
+            23.205,
+            23.224,
+            23.226,
+            23.238,
+            23.242,
+            23.254,
+            23.255,
+            23.262,
+            23.265,
+            23.276,
+            23.278,
+            23.284,
+            23.288,
+            23.291,
+            23.302,
+            23.306,
+            23.308,
+            23.312,
+            23.317,
+            23.327,
+            23.332,
+            23.367,
+            23.378,
+            23.407,
+            23.419,
+            23.421,
+            23.43,
+            23.445,
+            23.488
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best_dup": {
+          "round": 0,
+          "fuse": false,
+          "install_s": 5.69,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            132
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 23.397,
+          "raw_ms": [
+            23.306,
+            23.308,
+            23.31,
+            23.322,
+            23.352,
+            23.367,
+            23.367,
+            23.368,
+            23.37,
+            23.383,
+            23.385,
+            23.391,
+            23.392,
+            23.393,
+            23.396,
+            23.397,
+            23.406,
+            23.411,
+            23.419,
+            23.427,
+            23.441,
+            23.474,
+            23.495,
+            23.506,
+            23.512,
+            23.517,
+            23.527,
+            23.581,
+            23.601,
+            23.608
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fuse": {
+          "round": 0,
+          "fuse": true,
+          "install_s": 5.63,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            100
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.455,
+          "raw_ms": [
+            22.344,
+            22.351,
+            22.36,
+            22.389,
+            22.405,
+            22.409,
+            22.422,
+            22.424,
+            22.426,
+            22.429,
+            22.434,
+            22.435,
+            22.439,
+            22.442,
+            22.446,
+            22.455,
+            22.465,
+            22.477,
+            22.478,
+            22.483,
+            22.49,
+            22.535,
+            22.541,
+            22.543,
+            22.545,
+            22.57,
+            22.586,
+            22.586,
+            22.624,
+            22.635
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fuse_dup": {
+          "round": 0,
+          "fuse": true,
+          "install_s": 5.63,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            100
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.676,
+          "raw_ms": [
+            22.505,
+            22.515,
+            22.518,
+            22.528,
+            22.564,
+            22.565,
+            22.586,
+            22.59,
+            22.607,
+            22.62,
+            22.628,
+            22.636,
+            22.643,
+            22.654,
+            22.67,
+            22.676,
+            22.677,
+            22.678,
+            22.678,
+            22.688,
+            22.69,
+            22.692,
+            22.694,
+            22.724,
+            22.75,
+            22.755,
+            22.763,
+            22.784,
+            22.809,
+            22.821
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "fs_best_dup",
+        "fs_fuse",
+        "fs_fuse_dup",
+        "fs_best"
+      ],
+      "arms": {
+        "fs_best_dup": {
+          "round": 1,
+          "fuse": false,
+          "install_s": 5.66,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            132
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 23.416,
+          "raw_ms": [
+            23.33,
+            23.35,
+            23.369,
+            23.377,
+            23.379,
+            23.387,
+            23.39,
+            23.39,
+            23.392,
+            23.393,
+            23.396,
+            23.397,
+            23.397,
+            23.4,
+            23.407,
+            23.416,
+            23.426,
+            23.43,
+            23.442,
+            23.443,
+            23.45,
+            23.481,
+            23.49,
+            23.502,
+            23.509,
+            23.533,
+            23.542,
+            23.543,
+            23.544,
+            23.644
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fuse": {
+          "round": 1,
+          "fuse": true,
+          "install_s": 5.72,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            100
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.447,
+          "raw_ms": [
+            22.256,
+            22.256,
+            22.261,
+            22.286,
+            22.344,
+            22.351,
+            22.352,
+            22.363,
+            22.367,
+            22.368,
+            22.385,
+            22.386,
+            22.399,
+            22.421,
+            22.427,
+            22.447,
+            22.465,
+            22.471,
+            22.48,
+            22.506,
+            22.508,
+            22.528,
+            22.529,
+            22.542,
+            22.544,
+            22.547,
+            22.558,
+            22.59,
+            22.614,
+            22.643
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fuse_dup": {
+          "round": 1,
+          "fuse": true,
+          "install_s": 5.7,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            100
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.697,
+          "raw_ms": [
+            22.328,
+            22.517,
+            22.557,
+            22.565,
+            22.568,
+            22.585,
+            22.616,
+            22.642,
+            22.643,
+            22.662,
+            22.662,
+            22.677,
+            22.678,
+            22.681,
+            22.685,
+            22.697,
+            22.717,
+            22.736,
+            22.747,
+            22.762,
+            22.774,
+            22.775,
+            22.79,
+            22.802,
+            22.814,
+            22.819,
+            22.82,
+            22.826,
+            22.83,
+            23.416
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best": {
+          "round": 1,
+          "fuse": false,
+          "install_s": 5.76,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            132
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 23.478,
+          "raw_ms": [
+            23.378,
+            23.389,
+            23.39,
+            23.413,
+            23.422,
+            23.425,
+            23.427,
+            23.438,
+            23.438,
+            23.441,
+            23.449,
+            23.453,
+            23.453,
+            23.456,
+            23.476,
+            23.478,
+            23.481,
+            23.498,
+            23.513,
+            23.52,
+            23.521,
+            23.531,
+            23.533,
+            23.533,
+            23.535,
+            23.548,
+            23.565,
+            23.583,
+            23.609,
+            23.613
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "fs_fuse",
+        "fs_fuse_dup",
+        "fs_best",
+        "fs_best_dup"
+      ],
+      "arms": {
+        "fs_fuse": {
+          "round": 2,
+          "fuse": true,
+          "install_s": 5.31,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            100
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.498,
+          "raw_ms": [
+            22.246,
+            22.362,
+            22.367,
+            22.379,
+            22.405,
+            22.405,
+            22.406,
+            22.417,
+            22.425,
+            22.434,
+            22.439,
+            22.44,
+            22.443,
+            22.448,
+            22.456,
+            22.498,
+            22.5,
+            22.501,
+            22.501,
+            22.509,
+            22.521,
+            22.526,
+            22.532,
+            22.536,
+            22.546,
+            22.548,
+            22.548,
+            22.559,
+            22.568,
+            22.651
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fuse_dup": {
+          "round": 2,
+          "fuse": true,
+          "install_s": 5.29,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            100
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.626,
+          "raw_ms": [
+            22.405,
+            22.465,
+            22.53,
+            22.532,
+            22.534,
+            22.545,
+            22.555,
+            22.572,
+            22.577,
+            22.601,
+            22.606,
+            22.613,
+            22.617,
+            22.622,
+            22.625,
+            22.626,
+            22.626,
+            22.651,
+            22.66,
+            22.662,
+            22.67,
+            22.679,
+            22.701,
+            22.714,
+            22.733,
+            22.734,
+            22.752,
+            22.769,
+            22.783,
+            22.839
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best": {
+          "round": 2,
+          "fuse": false,
+          "install_s": 5.31,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            132
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 23.476,
+          "raw_ms": [
+            23.393,
+            23.424,
+            23.434,
+            23.435,
+            23.436,
+            23.448,
+            23.449,
+            23.451,
+            23.454,
+            23.459,
+            23.462,
+            23.462,
+            23.462,
+            23.469,
+            23.469,
+            23.476,
+            23.482,
+            23.491,
+            23.501,
+            23.515,
+            23.549,
+            23.559,
+            23.561,
+            23.561,
+            23.564,
+            23.579,
+            23.598,
+            23.618,
+            23.64,
+            23.719
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best_dup": {
+          "round": 2,
+          "fuse": false,
+          "install_s": 5.25,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            132
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 23.415,
+          "raw_ms": [
+            23.338,
+            23.341,
+            23.353,
+            23.355,
+            23.376,
+            23.379,
+            23.382,
+            23.383,
+            23.384,
+            23.388,
+            23.388,
+            23.389,
+            23.39,
+            23.409,
+            23.414,
+            23.415,
+            23.417,
+            23.423,
+            23.424,
+            23.427,
+            23.428,
+            23.438,
+            23.464,
+            23.468,
+            23.475,
+            23.486,
+            23.487,
+            23.515,
+            23.536,
+            24.158
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "fs_fuse_dup",
+        "fs_best",
+        "fs_best_dup",
+        "fs_fuse"
+      ],
+      "arms": {
+        "fs_fuse_dup": {
+          "round": 3,
+          "fuse": true,
+          "install_s": 5.31,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            100
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.489,
+          "raw_ms": [
+            22.198,
+            22.265,
+            22.28,
+            22.309,
+            22.331,
+            22.38,
+            22.393,
+            22.393,
+            22.399,
+            22.404,
+            22.409,
+            22.44,
+            22.459,
+            22.464,
+            22.475,
+            22.489,
+            22.499,
+            22.508,
+            22.527,
+            22.538,
+            22.542,
+            22.554,
+            22.56,
+            22.6,
+            22.61,
+            22.615,
+            22.642,
+            22.756,
+            22.762,
+            23.473
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best": {
+          "round": 3,
+          "fuse": false,
+          "install_s": 5.33,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            132
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 23.554,
+          "raw_ms": [
+            23.382,
+            23.383,
+            23.431,
+            23.431,
+            23.446,
+            23.449,
+            23.45,
+            23.452,
+            23.465,
+            23.465,
+            23.468,
+            23.51,
+            23.529,
+            23.535,
+            23.55,
+            23.554,
+            23.574,
+            23.578,
+            23.634,
+            23.652,
+            23.667,
+            23.687,
+            23.849,
+            23.871,
+            23.955,
+            23.974,
+            24.489,
+            24.795,
+            25.153,
+            25.439
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best_dup": {
+          "round": 3,
+          "fuse": false,
+          "install_s": 5.37,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            132
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 23.405,
+          "raw_ms": [
+            23.351,
+            23.353,
+            23.356,
+            23.362,
+            23.375,
+            23.379,
+            23.381,
+            23.383,
+            23.386,
+            23.386,
+            23.389,
+            23.391,
+            23.393,
+            23.396,
+            23.398,
+            23.405,
+            23.407,
+            23.413,
+            23.413,
+            23.416,
+            23.418,
+            23.427,
+            23.43,
+            23.437,
+            23.444,
+            23.471,
+            23.52,
+            23.52,
+            23.528,
+            23.569
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fuse": {
+          "round": 3,
+          "fuse": true,
+          "install_s": 5.34,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            100
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.555,
+          "raw_ms": [
+            22.395,
+            22.403,
+            22.438,
+            22.446,
+            22.448,
+            22.477,
+            22.482,
+            22.498,
+            22.521,
+            22.522,
+            22.525,
+            22.53,
+            22.539,
+            22.547,
+            22.551,
+            22.555,
+            22.6,
+            22.658,
+            22.669,
+            22.681,
+            22.721,
+            22.759,
+            22.768,
+            22.815,
+            22.84,
+            22.844,
+            22.851,
+            22.924,
+            22.977,
+            23.088
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "fs_best",
+        "fs_best_dup",
+        "fs_fuse",
+        "fs_fuse_dup"
+      ],
+      "arms": {
+        "fs_best": {
+          "round": 4,
+          "fuse": false,
+          "install_s": 5.45,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            132
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 23.431,
+          "raw_ms": [
+            23.349,
+            23.351,
+            23.371,
+            23.377,
+            23.381,
+            23.394,
+            23.394,
+            23.405,
+            23.405,
+            23.406,
+            23.408,
+            23.408,
+            23.412,
+            23.417,
+            23.427,
+            23.431,
+            23.432,
+            23.432,
+            23.436,
+            23.441,
+            23.446,
+            23.454,
+            23.459,
+            23.476,
+            23.49,
+            23.505,
+            23.506,
+            23.509,
+            23.585,
+            23.595
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best_dup": {
+          "round": 4,
+          "fuse": false,
+          "install_s": 5.28,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            132
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 23.432,
+          "raw_ms": [
+            23.352,
+            23.386,
+            23.388,
+            23.388,
+            23.397,
+            23.397,
+            23.397,
+            23.399,
+            23.401,
+            23.405,
+            23.405,
+            23.417,
+            23.418,
+            23.424,
+            23.425,
+            23.432,
+            23.466,
+            23.468,
+            23.469,
+            23.473,
+            23.475,
+            23.494,
+            23.501,
+            23.529,
+            23.546,
+            23.552,
+            23.565,
+            23.573,
+            23.604,
+            23.61
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fuse": {
+          "round": 4,
+          "fuse": true,
+          "install_s": 5.35,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            100
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 23.048,
+          "raw_ms": [
+            22.182,
+            22.248,
+            22.26,
+            22.39,
+            22.397,
+            22.475,
+            22.516,
+            22.529,
+            22.566,
+            22.642,
+            22.655,
+            22.781,
+            22.913,
+            22.925,
+            23.03,
+            23.048,
+            23.052,
+            23.091,
+            23.106,
+            23.107,
+            23.264,
+            23.308,
+            23.318,
+            23.388,
+            23.498,
+            23.53,
+            23.671,
+            23.68,
+            23.781,
+            23.785
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_fuse_dup": {
+          "round": 4,
+          "fuse": true,
+          "install_s": 5.37,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "fx_gemm_nodes": [
+            148,
+            100
+          ],
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.696,
+          "raw_ms": [
+            22.403,
+            22.48,
+            22.52,
+            22.546,
+            22.569,
+            22.613,
+            22.621,
+            22.653,
+            22.661,
+            22.663,
+            22.668,
+            22.669,
+            22.67,
+            22.692,
+            22.693,
+            22.696,
+            22.703,
+            22.705,
+            22.713,
+            22.727,
+            22.742,
+            22.749,
+            22.753,
+            22.765,
+            22.765,
+            22.775,
+            22.793,
+            22.813,
+            22.865,
+            22.868
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    }
+  ],
+  "analysis": {
+    "paired_fuse_minus_best": [
+      -0.847,
+      -1.031,
+      -0.978,
+      -0.999,
+      -0.383
+    ],
+    "paired_noise_best_dup": [
+      0.095,
+      -0.062,
+      -0.061,
+      -0.149,
+      0.001
+    ],
+    "paired_noise_fuse_dup": [
+      0.221,
+      0.25,
+      0.128,
+      -0.066,
+      -0.352
+    ],
+    "p50A_per_round": {
+      "fs_best": [
+        23.302,
+        23.478,
+        23.476,
+        23.554,
+        23.431
+      ],
+      "fs_best_dup": [
+        23.397,
+        23.416,
+        23.415,
+        23.405,
+        23.432
+      ],
+      "fs_fuse": [
+        22.455,
+        22.447,
+        22.498,
+        22.555,
+        23.048
+      ],
+      "fs_fuse_dup": [
+        22.676,
+        22.697,
+        22.626,
+        22.489,
+        22.696
+      ]
+    },
+    "median_paired_fuse_minus_best": -0.978,
+    "median_paired_noise_best_dup": -0.061,
+    "median_paired_noise_fuse_dup": 0.128,
+    "correctness": {
+      "fs_best": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "fs_best_dup": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "fs_fuse": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "fs_fuse_dup": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      }
+    }
+  },
+  "census": {
+    "fs_best": {
+      "kernel_launches": 4097,
+      "kernel_gpu_time_ms": 18.21,
+      "graph_launch_events": 4,
+      "gemm_kernel_launches": 1390,
+      "gemm_kernel_gpu_ms": 11.102
+    },
+    "fs_best_dup": {
+      "kernel_launches": 4097,
+      "kernel_gpu_time_ms": 18.208,
+      "graph_launch_events": 4,
+      "gemm_kernel_launches": 1390,
+      "gemm_kernel_gpu_ms": 11.108
+    },
+    "fs_fuse": {
+      "kernel_launches": 3777,
+      "kernel_gpu_time_ms": 16.759,
+      "graph_launch_events": 4,
+      "gemm_kernel_launches": 1070,
+      "gemm_kernel_gpu_ms": 9.637
+    },
+    "fs_fuse_dup": {
+      "kernel_launches": 3777,
+      "kernel_gpu_time_ms": 16.762,
+      "graph_launch_events": 4,
+      "gemm_kernel_launches": 1070,
+      "gemm_kernel_gpu_ms": 9.637
+    }
+  }
+}
