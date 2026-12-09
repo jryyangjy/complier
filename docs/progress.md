@@ -2943,11 +2943,39 @@ pkv（16 层 × k/v = 32 张量）全部 bit 相同**，而 z2 证明 step-0 输
 `max_autotune_gemm_backends` 控制候选生成，pin 表时序字典为超集 →
 命中保持全量）**：
 
-| 作业 | 配置 | 裁决目标 |
+| 作业 | 配置 | 裁决 |
 |---|---|---|
-| 29520 (t25cub) | y3 臂 `--backends ATEN`（cuBLAS-only 候选）+ pin | Triton GEMM 模板是否有罪 |
-| （已跑）29510 y3 | `--backends TRITON`（Triton-only） | 已证 JITTER：cuBLAS 无罪 |
-| 待定 J2 | `allow_buffer_reuse=False` + pin | memory planner 复用是否暴露 stale 读 |
-| 待定 J3 | `max_autotune_pointwise=False` + pin | pointwise/reduction autotune 内核 |
+| 29520 (t25cub) | y3 臂 `--backends ATEN`（cuBLAS-only 候选）+ pin | **BIT-JITTER** → GEMM 层全无罪 |
+| （已跑）29510 y3 | `--backends TRITON`（Triton-only） | BIT-JITTER（cuBLAS 无罪） |
+| 29524 (t25y4) | AOT 计数器复位 + pin（见下） | 进行中 |
+| 29525 | 25h 复跑（vision=off，避开 cg 崩溃） | 进行中 |
 
-25e y3 已参数化（`--backends`，默认 TRITON；commit 见 git log）。
+**29520 关键细节**：pin 表 GEMM 查询仅 8 次（vs 混合后端 400 次）——
+ATEN-only 时候选集单一、AlgorithmSelectorCache 大多不再查询；即
+GEMM 选择按构造确定（与 base 相同的 cuBLAS 路径）却仍 BIT-JITTER，
+且 install2 新增 **54 个 pointwise/persistent_reduction 模块**（y1
+混合后端仅 2 个）→ **结构漂移发生在非 GEMM 内核**。
+
+**主导假说（y4 检验）——AOT-ID 漂移击穿 pointwise autotune 缓存**：
+1. `torch.compile` 生成模块头部嵌入 `# AOT ID: [N_...]`
+   （`codegen/wrapper.py:1055` ← `logging_utils.py:49` ←
+   `aot_autograd.py:788 aot_id=next(AOT_COUNTER)`，进程级 itertools
+   计数器，每次 aot 编译 +1）；
+2. 模块文件名 = 内容哈希（autotune_cache.py 注释明言）→ AOT ID 漂移
+   ⇒ 文件名漂移；
+3. pointwise/reduction autotune 的本地缓存键 =
+   `sha256(模块文件名 + cache_key_tag) + torch_key` →
+   **`.best_config` 键随每 install 漂移 ⇒ 缓存全 miss ⇒ 现场重测**
+   ⇒ 计时噪声翻转 winner ⇒ reduction 累加顺序不同 ⇒ 稠密 TF32 级
+   差异（z1 量级）经 10 步混沌放大（z2 step0 起、z3 垃圾敏感——
+   内存状态扰动基准计时，间接自洽）；
+4. 实证：近 3h 探针作业新写 **84 个 `.best_config`**（缓存存在但
+   永不命中——每次都是新键）；`max_autotune` 模式本身就强制全部
+   pointwise/reduction 进多配置 autotune（triton_heuristics.py
+   2480/2496：`max_autotune OR max_autotune_pointwise`），base
+   系统不 autotune pointwise → base 稳定 ✓；
+5. **y4 预言**：每 install 前复位 `AOT_COUNTER=count(0)` → 模块内容
+   跨 install 逐位一致 → 代码缓存命中 + `.best_config` 回放 →
+   **BIT-STABLE + ~0 新文件 + install 时间坍缩**。若成立，修复 =
+   确定性编译卫生补丁（复位计数器或剥离 AOT 注释），GEMM pin 表
+   之外的最后一块拼图。

@@ -1,0 +1,199 @@
+{
+ "protocol": {
+  "phase": "task25e_structure_probe",
+  "table": "results/autotune_pin_denoise_t25c.json",
+  "phases": [
+   "y3"
+  ],
+  "cache_root": "/cluster/data/users/yjy/FlowSpec/cache/inductor",
+  "seeds": {
+   "A": 1000,
+   "B": 101,
+   "C": 202,
+   "D": 3000,
+   "E": 3001,
+   "F": 3002
+  }
+ },
+ "phases": {
+  "y3_aten_only": {
+   "installs": [
+    {
+     "label": "y3_aten_only1",
+     "install_s": 21.8,
+     "region_cfg": {
+      "denoise": {
+       "strategy": "ir",
+       "cudagraph_scope": "per-unit",
+       "ir": true
+      },
+      "fingerprint": "None"
+     },
+     "obs_bit_hashes": {
+      "A": "8e001c37ea3cc811",
+      "B": "934317b7b19f066b",
+      "C": "4f464b93ae16cff0",
+      "D": "089dd949cfc2f151",
+      "E": "38e3d76615ffdb11",
+      "F": "dbeb57b999998bb3"
+     },
+     "obs_max_abs": {
+      "A": 0.0283,
+      "B": 0.063106,
+      "C": 0.030687,
+      "D": 0.031914,
+      "E": 0.022629,
+      "F": 0.017196
+     },
+     "p50A": 19.118,
+     "pin_stats": {
+      "lookups": 8,
+      "hits": 8,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0
+     },
+     "selection_fp": "44136fa355b3678a"
+    },
+    {
+     "label": "y3_aten_only2",
+     "install_s": 20.5,
+     "region_cfg": {
+      "denoise": {
+       "strategy": "ir",
+       "cudagraph_scope": "per-unit",
+       "ir": true
+      },
+      "fingerprint": "None"
+     },
+     "obs_bit_hashes": {
+      "A": "d4bde1282ff487c6",
+      "B": "abe338e4c7da58d9",
+      "C": "8436541251102220",
+      "D": "5ca66914f2805afa",
+      "E": "2d00154456169982",
+      "F": "895e70bdbb592381"
+     },
+     "obs_max_abs": {
+      "A": 0.028738,
+      "B": 0.060377,
+      "C": 0.032513,
+      "D": 0.033152,
+      "E": 0.020528,
+      "F": 0.017849
+     },
+     "p50A": 19.21,
+     "pin_stats": {
+      "lookups": 8,
+      "hits": 8,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0
+     },
+     "selection_fp": "44136fa355b3678a"
+    }
+   ],
+   "snapshot_sizes": [
+    3972,
+    4026,
+    4028
+   ],
+   "new_files_after_install2": [
+    "6d/47868ab01b94cdb78bb99837fcd9a98954cad0f0a8a803e3f32348d25f2ff264.best_config",
+    "6d/c6dwgjkbsb2eg4tyrbt76wada3bxjeeu33iugc4et2zs74panrms.py",
+    "6x/c6x3xeguuppmxxxqc44shlwyfnodue5m26kluwqw2wtl5kdpjqo5.py",
+    "6x/cf18c3ca0d652600852749aefa0ddea6144cbf79ed7dce9310e61f0b10861504.best_config",
+    "az/cazseekmt7cnvykie3abmaytcqyk65loqtg246xdf6ras6xjsdx6.py",
+    "az/eddf4c63c4960511f55730d80b37f011c154d091e3a29bffdf7e31eadd2dfb79.best_config",
+    "ce/be736d6345ad1fac92b3abf139304a74eb6b3ae8cd23999fb3212ea17233cedb.best_config",
+    "ce/cce3z6utyrushdqpyk6nfxjyiz7xri622kxpr4sk4r64xhcs3hca.py",
+    "cv/ccvtinezmo3soz7co5okib4myxnbhivfuwtnvfclzcrzf44bmsjh.py",
+    "dc/67b75e9b6e8538c08544b8bdf2b8171933541f40d3b5bdc29b60377b394baf67.best_config",
+    "dc/cdcjdjn5ao6q54kx74sxqwdri4r7b5ycvigho55utah5xsr2yxnh.py",
+    "dn/3f325145cf07ccef0f789b7d4ca6161f5e275bc0d96fa5ab2f670ed8f34cd741.best_config",
+    "dn/cdnvj5gnudjji7oncbqd6gekzyrb5fbiurvbndtzbuzi6xw5j65z.py",
+    "fi/0f1fb1e1dcca730d7eade1c25a07a3085e9042386e1401f02a7a982cbd326feb.best_config",
+    "fi/cfi63psxb4mue7inczbwzgyp3yosbr34xylfiawdleazh4vxgqly.py",
+    "iq/2e147ce5d57e322784baea858d0afb76dda990eb68ebf1f3dd2ba6e2f1f89704.best_config",
+    "iq/ciqmvvs5atg2r5jmwtiweqxtbvopzz7ylhrb2bfc65ysusfz5bcy.py",
+    "j4/79723021b9c2d4a6ce8cf0aa8c71d53a0db27cc4df7f65552e411199f3701d7e.best_config",
+    "j4/cj45iokwptapen5uvporv5zzphwfd32qw744225l6cxnf3mdccbi.py",
+    "ja/9bde64c187bbdb36f9a8e38109819fd015f89ffbdf4e18b26e337a23dd811384.best_config",
+    "ja/cja4j4t7g5wmavy76hffarlpygt7jugmtejzwwkkt7frb7i2o2om.py",
+    "kb/c48f2a580b1d01f253b3a1af7cf063e05bcd1d555c6d28cfe3f9ad95e3849835.best_config",
+    "kb/ckbvzit6jxu2pzw47b2nue7duzn3fegne64o5hgsgqnqd6jvhn5l.py",
+    "m2/cm2k2ea6owov2anyh2k2kha5h7wmfhl7t255euu53a262c76qghl.py",
+    "mc/1079831a9a95e780c03934496c8414b1cd75c625232fa2932b0789d4bfa17734.best_config",
+    "mc/cmcuo2vhb65hekva5pedwgcno3xaetzgu4t4k2lqa6qizf3jdd4t.py",
+    "ni/048e8052ce19e3deca8426a6caf6e597eef77c5b4cf1385965871742cb01f49b.best_config",
+    "ni/cnitmiacaas7smh2ho7kx2pal543s7c6by7cpwfekoj6b7db7i4t.py",
+    "oh/541661ab7dcce3876bc80c004260fbc127d4143b7734cf0608ce8ed321e8bc43.best_config",
+    "oh/coht3ghrt2cfkf3retzk25a3l23oqpswrvju3hdsejpxg5yezgmj.py",
+    "q4/5d6ff1931e6ac1f72e642c5a924ac1528ef1fdcae32805809a2530d6adf1512a.best_config",
+    "q4/cq4mnjytnoahcqdqtkdtjzjvqz2kkffalbp5fbogbnqazajzpxrp.py",
+    "r6/9b3300a950bf1964ba8c83ed8229ab913fab23d6162bc0a724d857261f0b8199.best_config",
+    "r6/cr6de2chljnfqxcqcaysmc3hqbtcc4znmboextvv466flkr6amys.py",
+    "s5/cs5xu2hhylhw3naymfebvqu33oabvltxjdnylyqf3j7ovd57nusw.py",
+    "s5/db5d57d3ffc9bb4f6959b06867864597a7c517aa7101aa1f9f8771f59a39e977.best_config",
+    "sw/0100d386c730192ec81f2f6b189fc37d65862225744a1d392f2e011ab7074cd5.best_config",
+    "sw/csw4jjj7y2jxgl2ivq47cagk5w463w7ged7awn4kb5debf3szvqs.py",
+    "ta/204e61895f99390d0a20e1be7dc4bfc2abfad810a129a9ecf427cdd6a3044850.best_config",
+    "ta/ctakenzxp5nr6u3rsun2lidwlyc2fz5hmjdrrov5otr5enmuizb6.py"
+   ],
+   "new_files_after_install3": [
+    "no/cnoqrgsxavcruljzrbnmpk3aus7su3fywettrbonrq7pikceabg7.py",
+    "wl/cwlvjmum3jysmkjtixifyt5aeane4r25cnfenw7yk3jt2li5xdhk.py"
+   ],
+   "n_new_after_i2": 54,
+   "n_new_after_i3": 2,
+   "new_kernel_identities": [
+    "6d/c6dwgjkbsb2eg4tyrbt76wada3bxjeeu33iugc4et2zs74panrms.py: @triton_heuristics.pointwise(",
+    "6x/c6x3xeguuppmxxxqc44shlwyfnodue5m26kluwqw2wtl5kdpjqo5.py: @triton_heuristics.persistent_reduction(",
+    "az/cazseekmt7cnvykie3abmaytcqyk65loqtg246xdf6ras6xjsdx6.py: @triton_heuristics.pointwise(",
+    "ce/cce3z6utyrushdqpyk6nfxjyiz7xri622kxpr4sk4r64xhcs3hca.py: @triton.jit",
+    "cv/ccvtinezmo3soz7co5okib4myxnbhivfuwtnvfclzcrzf44bmsjh.py: @triton_heuristics.pointwise(",
+    "dc/cdcjdjn5ao6q54kx74sxqwdri4r7b5ycvigho55utah5xsr2yxnh.py: @triton_heuristics.persistent_reduction(",
+    "dn/cdnvj5gnudjji7oncbqd6gekzyrb5fbiurvbndtzbuzi6xw5j65z.py: @triton_heuristics.persistent_reduction(",
+    "fi/cfi63psxb4mue7inczbwzgyp3yosbr34xylfiawdleazh4vxgqly.py: @triton_heuristics.persistent_reduction(",
+    "iq/ciqmvvs5atg2r5jmwtiweqxtbvopzz7ylhrb2bfc65ysusfz5bcy.py: @triton_heuristics.persistent_reduction(",
+    "j4/cj45iokwptapen5uvporv5zzphwfd32qw744225l6cxnf3mdccbi.py: @triton_heuristics.persistent_reduction(",
+    "ja/cja4j4t7g5wmavy76hffarlpygt7jugmtejzwwkkt7frb7i2o2om.py: @triton_heuristics.persistent_reduction(",
+    "kb/ckbvzit6jxu2pzw47b2nue7duzn3fegne64o5hgsgqnqd6jvhn5l.py: @triton_heuristics.persistent_reduction(",
+    "m2/cm2k2ea6owov2anyh2k2kha5h7wmfhl7t255euu53a262c76qghl.py: @triton_heuristics.pointwise("
+   ],
+   "per_obs_distinct": {
+    "A": 2,
+    "B": 2,
+    "C": 2,
+    "D": 2,
+    "E": 2,
+    "F": 2
+   },
+   "stable": false
+  }
+ },
+ "verdict": {
+  "per_phase": {
+   "y3_aten_only": "BIT-JITTER"
+  },
+  "wall_s": 138.9
+ }
+}
