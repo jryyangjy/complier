@@ -1,0 +1,1415 @@
+{
+  "protocol": {
+    "phase": "task25b_maxautotune_paired",
+    "rounds": 5,
+    "iters": 30,
+    "warmup": 5,
+    "batch": 1,
+    "design": "paired rotated rounds; ONLY denoise.mode differs (reduce-overhead vs max-autotune) on the full best system",
+    "base_system": "fs_msB_nokv + fuse + fp32_precision=high + vision_batch_cameras + attention_qk_dtype=bf16",
+    "numerics_note": "max-autotune picks per-shape kernel winners => not bit-identical; gate = obs-A max_abs < 0.03 vs eager ref; ma-vs-base delta recorded separately",
+    "decision_rule": "WIN <= -0.3ms median + gate + mechanism; BLOCKED = gate fail; NEG = close"
+  },
+  "eager_ref": {
+    "p50_ms": 159.094,
+    "ok": true
+  },
+  "rounds": [
+    {
+      "order": [
+        "base",
+        "base_dup",
+        "ma",
+        "ma_dup"
+      ],
+      "arms": {
+        "base": {
+          "round": 0,
+          "denoise_mode": "reduce-overhead",
+          "install_s": 7.1,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.029388,
+            "B": 0.045305,
+            "C": 0.00859
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 19.693,
+          "raw_ms": [
+            19.491,
+            19.531,
+            19.535,
+            19.577,
+            19.584,
+            19.591,
+            19.601,
+            19.606,
+            19.628,
+            19.629,
+            19.64,
+            19.643,
+            19.647,
+            19.655,
+            19.683,
+            19.693,
+            19.694,
+            19.694,
+            19.717,
+            19.732,
+            19.739,
+            19.74,
+            19.758,
+            19.758,
+            19.759,
+            19.77,
+            19.773,
+            19.775,
+            19.791,
+            19.805
+          ],
+          "finite": true,
+          "max_abs_diff": 0.029388,
+          "correct": true
+        },
+        "base_dup": {
+          "round": 0,
+          "denoise_mode": "reduce-overhead",
+          "install_s": 6.1,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.029388,
+            "B": 0.045305,
+            "C": 0.00859
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 18.678,
+          "raw_ms": [
+            18.58,
+            18.602,
+            18.609,
+            18.622,
+            18.625,
+            18.626,
+            18.627,
+            18.629,
+            18.638,
+            18.643,
+            18.644,
+            18.648,
+            18.661,
+            18.666,
+            18.673,
+            18.678,
+            18.679,
+            18.688,
+            18.825,
+            18.969,
+            19.002,
+            19.912,
+            20.169,
+            20.752,
+            20.975,
+            21.265,
+            24.889,
+            25.036,
+            26.746,
+            26.997
+          ],
+          "finite": true,
+          "max_abs_diff": 0.029388,
+          "correct": true
+        },
+        "ma": {
+          "round": 0,
+          "denoise_mode": "max-autotune",
+          "install_s": 6.2,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.027694,
+            "B": 0.043206,
+            "C": 0.011225
+          },
+          "stale_max_abs": 0.0,
+          "max_abs_vs_base_arm": 0.007151,
+          "p50A": 18.583,
+          "raw_ms": [
+            18.377,
+            18.396,
+            18.446,
+            18.467,
+            18.49,
+            18.492,
+            18.496,
+            18.54,
+            18.543,
+            18.547,
+            18.559,
+            18.56,
+            18.566,
+            18.574,
+            18.574,
+            18.583,
+            18.586,
+            18.586,
+            18.592,
+            18.595,
+            18.6,
+            18.605,
+            18.606,
+            18.609,
+            18.625,
+            18.628,
+            18.642,
+            18.654,
+            18.684,
+            18.708
+          ],
+          "finite": true,
+          "max_abs_diff": 0.027694,
+          "correct": true
+        },
+        "ma_dup": {
+          "round": 0,
+          "denoise_mode": "max-autotune",
+          "install_s": 6.3,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.027654,
+            "B": 0.048065,
+            "C": 0.00965
+          },
+          "stale_max_abs": 0.0,
+          "max_abs_vs_base_arm": 0.00559,
+          "p50A": 17.581,
+          "raw_ms": [
+            17.504,
+            17.511,
+            17.516,
+            17.524,
+            17.525,
+            17.525,
+            17.531,
+            17.535,
+            17.537,
+            17.543,
+            17.55,
+            17.556,
+            17.559,
+            17.566,
+            17.58,
+            17.581,
+            17.593,
+            17.612,
+            17.801,
+            17.866,
+            18.412,
+            19.061,
+            19.134,
+            19.309,
+            19.48,
+            22.362,
+            22.925,
+            25.046,
+            25.091,
+            25.141
+          ],
+          "finite": true,
+          "max_abs_diff": 0.027654,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "base_dup",
+        "ma",
+        "ma_dup",
+        "base"
+      ],
+      "arms": {
+        "base_dup": {
+          "round": 1,
+          "denoise_mode": "reduce-overhead",
+          "install_s": 6.2,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.029388,
+            "B": 0.045305,
+            "C": 0.00859
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 19.423,
+          "raw_ms": [
+            19.217,
+            19.221,
+            19.252,
+            19.261,
+            19.297,
+            19.311,
+            19.324,
+            19.349,
+            19.354,
+            19.356,
+            19.367,
+            19.373,
+            19.376,
+            19.389,
+            19.409,
+            19.423,
+            19.425,
+            19.428,
+            19.434,
+            19.448,
+            19.459,
+            19.472,
+            19.477,
+            19.479,
+            19.481,
+            19.485,
+            19.493,
+            19.59,
+            19.661,
+            19.721
+          ],
+          "finite": true,
+          "max_abs_diff": 0.029388,
+          "correct": true
+        },
+        "ma": {
+          "round": 1,
+          "denoise_mode": "max-autotune",
+          "install_s": 6.3,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.027648,
+            "B": 0.049841,
+            "C": 0.00946
+          },
+          "stale_max_abs": 0.0,
+          "max_abs_vs_base_arm": 0.005241,
+          "p50A": 18.613,
+          "raw_ms": [
+            18.451,
+            18.453,
+            18.483,
+            18.521,
+            18.556,
+            18.558,
+            18.559,
+            18.566,
+            18.566,
+            18.573,
+            18.582,
+            18.6,
+            18.605,
+            18.606,
+            18.608,
+            18.613,
+            18.613,
+            18.638,
+            18.649,
+            18.651,
+            18.658,
+            18.659,
+            18.669,
+            18.675,
+            18.682,
+            18.684,
+            18.686,
+            18.686,
+            18.695,
+            18.713
+          ],
+          "finite": true,
+          "max_abs_diff": 0.027648,
+          "correct": true
+        },
+        "ma_dup": {
+          "round": 1,
+          "denoise_mode": "max-autotune",
+          "install_s": 6.3,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.028514,
+            "B": 0.042887,
+            "C": 0.010184
+          },
+          "stale_max_abs": 0.0,
+          "max_abs_vs_base_arm": 0.006501,
+          "p50A": 17.616,
+          "raw_ms": [
+            17.533,
+            17.534,
+            17.537,
+            17.554,
+            17.556,
+            17.556,
+            17.557,
+            17.559,
+            17.57,
+            17.57,
+            17.571,
+            17.579,
+            17.587,
+            17.589,
+            17.592,
+            17.616,
+            17.666,
+            17.676,
+            17.682,
+            17.77,
+            17.889,
+            19.244,
+            19.29,
+            19.349,
+            23.061,
+            23.159,
+            23.486,
+            25.57,
+            25.615,
+            25.644
+          ],
+          "finite": true,
+          "max_abs_diff": 0.028514,
+          "correct": true
+        },
+        "base": {
+          "round": 1,
+          "denoise_mode": "reduce-overhead",
+          "install_s": 6.3,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.029388,
+            "B": 0.045305,
+            "C": 0.00859
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 19.417,
+          "raw_ms": [
+            19.21,
+            19.234,
+            19.252,
+            19.256,
+            19.275,
+            19.284,
+            19.306,
+            19.345,
+            19.357,
+            19.371,
+            19.376,
+            19.378,
+            19.387,
+            19.398,
+            19.408,
+            19.417,
+            19.418,
+            19.434,
+            19.44,
+            19.452,
+            19.457,
+            19.47,
+            19.477,
+            19.479,
+            19.482,
+            19.498,
+            19.534,
+            19.562,
+            19.581,
+            19.67
+          ],
+          "finite": true,
+          "max_abs_diff": 0.029388,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "ma",
+        "ma_dup",
+        "base",
+        "base_dup"
+      ],
+      "arms": {
+        "ma": {
+          "round": 2,
+          "denoise_mode": "max-autotune",
+          "install_s": 6.2,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.032703,
+            "B": 0.045153,
+            "C": 0.010296
+          },
+          "stale_max_abs": 0.0,
+          "max_abs_vs_base_arm": 0.005208,
+          "p50A": 18.523,
+          "raw_ms": [
+            18.358,
+            18.391,
+            18.408,
+            18.443,
+            18.446,
+            18.458,
+            18.459,
+            18.46,
+            18.474,
+            18.474,
+            18.478,
+            18.483,
+            18.509,
+            18.516,
+            18.522,
+            18.523,
+            18.526,
+            18.533,
+            18.536,
+            18.543,
+            18.549,
+            18.55,
+            18.551,
+            18.562,
+            18.566,
+            18.579,
+            18.582,
+            18.585,
+            18.605,
+            18.637
+          ],
+          "finite": true,
+          "max_abs_diff": 0.032703,
+          "correct": false
+        },
+        "ma_dup": {
+          "round": 2,
+          "denoise_mode": "max-autotune",
+          "install_s": 6.3,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.026696,
+            "B": 0.044048,
+            "C": 0.009625
+          },
+          "stale_max_abs": 0.0,
+          "max_abs_vs_base_arm": 0.007889,
+          "p50A": 17.442,
+          "raw_ms": [
+            17.287,
+            17.349,
+            17.353,
+            17.363,
+            17.365,
+            17.367,
+            17.367,
+            17.368,
+            17.368,
+            17.375,
+            17.377,
+            17.377,
+            17.398,
+            17.417,
+            17.429,
+            17.442,
+            17.447,
+            17.541,
+            17.647,
+            17.821,
+            17.863,
+            19.181,
+            19.254,
+            19.395,
+            22.048,
+            22.91,
+            23.149,
+            25.215,
+            25.507,
+            25.806
+          ],
+          "finite": true,
+          "max_abs_diff": 0.026696,
+          "correct": true
+        },
+        "base": {
+          "round": 2,
+          "denoise_mode": "reduce-overhead",
+          "install_s": 6.0,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.029388,
+            "B": 0.045305,
+            "C": 0.00859
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 19.218,
+          "raw_ms": [
+            18.924,
+            19.015,
+            19.028,
+            19.088,
+            19.134,
+            19.145,
+            19.149,
+            19.152,
+            19.154,
+            19.156,
+            19.192,
+            19.192,
+            19.193,
+            19.204,
+            19.207,
+            19.218,
+            19.227,
+            19.227,
+            19.239,
+            19.252,
+            19.252,
+            19.261,
+            19.285,
+            19.324,
+            19.339,
+            19.347,
+            19.372,
+            19.378,
+            19.439,
+            19.444
+          ],
+          "finite": true,
+          "max_abs_diff": 0.029388,
+          "correct": true
+        },
+        "base_dup": {
+          "round": 2,
+          "denoise_mode": "reduce-overhead",
+          "install_s": 5.9,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.029388,
+            "B": 0.045305,
+            "C": 0.00859
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 18.713,
+          "raw_ms": [
+            18.448,
+            18.494,
+            18.531,
+            18.533,
+            18.534,
+            18.544,
+            18.557,
+            18.567,
+            18.567,
+            18.569,
+            18.585,
+            18.586,
+            18.591,
+            18.593,
+            18.595,
+            18.713,
+            18.799,
+            18.811,
+            18.865,
+            18.888,
+            19.265,
+            20.578,
+            20.601,
+            20.737,
+            24.461,
+            24.554,
+            24.847,
+            27.161,
+            27.223,
+            27.385
+          ],
+          "finite": true,
+          "max_abs_diff": 0.029388,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "ma_dup",
+        "base",
+        "base_dup",
+        "ma"
+      ],
+      "arms": {
+        "ma_dup": {
+          "round": 3,
+          "denoise_mode": "max-autotune",
+          "install_s": 6.0,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.028492,
+            "B": 0.042266,
+            "C": 0.01091
+          },
+          "stale_max_abs": 0.0,
+          "max_abs_vs_base_arm": 0.00537,
+          "p50A": 18.264,
+          "raw_ms": [
+            17.971,
+            17.982,
+            18.038,
+            18.136,
+            18.147,
+            18.152,
+            18.192,
+            18.202,
+            18.205,
+            18.219,
+            18.232,
+            18.244,
+            18.255,
+            18.255,
+            18.257,
+            18.264,
+            18.286,
+            18.287,
+            18.289,
+            18.293,
+            18.306,
+            18.31,
+            18.318,
+            18.334,
+            18.337,
+            18.353,
+            18.38,
+            18.381,
+            18.805,
+            18.894
+          ],
+          "finite": true,
+          "max_abs_diff": 0.028492,
+          "correct": true
+        },
+        "base": {
+          "round": 3,
+          "denoise_mode": "reduce-overhead",
+          "install_s": 5.9,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.029388,
+            "B": 0.045305,
+            "C": 0.00859
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 18.51,
+          "raw_ms": [
+            18.423,
+            18.426,
+            18.435,
+            18.441,
+            18.447,
+            18.456,
+            18.469,
+            18.474,
+            18.479,
+            18.479,
+            18.484,
+            18.485,
+            18.486,
+            18.505,
+            18.508,
+            18.51,
+            18.726,
+            18.759,
+            18.823,
+            19.792,
+            20.105,
+            20.523,
+            20.795,
+            20.886,
+            23.852,
+            24.148,
+            24.203,
+            26.581,
+            26.612,
+            28.136
+          ],
+          "finite": true,
+          "max_abs_diff": 0.029388,
+          "correct": true
+        },
+        "base_dup": {
+          "round": 3,
+          "denoise_mode": "reduce-overhead",
+          "install_s": 5.5,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.029388,
+            "B": 0.045305,
+            "C": 0.00859
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 19.093,
+          "raw_ms": [
+            18.929,
+            18.969,
+            18.977,
+            18.981,
+            18.987,
+            19.01,
+            19.05,
+            19.06,
+            19.07,
+            19.07,
+            19.072,
+            19.074,
+            19.08,
+            19.082,
+            19.085,
+            19.093,
+            19.099,
+            19.111,
+            19.113,
+            19.116,
+            19.117,
+            19.117,
+            19.126,
+            19.128,
+            19.138,
+            19.139,
+            19.157,
+            19.17,
+            19.197,
+            19.25
+          ],
+          "finite": true,
+          "max_abs_diff": 0.029388,
+          "correct": true
+        },
+        "ma": {
+          "round": 3,
+          "denoise_mode": "max-autotune",
+          "install_s": 5.6,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.027179,
+            "B": 0.045863,
+            "C": 0.010945
+          },
+          "stale_max_abs": 0.0,
+          "max_abs_vs_base_arm": 0.006021,
+          "p50A": 18.261,
+          "raw_ms": [
+            17.981,
+            18.096,
+            18.135,
+            18.144,
+            18.149,
+            18.159,
+            18.177,
+            18.18,
+            18.19,
+            18.191,
+            18.2,
+            18.217,
+            18.237,
+            18.24,
+            18.243,
+            18.261,
+            18.274,
+            18.279,
+            18.284,
+            18.3,
+            18.301,
+            18.304,
+            18.318,
+            18.338,
+            18.341,
+            18.344,
+            18.352,
+            18.373,
+            18.956,
+            19.773
+          ],
+          "finite": true,
+          "max_abs_diff": 0.027179,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "base",
+        "base_dup",
+        "ma",
+        "ma_dup"
+      ],
+      "arms": {
+        "base": {
+          "round": 4,
+          "denoise_mode": "reduce-overhead",
+          "install_s": 5.5,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.029388,
+            "B": 0.045305,
+            "C": 0.00859
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 18.527,
+          "raw_ms": [
+            18.399,
+            18.422,
+            18.43,
+            18.433,
+            18.434,
+            18.458,
+            18.461,
+            18.47,
+            18.471,
+            18.474,
+            18.491,
+            18.492,
+            18.499,
+            18.501,
+            18.521,
+            18.527,
+            18.532,
+            18.591,
+            18.991,
+            19.033,
+            19.75,
+            20.658,
+            20.736,
+            20.87,
+            24.05,
+            24.118,
+            24.125,
+            26.539,
+            27.457,
+            27.47
+          ],
+          "finite": true,
+          "max_abs_diff": 0.029388,
+          "correct": true
+        },
+        "base_dup": {
+          "round": 4,
+          "denoise_mode": "reduce-overhead",
+          "install_s": 5.4,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.029388,
+            "B": 0.045305,
+            "C": 0.00859
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 19.379,
+          "raw_ms": [
+            19.142,
+            19.223,
+            19.226,
+            19.227,
+            19.243,
+            19.245,
+            19.253,
+            19.292,
+            19.306,
+            19.308,
+            19.308,
+            19.333,
+            19.343,
+            19.375,
+            19.377,
+            19.379,
+            19.388,
+            19.407,
+            19.412,
+            19.462,
+            19.483,
+            19.517,
+            21.223,
+            21.608,
+            21.885,
+            22.068,
+            22.192,
+            22.215,
+            22.271,
+            22.282
+          ],
+          "finite": true,
+          "max_abs_diff": 0.029388,
+          "correct": true
+        },
+        "ma": {
+          "round": 4,
+          "denoise_mode": "max-autotune",
+          "install_s": 5.4,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.028925,
+            "B": 0.043522,
+            "C": 0.009518
+          },
+          "stale_max_abs": 0.0,
+          "max_abs_vs_base_arm": 0.006003,
+          "p50A": 17.35,
+          "raw_ms": [
+            17.261,
+            17.265,
+            17.275,
+            17.278,
+            17.29,
+            17.292,
+            17.297,
+            17.299,
+            17.305,
+            17.305,
+            17.309,
+            17.31,
+            17.314,
+            17.333,
+            17.342,
+            17.35,
+            17.365,
+            17.454,
+            18.045,
+            18.522,
+            18.525,
+            19.304,
+            19.409,
+            19.419,
+            22.638,
+            22.973,
+            23.046,
+            24.485,
+            24.515,
+            25.016
+          ],
+          "finite": true,
+          "max_abs_diff": 0.028925,
+          "correct": true
+        },
+        "ma_dup": {
+          "round": 4,
+          "denoise_mode": "max-autotune",
+          "install_s": 5.5,
+          "report_fingerprint": null,
+          "obs_max_abs_vs_eager": {
+            "A": 0.033195,
+            "B": 0.038676,
+            "C": 0.010364
+          },
+          "stale_max_abs": 0.0,
+          "max_abs_vs_base_arm": 0.005188,
+          "p50A": 17.422,
+          "raw_ms": [
+            17.328,
+            17.337,
+            17.339,
+            17.343,
+            17.344,
+            17.355,
+            17.358,
+            17.358,
+            17.358,
+            17.359,
+            17.368,
+            17.369,
+            17.381,
+            17.404,
+            17.412,
+            17.422,
+            17.483,
+            17.508,
+            18.077,
+            18.563,
+            19.128,
+            19.381,
+            19.626,
+            22.798,
+            23.014,
+            23.067,
+            24.298,
+            24.926,
+            25.542,
+            25.743
+          ],
+          "finite": true,
+          "max_abs_diff": 0.033195,
+          "correct": false
+        }
+      }
+    }
+  ],
+  "analysis": {
+    "paired_ma_minus_base": [
+      -1.11,
+      -0.804,
+      -0.695,
+      -0.249,
+      -1.177
+    ],
+    "paired_noise_base_dup": [
+      -1.015,
+      0.006,
+      -0.505,
+      0.583,
+      0.852
+    ],
+    "paired_noise_ma_dup": [
+      -1.002,
+      -0.997,
+      -1.081,
+      0.003,
+      0.072
+    ],
+    "median_paired_ma_minus_base": -0.804,
+    "median_paired_noise_base_dup": 0.006,
+    "median_paired_noise_ma_dup": -0.997,
+    "all_ma_arms_correct": false,
+    "verdict": "BLOCKED",
+    "p50A_per_round": {
+      "base": [
+        19.693,
+        19.417,
+        19.218,
+        18.51,
+        18.527
+      ],
+      "base_dup": [
+        18.678,
+        19.423,
+        18.713,
+        19.093,
+        19.379
+      ],
+      "ma": [
+        18.583,
+        18.613,
+        18.523,
+        18.261,
+        17.35
+      ],
+      "ma_dup": [
+        17.581,
+        17.616,
+        17.442,
+        18.264,
+        17.422
+      ]
+    },
+    "install_s_per_round": {
+      "base": [
+        7.1,
+        6.3,
+        6.0,
+        5.9,
+        5.5
+      ],
+      "base_dup": [
+        6.1,
+        6.2,
+        5.9,
+        5.5,
+        5.4
+      ],
+      "ma": [
+        6.2,
+        6.3,
+        6.2,
+        5.6,
+        5.4
+      ],
+      "ma_dup": [
+        6.3,
+        6.3,
+        6.3,
+        6.0,
+        5.5
+      ]
+    },
+    "correctness": {
+      "base": {
+        "max_abs_diff_A": 0.029388,
+        "obs_max_abs_vs_eager": {
+          "A": 0.029388,
+          "B": 0.045305,
+          "C": 0.00859
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "base_dup": {
+        "max_abs_diff_A": 0.029388,
+        "obs_max_abs_vs_eager": {
+          "A": 0.029388,
+          "B": 0.045305,
+          "C": 0.00859
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "ma": {
+        "max_abs_diff_A": 0.028925,
+        "obs_max_abs_vs_eager": {
+          "A": 0.028925,
+          "B": 0.043522,
+          "C": 0.009518
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "ma_dup": {
+        "max_abs_diff_A": 0.033195,
+        "obs_max_abs_vs_eager": {
+          "A": 0.033195,
+          "B": 0.038676,
+          "C": 0.010364
+        },
+        "stale_max_abs": 0.0,
+        "correct": false,
+        "error": null
+      }
+    }
+  },
+  "census": {
+    "base": {
+      "kernel_launches_per_predict": 3314.0,
+      "kernel_gpu_ms_per_predict": 14.448,
+      "families": {
+        "other": {
+          "launches": 371.0,
+          "ms": 0.641
+        },
+        "cutlass_tc": {
+          "launches": 1246.0,
+          "ms": 11.348
+        },
+        "triton": {
+          "launches": 1697.0,
+          "ms": 2.459
+        }
+      },
+      "top_kernels": [
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2_tn_align8",
+          "count": 704.0,
+          "ms": 4.297
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_tn_align8>",
+          "count": 48.0,
+          "ms": 1.912
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_nn_align1>(cutlass_75_",
+          "count": 176.0,
+          "ms": 1.118
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8",
+          "count": 12.0,
+          "ms": 0.935
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_tn_align8>",
+          "count": 12.0,
+          "ms": 0.87
+        },
+        {
+          "name": "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, false, false",
+          "count": 12.0,
+          "ms": 0.649
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_75_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_tn_align1>",
+          "count": 176.0,
+          "ms": 0.478
+        },
+        {
+          "name": "void cutlass__5x_cudnn::Kernel<cutlass_tensorop_bf16_s16816fprop_optimized_bf16_128x128_32",
+          "count": 1.0,
+          "ms": 0.372
+        }
+      ]
+    },
+    "base_dup": {
+      "kernel_launches_per_predict": 3313.5,
+      "kernel_gpu_ms_per_predict": 14.448,
+      "families": {
+        "other": {
+          "launches": 370.5,
+          "ms": 0.636
+        },
+        "cutlass_tc": {
+          "launches": 1246.0,
+          "ms": 11.353
+        },
+        "triton": {
+          "launches": 1697.0,
+          "ms": 2.46
+        }
+      },
+      "top_kernels": [
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2_tn_align8",
+          "count": 704.0,
+          "ms": 4.3
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_tn_align8>",
+          "count": 48.0,
+          "ms": 1.913
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_nn_align1>(cutlass_75_",
+          "count": 176.0,
+          "ms": 1.119
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8",
+          "count": 12.0,
+          "ms": 0.936
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_tn_align8>",
+          "count": 12.0,
+          "ms": 0.87
+        },
+        {
+          "name": "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, false, false",
+          "count": 12.0,
+          "ms": 0.649
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_75_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_tn_align1>",
+          "count": 176.0,
+          "ms": 0.478
+        },
+        {
+          "name": "void cutlass__5x_cudnn::Kernel<cutlass_tensorop_bf16_s16816fprop_optimized_bf16_128x128_32",
+          "count": 1.0,
+          "ms": 0.372
+        }
+      ]
+    },
+    "ma": {
+      "kernel_launches_per_predict": 3133.5,
+      "kernel_gpu_ms_per_predict": 13.348,
+      "families": {
+        "other": {
+          "launches": 350.5,
+          "ms": 0.588
+        },
+        "cutlass_tc": {
+          "launches": 746.0,
+          "ms": 8.876
+        },
+        "triton": {
+          "launches": 2037.0,
+          "ms": 3.884
+        }
+      },
+      "top_kernels": [
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2_tn_align8",
+          "count": 544.0,
+          "ms": 3.289
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_tn_align8>",
+          "count": 48.0,
+          "ms": 1.912
+        },
+        {
+          "name": "triton_tem_fused__unsafe_view_clone_mm_permute_t_view_15",
+          "count": 160.0,
+          "ms": 1.032
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8",
+          "count": 12.0,
+          "ms": 0.937
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_tn_align8>",
+          "count": 12.0,
+          "ms": 0.872
+        },
+        {
+          "name": "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, false, false",
+          "count": 12.0,
+          "ms": 0.65
+        },
+        {
+          "name": "void cutlass__5x_cudnn::Kernel<cutlass_tensorop_bf16_s16816fprop_optimized_bf16_128x128_32",
+          "count": 1.0,
+          "ms": 0.372
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4_tn_align8",
+          "count": 33.0,
+          "ms": 0.336
+        }
+      ]
+    },
+    "ma_dup": {
+      "kernel_launches_per_predict": 3133.0,
+      "kernel_gpu_ms_per_predict": 13.324,
+      "families": {
+        "other": {
+          "launches": 350.0,
+          "ms": 0.585
+        },
+        "cutlass_tc": {
+          "launches": 746.0,
+          "ms": 8.865
+        },
+        "triton": {
+          "launches": 2037.0,
+          "ms": 3.874
+        }
+      },
+      "top_kernels": [
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2_tn_align8",
+          "count": 544.0,
+          "ms": 3.279
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_tn_align8>",
+          "count": 48.0,
+          "ms": 1.912
+        },
+        {
+          "name": "triton_tem_fused__unsafe_view_clone_mm_permute_t_view_15",
+          "count": 160.0,
+          "ms": 1.034
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8",
+          "count": 12.0,
+          "ms": 0.936
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_tn_align8>",
+          "count": 12.0,
+          "ms": 0.871
+        },
+        {
+          "name": "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, false, false",
+          "count": 12.0,
+          "ms": 0.65
+        },
+        {
+          "name": "void cutlass__5x_cudnn::Kernel<cutlass_tensorop_bf16_s16816fprop_optimized_bf16_128x128_32",
+          "count": 1.0,
+          "ms": 0.372
+        },
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4_tn_align8",
+          "count": 33.0,
+          "ms": 0.335
+        }
+      ]
+    }
+  }
+}

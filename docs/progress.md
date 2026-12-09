@@ -2676,3 +2676,76 @@ autotune kernel 差分与 base 系统既有 bf16-QK^T 差分）。
 **结果文件**：results/task25_denoise_census_t25cen{,2,3,4}.json（v4 =
 完整：rows_deployed_raw 含 in_shapes/in_nodes + fuse_groups +
 census_by_shape）。
+
+### 10.34 Task 25b：denoise max-autotune 探测 —— **真实性能赢 −0.80~−0.88ms
+（双 job 复现、机制确定）但数值门随机失败 5/20 → 预注册判定 BLOCKED**
+
+**设计**（benchmarks/task25b_maxautotune.py，sbatch task25b）：4 臂
+paired 旋转（base/base_dup/ma/ma_dup），完整最优系统（fs_msB_nokv +
+fuse + fp32_precision=high + vision_batch_cameras + attention_qk_dtype=
+bf16），**唯一差异 = denoise.mode（reduce-overhead vs max-autotune，
+零代码 plan 轴）**。预注册：WIN = median ≤ −0.3 + 全 ma 臂过门 + 机制
+可见；BLOCKED = 赢但过门失败；NEG = 关闭。
+
+**性能（双 job 全部真实）**：
+- job 29505：paired [−1.183, −0.895, −0.642, −0.879, −0.634]，
+  **median −0.879ms**（5/5 负；噪声底 base_dup 0.037 / ma_dup −0.019）；
+- job 29506（同节点 gpu5090、共享持久缓存复跑）：paired
+  [−1.110, −0.804, −0.695, −0.249, −1.177]，**median −0.804ms**（5/5
+  负；本 job 计时噪声大——r0 base_dup−base −1.015、ma_dup−ma −1.002，
+  节点争用窗口，但 paired median 跨 job 一致）；
+- 跨 job 10 样本全负，总 median **−0.842ms**（~−4.3% 墙钟；对照
+  Task 18 fuse −1.0/−1.892 量级——denoise 块确实有肉）；
+- install_s ≈ 5.3-6.3s（两种 mode 相同——autotune 成本可忽略，图小）。
+
+**机制（census 双 job 精确复现，确定性）**：
+- cutlass_tc **1246→746 launches**（11.15/11.35→8.73/8.88ms，
+  **−2.42/−2.47ms**）；triton **1697→2037**（2.43/2.46→3.80/3.88ms，
+  +1.37/+1.42ms）；总 GPU 14.21/14.45→13.12/13.35（**−1.09/−1.10ms**）；
+- top-kernel：Task 25 定位的 32x32 wmma M=50 族 **704→544（−160 =
+  16 层 × 10 步）**，新出现 **triton_tem_fused__unsafe_view_clone_mm_
+  permute_t_view_15**（160 launches/1.015ms——mm 模板与 view/clone/
+  permute 融合，对应 §10.33 的 o_proj/QKV 类形状）；
+- **尺寸定律新增数据点**：M=768 vision GEMM cuBLAS 赢（Task 19）、
+  M=50 denoise GEMM **Triton 模板赢 ~2×/launch**——手写 Triton 关闭
+  （Task 2）不等于 auto-selection 关闭；赢的是"每 shape best-of"机制
+  本身，不是某族 kernel。
+
+**数值（BLOCKED 的根源）**：
+- base 臂确定性 0.029388（与 Task 24 一致，2% 门限余量——thin 已知）；
+- ma 臂数值**随 install 漂移**：20 次 ma 族 install（2 job × 10）obs-A
+  分布在双簇——好簇 0.0267-0.0294、坏簇 0.0307-0.0332；
+  **5/20（25%）超 0.03 门**（0.0319/0.0319/0.0307/0.0327/0.0332，
+  最坏 +10.7%）；vs_base 臂间差分 0.0042-0.0079（autotune kernel
+  差分的真实量级）；
+- **kernel 选择未被持久 fx 缓存钉住**：两 job 同节点、同
+  TORCHINDUCTOR_CACHE_DIR（env.sh 默认即集群持久目录），census 的
+  launch 计数确定性复现，但数值抽签跨 install/跨 job 不同——
+  autotune 计时噪声 → 选择漂移。**采用 max-autotune = 采用一个数值
+  分布（25% 违例率），不是单一数值**。
+
+**判定（预注册执行）**：**BLOCKED**（双 job）——性能赢真实且机制
+确定，但数值安全随机、base 系统自身余量（2%）不足以吸收 autotune
+方差。冻结系统不变（denoise.mode=reduce-overhead）。
+
+**后续菜单（未执行，按 EV 排序）**：
+1. **确定性钉扎**（推荐）：提取获胜模板选择（inductor output_code
+   dump / autotune 日志）→ 离线复现 + 数值验证 → 以固定选择烘焙
+   （pinned autotune cache artifact 或 kernel_patch 固定 config）。
+   数值确定性 = 一次验证永久有效；赢幅保留。工程量中等；
+   风险：模板含 view/permute 融合，kernel_patch 的 module 级替换
+   可能丢融合收益，需 probe；
+2. **门限放宽 + 披露**（用户决策）：最坏观测 0.0332（+10.7%）；
+   若惯例允许 0.035 档，本 lever 直接可采（−0.84ms）；
+3. **关闭**：lever 保持"已测量、未采用"，资源转向搜索空间集成。
+
+**方法论收获（第四例）**：**"赢"与"可采"分离**——Task 25b 首次出现
+性能赢 + 机制确定 + 数值随机三者并存；paired 协议之外，**数值门必须
+按 install 分布采样（≥10 次）而非单次**，单次过门不构成采用依据。
+另：env.sh 无条件覆盖 TORCHINDUCTOR_CACHE_DIR（--export 传入的同名
+变量被覆盖）——"钉扎缓存"实验实际成为跨 job 复跑，歪打正着提供了
+复现数据点。
+
+**结果文件**：results/task25b_maxautotune_t25bma.json（29505）+
+results/task25b_maxautotune_t25bcache.json（29506）；traces 在
+$FLOWSPEC_ARTIFACTS/task25b/traces/。
