@@ -121,6 +121,11 @@ case "$PHASE" in
             --rounds "${TASK21_ROUNDS:-5}" --iters "${TASK21_ITERS:-30}" \
             --warmup "${TASK21_WARMUP:-5}" --batch "${TASK21_BATCH:-1}" \
             --tag "${TASK21_TAG:-t21sdpa}" ;;
+    task22)
+        # Phase VI Task 22: cross-camera vision batching — GEMM M-scaling
+        # probe (probe-before-build; wrapper only if >=15% direct reduction).
+        python benchmarks/task22_visionbatch.py \
+            --iters "${TASK22_ITERS:-200}" --tag "${TASK22_TAG:-t22scale}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
