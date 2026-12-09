@@ -3104,3 +3104,41 @@ cudagraph=False——29522/29523/29525 三次崩溃的根源；w0 已证二者
   （p1: GEMM 钉 t25c + pointwise 原生录制；p2: 全原生；各 ≤6 次）；
 - job 29534（25i v2）运行中：golden capture（过修订门限）→ 2 个
   pin install → 全对位 bit-identity + 零 miss + 门限全过判定。
+
+**29534 判决（commit 51244f8）——in-process 确定性达成，忠实性缺口隔离**：
+- **in-process 确定性达成**：pin_i2 == pin_i3 六 obs **逐位相同**
+  （A=98c14b824fa175ba B=f58cd769cfeb911f C=ed777b2e280b6d2b
+  D=16f29fdd1597ce40 E=7085b868d80e76f0 F=cacb018306c986c5），
+  pw 51/51 hits、GEMM 400/400、pad 344/344、零 freeze/rebmk ——
+  pointwise/reduction 钉扎钩子确实关死了选择漂移抖动（y6 的
+  ~270 次基准/install、35/50 漂移获胜配置全为零）；
+- golden capture 过修订门限（9 次尝试，p2_native_3：
+  A=0.027278 B=0.060591 C=0.034564 D=0.035411 E=0.024613
+  F=0.019601），表已提交（26 个 pw 内核 + 13 GEMM 槽 + 19 pad）；
+- **缺口 1（忠实性）**：capture ≠ pin replay（5/6 obs 不同，B 相同），
+  但 **pwfp 完全相同**（c47e87a2）→ pointwise 重放忠实，缺口在
+  GEMM 侧或非选择因素；
+- **缺口 2（门限位置）**：pin replay 自身**不过**修订门限
+  （obs-A 0.031977 ≥ 0.03）——交付物是钉扎后的系统，门限必须
+  在 pin replay 上检查，采纳协议 = 迭代 {capture → 表 → pin
+  replay} 直到 **PIN** 过门限；
+- **基准扰动假说**（待 25j 检验）：capture install 自己的 autotune
+  基准（跑在其第一次生产调用内部）扰动了它的生产数值；pin replay
+  （零基准）是该选择的**干净**数值。与全部观测一致：有基准才抖、
+  base（无 autotune）逐位稳定、全钉扎逐位稳定、golden≠pin；
+- **bug 修复**：`build_table` 未从 live table 播种 choices/
+  descriptions → pin 模式 `effective_winners()` 返回 {}，选择指纹
+  损坏成空集 fp（44136fa355b3678a）——已修，25j 的 gemm_fp 对比
+  依赖此修复。
+
+**Task 25j（job 29535，运行中）：pin-replay 忠实性 + 采纳协议**：
+- Phase A：6 次 {原生 capture → build_table → pin replay}，每
+  install 记录门限/逐位哈希/gemm_fp/pwfp/autotune 缓存状态计数 →
+  Q1 忠实性（决策是否一致 → 不一致则定位 GEMM 侧；一致而输出不同
+  = 基准扰动实锤）+ Q2 pin-replay 门限通过率（采纳协议分布）；
+- Phase B0：**新进程**重放 29534 golden 表 vs REF_PIN_HASHES =
+  真正的跨进程确定性检验；
+- Phase B：同一张表两次 pin replay 逐位一致（每表确定性）；
+- 表落盘 artifacts/task25j/table_iter{N}.json；结果 →
+  results/task25j_probe_t25j.json。in-process install ~20s，
+  预计 15-25 min。
