@@ -350,8 +350,10 @@ def main():
             {"shape": list(map(str, k)), "count": v}
             for k, v in shape_count.most_common(20) if v > 1]
 
-        bmms = [r for r in rows_deployed if r["op"] == "bmm"]
+        # attention matmuls arrive as aten.matmul (3-D batched), not bmm
+        bmms = [r for r in rows_deployed if r["op"] in ("bmm", "matmul")]
         out["bmm_detail"] = bmms
+        out["rows_deployed_raw"] = rows_deployed
     finally:
         if uninstall_cache is not None:
             uninstall_cache()

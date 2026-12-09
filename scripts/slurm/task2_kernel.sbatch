@@ -168,6 +168,14 @@ case "$PHASE" in
         # simulation; read-only diagnostic for the denoise-GEMM lever).
         python benchmarks/task25_denoise_census.py \
             --batch "${TASK25_BATCH:-1}" --tag "${TASK25_TAG:-t25cen}" ;;
+    task25b)
+        # Phase VI Task 25b: denoise max-autotune probe (census-driven;
+        # plan axis denoise.mode=reduce-overhead vs max-autotune on the
+        # full best system; paired rotated rounds + mechanism census).
+        python benchmarks/task25b_maxautotune.py \
+            --rounds "${TASK25B_ROUNDS:-5}" --iters "${TASK25B_ITERS:-30}" \
+            --warmup "${TASK25B_WARMUP:-5}" --batch "${TASK25B_BATCH:-1}" \
+            --tag "${TASK25B_TAG:-t25bma}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
