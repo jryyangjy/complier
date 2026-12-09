@@ -1,0 +1,209 @@
+{
+  "phase": "ai_feedback",
+  "round": "1",
+  "workload": "2/10",
+  "wl_tag": "B2_s10",
+  "rationale": "My round-0 probes give graph delta (hoist vs no_hoist at prefill_cg, on/nokv) = 35.151-34.079 = -1.072ms and region delta (cgc vs cg at no_hoist, on/nokv) = 35.151-34.694 = -0.457ms; both exceed the ~0.1ms tie floor. If they compose additively, the unmeasured corner hoist__prefill_cgc__on__nokv should land near 34.079-0.457 = 33.62ms, the implied best. This round tests that composition directly (candidate 1), while candidates 2-3 form a paired control that re-measures the kv delta (nokv vs clone, expected ~-0.3ms per Task-16 transfer) and the graph delta under the cgc region to check for graph x region interaction rather than assuming additivity; 10 of 13 remaining evaluations are preserved for refinement.",
+  "evaluated": [
+    "hoist__prefill_cgc__on__nokv",
+    "hoist__prefill_cgc__on__clone",
+    "no_hoist__prefill_cgc__on__clone"
+  ],
+  "total_evaluated": 6,
+  "total_budget": 16,
+  "best_candidate": "hoist__prefill_cgc__on__nokv",
+  "best_ms": 33.942,
+  "invalid_ratio": 0.0,
+  "search_wall_s": 32.4,
+  "trace": [
+    {
+      "candidate": "hoist__prefill_cgc__on__nokv",
+      "cum_evals": 4,
+      "status": "ok",
+      "p50": 33.942,
+      "p95": 34.712,
+      "wall_p50_ms": 33.951,
+      "finite": true,
+      "max_abs_diff": 0.016219,
+      "mae": 0.004326,
+      "peak_mem_mb": 1091.5,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 6.32,
+        "first_call_s": 4.9,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 12.49,
+      "best_so_far_ms": 33.942
+    },
+    {
+      "candidate": "hoist__prefill_cgc__on__clone",
+      "cum_evals": 5,
+      "status": "ok",
+      "p50": 34.233,
+      "p95": 34.36,
+      "wall_p50_ms": 34.24,
+      "finite": true,
+      "max_abs_diff": 0.016219,
+      "mae": 0.004326,
+      "peak_mem_mb": 1102.7,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 5.57,
+        "first_call_s": 4.37,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 11.22,
+      "best_so_far_ms": 33.942
+    },
+    {
+      "candidate": "no_hoist__prefill_cgc__on__clone",
+      "cum_evals": 6,
+      "status": "ok",
+      "p50": 35.345,
+      "p95": 35.642,
+      "wall_p50_ms": 35.355,
+      "finite": true,
+      "max_abs_diff": 0.016219,
+      "mae": 0.004326,
+      "peak_mem_mb": 1101.4,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 0.01,
+        "first_call_s": 7.4,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 8.72,
+      "best_so_far_ms": 33.942
+    }
+  ],
+  "plans": {
+    "hoist__prefill_cgc__on__nokv": {
+      "graph_passes": [
+        "per_request_licm"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "cg_consolidated",
+        "kv_clone": false
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": true,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "hoist__prefill_cgc__on__clone": {
+      "graph_passes": [
+        "per_request_licm"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "cg_consolidated",
+        "kv_clone": true
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": true,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "no_hoist__prefill_cgc__on__clone": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "cg_consolidated",
+        "kv_clone": true
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": true,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    }
+  }
+}
