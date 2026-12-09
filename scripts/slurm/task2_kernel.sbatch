@@ -114,6 +114,13 @@ case "$PHASE" in
             --rounds "${TASK20_ROUNDS:-5}" --iters "${TASK20_ITERS:-30}" \
             --warmup "${TASK20_WARMUP:-5}" --batch "${TASK20_BATCH:-1}" \
             --tag "${TASK20_TAG:-t20tf32}" ;;
+    task21)
+        # Phase VI Task 21: eager-attention -> bf16 SDPA ceiling probe
+        # (module-level swap on top of the Task-20 best system).
+        python benchmarks/task21_sdpa.py \
+            --rounds "${TASK21_ROUNDS:-5}" --iters "${TASK21_ITERS:-30}" \
+            --warmup "${TASK21_WARMUP:-5}" --batch "${TASK21_BATCH:-1}" \
+            --tag "${TASK21_TAG:-t21sdpa}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
