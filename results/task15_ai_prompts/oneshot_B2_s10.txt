@@ -1,0 +1,179 @@
+You are the plan-space search module of the FlowSpec AI-assisted compiler.
+Author ONE round: select EXACTLY 1 candidate you believe is fastest on the target workload. Budget: 1 evaluation.
+
+Write a JSON file with {"candidates": ["<one candidate name>"], "rationale": "<why>"}
+
+Candidate names must be EXACT members of candidate_names. Unknown names abort the round.
+
+=== CONTEXT (JSON) ===
+{
+ "task": "select the candidate(s) most likely to be FASTEST on the hidden target workload while passing the correctness gate",
+ "target_workload": "B/steps encoded as 'B2_s10' (ground truth HIDDEN)",
+ "space": {
+  "axes": [
+   {
+    "graph": {
+     "no_hoist": "no graph passes",
+     "hoist": "per_request_licm (proven Phase-VI pass: explicit per-request inputs + hoisted k/v projection preheader; Tasks 1.5/7)"
+    },
+    "region": {
+     "eager_prefill": "prefill eager; denoise per-unit CUDA-graph CG (baseline family)",
+     "prefill_nocg": "prefill scope=prefill compiled mode=default (no CG)",
+     "prefill_cg": "prefill scope=prefill compiled mode=reduce-overhead (CG)",
+     "prefill_cgc": "prefill_cg + vision=cg_consolidated (ViT body compiled+captured separately; index_put/mask preprocessing stays eager)"
+    },
+    "msb": {
+     "off": "no explicit step boundaries",
+     "on": "torch.compiler.cudagraph_mark_step_begin() around every predict (explicit cudagraph_trees step boundaries)"
+    },
+    "kv": {
+     "clone": "prefill CG output KV cloned eagerly before denoise consumes it",
+     "nokv": "no clone \u2014 REQUIRES msb=on (measured dependency: the trees live-output failure family needs explicit step boundaries)"
+    }
+   }
+  ],
+  "legality_constraints": [
+   "kv=nokv is only defined for CG prefill regions (prefill_cg, prefill_cgc); for eager_prefill/prefill_nocg the clone gate is inactive and only kv=clone exists",
+   "kv=nokv requires msb=on (validate() enforces; the infeasible corner is not in the space)",
+   "denoise region config (per-unit CG, granularity 1) and kernel_tier=default are FIXED across the space; the denoise full-loop CG direction was disproved earlier"
+  ],
+  "n_candidates": 20,
+  "candidate_names": [
+   "hoist__eager_prefill__off__clone",
+   "hoist__eager_prefill__on__clone",
+   "hoist__prefill_cg__off__clone",
+   "hoist__prefill_cg__on__clone",
+   "hoist__prefill_cg__on__nokv",
+   "hoist__prefill_cgc__off__clone",
+   "hoist__prefill_cgc__on__clone",
+   "hoist__prefill_cgc__on__nokv",
+   "hoist__prefill_nocg__off__clone",
+   "hoist__prefill_nocg__on__clone",
+   "no_hoist__eager_prefill__off__clone",
+   "no_hoist__eager_prefill__on__clone",
+   "no_hoist__prefill_cg__off__clone",
+   "no_hoist__prefill_cg__on__clone",
+   "no_hoist__prefill_cg__on__nokv",
+   "no_hoist__prefill_cgc__off__clone",
+   "no_hoist__prefill_cgc__on__clone",
+   "no_hoist__prefill_cgc__on__nokv",
+   "no_hoist__prefill_nocg__off__clone",
+   "no_hoist__prefill_nocg__on__clone"
+  ]
+ },
+ "hardware": "NVIDIA RTX 5090 (Blackwell), torch 2.9.1+cu128, bf16 SmolVLA policy",
+ "region_times_B1": {
+  "embed_prefix_ms": 13.041,
+  "prefill_vlmf_ms": 3.314,
+  "denoise_ms": 13.682,
+  "note": "P1.1 per-region wall times (B=1, s10)"
+ },
+ "search_lessons": [
+  "same-candidate noise: retest spread ~0.6-0.9ms, cross-job spread ~1ms (Task 8, this workload); within-job paired diffs are the reliable signal",
+  "Task 16 paired B=2 protocol: noise floor ~0.06ms with frozen arms tight (p50 spread \u00b10.04ms across rounds); single-rep search evaluations still carry compile/capture variance, so treat sub-0.1ms gaps as ties",
+  "B=2 is more GPU-bound than B=1 (kernel GPU ~27.5ms vs wall ~34.4ms; B=1 was 18.1/23.3): host-side savings partially hide under GPU work, so host-overhead levers shrink while data-movement levers persist"
+ ],
+ "transfer_prior": {
+  "source": "Task 8 oracle grid: the OLD 24-candidate space (graph x region x kernel; hoist axis used the OLD negative loop_invariant_hoisting pass) measured at THIS workload B=2/steps=10 \u2014 same workload, DIFFERENT space (no vision/msb/kv axes)",
+  "caveat": "workload-matched but space-mismatched: the prior's region/graph rankings at B=2 are direct evidence, but the new axes (vision cg_consolidated, mark_step_begin, kv clone) were never measured in the prior. Task 16 (same workload, 4-arm subset) showed the mark_step_begin-alone win is batch-scale-dependent (~noise at B=2 vs -0.6~-0.7ms at B=1) while the no-KV-clone increment transfers (~-0.31ms, 5/5 paired); Task 8 documented that the prior's own B=2 best had NO prefill CG",
+  "measurements": {
+   "no_hoist__eager_all__default": {
+    "p50": 164.004,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "no_hoist__eager_all__triton_vision": {
+    "p50": 163.99,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "no_hoist__denoise_only__default": {
+    "p50": 46.802,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "no_hoist__denoise_only__triton_vision": {
+    "p50": 47.494,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "no_hoist__prefill_perunit__default": {
+    "p50": 36.414,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "no_hoist__prefill_perunit__triton_vision": {
+    "p50": 37.226,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "no_hoist__full_perunit__default": {
+    "p50": 39.387,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "no_hoist__full_perunit__triton_vision": {
+    "p50": 38.056,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "no_hoist__prefill_fullloop__default": {
+    "p50": 37.738,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "no_hoist__prefill_fullloop__triton_vision": {
+    "p50": 38.383,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "no_hoist__full_fullloop__default": {
+    "p50": 41.015,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "no_hoist__full_fullloop__triton_vision": {
+    "p50": 39.227,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__eager_all__default": {
+    "p50": 202.418,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__eager_all__triton_vision": {
+    "p50": 203.492,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__denoise_only__default": {
+    "p50": 68.717,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__denoise_only__triton_vision": {
+    "p50": 68.811,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__prefill_perunit__default": {
+    "p50": 58.395,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__prefill_perunit__triton_vision": {
+    "p50": 59.122,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__full_perunit__default": {
+    "p50": 61.528,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__full_perunit__triton_vision": {
+    "p50": 59.902,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__prefill_fullloop__default": {
+    "p50": 60.923,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__prefill_fullloop__triton_vision": {
+    "p50": 61.639,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__full_fullloop__default": {
+    "p50": 64.61,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   },
+   "hoist__full_fullloop__triton_vision": {
+    "p50": 62.734,
+    "workload": "B=2 steps=10 (Task 8 grid, old space)"
+   }
+  }
+ }
+}
+=== END CONTEXT ===
