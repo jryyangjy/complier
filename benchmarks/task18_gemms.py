@@ -86,23 +86,23 @@ def main():
     tr = json.loads(tpath.read_text())
     events = tr.get("traceEvents", tr) if isinstance(tr, dict) else tr
 
-    # correlation -> total kernel GPU time (an op may launch several kernels)
-    corr_ms = defaultdict(float)
+    # Join key is "External id" (cpu_op events carry NO correlation field;
+    # kernels carry both correlation and External id). Kernels inside CUDA
+    # graph replays still carry the External id of the captured op.
+    ext_ms = defaultdict(float)
+    ext_knames = defaultdict(list)
     kern_by_name = defaultdict(lambda: [0, 0.0])
     for e in events:
         if e.get("cat") == "kernel":
-            corr_ms[e.get("args", {}).get("correlation")] += e.get("dur", 0) / 1000.0
+            ext = e.get("args", {}).get("External id")
+            ext_ms[ext] += e.get("dur", 0) / 1000.0
+            ext_knames[ext].append(e["name"])
             k = kern_by_name[e["name"]]
             k[0] += 1; k[1] += e.get("dur", 0) / 1000.0
 
-    # attribute GPU ms to gemm-shaped cpu ops; also keep op -> kernel names
+    # attribute GPU ms to gemm-shaped cpu ops; flag fp32 (non-tensor-core) kernels
     by_shape = defaultdict(lambda: {"count": 0, "gpu_ms": 0.0, "kernels": set()})
-    fp32_kern_corr = set()
-    for e in events:
-        nm = str(e.get("name", ""))
-        if e.get("cat") == "kernel" and ("sgemmEx" in nm or "simt_sgemm" in nm
-                                         or "sgemm" in nm.lower()):
-            fp32_kern_corr.add(e.get("args", {}).get("correlation"))
+    FP32_PAT = ("sgemm", "sgemmEx")
     for e in events:
         if e.get("cat") != "cpu_op":
             continue
@@ -111,16 +111,20 @@ def main():
             continue
         a = e.get("args", {})
         dims = a.get("Input Dims") or a.get("Concrete Inputs")
-        key = (nm, json.dumps(dims) if dims is not None else "?")
+        itypes = a.get("Input type")
+        key = (nm, json.dumps(dims) if dims is not None else "?",
+               json.dumps(itypes) if itypes else "?")
         rec = by_shape[key]
         rec["count"] += 1
-        c = a.get("correlation")
-        if c in corr_ms:
-            rec["gpu_ms"] += corr_ms[c]
-            rec["kernels"].add("fp32?" if c in fp32_kern_corr else "tc")
+        ext = a.get("External id")
+        for kn in ext_knames.get(ext, ()):
+            rec["kernels"].add("fp32" if any(p in kn.lower() for p in FP32_PAT)
+                               else "tc")
+        rec["gpu_ms"] += ext_ms.get(ext, 0.0)
     rows = []
-    for (op, dims), rec in by_shape.items():
-        rows.append({"op": op, "dims": dims, "count": rec["count"],
+    for (op, dims, itypes), rec in by_shape.items():
+        rows.append({"op": op, "dims": dims, "input_types": itypes,
+                     "count": rec["count"],
                      "gpu_ms_per_predict": round(rec["gpu_ms"] / args.predicts, 3),
                      "kernel_family": sorted(rec["kernels"])})
     rows.sort(key=lambda r: -r["gpu_ms_per_predict"])

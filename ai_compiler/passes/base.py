@@ -73,6 +73,7 @@ CANDIDATE_PASSES = [
     "redundant_cast_elimination",
     "cse",
     "functionalize_index_put",
+    "fuse_shared_input_linears",
 ]
 
 _IMPLEMENTED = (
@@ -83,6 +84,7 @@ _IMPLEMENTED = (
     ("cse", ".common_subexpression_elimination", "CommonSubexpressionEliminationPass"),
     ("functionalize_index_put", ".functionalize_index_put",
      "FunctionalizeIndexPutPass"),
+    ("fuse_shared_input_linears", ".fuse_linears", "FuseSharedInputLinearsPass"),
 )
 
 
