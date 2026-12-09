@@ -162,6 +162,12 @@ case "$PHASE" in
             --rounds "${TASK24AXIS_ROUNDS:-3}" --iters "${TASK24AXIS_ITERS:-20}" \
             --warmup "${TASK24AXIS_WARMUP:-5}" --batch "${TASK24AXIS_BATCH:-1}" \
             --tag "${TASK24AXIS_TAG:-t24axis}" ;;
+    task25)
+        # Phase VI Task 25: static per-GEMM census of the denoise graph
+        # (best-system IR path; shape-propagated post-LICM census + fuse
+        # simulation; read-only diagnostic for the denoise-GEMM lever).
+        python benchmarks/task25_denoise_census.py \
+            --batch "${TASK25_BATCH:-1}" --tag "${TASK25_TAG:-t25cen}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.

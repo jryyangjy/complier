@@ -840,13 +840,17 @@ def _gemm_node_count(gm):
                if n.op == "call_function" and _GEMM_PAT.search(_opname(n.target)))
 
 
-def _capture_ir(policy, batch, noise, explicit_pfm=False):
+def _capture_ir(policy, batch, noise, explicit_pfm=False, capture_out=None):
     """Export one denoise step on the real FX graph; return (gm, prefix_k, prefix_v).
 
     explicit_pfm=True (Phase VI Task 1.3): prefix_pad_masks is ALSO exported as an
     explicit graph input instead of a closure constant, so the graph carries no
     per-request data except the prefix K/V constants (which the per_request_licm pass
-    promotes to inputs as well)."""
+    promotes to inputs as well).
+
+    capture_out (optional dict, Task 25): when given, receives the REAL captured
+    tensors {"pfm", "pkv", "x_t", "ts"} so callers can shape-propagate the
+    post-pass graph without re-running the hook capture."""
     # NOTE: the Static Cache is assumed already installed by execute_plan (step 1),
     # so the denoise step has no in-place mutation and is exportable here.
     model = policy.model
@@ -865,6 +869,8 @@ def _capture_ir(policy, batch, noise, explicit_pfm=False):
     finally:
         model.denoise_step = orig
     pfm, pkv, x_t, ts = cap["ctx"]
+    if capture_out is not None:
+        capture_out.update({"pfm": pfm, "pkv": pkv, "x_t": x_t, "ts": ts})
 
     if explicit_pfm:
         class _Step(torch.nn.Module):
