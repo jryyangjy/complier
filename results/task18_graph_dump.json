@@ -1,0 +1,208 @@
+{
+ "n_nodes": 2608,
+ "placeholders": [
+  "xt",
+  "t",
+  "prefix_pad_masks"
+ ],
+ "target_histogram": {
+  "aten._assert_tensor_metadata.default": 268,
+  "aten.to.dtype": 268,
+  "aten.mul.Tensor": 208,
+  "aten.unsqueeze.default": 153,
+  "aten.linear.default": 116,
+  "aten.transpose.int": 96,
+  "aten.slice.Tensor": 81,
+  "<built-in function getitem>": 64,
+  "aten.reshape.default": 64,
+  "aten.add.Tensor": 58,
+  "aten.view.default": 48,
+  "aten.copy_.default": 48,
+  "aten.cat.default": 45,
+  "aten.expand.default": 34,
+  "aten.sub.Tensor": 33,
+  "aten.pow.Tensor_Scalar": 33,
+  "aten.mean.dim": 33,
+  "aten.rsqrt.default": 33,
+  "aten.matmul.default": 32,
+  "aten.permute.default": 32,
+  "aten.add_.Tensor": 32,
+  "aten.pow.Scalar": 25,
+  "aten.sin.default": 25,
+  "aten.cos.default": 25,
+  "aten.arange.default": 24,
+  "aten.div.Tensor": 24,
+  "aten.split.Tensor": 24,
+  "aten.empty_like.default": 24,
+  "aten.silu.default": 17,
+  "aten.mul_.Tensor": 16,
+  "aten.where.ScalarOther": 16,
+  "aten.softmax.int": 16,
+  "aten.alias.default": 16,
+  "aten.clone.default": 16,
+  "aten.min.dim": 8,
+  "aten.cumsum.default": 2,
+  "aten.linspace.default": 1,
+  "aten.reciprocal.default": 1,
+  "aten.expand_as.default": 1,
+  "aten.ones.default": 1
+ },
+ "matlike_count": 148,
+ "matlike_samples": [
+  {
+   "name": "linear",
+   "target": "aten.linear.default",
+   "args": [
+    "xt",
+    "_m_action_in_proj_weight",
+    "_m_action_in_proj_bias"
+   ],
+   "arg_ops": [
+    "placeholder",
+    "get_attr",
+    "get_attr"
+   ]
+  },
+  {
+   "name": "linear_1",
+   "target": "aten.linear.default",
+   "args": [
+    "cat_1",
+    "_m_action_time_mlp_in_weight",
+    "_m_action_time_mlp_in_bias"
+   ],
+   "arg_ops": [
+    "call_function",
+    "get_attr",
+    "get_attr"
+   ]
+  },
+  {
+   "name": "linear_2",
+   "target": "aten.linear.default",
+   "args": [
+    "silu",
+    "_m_action_time_mlp_out_weight",
+    "_m_action_time_mlp_out_bias"
+   ],
+   "arg_ops": [
+    "call_function",
+    "get_attr",
+    "get_attr"
+   ]
+  },
+  {
+   "name": "linear_3",
+   "target": "aten.linear.default",
+   "args": [
+    "to_3",
+    "_m_vlm_with_expert_lm_expert_layers_0_self_attn_q_proj_weight"
+   ],
+   "arg_ops": [
+    "call_function",
+    "get_attr"
+   ]
+  },
+  {
+   "name": "linear_4",
+   "target": "aten.linear.default",
+   "args": [
+    "to_3",
+    "_m_vlm_with_expert_lm_expert_layers_0_self_attn_k_proj_weight"
+   ],
+   "arg_ops": [
+    "call_function",
+    "get_attr"
+   ]
+  },
+  {
+   "name": "linear_5",
+   "target": "aten.linear.default",
+   "args": [
+    "to_3",
+    "_m_vlm_with_expert_lm_expert_layers_0_self_attn_v_proj_weight"
+   ],
+   "arg_ops": [
+    "call_function",
+    "get_attr"
+   ]
+  },
+  {
+   "name": "matmul",
+   "target": "aten.matmul.default",
+   "args": [
+    "transpose_4",
+    "transpose_6"
+   ],
+   "arg_ops": [
+    "call_function",
+    "call_function"
+   ]
+  },
+  {
+   "name": "matmul_1",
+   "target": "aten.matmul.default",
+   "args": [
+    "to_15",
+    "permute"
+   ],
+   "arg_ops": [
+    "call_function",
+    "call_function"
+   ]
+  },
+  {
+   "name": "linear_6",
+   "target": "aten.linear.default",
+   "args": [
+    "alias",
+    "_m_vlm_with_expert_lm_expert_layers_0_self_attn_o_proj_weight"
+   ],
+   "arg_ops": [
+    "call_function",
+    "get_attr"
+   ]
+  },
+  {
+   "name": "linear_7",
+   "target": "aten.linear.default",
+   "args": [
+    "mul_19",
+    "_m_vlm_with_expert_lm_expert_layers_0_mlp_gate_proj_weight"
+   ],
+   "arg_ops": [
+    "call_function",
+    "get_attr"
+   ]
+  },
+  {
+   "name": "linear_8",
+   "target": "aten.linear.default",
+   "args": [
+    "mul_19",
+    "_m_vlm_with_expert_lm_expert_layers_0_mlp_up_proj_weight"
+   ],
+   "arg_ops": [
+    "call_function",
+    "get_attr"
+   ]
+  },
+  {
+   "name": "linear_9",
+   "target": "aten.linear.default",
+   "args": [
+    "mul_20",
+    "_m_vlm_with_expert_lm_expert_layers_0_mlp_down_proj_weight"
+   ],
+   "arg_ops": [
+    "call_function",
+    "get_attr"
+   ]
+  }
+ ],
+ "matlike_arg_op_census": {
+  "placeholder": 1,
+  "get_attr": 120,
+  "call_function": 179
+ }
+}
