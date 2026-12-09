@@ -2901,8 +2901,34 @@ max-autotune 编译图**（所有非 MA 配置全稳）。x0 稳定 → 抖动�
   （y3 候选集切换后 fp 不变）——fp 语义待修；y3 全命中（hits=400
   rebmk=0）证明时序字典超集兼容候选子集。
 
-**25f（job 29511，进行中）**：输出取证——z1 双 install 全输出 diff
-法证（n_diff/maxΔ/top 索引/驱动 max_abs 的元素）；z2 **denoise_step
-spy 逐步轨迹**（首个发散 step 定位）；z3 **分配器垃圾敏感性**
-（已知模式 churn 后再 install，obs-A 哈希是否随垃圾变）。若 (a) 成立，
-下一步 = compute-sanitizer initcheck 定位具体内核/缓冲区。
+**25f（job 29511，完成；结果 results/task25f_forensics_probe_t25f.json）**：
+
+| 阶段 | 内容 | 实测 |
+|---|---|---|
+| z1 | 双 install 全输出 diff 法证 ×6 obs | **DENSE**：294-300/300 元素互异；maxΔ 0.0033-0.0076，meanΔ ~9e-4（TF32 噪声级、非 ULP、非稀疏单点）；vs-eager ref：obs-A 0.026-0.029、obs-B **0.054-0.057**、obs-C 0.035-0.036、D 0.032-0.034、E/F 0.023（B 本就是坏簇骑线 obs） |
+| z2 | denoise_step spy 逐步轨迹（60 步全捕获 ×2 install） | **first_diverging = A#0** —— step 0 输出即互异（前向第一步就分叉） |
+| z3 | 分配器垃圾敏感性（0/1/−1/1e-3 填充 churn → 7.0 churn） | **g1≠g2≠g3**（774f2366/18c351be/6e42015b）—— 输出哈希随 pool 垃圾模式变，**垃圾敏感性 CONFIRMED** |
+
+**证据链闭合（假设 a）**：代码语义相同（25e y1 仅 AOT-ID 注释差异）
++ 选择钉死（rebmk=0）+ 无原子操作 + 输入确定 + step 0 即分叉 +
+输出随 pool 垃圾变 → **某个内核读取了它从未写过的内存**
+（stale pool 数据或从未初始化的分配），install 内 pool 状态稳定
+故 install 内 BIT-STABLE、跨 install 垃圾不同故互异。
+
+**25f w0（step-0 输入捕获，job 29512 → 作废重跑 29516）**：首版 spy
+按位置参数读 `a[1]/a[2]`，但 `euler_integrate` 以**全 kwargs** 调用
+`denoise_step(x_t=, prefix_pad_masks=, past_key_values=, timestep=)`
+→ 捕获全空（key=unknown、pkv=null，"equal" 是 None==None 退化比较，
+**无证据力**）。修复（commit a3050c4）：kwargs 感知 + 以 x_t==初始
+噪声哈希识别 step 0 并按 obs 归属（A..F 键）。预期裁决：prefill
+（base 同款、BIT-STABLE）输出 pkv 相同 → 分叉在 denoise step-0
+内核内；此裁决与 25h 并行不互为前提。
+
+**25h（job 29517，已提交）**：compute-sanitizer initcheck 直接定位。
+最小化单 predict 运行器（benchmarks/task25h_initcheck_run.py）：
+prefill+denoise 全 cudagraph=False（CUDA graph  defeats sanitizer
+instrumentation）、MA+pin（时序表命中 → 无现场 benchmark，instrument
+开销可控）、双臂：plain 基线哈希 + `PYTORCH_NO_CUDA_MEMORY_CACHING=1`
+下 `compute-sanitizer --tool initcheck`（每次分配都是新鲜 cudaMalloc，
+initcheck 的分配状态跟踪能看到从未写过的内存；caching allocator 会
+把回收块标记"已初始化"而掩盖 stale 读取）。产出：违规内核名 + 地址。
