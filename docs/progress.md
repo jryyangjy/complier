@@ -2310,10 +2310,10 @@ FX pass。
 优系统不变 = fs_msB_nokv + fuse + fp32_precision=high**（B=1
 ~22.1ms paired 复现，本 job base 臂 21.9-22.3）。
 
-### 10.30 Task 22：cross-camera vision batching —— **决定性真实赢（job
-29383 probe GO → job 29384 E2E −2.118ms 5/5，32-45× 噪声地板）：新机制
-类"跨调用批处理重复区域实例"；B=1 ~20.0ms（eager −87%），自 Task 20
-以来首个新最优系统**
+### 10.30 Task 22：cross-camera vision batching —— **决定性真实赢，
+全项目最大单项（jobs 29383-29386）：B=1 −2.118ms（5/5，跨 job 复现
+−2.113）、B=2 −5.995ms（5/5，750-1200× 噪声地板）；新机制类"跨调用
+批处理重复区域实例"；系统 B=1 20.0ms / B=2 25.1ms（eager −87%/−84%）**
 
 **发现（Task 21 census 后系统排查）**：vision tower 每次 predict 运行
 **3 次**——policy 有 3 个相机（camera1/2/3，各 3×256×256），
@@ -2417,5 +2417,35 @@ anchor 154.123ms → batch 臂 ~20.0ms = **−87% vs eager**。wall 节省
 vision_batch_cameras=True**（B=1 ~20.0ms；Task 6 以来最大单项 lever，
 且是**首个非 plan-轴搜索产物**——census 驱动的机制发现）。定律第五
 例：**重复区域实例的跨调用批处理**是 GPU-bound 与 launch-bound 双
-区间通用赢面（probe 双尺度 12.1%/43.5% + E2E 2.118ms）；B=2 预期更
-大（悬崖尺度 + GPU-bound 放大定律，Task 18）。
+区间通用赢面（probe 双尺度 12.1%/43.5% + E2E 2.118ms）。
+
+**B=2 E2E（job 29386）= 全项目最大单项赢**：
+
+| 指标 | base | batch | Δ |
+|---|---|---|---|
+| p50A（5 轮 paired） | 31.03-31.21ms | 25.14-25.20ms | **median −5.995ms（5/5 负）** |
+| paired 序列 | — | — | [−5.884, −6.043, −5.96, −5.995, −6.008]（散布 0.16） |
+| 噪声地板（dup 对） | — | — | 0.005 / 0.008 → **750-1200×** |
+| kernel GPU | 25.758ms | 20.940ms | −4.818ms |
+| gemm wmma/tensorop | 1303 / 19.049ms | 1155 / 15.156ms | **−148 / −3.893ms** |
+| flash（vision attn） | 36 / 1.931ms | 12 / 1.244ms | −24 / −0.687ms |
+| conv | 12 / 0.634ms | 4 / 0.422ms | −8 / −0.212ms |
+| relu-epilogue 桶 | 179 / 5.213ms | 93 / 5.509ms | 桶间标签迁移（B=2 cuBLASLt 选择不同 epilogue 命名）；总量以 kernel GPU −4.818 为准 |
+| sgemm（文本对照） | 80 / 0.517ms | 80 / 0.526ms | ~0（正确） |
+
+**−5.995ms = 全项目最大单项赢**（对照 Task 6 −3.73 @B=1、Task 18
+fuse −1.892 @B=2）；B=2 31.1→25.1ms（−19.3%），eager anchor 155.8
+→ −84%。**B=2/B=1 赢幅比 2.83×**——Task 18 GPU-bound 放大定律 +
+wave-quant 悬崖（probe 43.5%）双重机制叠加，探针判定规则双尺度命中。
+wall（−5.995）> GPU（−4.818）差额 ~1.2ms = host 侧（2 个更少 CG
+replay，与 B=1 同构）。
+
+**B=2 数值（记录不假设）**：obs-A base 0.025285（精确复现 Task 20
+的 0.0253）→ batch **0.026803**（门限 0.03 余量 10.7%；**预注册风险
+未实现**——B=2 batched tiling 增量仅 +0.0015，小于 B=1 的 +0.005）；
+obs-B 0.0194→0.0204、obs-C 0.0386→0.0304（B/C 非门控；C 反而改善）；
+stale 0.0；20/20 臂×轮 correct=True。
+
+**系统主张（双尺度确认）**：B=1 20.0ms / B=2 25.1ms（eager −87% /
+−84%）。跨 job 复现：B=1 两 job（29384/29385）−2.118/−2.113；B=2
+单 job（29386，噪声地板 0.005 极紧）。
