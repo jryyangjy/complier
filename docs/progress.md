@@ -3017,3 +3017,42 @@ cudagraph=False——29522/29523/29525 三次崩溃的根源；w0 已证二者
   匹配 → 25h 加 **`Tensor.copy_` spy**（FLOWSPEC_COPY_SPY=1，记录
   每次调用的 src/dst data_ptr+shape+dtype+contig → jsonl），29529
   带 spy 重跑 sanitizer 臂，离线用违例地址反查具体张量。
+
+**29530/29531 spy + 全量 C++ 回栈 —— initcheck 终审：未初始化读全部
+位于 autotune 基准测试框架内部，生产内核干净**：
+- copy_ spy（修正 `[:-2]` 吞掉直接调用者的 off-by-one 后，job 29531）：
+  (16000,)/(36000,) fp32 连续 copy_ 是**海量**调用（san 臂
+  (36000,) fp32 ×856、bf16 ×2033，(16000,) fp32 ×1391），caller 栈
+  内层全部是 `compiler.py:1122`（licm_denoise_step 的 cgm 调用行）；
+  inductor 生成 wrapper 中 `.copy_(` 零命中 → Python 级 copy_ 不在
+  生产代码路径；
+- 29531 sanitizer 日志的**完整 C++ host 回栈**一锤定音：
+  `cudaMemcpyAsync ← at::native::copy_kernel_cuda ← THPVariable_copy_
+  ← _spy_copy ← maybe_copy (triton_heuristics.py:925) ←
+  copy_args_to_cpu_if_needed (:934) ← bench (:853) ←
+  benchmark_one_config (:1175) ← coordinate_descent_tuner.autotune ←
+  coordinate_descent_tuning ← 生成 wrapper ← aot_autograd.py:1130 ←
+  licm_denoise_step (compiler.py:1122)`；
+- 机制（torch 2.9.1 源码 triton_heuristics.py:893-934）：
+  `copy_args_to_cpu_if_needed` 对 **mutated args**（内核输出缓冲，
+  `torch.empty` 未初始化）做 CPU 快照（`cpu_arg.copy_(arg.as_strided(...))`
+  D2H cudaMemcpy），且发生在 `reset_to_zero_args` **之前** → 读未初始化
+  内存是基准测试框架的**设计行为**（快照-恢复语义），initcheck 如实上报；
+  显存预算紧张时（optimize_mem）走 CPU 快照路径，宽裕时走 GPU clone；
+- 形状指纹确认：16000 = 50×5×64（**expert attention 5 头 × 64 head_dim
+  的 RoPE 半块**，缓存注释 `f32[1,50,5,32][16000,320,64,1]`），
+  48000 = 50×15×64（VLM 15 头），36000 = 50×720（expert hidden）；
+- **结论翻转**：4000 条违例零条 `__global__` 内核读取 + 全部位于
+  编译期 autotune 基准 → **生产内核从不读未初始化内存**，y5 的
+  "pool 内容污染数值"推论被否定；跨 install 抖动只剩一个候选机制：
+  **autotune 选择漂移**（pin 表只钉 GEMM；pointwise/reduction 侧
+  max-autotune 强制多配置基准，计时噪声 → 配置翻转 → 归约累加顺序
+  变化 → 稠密 TF32 尺度差异；AOT-ID 缓存键漂移使每次 install 重新
+  基准）；
+- **y6 判别实验（job 29532，运行中）**：y5 三 install + autotune 活动
+  仪表（check_autotune_cache 命中/缺失计数、CachingAutotuner.bench/
+  benchmark_all_configs 基准计数按 kernel_name 归属、
+  _coordinate_descent_tuning 获胜配置逐 install 记录并 diff）。
+  判据：获胜配置三 install **全同** → 选择无罪（存在更深的执行级
+  非确定性，与"内核干净"矛盾，需再挖）；获胜配置**漂移** → 选择
+  噪声实锤 → 确定性钉扎必须扩展到 pointwise/reduction 配置。
