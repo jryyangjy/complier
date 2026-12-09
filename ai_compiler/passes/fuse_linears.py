@@ -38,6 +38,12 @@ import operator
 import torch
 import torch.fx as fx
 from .base import GraphPass, TransformReport
+# Export-graph weights are get_attr nodes whose targets are DOTTED paths
+# ("_m.vlm_with_expert...q_proj.weight") that plain getattr cannot walk;
+# LICM's resolver covers named_parameters/_buffers/_constants + last-segment
+# indexing (Task 18d diag: all 24 groups existed but every weight was
+# "not resolvable" under plain getattr).
+from .per_request_licm import _resolve, _collect_attr_tensors
 
 _LINEAR_TARGETS = ("aten.linear.default", "torch.ops.aten.linear.default")
 
@@ -70,14 +76,13 @@ def _find_groups(gm):
     return [(x, ms) for x, ms in by_input.items() if len(ms) >= 2]
 
 
-def _fuseable(gm, members):
+def _fuseable(gm, members, attr_map):
     """Structural + tensor checks for one group. Returns (ok, reason)."""
     infos = [_linear_info(m) for m in members]
     kdims, dtypes, has_bias = set(), set(), None
     for (_x, w, b) in infos:
-        try:
-            wt = getattr(gm, w.target)
-        except AttributeError:
+        wt = _resolve(gm, attr_map, w.target)
+        if wt is None:
             return False, f"weight {w.target} not resolvable on gm"
         if not isinstance(wt, torch.Tensor) or wt.dim() != 2:
             return False, f"weight {w.target} not a 2-D tensor"
@@ -103,10 +108,11 @@ class FuseSharedInputLinearsPass(GraphPass):
                    "split. Mathematically identical slices; bf16 tiling may differ.")
 
     def is_legal(self, gm, ctx):
+        attr_map = _collect_attr_tensors(gm)
         groups = _find_groups(gm)
         cands, reject_reasons = [], []
         for x, ms in groups:
-            ok, why = _fuseable(gm, ms)
+            ok, why = _fuseable(gm, ms, attr_map)
             if ok:
                 cands.append((x, ms))
             else:
@@ -123,18 +129,19 @@ class FuseSharedInputLinearsPass(GraphPass):
 
     def apply(self, gm, ctx):
         nb = len(list(gm.graph.nodes))
+        attr_map = _collect_attr_tensors(gm)
         fused = members_gone = 0
         for _x, members in _find_groups(gm):
-            if not _fuseable(gm, members)[0]:
+            if not _fuseable(gm, members, attr_map)[0]:
                 continue
             infos = [_linear_info(m) for m in members]
-            weights = [getattr(gm, w.target) for (_x, w, _b) in infos]
+            weights = [_resolve(gm, attr_map, w.target) for (_x, w, _b) in infos]
             biases = [b for (_x, _w, b) in infos]
             has_bias = biases[0] is not None
             with torch.no_grad():
                 fw = torch.cat(weights, dim=0).contiguous()
-                fb = (torch.cat([getattr(gm, b.target) for b in biases], dim=0)
-                      .contiguous() if has_bias else None)
+                fb = (torch.cat([_resolve(gm, attr_map, b.target) for b in biases],
+                                dim=0).contiguous() if has_bias else None)
             wname = f"_flowspec_fused_w_{fused}"
             gm.register_buffer(wname, fw, persistent=False)
             anchor = members[0]
