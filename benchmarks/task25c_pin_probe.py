@@ -540,8 +540,9 @@ def main():
         out["phases"]["C_pin_validation"] = {
             "installs": [{k: r.get(k) for k in
                           ("label", "install_s", "gate_all_obs", "gate_obsA",
-                           "obs_max_abs", "obs_bit_hashes", "selection_fp",
-                           "pin_stats", "pin_summary", "p50A")}
+                           "finite", "obs_max_abs", "obs_bit_hashes",
+                           "selection_fp", "pin_stats", "pin_summary",
+                           "p50A")}
                          for r in c_recs],
             "bit_identity_checks": det_checks,
             "distinct_fingerprints": sorted(fps_c),

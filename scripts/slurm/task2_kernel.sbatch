@@ -190,6 +190,18 @@ case "$PHASE" in
             --rounds "${TASK25C_ROUNDS:-4}" --iters "${TASK25C_ITERS:-30}" \
             --warmup "${TASK25C_WARMUP:-5}" --batch "${TASK25C_BATCH:-1}" \
             --tag "${TASK25C_TAG:-t25c}" $TASK25C_EXTRA ;;
+    task25d)
+        # Phase VI Task 25d: execution-level numerics jitter bisection under
+        # FULLY pinned selection (25c phase C: one fingerprint, rebmk=0, but
+        # 5/5 distinct bit hashes). Phases x0..x4 bisect intra-install vs
+        # cross-install, cudagraph, cuBLAS choice, eager passes; run a
+        # second job with CUBLAS_WORKSPACE_CONFIG set for the x5 arm.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25d_jitter_probe.py \
+            --phases "${TASK25D_PHASES:-xb,xb2,x0,x1,x2,x3,x4}" \
+            --table "${TASK25D_TABLE:-results/autotune_pin_denoise_t25c.json}" \
+            --iters "${TASK25D_ITERS:-10}" --warmup "${TASK25D_WARMUP:-3}" \
+            --tag "${TASK25D_TAG:-t25d}" $TASK25D_EXTRA ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
