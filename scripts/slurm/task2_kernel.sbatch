@@ -98,6 +98,15 @@ case "$PHASE" in
                 --predicts "${TASK18_PREDICTS:-5}" --warmup "${TASK18_WARMUP:-5}" \
                 --batch "${TASK18_BATCH:-1}" --tag "${TASK18_TAG:-t18gemm}"
         fi ;;
+    task19)
+        # Phase VI Task 19: vision-body fusion via the export route (paired;
+        # B-C = fuse pass effect, C-A = dynamo->export route cost).
+        # TASK19_SUBPHASE: probe|bench.
+        python benchmarks/task19_visionfuse.py \
+            --subphase "${TASK19_SUBPHASE:-probe}" \
+            --rounds "${TASK19_ROUNDS:-5}" --iters "${TASK19_ITERS:-30}" \
+            --warmup "${TASK19_WARMUP:-5}" --batch "${TASK19_BATCH:-1}" \
+            --tag "${TASK19_TAG:-t19vis}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.

@@ -50,8 +50,18 @@ DENOISE_CG_SCOPES = {"per-unit", "grouped", "full-loop", "full-chunk"}
 #                      captured as a SINGLE region. Workload-specialized like the
 #                      denoise IR export: traced for the fixed benchmark input;
 #                      an explicit non-None patch_attention_mask routes eager.
+# Phase VI Task 19: the Task-6 region (encoder+post_ln+connector, embeddings eager)
+#   reached via the EXPORT route instead of dynamo, so FX graph passes can run on
+#   it (dynamo compiles the module directly — no pass hook):
+#   cg_consolidated_export      = export the body -> compile(gm, reduce-overhead)
+#   cg_consolidated_export_fuse = ... -> fuse_shared_input_linears applied first
+#                      (each ViT layer's q/k/v projections share one input node;
+#                      27 fusable triples). Same workload specialization as
+#                      cg_consolidated_full (all-ones mask baked; explicit mask
+#                      routes eager).
 VISION_MODES = {"off", "inductor", "cg", "cg_consolidated",
-                "cg_consolidated_full"}
+                "cg_consolidated_full",
+                "cg_consolidated_export", "cg_consolidated_export_fuse"}
 COMPILE_MODES = {"eager", "default", "reduce-overhead",
                  "max-autotune", "max-autotune-no-cudagraphs"}
 CACHE_FUNC = {"none", "static_cache", "fixed_buffer"}

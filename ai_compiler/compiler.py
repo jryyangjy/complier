@@ -203,6 +203,149 @@ def _install_vision_scope(model, vision, report, saved_attrs,
         report["boundary_ownership_vision"] = reg
         return
 
+    if vision in ("cg_consolidated_export", "cg_consolidated_export_fuse"):
+        # Phase VI Task 19: SAME region granularity as cg_consolidated
+        # (encoder+post_layernorm+connector; embeddings stay eager), but reached
+        # via torch.export -> (optional FX pass) -> torch.compile(gm). Dynamo
+        # compiles the module directly and offers no pass hook; the export route
+        # lets fuse_shared_input_linears merge each ViT layer's q/k/v
+        # projections (one shared input node per layer -> 27 fusable triples;
+        # SmolVLMVisionAttention forward: q/k/v_proj(hidden_states)).
+        #
+        # Workload specialization (same convention as cg_consolidated_full):
+        # traced for the benchmark's fixed input (all-ones mask; with an all-ones
+        # mask create_bidirectional_mask folds to None — verified in Task 10 —
+        # so the region bakes attention_mask=None); an explicit non-None
+        # patch_attention_mask at runtime routes to the eager original.
+        if batch is None or noise is None or policy is None:
+            report["regions"]["prefill"]["vision_error"] = (
+                f"{vision} needs (policy, batch, noise) to capture the vision-"
+                "tower input tensors for export")
+            return
+        try:
+            from transformers.models.smolvlm.modeling_smolvlm import (
+                BaseModelOutputWithPooling)
+        except Exception as e:
+            report["regions"]["prefill"]["vision_error"] = (
+                f"transformers smolvlm internals unavailable: {e}")
+            return
+        orig_vt_forward = vt.forward
+
+        # (a) capture the REAL pixel_values (one eager run; same hook pattern as
+        #     cg_consolidated_full — the plan is still eager at this point).
+        cap = {}
+
+        def _vt_hook(*a, **k):
+            if "ctx" not in cap:
+                cap["ctx"] = (a, k)
+            return orig_vt_forward(*a, **k)
+
+        vt.forward = _vt_hook
+        try:
+            with torch.inference_mode():
+                policy.predict_action_chunk(batch, noise=noise)
+        finally:
+            vt.forward = orig_vt_forward
+        a_args, a_kw = cap.get("ctx", ((), {}))
+        pix = a_kw.get("pixel_values")
+        if pix is None and a_args:
+            pix = a_args[0]
+        if pix is None:
+            report["regions"]["prefill"]["vision_error"] = (
+                "vision-tower pixel_values not captured during the eager run")
+            return
+        pix = pix.detach().clone()
+        ps = vt.patch_size
+        mask_in = torch.ones(
+            (pix.size(0), pix.size(2) // ps, pix.size(3) // ps),
+            dtype=torch.bool, device=pix.device)
+
+        # (b) embeddings eagerly (index_put_ blocker stays OUT of the region),
+        #     then export the body with the mask baked to None.
+        with torch.inference_mode():
+            emb = vt.embeddings(pixel_values=pix, patch_attention_mask=mask_in)
+
+        class _VisionBodyExport(torch.nn.Module):
+            """encoder+post_layernorm+connector, mask=None baked (all-ones
+            workload); holds references to the REAL submodules."""
+
+            def __init__(self, encoder_mod, post_ln_mod, conn_mod):
+                super().__init__()
+                self.encoder = encoder_mod
+                self.post_ln = post_ln_mod
+                self.connector = conn_mod
+
+            def forward(self, hidden_states):
+                out = self.encoder(inputs_embeds=hidden_states,
+                                   attention_mask=None)
+                x = self.post_ln(out.last_hidden_state)
+                return self.connector(x)
+
+        import torch.export as _te
+        region = _VisionBodyExport(encoder, post_ln, conn)
+        ep = _te.export(region, (emb.clone(),), strict=False)
+        gm = ep.module()
+        nb = len(list(gm.graph.nodes))
+
+        # (c) optional FX pass (the point of the export route).
+        pass_info = None
+        if vision == "cg_consolidated_export_fuse":
+            from .passes import get_pass
+            p = get_pass("fuse_shared_input_linears", {})
+            legal, reason = p.is_legal(gm, {})
+            if not legal:
+                report["regions"]["prefill"]["vision_error"] = (
+                    f"fuse_shared_input_linears rejected the vision-body graph: "
+                    f"{reason}")
+                return
+            gm, pref = p.apply(gm, {})
+            pass_info = pref.to_dict()
+
+        # (d) compile + capture as ONE region (same as cg_consolidated).
+        compiled = torch.compile(gm, mode="reduce-overhead")
+        orig_conn = root.connector
+
+        def vt_forward_export(pixel_values, patch_attention_mask=None, **kw):
+            if patch_attention_mask is not None:
+                out = orig_vt_forward(pixel_values,
+                                      patch_attention_mask=patch_attention_mask,
+                                      **kw)
+                return BaseModelOutputWithPooling(
+                    last_hidden_state=orig_conn(out.last_hidden_state))
+            B = pixel_values.size(0)
+            ps_ = vt.patch_size
+            pam = torch.ones(
+                (B, pixel_values.size(2) // ps_, pixel_values.size(3) // ps_),
+                dtype=torch.bool, device=pixel_values.device)
+            e = vt.embeddings(pixel_values=pixel_values, patch_attention_mask=pam)
+            out = compiled(e)
+            return BaseModelOutputWithPooling(last_hidden_state=out)
+
+        class _Identity(torch.nn.Module):
+            def forward(self, x):
+                return x
+
+        saved_attrs.append((vt, "forward", orig_vt_forward))
+        saved_attrs.append((root, "connector", orig_conn))
+        vt.forward = vt_forward_export
+        root.connector = _Identity()
+        from .ownership import OwnershipRegistry
+        reg = OwnershipRegistry()
+        reg.register(tensor="vision_body_output",
+                     producer="vision_body_export_fused_cudagraph",
+                     consumer="eager_embed_prefix_assembly",
+                     policy="none",
+                     why="single fused region: no cross-region CG output chain; "
+                         "output consumed by eager assembly only")
+        report["regions"]["prefill"]["vision_compiled"] = {
+            "mode": "reduce-overhead", "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": pass_info,
+            "graph_nodes": nb,
+            "modules": ["encoder+post_layernorm+connector (exported)"]}
+        report["boundary_ownership_vision"] = reg
+        return
+
     if vision == "cg_consolidated_full":
         # Phase VI Task 10: retry of the WHOLE vision-region capture — Task 5's
         # blocked direction (§10.12: scope=full 15/15 cudaErrorStreamCapture-
