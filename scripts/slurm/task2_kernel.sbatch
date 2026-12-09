@@ -89,6 +89,8 @@ case "$PHASE" in
                 --rounds "${TASK18_ROUNDS:-5}" --iters "${TASK18_ITERS:-30}" \
                 --warmup "${TASK18_WARMUP:-5}" --batch "${TASK18_BATCH:-1}" \
                 --tag "${TASK18_TAG:-t18fuse}"
+        elif [ "${TASK18_SUBPHASE}" = "dump" ]; then
+            python benchmarks/task18_dump.py
         else
             python benchmarks/task18_gemms.py \
                 --predicts "${TASK18_PREDICTS:-5}" --warmup "${TASK18_WARMUP:-5}" \

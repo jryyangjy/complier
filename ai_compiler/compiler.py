@@ -680,10 +680,16 @@ _GEMM_PAT = _re.compile(r"linear|addmm|^mm$|^bmm$|matmul", _re.I)
 
 
 def _gemm_node_count(gm):
-    """FX-level count of GEMM-like call_function nodes (static, pre-launch)."""
+    """FX-level count of GEMM-like call_function nodes (static, pre-launch).
+
+    Match the OP NAME segment, not the overload: "torch.ops.aten.mm.default"
+    -> "mm" (rsplit(".",1)[-1] would yield "default" and match nothing —
+    Task 18c found this counter silently reporting 0)."""
+    def _opname(target):
+        parts = str(target).split(".")
+        return parts[-2] if len(parts) >= 2 else str(target)
     return sum(1 for n in gm.graph.nodes
-               if n.op == "call_function"
-               and _GEMM_PAT.search(str(n.target).rsplit(".", 1)[-1]))
+               if n.op == "call_function" and _GEMM_PAT.search(_opname(n.target)))
 
 
 def _capture_ir(policy, batch, noise, explicit_pfm=False):
