@@ -1,0 +1,59 @@
+{
+ "protocol": {
+  "phase": "task25f_forensics",
+  "table": "results/autotune_pin_denoise_t25c.json",
+  "phases": [
+   "w0"
+  ],
+  "artifacts": "/cluster/data/users/yjy/FlowSpec/artifacts/task25f/t25w"
+ },
+ "phases": {
+  "w0_step0_inputs": {
+   "per_call": {
+    "unknown": {
+     "x_t_equal": true,
+     "timestep_equal": true,
+     "pkv_equal": null,
+     "pkv_n_tensors": null
+    }
+   },
+   "pin_stats": [
+    {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "rebmk": 0,
+     "passthrough": 0,
+     "pad_gets": 344,
+     "pad_hits": 344,
+     "pad_native": 0,
+     "pad_sets": 0,
+     "pad_unknown": 0,
+     "bmt_gets": 0,
+     "bmt_hits": 0,
+     "bmt_native": 0,
+     "bmt_sets": 0
+    },
+    {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "rebmk": 0,
+     "passthrough": 0,
+     "pad_gets": 344,
+     "pad_hits": 344,
+     "pad_native": 0,
+     "pad_sets": 0,
+     "pad_unknown": 0,
+     "bmt_gets": 0,
+     "bmt_hits": 0,
+     "bmt_native": 0,
+     "bmt_sets": 0
+    }
+   ]
+  }
+ },
+ "verdict": {
+  "wall_s": 129.3
+ }
+}

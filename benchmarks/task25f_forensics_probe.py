@@ -142,31 +142,35 @@ def main():
                 _s, report, cleanup = execute_plan(
                     policy, obs["A"][0], obs["A"][1], plan)
                 spy = None
+                hash_to_nm = {}
+                if capture_step0_inputs:
+                    # step 0 is identified by x_t == the obs' initial noise
+                    hash_to_nm = {_bit_hash(obs[nm][1].cpu()): nm
+                                  for nm in OBS_NAMES}
                 if spy_steps:
                     saved = []
-                    taken = set()
                     orig_step = policy.model.denoise_step
 
                     def spy(*a, __o=orig_step, **k):
                         if capture_step0_inputs:
-                            # identify the obs by its x_t (noise) hash
-                            try:
-                                xt = a[2] if len(a) > 2 else None
-                                xh = (_bit_hash(xt.detach().cpu())
-                                      if torch.is_tensor(xt) else None)
-                            except Exception:
-                                xh = None
-                            key = xh or "unknown"
-                            if key not in taken:
-                                taken.add(key)
-                                ts = a[3] if len(a) > 3 else None
-                                step0_inputs[key] = {
+                            # euler_integrate calls denoise_step with ALL
+                            # kwargs (x_t=/past_key_values=/timestep=);
+                            # positional fallback kept for safety.
+                            xt = k.get("x_t", a[2] if len(a) > 2 else None)
+                            pkv = k.get("past_key_values",
+                                        a[1] if len(a) > 1 else None)
+                            ts = k.get("timestep",
+                                       a[3] if len(a) > 3 else None)
+                            xh = (_bit_hash(xt.detach().cpu())
+                                  if torch.is_tensor(xt) else None)
+                            nm = hash_to_nm.get(xh) or f"unknown_{len(step0_inputs)}"
+                            if nm not in step0_inputs:
+                                step0_inputs[nm] = {
                                     "x_t": xh,
-                                    "timestep": (_bit_hash(
-                                        ts.detach().cpu())
-                                        if torch.is_tensor(ts) else str(ts)),
-                                    "pkv": _pkv_hash(a[1])
-                                    if len(a) > 1 else None}
+                                    "timestep": (_bit_hash(ts.detach().cpu())
+                                                  if torch.is_tensor(ts)
+                                                  else str(ts)),
+                                    "pkv": _pkv_hash(pkv)}
                         o = __o(*a, **k)
                         saved.append(o.detach())
                         return o

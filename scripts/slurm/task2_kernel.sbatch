@@ -201,6 +201,34 @@ case "$PHASE" in
             --phases "${TASK25F_PHASES:-z1,z2,z3}" \
             --table "${TASK25F_TABLE:-results/autotune_pin_denoise_t25c.json}" \
             --tag "${TASK25F_TAG:-t25f}" $TASK25F_EXTRA ;;
+    task25h)
+        # Phase VI Task 25h: compute-sanitizer initcheck on the MA+pin
+        # denoise system (25f: dense TF32-scale diffs from step 0, output
+        # garbage-sensitive => suspect a kernel reading never-written or
+        # stale-pool memory). Two arms: (1) plain baseline hash in the same
+        # no-cudagraph config, (2) initcheck under
+        # PYTORCH_NO_CUDA_MEMORY_CACHING=1 so every allocation is a fresh
+        # cudaMalloc (the caching allocator marks recycled blocks
+        # "initialized" and would hide stale-data reads). Sanitizer report
+        # -> kernel names + addresses. Arm failures are non-fatal.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        ART="${FLOWSPEC_ARTIFACTS:-/cluster/data/users/yjy/FlowSpec/artifacts}/task25h"
+        mkdir -p "$ART"
+        echo "=== arm 1: plain baseline ==="
+        python benchmarks/task25h_initcheck_run.py --tag plain \
+            || echo "plain arm FAILED rc=$?"
+        echo "=== arm 2: compute-sanitizer initcheck ==="
+        SANLOG="$ART/initcheck_$(date +%s).log"
+        PYTORCH_NO_CUDA_MEMORY_CACHING=1 \
+        /usr/local/cuda/bin/compute-sanitizer --tool initcheck \
+            --error-exitcode 0 --log-file "$SANLOG" \
+            python benchmarks/task25h_initcheck_run.py --tag san \
+            || echo "sanitizer arm rc=$?"
+        echo "=== artifacts in $ART ==="
+        ls -la "$ART"
+        echo "=== initcheck log summary (last 40 lines) ==="
+        tail -40 "$SANLOG" 2>/dev/null || echo "no sanitizer log"
+        ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
