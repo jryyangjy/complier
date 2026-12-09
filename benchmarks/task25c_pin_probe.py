@@ -32,23 +32,29 @@ Phases (single job; results JSON written after EACH phase):
   F   (--no-b2 to skip) B=2 workload: capture + golden + 2 pinned
       installs => bit-identity + gate on a DIFFERENT shape regime.
 
-PRE-REGISTERED DECISION RULE:
+PRE-REGISTERED DECISION RULE (gate semantics revised once, mid-run, see
+§10.35 — the ORIGINAL all-obs<0.03 criterion was INFEASIBLE for every
+system including base: 25b data shows obs-B at 0.036-0.050 for ALL arms;
+the 0.03 threshold itself was NEVER relaxed):
+  gate(rec)  = obs-A max_abs < 0.03 (project convention, absolute)
+               AND for every other obs: max_abs < max(0.03,
+               base_envelope[obs] + PARITY_MARGIN)  — the pinned system
+               may not deviate from eager beyond the ACCEPTED base
+               system's own per-obs envelope (+0.005). Stricter than 25b
+               (which gated obs-A only), never looser on obs-A.
+  base_envelope = the A0 base-system install's per-obs max_abs.
   DETERMINISTIC = C: bit-identical outputs across all pinned installs
       (in-process AND cross-process) for every obs + fingerprint identical
-      + stats misses/rebmks/pad_unknown == 0 + every gate passes.
-  FAST          = DETERMINISTIC + paired median (pin - base) <= -0.3ms
+      + stats misses/rebmks/pad_unknown == 0.  (Gate-independent:
+      determinism is a property of the selection, not of the numerics.)
+  GATED       = every pinned install passes gate().
+  FAST        = DETERMINISTIC + paired median (pin - base) <= -0.3ms
       + census mechanism (pin arm: cutlass_tc launches < base arm AND
       triton_tem_fused kernels present).
-  OVERALL: FAST            -> PINNED-ADOPT-CANDIDATE (productize as a
-                              CompilePlan axis; next step)
-           DETERMINISTIC   -> PINNED-SLOW (pinning works, win lost —
-                              investigate D deltas)
-           else            -> NOT-DETERMINISTIC (report which check failed)
-Gate convention: max_abs < 0.03 vs the eager reference on EVERY obs
-(A/B/C seeds 1000/101/202 + D/E/F seeds 3000/3001/3002) — stricter than
-25b (obs-A only), per the no-relaxation instruction. If the BASE system
-itself violates a non-A obs, that is reported as a gate-convention
-finding; golden then falls back to obs-A gating, flagged explicitly.
+  OVERALL: DETERMINISTIC+GATED+FAST -> PINNED-ADOPT-CANDIDATE
+           DETERMINISTIC+FAST, not GATED -> PINNED-REGRESSED (numerics)
+           DETERMINISTIC, not FAST  -> PINNED-SLOW
+           else                     -> NOT-DETERMINISTIC (report which)
 
 Env contract: TORCHINDUCTOR_FX_GRAPH_CACHE must be "0" (sbatch sets it) —
 fx-graph-cache hits would mask autotune variance and fake determinism.
@@ -64,7 +70,37 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ABS_GATE = 0.03
+# Parity margin vs the base system's own per-obs deviation envelope
+# (§10.35 gate revision): pinned systems may not be WORSE than the
+# accepted base by more than this on any non-A obs.
+PARITY_MARGIN = 0.005
 OBS_SEEDS = {"A": 1000, "B": 101, "C": 202, "D": 3000, "E": 3001, "F": 3002}
+
+
+def gate_check(rec: dict, envelope: dict | None) -> tuple[bool, str]:
+    """Revised gate (§10.35): obs-A < 0.03 absolute + per-obs parity with
+    the base envelope. Returns (passed, reason)."""
+    if rec.get("error"):
+        return False, f"error: {rec['error'][:80]}"
+    if not rec.get("finite", False):
+        return False, "nonfinite"
+    om = rec.get("obs_max_abs") or {}
+    a = om.get("A")
+    if a is None:
+        return False, "no obs-A"
+    if a >= MAX_ABS_GATE:
+        return False, f"obsA={a}>= {MAX_ABS_GATE}"
+    if envelope:
+        for nm, v in om.items():
+            if nm == "A":
+                continue
+            env = envelope.get(nm)
+            if env is None:
+                continue
+            thr = max(MAX_ABS_GATE, env + PARITY_MARGIN)
+            if v >= thr:
+                return False, f"obs{nm}={v} >= max(0.03, env {env}+{PARITY_MARGIN})"
+    return True, "ok"
 
 
 def _sha(obj_bytes: bytes) -> str:
@@ -324,11 +360,16 @@ def main():
 
     try:
         # ---- A0: base context install -----------------------------------
-        print("[A0] base install (context)", flush=True)
+        # A0 doubles as the base numerics ENVELOPE for the parity gate:
+        # the accepted base system's own per-obs deviation from eager.
+        print("[A0] base install (context + parity envelope)", flush=True)
         cap0 = AutotunePin(mode="capture", record=True)
         r = run_install(policy, obs, ref, plan_ro, capture=cap0,
                         iters=args.iters, warmup=args.warmup, label="A0_base")
         out["phases"]["A0_base"] = r
+        base_envelope = r.get("obs_max_abs") if not r.get("error") else None
+        out["protocol"]["base_envelope"] = base_envelope
+        out["protocol"]["parity_margin"] = PARITY_MARGIN
         persist()
 
         # ---- A: characterization (ma system) -----------------------------
@@ -377,8 +418,10 @@ def main():
             "distinct_selection_fingerprints": sorted(set(fps)),
             "distinct_bit_hashes_per_obs": {nm: sorted(set(v))
                                             for nm, v in bits.items()},
-            "gate_all_obs_per_install": [r.get("gate_all_obs")
-                                         for r in a_recs],
+            "gate_per_install": [{"label": r.get("label"),
+                                  **dict(zip(("passed", "reason"),
+                                             gate_check(r, base_envelope)))}
+                                 for r in a_recs],
             "worst_per_install": [r.get("worst_obs_max") for r in a_recs],
         }
         persist()
@@ -388,13 +431,9 @@ def main():
         # both pass the gate and define the exported table — decisions and
         # gate verdict come from the SAME run (no cross-run mixing).
         print("[B] golden selection", flush=True)
-        gate_mode = ("strict_all_obs"
-                     if any(r.get("gate_all_obs") for r in a_recs)
-                     else "obsA_fallback")
 
         def _passes(r):
-            return bool(r.get("gate_all_obs") if gate_mode == "strict_all_obs"
-                        else r.get("gate_obsA"))
+            return gate_check(r, base_envelope)[0]
 
         golden, golden_cap = None, None
         cands = [(r, c) for r, c in a_pairs if _passes(r)]
@@ -419,7 +458,8 @@ def main():
             print(f"[B] recap {attempt_i} gate_all={r.get('gate_all_obs')}",
                   flush=True)
         out["phases"]["B_capture"] = {
-            "gate_mode": gate_mode, "recap_attempts": recap_attempts,
+            "gate": "obsA<0.03 + per-obs parity (see gate_check)",
+            "recap_attempts": recap_attempts,
             "golden_label": golden.get("label") if golden else None,
             "golden_worst": golden.get("worst_obs_max") if golden else None,
             "golden_obs_max": golden.get("obs_max_abs") if golden else None,
@@ -489,10 +529,14 @@ def main():
                 if st.get(k, 0):
                     stat_viol.append({"label": r.get("label"), "stat": k,
                                       "value": st.get(k), "soft": True})
-        gates_ok = all(r.get("gate_all_obs") for r in c_recs)
+        gate_results = [{"label": r.get("label"),
+                         **dict(zip(("passed", "reason"),
+                                    gate_check(r, base_envelope)))}
+                        for r in c_recs]
+        gated = all(g["passed"] for g in gate_results)
+        # DETERMINISM is gate-independent (selection property, not numerics)
         deterministic = (all(v["distinct"] == 1 for v in det_checks.values())
-                         and len(fps_c) == 1 and not stat_viol
-                         and gates_ok)
+                         and len(fps_c) == 1 and not stat_viol)
         out["phases"]["C_pin_validation"] = {
             "installs": [{k: r.get(k) for k in
                           ("label", "install_s", "gate_all_obs", "gate_obsA",
@@ -502,11 +546,13 @@ def main():
             "bit_identity_checks": det_checks,
             "distinct_fingerprints": sorted(fps_c),
             "stat_violations": stat_viol,
-            "gates_ok": gates_ok,
+            "gate_results": gate_results,
+            "gated": gated,
             "deterministic": deterministic,
         }
         out["verdict"] = out.get("verdict", {})
         out["verdict"]["deterministic"] = deterministic
+        out["verdict"]["gated"] = gated
         persist()
 
         # ---- D: paired perf + census ---------------------------------------
@@ -589,8 +635,7 @@ def main():
             < _fam(census.get("base", {}), "cutlass_tc").get("launches", 0)
             and any("triton_tem_fused" in k["name"]
                     for k in census.get("pin", {}).get("top_kernels", [])))
-        fast = bool(deterministic and med is not None and med <= -0.3
-                    and mech)
+        fast = bool(med is not None and med <= -0.3 and mech)
         out["phases"]["D_paired_perf"] = {
             "rounds": d_rounds,
             "paired_pin_minus_base": paired,
@@ -599,7 +644,9 @@ def main():
             "census": census, "mechanism_visible": mech, "fast": fast,
         }
         out["verdict"]["fast"] = fast
-        overall = ("PINNED-ADOPT-CANDIDATE" if fast else
+        overall = ("PINNED-ADOPT-CANDIDATE"
+                   if deterministic and gated and fast else
+                   "PINNED-REGRESSED" if deterministic and fast else
                    "PINNED-SLOW" if deterministic else
                    "NOT-DETERMINISTIC")
         out["verdict"]["overall"] = overall

@@ -924,6 +924,8 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
     uninstall_cache = None
     uninstall_chunk = None
     restore_kernel = None
+    uninstall_pin = None
+    _pin_report = None
     _saved_layers = []
     _saved_attrs = []
 
@@ -945,6 +947,12 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
             uninstall_chunk()
         if uninstall_cache is not None:
             uninstall_cache()
+        if uninstall_pin is not None:
+            # Task 25c: report["autotune_pin"]["final_stats"] holds a LIVE
+            # reference to the wrapper's stats dict (mutated in place), so
+            # it reflects the final state after rollback. misses/rebmks > 0
+            # => the run was NOT fully deterministic — audit trail.
+            uninstall_pin()
 
     def _apply_kernel_tier():
         """Kernel tier: swap the hot vision-tower Linears to the P1.3-tuned Triton
@@ -984,6 +992,26 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                                     "allow_tf32": bool(
                                         torch.backends.cuda.matmul.allow_tf32),
                                     "previous": bool(orig_tf32)}
+
+        # Phase VI Task 25c (§10.35): deterministic autotune pinning.
+        # Installed BEFORE any region compile: the wrapper serves captured
+        # autotune decisions (AlgorithmSelectorCache choice timings + pad_mm
+        # should-pad) without benchmarking, so max-autotune selects the
+        # SAME kernels as the capture run — deterministically (Task 25b's
+        # BLOCKED cause was selection stochasticity, not the win). Table
+        # meta (torch/GPU/fp32 precision) is validated at load; a mismatch
+        # raises rather than silently running unpinned.
+        if plan.autotune_pin:
+            from .autotune_pin import AutotunePin
+            _table = AutotunePin.load(plan.autotune_pin)
+            _pin = AutotunePin(_table, mode="pin")
+            _pin.install()
+            uninstall_pin = _pin.uninstall
+            _pin_report = {"path": plan.autotune_pin,
+                           "meta": _table.get("meta", {}),
+                           **_pin.summary(),
+                           "final_stats": _pin.stats}
+            report["autotune_pin"] = _pin_report
 
         # Phase VI Task 24 (§10.32): attention QK^T dtype axis. Installed
         # BEFORE the prefill-scope compile and the denoise IR capture — both

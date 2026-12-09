@@ -193,6 +193,17 @@ class CompilePlan:
     # kernels AND numerics (bf16 input rounding — not bit-identical).
     # Default "fp32" = model default, backward compatible.
     attention_qk_dtype: str = "fp32"
+    # Phase VI Task 25c (§10.35): deterministic autotune pinning. Path to a
+    # flowspec-autotune-pin-v1 table (ai_compiler/autotune_pin.py) captured
+    # on THIS stack (torch/GPU/fp32-precision validated at load). Installed
+    # by execute_plan BEFORE any region compile: every inductor autotune
+    # decision (AlgorithmSelectorCache choice timings incl. epilogue-fusion
+    # hint slots, pad_mm should-pad decisions) is served from the table
+    # without benchmarking => the max-autotune kernel selection becomes
+    # deterministic (Task 25b: same win, stochastic selection was the
+    # BLOCKED cause). Changes kernels AND numerics vs unpinned max-autotune
+    # (freezes one draw of the distribution). Default "" = native behavior.
+    autotune_pin: str = ""
     source: str = "rules"
 
     @classmethod
@@ -212,6 +223,7 @@ class CompilePlan:
             fp32_precision=str(d.get("fp32_precision", "highest")),
             vision_batch_cameras=bool(d.get("vision_batch_cameras", False)),
             attention_qk_dtype=str(d.get("attention_qk_dtype", "fp32")),
+            autotune_pin=str(d.get("autotune_pin", "")),
             source=str(source or d.get("source", "rules")),
         )
 
@@ -224,6 +236,10 @@ class CompilePlan:
                 "fp32_precision": self.fp32_precision,
                 "vision_batch_cameras": self.vision_batch_cameras,
                 "attention_qk_dtype": self.attention_qk_dtype,
+                # autotune_pin freezes the max-autotune kernel selection —
+                # a different executed program (fixed kernel draw) than
+                # unpinned max-autotune; distinct fingerprint required.
+                "autotune_pin": self.autotune_pin,
                 "kernel_schedule": self.kernel_schedule.to_dict()}
 
     def execution_dict(self):
@@ -250,6 +266,10 @@ class CompilePlan:
                 # bf16 tensorop QK^T) AND the numerics (bf16 input rounding)
                 # — distinct executions, distinct fingerprints.
                 "attention_qk_dtype": self.attention_qk_dtype,
+                # autotune_pin freezes one captured draw of the max-autotune
+                # kernel selection (Task 25c) — a different executed program
+                # than unpinned max-autotune; distinct fingerprint required.
+                "autotune_pin": self.autotune_pin,
                 # kernel_schedule is execution-relevant: the Task-2 executor
                 # (kernel_patch.apply_kernel_schedule) consumes it, so two plans with
                 # different schedules run different kernels and MUST get distinct
@@ -281,6 +301,15 @@ class CompilePlan:
             problems.append(f"fp32_precision={self.fp32_precision!r} not in {sorted(FP32_PRECISIONS)}")
         if self.attention_qk_dtype not in ATTENTION_QK_DTYPES:
             problems.append(f"attention_qk_dtype={self.attention_qk_dtype!r} not in {sorted(ATTENTION_QK_DTYPES)}")
+        # Task 25c: a pin table only takes effect where inductor autotunes
+        # choices — i.e. the max-autotune compile modes. Silently no-op'ing
+        # on other modes would mislabel the execution; reject instead.
+        if self.autotune_pin and self.denoise.mode not in (
+                "max-autotune", "max-autotune-no-cudagraphs"):
+            problems.append(
+                f"autotune_pin={self.autotune_pin!r} requires denoise.mode in "
+                "(max-autotune, max-autotune-no-cudagraphs) (got "
+                f"{self.denoise.mode!r}); pinning is a no-op elsewhere")
         for rname in ("prefill", "denoise"):
             r = getattr(self, rname)
             if r.mode not in COMPILE_MODES:

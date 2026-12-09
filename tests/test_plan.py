@@ -164,6 +164,35 @@ def test_attention_qk_dtype_axis():
     assert any("attention_qk_dtype" in x for x in bad.validate())
 
 
+def test_autotune_pin_axis():
+    # Phase VI Task 25c: deterministic autotune pinning axis. Default ""
+    # (native behavior); a table path is legal ONLY with an autotuning
+    # denoise mode (silent no-op elsewhere is rejected), serializes, and
+    # MUST change the execution fingerprint (a pin freezes one captured
+    # draw of the kernel selection — a different executed program).
+    base = {"denoise": {"compile": True, "mode": "max-autotune",
+                        "cudagraph": True},
+            "prefill": {"compile": True, "mode": "reduce-overhead",
+                        "scope": "prefill", "vision": "cg_consolidated",
+                        "kv_clone": False},
+            "mark_step_begin": True}
+    p = pl.CompilePlan()
+    assert p.autotune_pin == ""
+    assert p.validate() == [], p.validate()
+    q = pl.CompilePlan.from_dict(dict(base, autotune_pin="results/x.json"))
+    assert q.autotune_pin == "results/x.json"
+    assert q.validate() == [], q.validate()
+    assert pl.CompilePlan.from_dict(
+        q.to_dict()).autotune_pin == "results/x.json"
+    assert (q.execution_fingerprint()
+            != pl.CompilePlan.from_dict(base).execution_fingerprint())
+    # pin + non-autotuning mode: rejected, not silently ignored
+    r = pl.CompilePlan.from_dict(
+        dict(base, autotune_pin="x.json",
+             denoise={"compile": True, "mode": "reduce-overhead"}))
+    assert any("autotune_pin" in s for s in r.validate())
+
+
 def test_legal_vs_benefit_separation():
     # KV hoisting: a LEGAL, lossless transform whose measured E2E benefit is negative.
     info = pass_info()
@@ -194,7 +223,7 @@ if __name__ == "__main__":
              "test_roundtrip", "test_validate_catches_problems",
              "test_legal_vs_benefit_separation", "test_vision_axis",
              "test_fp32_precision_axis", "test_vision_batch_cameras_axis",
-             "test_attention_qk_dtype_axis"]
+             "test_attention_qk_dtype_axis", "test_autotune_pin_axis"]
     for name in names:
         try:
             globals()[name](); print("PASS", name)
