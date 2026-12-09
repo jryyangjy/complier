@@ -76,8 +76,9 @@ def main():
           f"{'pair_us/row':>12} {'TFLOPS(fc1)':>12}")
     for M in (196, 256, 512, 768, 1536, 3072):
         x = torch.randn(M, H, device=dev, dtype=dt)
+        y1 = torch.randn(M, I, device=dev, dtype=dt)
         t1 = _time_fn(lambda: F.linear(x, fc1_w, fc1_b), args.iters)
-        t2 = _time_fn(lambda: F.linear(x, fc2_w, fc2_b), args.iters)
+        t2 = _time_fn(lambda: F.linear(y1, fc2_w, fc2_b), args.iters)
         fl = 2 * M * H * I / 1e12
         tf = fl / (t1 * 1e-6)
         scaling[M] = {"fc1_us": round(t1, 2), "fc2_us": round(t2, 2),
