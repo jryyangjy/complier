@@ -1,0 +1,261 @@
+"""Phase VI Task 22b: cross-camera vision batching — E2E paired benchmark.
+
+Task-22a (probe) established the mechanism; this measures the FULL lever on
+the real 3-camera SmolVLA workload: the batched path replaces 3 sequential
+vision-body calls (3 eager patch-embed convs + 3 captured-region replays at
+M=256 patches) with ONE batched call (M=768) + precomputed-slice assembly.
+Components: MLP GEMM wave-quantization win (11.5% pipelined @ B=1; the
+M=512->M=1536 cliff suggests more @ B=2), conv batching, 2 fewer CG
+replays/staging.
+
+Arms (paired rotated rounds; base = current best system):
+  base / base_dup    plan as-is (fs_msB_nokv + fuse + fp32_precision=high)
+  batch / batch_dup  + vision_batch_cameras=True
+
+Correctness: standard gate (obs-A max_abs < 0.03 vs fp32 eager reference) —
+batched GEMM tiling differs from per-camera calls, outputs are NOT
+bit-identical by construction; the diff is RECORDED, not assumed. The
+Task-22a microbench showed 0.000000 on random data, but real weights +
+the full pipeline decide.
+
+Census gains conv-specific counts so the mechanism (3 convs -> 1, 3
+replays -> 1) is directly visible.
+"""
+from __future__ import annotations
+import argparse, gc, json, statistics, sys, time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+import torch
+from p2_multilevel import load_policy
+from run_smolvla import build_batch
+from p6_graph_experiment import _time_predict
+from ai_compiler.plan import CompilePlan
+from ai_compiler.compiler import execute_plan
+
+ROOT = Path(__file__).resolve().parents[1]
+MAX_ABS_GATE = 0.03
+
+
+def _plan(batch_on: bool):
+    d = {"graph_passes": ["per_request_licm", "fuse_shared_input_linears"],
+         "prefill": {"compile": True, "mode": "reduce-overhead",
+                     "scope": "prefill", "vision": "cg_consolidated",
+                     "kv_clone": False},
+         "denoise": {"compile": True, "mode": "reduce-overhead",
+                     "cudagraph": True, "granularity": 1,
+                     "cudagraph_scope": "per-unit"},
+         "cache": "static_cache", "kernel_tier": "default",
+         "source": "rules", "mark_step_begin": True,
+         "fp32_precision": "high",
+         "vision_batch_cameras": batch_on}
+    p = CompilePlan.from_dict(d)
+    problems = p.validate()
+    assert not problems, f"plan illegal: {problems}"
+    return p
+
+
+def _artifacts_root():
+    import os
+    return Path(os.environ.get(
+        "FLOWSPEC_ARTIFACTS", "/cluster/data/users/yjy/FlowSpec/artifacts"))
+
+
+def _kernel_census(predict_fn, b, n, trace_path):
+    from torch.profiler import profile, ProfilerActivity
+    with profile(activities=[ProfilerActivity.CPU,
+                             ProfilerActivity.CUDA]) as prof:
+        predict_fn(b, noise=n)
+        torch.cuda.synchronize()
+    prof.export_chrome_trace(str(trace_path))
+    tr = json.loads(Path(trace_path).read_text())
+    events = tr.get("traceEvents", tr) if isinstance(tr, dict) else tr
+    kernels = [e for e in events if e.get("cat") == "kernel"]
+    from collections import defaultdict
+    agg = defaultdict(lambda: [0, 0.0])
+    for e in kernels:
+        a = agg[e["name"]]
+        a[0] += 1; a[1] += e.get("dur", 0) / 1000.0
+    tc = {k: v for k, v in agg.items() if "wmma" in k or "tensorop" in k}
+    sg = {k: v for k, v in agg.items() if "sgemm" in k.lower()}
+    fl = {k: v for k, v in agg.items() if "flash" in k.lower()
+          or "fmha" in k.lower() or "mem_eff" in k.lower()}
+    cv = {k: v for k, v in agg.items()
+          if "conv" in k.lower() or "fprop" in k.lower()
+          or "cudnn" in k.lower()}
+    rl = {k: v for k, v in agg.items() if "gemm_relu" in k.lower()}
+    return {"kernel_launches": len(kernels),
+            "kernel_gpu_time_ms": round(sum(e.get("dur", 0) for e in kernels) / 1000.0, 3),
+            "gemm_kernel_launches": sum(v[0] for v in tc.values()),
+            "gemm_kernel_gpu_ms": round(sum(v[1] for v in tc.values()), 3),
+            "sgemm_kernel_launches": sum(v[0] for v in sg.values()),
+            "sgemm_kernel_gpu_ms": round(sum(v[1] for v in sg.values()), 3),
+            "flash_kernel_launches": sum(v[0] for v in fl.values()),
+            "flash_kernel_gpu_ms": round(sum(v[1] for v in fl.values()), 3),
+            "conv_kernel_launches": sum(v[0] for v in cv.values()),
+            "conv_kernel_gpu_ms": round(sum(v[1] for v in cv.values()), 3),
+            "relu_gemm_launches": sum(v[0] for v in rl.values()),
+            "relu_gemm_gpu_ms": round(sum(v[1] for v in rl.values()), 3)}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rounds", type=int, default=5)
+    ap.add_argument("--iters", type=int, default=30)
+    ap.add_argument("--warmup", type=int, default=5)
+    ap.add_argument("--batch", type=int, default=1)
+    ap.add_argument("--tag", default="t22e2e")
+    args = ap.parse_args()
+    assert torch.cuda.is_available(), "GPU node required"
+    torch.manual_seed(0); torch.cuda.manual_seed_all(0)
+    policy = load_policy()
+
+    obs = {}
+    for name, off in (("A", 0), ("B", 101), ("C", 202)):
+        g = torch.Generator().manual_seed(1000 + off)
+        obs[name] = build_batch(policy, "cuda", g, B=args.batch)
+
+    out = {"protocol": {"phase": "task22_visionbatch_e2e", "rounds": args.rounds,
+                        "iters": args.iters, "warmup": args.warmup,
+                        "batch": args.batch,
+                        "design": "paired rotated rounds; batch arm adds "
+                                  "vision_batch_cameras=True to the best system",
+                        "numerics_note": "batched GEMM tiling differs from "
+                                         "per-camera calls — NOT bit-identical "
+                                         "by construction; gate = obs-A "
+                                         "max_abs < 0.03, recorded"},
+           "eager_ref": {}, "rounds": [], "analysis": {}}
+
+    ref = {}
+    try:
+        with torch.inference_mode():
+            torch.backends.cuda.matmul.allow_tf32 = False  # ref = historical convention
+            for nm, (b, n) in obs.items():
+                ref[nm] = policy.predict_action_chunk(b, noise=n).cpu()
+            p50, _ = _time_predict(policy, obs["A"][0], obs["A"][1],
+                                   args.iters, args.warmup)
+        out["eager_ref"] = {"p50_ms": p50, "ok": True}
+        print(f"[eager anchor] p50={p50}ms", flush=True)
+    except Exception as e:
+        out["eager_ref"] = {"error": f"{type(e).__name__}: {e}"}
+        print("[eager anchor] ERROR", e, flush=True)
+
+    plan_off = _plan(False)
+    plan_on = _plan(True)
+    # fingerprint sanity: the axis must actually change the execution
+    assert plan_off.execution_fingerprint() != plan_on.execution_fingerprint()
+    arms = ["base", "base_dup", "batch", "batch_dup"]
+
+    for rnd in range(args.rounds):
+        order = arms[rnd % len(arms):] + arms[:rnd % len(arms)]
+        rrec = {"order": order, "arms": {}}
+        for aname in order:
+            batched = aname.startswith("batch")
+            plan = plan_on if batched else plan_off
+            rec = {"round": rnd, "vision_batch": batched}
+            t0 = time.perf_counter()
+            try:
+                with torch.inference_mode():
+                    _s, report, cleanup = execute_plan(policy, obs["A"][0],
+                                                       obs["A"][1], plan)
+                    try:
+                        rec["install_s"] = round(time.perf_counter() - t0, 2)
+                        rec["vision_batch_report"] = report.get("vision_batch")
+                        finite = True
+                        obs_max = {}
+                        outs = {}
+                        for rq in ("A", "B", "C", "A2"):
+                            key = "A" if rq == "A2" else rq
+                            b, n = obs[key]
+                            o = policy.predict_action_chunk(b, noise=n).cpu()
+                            outs[rq] = o
+                            finite = finite and bool(torch.isfinite(o).all())
+                            if rq != "A2" and rq in ref:
+                                mad = (o - ref[rq]).abs().max().item()
+                                obs_max[rq] = round(mad, 6)
+                        rec["obs_max_abs_vs_eager"] = obs_max
+                        rec["stale_max_abs"] = round(
+                            (outs["A2"] - outs["A"]).abs().max().item(), 6)
+                        p50, raw = _time_predict(policy, obs["A"][0],
+                                                 obs["A"][1], args.iters,
+                                                 args.warmup)
+                        mad_a = obs_max.get("A")
+                        rec.update({"p50A": p50,
+                                    "raw_ms": [round(x, 3) for x in raw],
+                                    "finite": finite,
+                                    "max_abs_diff": mad_a,
+                                    "correct": bool(finite
+                                                    and (mad_a is None
+                                                         or mad_a < MAX_ABS_GATE)
+                                                    and rec["stale_max_abs"]
+                                                    < MAX_ABS_GATE)})
+                    finally:
+                        cleanup()
+                        gc.collect(); torch.cuda.empty_cache()
+            except Exception as e:
+                import traceback; traceback.print_exc()
+                rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+            rrec["arms"][aname] = rec
+            print(f"[t22 r{rnd}] {aname:9s} p50A={rec.get('p50A', 'ERR')} "
+                  f"correct={rec.get('correct')} max_abs={rec.get('max_abs_diff')} "
+                  f"err={str(rec.get('error'))[:120]}", flush=True)
+        out["rounds"].append(rrec)
+
+    def _paired(a, b):
+        vals = []
+        for rrec in out["rounds"]:
+            va = rrec["arms"].get(a, {}).get("p50A")
+            vb = rrec["arms"].get(b, {}).get("p50A")
+            if va is not None and vb is not None:
+                vals.append(round(va - vb, 3))
+        return vals
+
+    ana = {"paired_batch_minus_base": _paired("batch", "base"),
+           "paired_noise_base_dup": _paired("base_dup", "base"),
+           "paired_noise_batch_dup": _paired("batch_dup", "batch"),
+           "p50A_per_round": {n: [r["arms"].get(n, {}).get("p50A")
+                                  for r in out["rounds"]] for n in arms}}
+    for k in ("paired_batch_minus_base", "paired_noise_base_dup",
+              "paired_noise_batch_dup"):
+        ana[f"median_{k}"] = (round(statistics.median(ana[k]), 3)
+                              if ana[k] else None)
+    ana["correctness"] = {
+        n: {"max_abs_diff_A": r["arms"].get(n, {}).get("max_abs_diff"),
+            "obs_max_abs_vs_eager": r["arms"].get(n, {}).get("obs_max_abs_vs_eager"),
+            "stale_max_abs": r["arms"].get(n, {}).get("stale_max_abs"),
+            "correct": r["arms"].get(n, {}).get("correct"),
+            "error": r["arms"].get(n, {}).get("error")}
+        for r in [out["rounds"][-1]] for n in arms}
+    out["analysis"] = ana
+
+    ev = {}
+    tdir = _artifacts_root() / "task22" / "traces"
+    tdir.mkdir(parents=True, exist_ok=True)
+    for aname in arms:
+        plan = plan_on if aname.startswith("batch") else plan_off
+        try:
+            with torch.inference_mode():
+                _s, _r, cleanup = execute_plan(policy, obs["A"][0],
+                                               obs["A"][1], plan)
+                try:
+                    ev[aname] = _kernel_census(policy.predict_action_chunk,
+                                               obs["A"][0], obs["A"][1],
+                                               tdir / f"{aname}.json")
+                finally:
+                    cleanup(); gc.collect(); torch.cuda.empty_cache()
+        except Exception as e:
+            ev[aname] = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
+        print(f"[t22 census {aname}] {ev[aname]}", flush=True)
+    out["census"] = ev
+
+    op = ROOT / "results" / f"task22_visionbatch_e2e_{args.tag}.json"
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(out, indent=2))
+    print("wrote", op)
+    print("median_batch_minus_base:", ana["median_paired_batch_minus_base"],
+          "| noise floors:", ana["median_paired_noise_base_dup"],
+          ana["median_paired_noise_batch_dup"])
+
+
+if __name__ == "__main__":
+    main()

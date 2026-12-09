@@ -126,6 +126,15 @@ case "$PHASE" in
         # probe (probe-before-build; wrapper only if >=15% direct reduction).
         python benchmarks/task22_visionbatch.py \
             --iters "${TASK22_ITERS:-200}" --tag "${TASK22_TAG:-t22scale}" ;;
+    task22e2e)
+        # Phase VI Task 22b: cross-camera vision batching — E2E paired
+        # benchmark (batch arm adds vision_batch_cameras=True to the best
+        # system; 4 arms paired rotated; probe job 29383 gave the GO:
+        # B=1 MLP 12.1%/gelu 14.1%, B=2 MLP 43.5%, conv 37.8%).
+        python benchmarks/task22_visionbatch_e2e.py \
+            --rounds "${TASK22_ROUNDS:-5}" --iters "${TASK22_ITERS:-30}" \
+            --warmup "${TASK22_WARMUP:-5}" --batch "${TASK22_BATCH:-1}" \
+            --tag "${TASK22_TAG:-t22e2e}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.

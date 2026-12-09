@@ -1,0 +1,78 @@
+{
+  "protocol": {
+    "phase": "task22_visionbatch_gemmscale",
+    "iters": 200,
+    "device": "NVIDIA GeForce RTX 5090",
+    "hypothesis": "3x M=256 sequential -> 1x M=768 batched vision MLP improves per-row efficiency",
+    "decision_rule": "proceed only if direct comparison shows >=15% total reduction"
+  },
+  "m_scaling": {
+    "196": {
+      "fc1_us": 23.52,
+      "fc2_us": 26.34,
+      "pair_us": 49.86,
+      "pair_us_per_row": 0.2544,
+      "fc1_tflops": 39.3
+    },
+    "256": {
+      "fc1_us": 23.81,
+      "fc2_us": 30.3,
+      "pair_us": 54.11,
+      "pair_us_per_row": 0.2114,
+      "fc1_tflops": 50.7
+    },
+    "512": {
+      "fc1_us": 29.14,
+      "fc2_us": 43.36,
+      "pair_us": 72.5,
+      "pair_us_per_row": 0.1416,
+      "fc1_tflops": 82.9
+    },
+    "768": {
+      "fc1_us": 51.63,
+      "fc2_us": 54.14,
+      "pair_us": 105.78,
+      "pair_us_per_row": 0.1377,
+      "fc1_tflops": 70.2
+    },
+    "1536": {
+      "fc1_us": 52.06,
+      "fc2_us": 49.95,
+      "pair_us": 102.02,
+      "pair_us_per_row": 0.0664,
+      "fc1_tflops": 139.2
+    },
+    "3072": {
+      "fc1_us": 91.12,
+      "fc2_us": 85.89,
+      "pair_us": 177.01,
+      "pair_us_per_row": 0.0576,
+      "fc1_tflops": 159.1
+    }
+  },
+  "direct_comparison": {
+    "B1_M256_vs_M768": {
+      "seq3_us": 109.84,
+      "batched_us": 96.58,
+      "reduction_pct": 12.1,
+      "seq3_gelu_us": 117.25,
+      "batched_gelu_us": 100.77,
+      "gelu_reduction_pct": 14.1,
+      "batched_max_abs_diff": 0.0
+    },
+    "B2_M512_vs_M1536": {
+      "seq3_us": 159.81,
+      "batched_us": 90.37,
+      "reduction_pct": 43.5,
+      "seq3_gelu_us": 174.5,
+      "batched_gelu_us": 97.2,
+      "gelu_reduction_pct": 44.3,
+      "batched_max_abs_diff": 0.015625
+    }
+  },
+  "conv_batching": {
+    "seq3_us": 355.25,
+    "batched_us": 220.88,
+    "reduction_pct": 37.8
+  }
+}
