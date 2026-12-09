@@ -98,6 +98,11 @@ def main():
     ap.add_argument("--iters", type=int, default=10)
     ap.add_argument("--warmup", type=int, default=3)
     ap.add_argument("--tag", default="t25e")
+    ap.add_argument("--backends", default="TRITON",
+                    help="y3: value for max_autotune_gemm_backends "
+                         "(TRITON isolates triton GEMM templates; ATEN "
+                         "isolates cuBLAS; the pin table's timing dicts "
+                         "are supersets of either live candidate set)")
     args = ap.parse_args()
     phases = [p.strip() for p in args.phases.split(",") if p.strip()]
 
@@ -241,11 +246,11 @@ def main():
     if "y3" in phases:
         import torch._inductor.config as icfg
         old = icfg.max_autotune_gemm_backends
-        icfg.max_autotune_gemm_backends = "TRITON"
+        icfg.max_autotune_gemm_backends = args.backends
         try:
             p = CompilePlan.from_dict(copy.deepcopy(pd))
             assert not p.validate()
-            phase("y3_triton_only", p, iters=args.iters)
+            phase(f"y3_{args.backends.lower()}_only", p, iters=args.iters)
         finally:
             icfg.max_autotune_gemm_backends = old
 
