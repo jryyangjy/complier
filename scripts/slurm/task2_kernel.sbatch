@@ -107,6 +107,13 @@ case "$PHASE" in
             --rounds "${TASK19_ROUNDS:-5}" --iters "${TASK19_ITERS:-30}" \
             --warmup "${TASK19_WARMUP:-5}" --batch "${TASK19_BATCH:-1}" \
             --tag "${TASK19_TAG:-t19vis}" ;;
+    task20)
+        # Phase VI Task 20: TF32 probe for the fp32-attention stragglers
+        # (§10.27: eager_attention_forward QK^T in fp32, ~2.5ms @ B=2).
+        python benchmarks/task20_tf32.py \
+            --rounds "${TASK20_ROUNDS:-5}" --iters "${TASK20_ITERS:-30}" \
+            --warmup "${TASK20_WARMUP:-5}" --batch "${TASK20_BATCH:-1}" \
+            --tag "${TASK20_TAG:-t20tf32}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
