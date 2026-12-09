@@ -176,6 +176,20 @@ case "$PHASE" in
             --rounds "${TASK25B_ROUNDS:-5}" --iters "${TASK25B_ITERS:-30}" \
             --warmup "${TASK25B_WARMUP:-5}" --batch "${TASK25B_BATCH:-1}" \
             --tag "${TASK25B_TAG:-t25bma}" ;;
+    task25c)
+        # Phase VI Task 25c: deterministic autotune pinning probe
+        # (Task 25b follow-up option 1). FX graph cache FORCED OFF so every
+        # install re-autotunes (otherwise cache hits would fake
+        # determinism). Phases: A characterize selection drift -> B golden
+        # capture (gate-passing install exports the pin table) -> C pin
+        # validation (bit-identity across in-process + cross-process
+        # installs, zero misses) -> D paired perf + census -> F B=2
+        # workload. Pre-registered rule in the harness docstring.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25c_pin_probe.py \
+            --rounds "${TASK25C_ROUNDS:-4}" --iters "${TASK25C_ITERS:-30}" \
+            --warmup "${TASK25C_WARMUP:-5}" --batch "${TASK25C_BATCH:-1}" \
+            --tag "${TASK25C_TAG:-t25c}" $TASK25C_EXTRA ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.

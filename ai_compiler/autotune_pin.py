@@ -1,0 +1,388 @@
+"""Phase VI Task 25c (§10.35): deterministic autotune selection pinning.
+
+Task 25b (§10.34) established that denoise max-autotune is a REAL perf win
+(paired median -0.80/-0.88ms, two jobs) with a deterministic mechanism
+(the M=50 wmma cuBLASLt family replaced by Triton templates, ~2x/launch),
+but the selection is STOCHASTIC across installs: inductor benchmarks
+candidates per unique GEMM shape and timing noise flips winners; 5/20 ma
+installs exceeded the 0.03 numerics gate. Adopting max-autotune as-is =
+adopting a numerics DISTRIBUTION, not a program.
+
+This module implements deterministic per-op template selection:
+
+  capture mode — wrap the decision points and RECORD every autotune-derived
+                 decision made during one install (choice timings, pad-mm
+                 should-pad decisions) into a table;
+  pin mode     — reinstall the same decision points as table-driven
+                 overrides: a table hit returns the captured timings /
+                 decisions WITHOUT benchmarking (the argmin over identical
+                 timings selects the identical kernel by construction);
+                 a miss benchmarks once, freezes the result
+                 (first-query-wins) and is COUNTED — a pinned run with
+                 misses/rebmks > 0 is not deterministic and the harness
+                 must report it.
+
+Decision points covered (verified against torch 2.9.1+cu128 source):
+  * ``torch._inductor.codecache.PersistentCache.lookup`` — the timing cache
+    behind ``AlgorithmSelectorCache`` (the only PersistentCache subclass):
+    max-autotune GEMM/conv choice selection, including the
+    ``benchmark_epilogue_fusion`` ``hint_override`` slots (cache_key gets a
+    ``_<hint>`` suffix) and the prescreen lookup slots.
+  * ``torch._inductor.fx_passes.pad_mm`` ``get/set_cached_should_pad`` and
+    ``get/set_cached_base_mm_benchmark_time`` — the pad-mm post-grad pass
+    (padding changes GEMM shapes => kernels => numerics; decisions are
+    cached in the SAME on-disk LocalCache JSON as scalars under long keys).
+  * ``AlgorithmSelectorCache.prescreen_choices`` is forced to ``[]`` in both
+    modes: prescreening (CUTLASS runtime-param candidates only) can prune a
+    DIFFERENT candidate subset on replay than at capture, breaking table
+    completeness; with it off the main benchmark always sees the FULL
+    candidate set and the captured slot is complete for replay.
+
+Untouched by design: codegen, Triton compilation, CUDA-graph capture, the
+model itself. Pinning changes WHICH kernel is selected, not how it runs.
+Residual risk (measured by the Task-25c probe, not assumed away): a PINNED
+kernel can still be run-to-run non-deterministic (e.g. split-K with
+atomic-add reduction); the probe's bit-identity check across installs is
+the arbiter.
+
+Table format (``flowspec-autotune-pin-v1``)::
+
+    {"format": ..., "meta": {torch, triton, gpu, fp32_precision, ...},
+     "choices": {op: {cache_key: {precision: {choice_hash: ms}}}},
+     "descriptions": {choice_hash: str},
+     "pad": {pad_mm_key: bool}, "base_mm_time": {pad_mm_key: float}}
+
+``meta`` is validated on load (torch version, GPU name, fp32 matmul
+precision must match) — a pin table is only meaningful for the exact
+software/hardware/precision configuration it was captured on.
+"""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+PIN_FORMAT = "flowspec-autotune-pin-v1"
+
+
+def _stack_meta() -> dict:
+    """Environment fingerprint embedded in every table (and checked on load)."""
+    import torch
+    meta = {
+        "torch": torch.__version__,
+        "gpu": None,
+        "fp32_precision": torch.get_float32_matmul_precision(),
+        "captured_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+    try:
+        import triton
+        meta["triton"] = triton.__version__
+    except Exception:
+        meta["triton"] = None
+    try:
+        if torch.cuda.is_available():
+            meta["gpu"] = torch.cuda.get_device_name(0)
+    except Exception:
+        pass
+    return meta
+
+
+class AutotunePin:
+    """Capture or replay inductor autotune decisions (see module docstring).
+
+    mode="capture": decisions are recorded (``self.events``); lookups that
+      the table cannot answer delegate to the ORIGINAL implementation
+      (native cache semantics preserved). Used to produce a table from one
+      real install.
+    mode="pin": table hits are served without benchmarking; misses fall
+      back to a fresh benchmark whose result is frozen into the in-memory
+      table (first-query-wins) and counted in ``stats``.
+    """
+
+    def __init__(self, table: dict | None = None, mode: str = "pin",
+                 record: bool = False):
+        assert mode in ("capture", "pin")
+        self.mode = mode
+        self.record = record  # capture mode: append full decision records
+        t = table or {}
+        self.table = {
+            "choices": t.get("choices", {}),
+            "descriptions": t.get("descriptions", {}),
+            "pad": t.get("pad", {}),
+            "base_mm_time": t.get("base_mm_time", {}),
+        }
+        self.meta = t.get("meta", {})
+        self.stats = {"lookups": 0, "hits": 0, "misses": 0, "rebmk": 0,
+                      "passthrough": 0,
+                      "pad_gets": 0, "pad_hits": 0, "pad_native": 0,
+                      "pad_sets": 0, "pad_unknown": 0,
+                      "bmt_gets": 0, "bmt_hits": 0, "bmt_native": 0,
+                      "bmt_sets": 0}
+        self.miss_detail: list[dict] = []
+        self.events: list[dict] = []
+        self._patches: list[tuple] = []
+        self._installed = False
+
+    # ------------------------------------------------------------------ API
+    def install(self):
+        if self._installed:
+            raise RuntimeError("AutotunePin already installed")
+        import torch  # noqa: F401  (lazy: module imports on login node)
+        from torch._inductor import codecache, select_algorithm as _sa
+        from torch._inductor.fx_passes import pad_mm as _padmm
+
+        pin = self
+        orig_lookup = codecache.PersistentCache.lookup
+
+        def lookup(self_, choices, op, inputs, benchmark, hint_override=None):
+            precision = torch.get_float32_matmul_precision()
+            cache_key = (f"{inputs}_{hint_override}"
+                         if hint_override is not None else inputs)
+            slot = pin.table["choices"].get(op, {}).get(cache_key, {}) \
+                                                    .get(precision)
+            pin.stats["lookups"] += 1
+            if slot is not None:
+                try:
+                    timings = {c: slot[c.hash_key()] for c in choices}
+                except KeyError:
+                    timings = None
+                if timings is not None:
+                    pin.stats["hits"] += 1
+                    if pin.record:
+                        pin._record(op, cache_key, precision, choices,
+                                    timings, src="table")
+                    return timings
+                # partial slot: treat as unknown, replace wholesale on
+                # rebenchmark so stale+fresh timings never mix in one slot
+                pin.stats["misses"] += 1
+                pin.miss_detail.append(
+                    {"op": op, "cache_key": cache_key[:160],
+                     "kind": "partial-slot"})
+            if benchmark is None:
+                return {}
+            pinned_op = op in pin.table["choices"]
+            if pin.mode == "pin" and (slot is not None or pinned_op):
+                res = benchmark(choices)
+                assert all(c in res for c in choices), \
+                    "benchmark returned incomplete timings"
+                new_slot = {}
+                for c, t in res.items():
+                    new_slot[c.hash_key()] = t
+                    pin.table["descriptions"].setdefault(
+                        c.hash_key(), getattr(c, "description", ""))
+                pin.table["choices"].setdefault(op, {})[cache_key] = \
+                    {precision: new_slot}
+                pin.stats["rebmk"] += 1
+                if pin.record:
+                    pin._record(op, cache_key, precision, choices, res,
+                                src="rebmk")
+                return res
+            # capture mode (or op absent from a pin table): native semantics
+            res = orig_lookup(self_, choices, op, inputs, benchmark,
+                              hint_override)
+            pin.stats["passthrough"] += 1
+            if pin.record and res:
+                pin._record(op, cache_key, precision, choices, res,
+                            src="native")
+            return res
+
+        # prescreening OFF in both modes (see module docstring): the main
+        # benchmark must see the full candidate set so captured slots are
+        # complete for replay.
+        orig_prescreen = _sa.AlgorithmSelectorCache.prescreen_choices
+        orig_set_pad = _padmm.set_cached_should_pad
+        orig_get_pad = _padmm.get_cached_should_pad
+        orig_set_bmt = _padmm.set_cached_base_mm_benchmark_time
+        orig_get_bmt = _padmm.get_cached_base_mm_benchmark_time
+
+        def prescreen(choices, name, inputs_key, prescreen_cache):
+            return []
+
+        def get_should_pad(key):
+            pin.stats["pad_gets"] += 1
+            if key in pin.table["pad"]:
+                pin.stats["pad_hits"] += 1
+                if pin.record:
+                    pin.events.append({"kind": "pad", "key": key,
+                                       "value": pin.table["pad"][key],
+                                       "src": "table"})
+                return pin.table["pad"][key]
+            v = orig_get_pad(key)
+            if pin.record:
+                pin.events.append({"kind": "pad", "key": key, "value": v,
+                                   "src": "native"})
+            if v is not None and pin.mode == "pin":
+                pin.stats["pad_native"] += 1
+            return v
+
+        def set_should_pad(key, value):
+            pin.stats["pad_sets"] += 1
+            if pin.record:
+                pin.events.append({"kind": "pad", "key": key,
+                                   "value": value, "src": "fresh"})
+            if pin.mode == "pin" and key not in pin.table["pad"]:
+                pin.stats["pad_unknown"] += 1
+                pin.miss_detail.append({"kind": "pad", "key": key[:160]})
+            orig_set_pad(key, value)
+
+        def get_bmt(key):
+            pin.stats["bmt_gets"] += 1
+            if key in pin.table["base_mm_time"]:
+                pin.stats["bmt_hits"] += 1
+                if pin.record:
+                    pin.events.append({"kind": "bmt", "key": key,
+                                       "value": pin.table["base_mm_time"][key],
+                                       "src": "table"})
+                return pin.table["base_mm_time"][key]
+            v = orig_get_bmt(key)
+            if pin.record:
+                pin.events.append({"kind": "bmt", "key": key, "value": v,
+                                   "src": "native"})
+            if v is not None and pin.mode == "pin":
+                pin.stats["bmt_native"] += 1
+            return v
+
+        def set_bmt(key, value):
+            pin.stats["bmt_sets"] += 1
+            if pin.record:
+                pin.events.append({"kind": "bmt", "key": key,
+                                   "value": value, "src": "fresh"})
+            if pin.mode == "pin" and key not in pin.table["base_mm_time"]:
+                pin.stats["pad_unknown"] += 1
+                pin.miss_detail.append({"kind": "bmt", "key": key[:160]})
+            orig_set_bmt(key, value)
+
+        codecache.PersistentCache.lookup = lookup
+        _sa.AlgorithmSelectorCache.prescreen_choices = staticmethod(prescreen)
+        _padmm.get_cached_should_pad = get_should_pad
+        _padmm.set_cached_should_pad = set_should_pad
+        _padmm.get_cached_base_mm_benchmark_time = get_bmt
+        _padmm.set_cached_base_mm_benchmark_time = set_bmt
+        self._patches = [
+            (codecache.PersistentCache, "lookup", orig_lookup),
+            (_sa.AlgorithmSelectorCache, "prescreen_choices", orig_prescreen),
+            (_padmm, "get_cached_should_pad", orig_get_pad),
+            (_padmm, "set_cached_should_pad", orig_set_pad),
+            (_padmm, "get_cached_base_mm_benchmark_time", orig_get_bmt),
+            (_padmm, "set_cached_base_mm_benchmark_time", orig_set_bmt),
+        ]
+        self._installed = True
+        return self
+
+    def uninstall(self):
+        for obj, attr, orig in self._patches:
+            setattr(obj, attr, orig)
+        self._patches = []
+        self._installed = False
+
+    def __enter__(self):
+        return self.install()
+
+    def __exit__(self, *exc):
+        self.uninstall()
+
+    # -------------------------------------------------------------- helpers
+    def _record(self, op, cache_key, precision, choices, timings, src):
+        slot = {}
+        descs = {}
+        for c, t in timings.items():
+            h = c.hash_key()
+            slot[h] = t
+            descs[h] = getattr(c, "description", "")
+        self.events.append({"kind": "lookup", "op": op,
+                            "cache_key": cache_key, "precision": precision,
+                            "timings": slot, "descriptions": descs,
+                            "src": src})
+
+    @staticmethod
+    def _winners_from(choices: dict, descriptions: dict, top: int = 0) -> dict:
+        """{op|cache_key8: winner} — selection fingerprint input."""
+        out = {}
+        for op, inputs in sorted(choices.items()):
+            for ck, precs in sorted(inputs.items()):
+                for prec, slot in sorted(precs.items()):
+                    if not slot:
+                        continue
+                    h = min(slot, key=slot.get)
+                    desc = descriptions.get(h, h)
+                    out[f"{op}|{lib_stub(ck) & 0xffffffff:x}"] = \
+                        f"{h[:16]}::{desc[:80]}::{slot[h]:.4f}"
+        items = sorted(out.items())
+        return dict(items[:top]) if top else dict(items)
+
+    def winners(self, top: int = 0) -> dict:
+        return self._winners_from(self.table["choices"],
+                                  self.table["descriptions"], top)
+
+    def effective_winners(self, top: int = 0) -> dict:
+        """Winners of the EFFECTIVE table (capture mode: events merged in)."""
+        t = self.build_table()
+        return self._winners_from(t["choices"], t["descriptions"], top)
+
+    # ----------------------------------------------------------- table I/O
+    def build_table(self, extra_meta: dict | None = None) -> dict:
+        """Materialize the decision table from recorded events (capture) or
+        from the live table (pin mode after rebmks). Last-write-wins per
+        (op, cache_key, precision) slot; pad/bmt keys merge dicts."""
+        choices: dict = {}
+        descriptions: dict = {}
+        pad: dict = dict(self.table["pad"])
+        bmt: dict = dict(self.table["base_mm_time"])
+        for ev in self.events:
+            if ev["kind"] == "lookup":
+                slot = choices.setdefault(ev["op"], {}) \
+                              .setdefault(ev["cache_key"], {})
+                slot[ev["precision"]] = dict(ev["timings"])
+                descriptions.update(ev["descriptions"])
+            elif ev["kind"] == "pad":
+                if ev["value"] is not None:
+                    pad[ev["key"]] = ev["value"]
+            elif ev["kind"] == "bmt":
+                if ev["value"] is not None:
+                    bmt[ev["key"]] = ev["value"]
+        meta = dict(_stack_meta())
+        meta.update(self.meta or {})
+        if extra_meta:
+            meta.update(extra_meta)
+        return {"format": PIN_FORMAT, "meta": meta,
+                "choices": choices, "descriptions": descriptions,
+                "pad": pad, "base_mm_time": bmt}
+
+    @staticmethod
+    def save(table: dict, path: str | Path):
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(table, indent=1))
+        return p
+
+    @staticmethod
+    def load(path: str | Path, strict_meta: bool = True) -> dict:
+        table = json.loads(Path(path).read_text())
+        assert table.get("format") == PIN_FORMAT, \
+            f"bad pin format: {table.get('format')}"
+        if strict_meta:
+            cur = _stack_meta()
+            for k in ("torch", "gpu", "fp32_precision"):
+                if cur.get(k) != table.get("meta", {}).get(k):
+                    raise RuntimeError(
+                        f"pin table meta mismatch on {k}: table="
+                        f"{table['meta'].get(k)!r} current={cur.get(k)!r} — "
+                        f"a pin table is only valid for its capture stack")
+        return table
+
+    def summary(self) -> dict:
+        n_choices = sum(len(precs) for inputs in self.table["choices"].values()
+                        for precs in inputs.values())
+        n_slots = sum(len(inputs) for inputs in self.table["choices"].values())
+        return {"stats": dict(self.stats),
+                "misses_recorded": len(self.miss_detail),
+                "table_ops": len(self.table["choices"]),
+                "table_slots": n_slots,
+                "table_choice_entries": n_choices,
+                "table_pad": len(self.table["pad"]),
+                "table_bmt": len(self.table["base_mm_time"])}
+
+
+def lib_stub(s: str) -> int:
+    import hashlib
+    return int(hashlib.sha256(s.encode()).hexdigest()[:8], 16)
