@@ -303,6 +303,54 @@ def do_search(args):
 
 
 # ------------------------------------------------------------------ AI context
+def _prior_block15(prior, wl):
+    """The prior's relationship to the target depends on the target's batch scale:
+    at B=2 the Task-8 grid is WORKLOAD-matched but space-mismatched (old axes);
+    at B=1 it is mismatched on both (documented ranking drift). Say which it is."""
+    if wl.startswith("B2"):
+        return {
+            "source": "Task 8 oracle grid: the OLD 24-candidate space (graph x region x "
+                      "kernel; hoist axis used the OLD negative loop_invariant_hoisting "
+                      "pass) measured at THIS workload B=2/steps=10 — same workload, "
+                      "DIFFERENT space (no vision/msb/kv axes)",
+            "caveat": "workload-matched but space-mismatched: the prior's region/graph "
+                      "rankings at B=2 are direct evidence, but the new axes (vision "
+                      "cg_consolidated, mark_step_begin, kv clone) were never measured "
+                      "in the prior. Task 16 (same workload, 4-arm subset) showed the "
+                      "mark_step_begin-alone win is batch-scale-dependent (~noise at "
+                      "B=2 vs -0.6~-0.7ms at B=1) while the no-KV-clone increment "
+                      "transfers (~-0.31ms, 5/5 paired); Task 8 documented that the "
+                      "prior's own B=2 best had NO prefill CG",
+            "measurements": prior}
+    return {
+        "source": "Task 8 oracle grid: the OLD 24-candidate space (graph x region x "
+                  "kernel; hoist axis used the OLD negative loop_invariant_hoisting "
+                  "pass) measured at B=2/steps=10 — a DIFFERENT workload AND space",
+        "caveat": "ranking drift is documented (Task 8): the prior's best at B=2 had "
+                  "NO prefill CG; do not assume the prior transfers",
+        "measurements": prior}
+
+
+def _search_lessons15(wl):
+    if wl.startswith("B2"):
+        return [
+            "same-candidate noise: retest spread ~0.6-0.9ms, cross-job spread ~1ms "
+            "(Task 8, this workload); within-job paired diffs are the reliable signal",
+            "Task 16 paired B=2 protocol: noise floor ~0.06ms with frozen arms tight "
+            "(p50 spread ±0.04ms across rounds); single-rep search evaluations still "
+            "carry compile/capture variance, so treat sub-0.1ms gaps as ties",
+            "B=2 is more GPU-bound than B=1 (kernel GPU ~27.5ms vs wall ~34.4ms; "
+            "B=1 was 18.1/23.3): host-side savings partially hide under GPU work, "
+            "so host-overhead levers shrink while data-movement levers persist",
+        ]
+    return [
+        "same-candidate noise: retest spread ~0.6-0.9ms, cross-job spread ~1ms "
+        "(Task 8, B=2); within-job paired diffs are the reliable signal",
+        "B=1 has a lower noise floor (~0.06ms paired, Task 6) but single-rep search "
+        "evaluations still carry compile/capture variance",
+    ]
+
+
 def _build_context15(space, wl, feedback_so_far=None):
     prior = _load_prior()
     _assert_no_leak(prior, "prior")
@@ -338,20 +386,9 @@ def _build_context15(space, wl, feedback_so_far=None):
                   "candidate_names": sorted(space)},
         "hardware": "NVIDIA RTX 5090 (Blackwell), torch 2.9.1+cu128, bf16 SmolVLA policy",
         "region_times_B1": _cal_region_times(),
-        "transfer_prior": {
-            "source": "Task 8 oracle grid: the OLD 24-candidate space (graph x region x "
-                      "kernel; hoist axis used the OLD negative loop_invariant_hoisting "
-                      "pass) measured at B=2/steps=10 — a DIFFERENT workload AND space",
-            "caveat": "ranking drift is documented (Task 8): the prior's best at B=2 had "
-                      "NO prefill CG; do not assume the prior transfers",
-            "measurements": prior},
-        "search_lessons": [
-            "same-candidate noise: retest spread ~0.6-0.9ms, cross-job spread ~1ms "
-            "(Task 8, B=2); within-job paired diffs are the reliable signal",
-            "B=1 has a lower noise floor (~0.06ms paired, Task 6) but single-rep search "
-            "evaluations still carry compile/capture variance",
-        ],
+        "search_lessons": _search_lessons15(wl),
     }
+    ctx["transfer_prior"] = _prior_block15(prior, wl)
     if feedback_so_far:
         ctx["your_previous_target_results"] = feedback_so_far
         ctx["feedback_rule"] = ("iterate from YOUR OWN previous target results above; "
