@@ -218,9 +218,13 @@ case "$PHASE" in
         python benchmarks/task25h_initcheck_run.py --tag plain \
             || echo "plain arm FAILED rc=$?"
         echo "=== arm 2: compute-sanitizer initcheck ==="
+        # system toolkit sanitizer (2023.1.0/CUDA 12.0-gen) does NOT support
+        # sm_120 ("Device not supported", job 29517); CUDA 12.9.79 standalone
+        # (2025.2.1.0) verified working on this GPU (initcheck smoke, 0 err).
+        SAN=/cluster/data/users/yjy/FlowSpec/tools/cs129/usr/local/cuda-12.9/bin/compute-sanitizer
         SANLOG="$ART/initcheck_$(date +%s).log"
         PYTORCH_NO_CUDA_MEMORY_CACHING=1 \
-        /usr/local/cuda/bin/compute-sanitizer --tool initcheck \
+        "$SAN" --tool initcheck \
             --error-exitcode 0 --log-file "$SANLOG" \
             python benchmarks/task25h_initcheck_run.py --tag san \
             || echo "sanitizer arm rc=$?"
