@@ -109,7 +109,7 @@ def _bit_stability(recs: list) -> dict:
     """Per-obs distinct-bit-hash analysis across installs (None = absent)."""
     bits = {}
     for nm in OBS_NAMES:
-        hs = {r.get("obs_bit_hashes", {}).get(nm) for r in recs}
+        hs = {(r.get("obs_bit_hashes") or {}).get(nm) for r in recs}
         hs.discard(None)
         if hs:
             bits[nm] = sorted(hs)
@@ -148,7 +148,12 @@ def main():
     from run_smolvla import build_batch
     from ai_compiler.autotune_pin import AutotunePin
     from ai_compiler.compiler import execute_plan
-    from task25c_pin_probe import (run_install, _bit_hash, OBS_SEEDS)
+    import task25c_pin_probe as t25c
+    # run_install lives in the 25c module and touches its module-global
+    # `torch` in cleanup (25c's own main injects it); inject here too.
+    t25c.torch = torch
+    run_install, _bit_hash, OBS_SEEDS = (t25c.run_install, t25c._bit_hash,
+                                         t25c.OBS_SEEDS)
 
     policy = load_policy()
     obs = {}
