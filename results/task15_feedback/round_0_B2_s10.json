@@ -1,0 +1,207 @@
+{
+  "phase": "ai_feedback",
+  "round": "0",
+  "workload": "2/10",
+  "wl_tag": "B2_s10",
+  "rationale": "First-round probes anchored on no_hoist__prefill_cg__on__nokv, the best-evidenced config (nokv increment transfers ~-0.31ms at B=2, msb=on is a near-neutral prerequisite and legality gate for nokv). The other two candidates each differ by exactly one axis, giving clean paired deltas on the two least-evidenced axes: prefill_cgc probes the fully unmeasured vision cg_consolidated axis, and hoist probes the new per_request_licm pass since the old-space hoist penalty came from a disproved pass and is invalid evidence here.",
+  "evaluated": [
+    "no_hoist__prefill_cg__on__nokv",
+    "no_hoist__prefill_cgc__on__nokv",
+    "hoist__prefill_cg__on__nokv"
+  ],
+  "total_evaluated": 3,
+  "total_budget": 16,
+  "best_candidate": "hoist__prefill_cg__on__nokv",
+  "best_ms": 34.079,
+  "invalid_ratio": 0.0,
+  "search_wall_s": 27.9,
+  "trace": [
+    {
+      "candidate": "no_hoist__prefill_cg__on__nokv",
+      "cum_evals": 1,
+      "status": "ok",
+      "p50": 35.151,
+      "p95": 35.675,
+      "wall_p50_ms": 35.135,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1001.6,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 0.01,
+        "first_call_s": 7.18,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 8.52,
+      "best_so_far_ms": 35.151
+    },
+    {
+      "candidate": "no_hoist__prefill_cgc__on__nokv",
+      "cum_evals": 2,
+      "status": "ok",
+      "p50": 34.694,
+      "p95": 34.948,
+      "wall_p50_ms": 34.701,
+      "finite": true,
+      "max_abs_diff": 0.016219,
+      "mae": 0.004326,
+      "peak_mem_mb": 1091.5,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 0.01,
+        "first_call_s": 7.73,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 9.04,
+      "best_so_far_ms": 34.694
+    },
+    {
+      "candidate": "hoist__prefill_cg__on__nokv",
+      "cum_evals": 3,
+      "status": "ok",
+      "p50": 34.079,
+      "p95": 34.289,
+      "wall_p50_ms": 34.085,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1021.4,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 4.61,
+        "first_call_s": 4.49,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 10.37,
+      "best_so_far_ms": 34.079
+    }
+  ],
+  "plans": {
+    "no_hoist__prefill_cg__on__nokv": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": false
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": true,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "no_hoist__prefill_cgc__on__nokv": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "cg_consolidated",
+        "kv_clone": false
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": true,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "hoist__prefill_cg__on__nokv": {
+      "graph_passes": [
+        "per_request_licm"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": false
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": true,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    }
+  }
+}
