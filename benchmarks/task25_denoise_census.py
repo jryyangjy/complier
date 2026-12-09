@@ -65,41 +65,50 @@ def _rec_shape(o):
     return None
 
 
-def _eager_shape_record(gm, args):
-    """PRIMARY (most faithful): run the GraphModule eagerly on the REAL
-    captured inputs with run_node monkeypatched to record every node's
-    output (shape, dtype). Job 29501 finding: the re-export fallback
-    produced inconsistent M values for same-stream QKV linears (50/250/
-    750/3615/4365) — re-export metas are NOT trustworthy here; ShapeProp
-    dies on export graphs' immutable_list constants."""
-    shapes = {}
-    orig = gm.run_node
-
-    def rn(n, *a, **k):
-        out = orig(n, *a, **k)
-        shapes[n.name] = _rec_shape(out)
-        return out
-
-    gm.run_node = rn
-    try:
-        with torch.inference_mode():
-            gm(*args)
-    finally:
-        gm.run_node = orig
-    return shapes
-
-
 def _shape_prop(gm, args):
-    """Return ({node_name: (shape, dtype)} | None, method_str)."""
+    """PRIMARY: torch.fx.interpreter.Interpreter runs the graph node-by-node
+    on the REAL captured inputs (GPU) and records every node output
+    (shape, dtype) as it executes — most faithful. torch 2.9 notes:
+    GraphModule.run_node no longer exists (jobs 29500/29502), and
+    ShapeProp's map_aggregate dies on export graphs' immutable_list
+    constants; plain Interpreter executes fine."""
+    """Return ({node_name: shape-record}, method_str)."""
+    from torch.fx.interpreter import Interpreter
+
+    class _Rec(Interpreter):
+        def __init__(self, gm_):
+            super().__init__(gm_)
+            self.shapes = {}
+
+        def run_node(self, n):
+            out = super().run_node(n)
+            self.shapes[n.name] = _rec_shape(out)
+            return out
+
+    errs = []
     try:
-        metas = _eager_shape_record(gm, args)
-        n_tensor = sum(1 for v in metas.values()
-                       if isinstance(v, tuple))
+        rec = _Rec(gm)
+        rec.run(*args)
+        n_tensor = sum(1 for v in rec.shapes.values() if isinstance(v, tuple))
         if n_tensor:
-            return metas, "eager-run-node-record"
-        eager_err = "no tensor outputs recorded"
+            return rec.shapes, "interpreter-real-run"
+        errs.append("interpreter: no tensor outputs recorded")
     except Exception as e:  # noqa: BLE001 — diagnostic fallback chain
-        eager_err = f"{type(e).__name__}: {e}"
+        errs.append(f"interpreter: {type(e).__name__}: {e}")
+    try:
+        from torch.fx.passes.shape_prop import ShapeProp
+        sp = ShapeProp(gm)
+        sp.run(*args)
+        metas = {}
+        for n in gm.graph.nodes:
+            tm = n.meta.get("tensor_meta")
+            if tm is not None:
+                metas[n.name] = (tuple(tm.shape), str(tm.dtype))
+        if metas:
+            return metas, "shapeprop (" + "; ".join(errs) + ")"
+        errs.append("shapeprop: no tensor_meta")
+    except Exception as e:  # noqa: BLE001
+        errs.append(f"shapeprop: {type(e).__name__}: {e}")
     # Last resort (LOW CONFIDENCE — mark the result): re-export metas.
     import torch.export as te
     ep = te.export(gm, args, strict=False)
@@ -108,7 +117,7 @@ def _shape_prop(gm, args):
         v = n.meta.get("val")
         if isinstance(v, torch.Tensor):
             metas[n.name] = (tuple(v.shape), str(v.dtype))
-    return metas, f"re-export-LOWCONF (eager failed: {eager_err})"
+    return metas, "re-export-LOWCONF (" + "; ".join(errs) + ")"
 
 
 def _module_family(weight_target):
