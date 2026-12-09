@@ -3056,3 +3056,33 @@ cudagraph=False——29522/29523/29525 三次崩溃的根源；w0 已证二者
   判据：获胜配置三 install **全同** → 选择无罪（存在更深的执行级
   非确定性，与"内核干净"矛盾，需再挖）；获胜配置**漂移** → 选择
   噪声实锤 → 确定性钉扎必须扩展到 pointwise/reduction 配置。
+
+**y6 判决（job 29532）——选择漂移实锤，根因链闭合**：
+- 三 install（AOT reset）哈希**全对互异**（y5 复现）；
+- autotune 活动仪表：每 install **~270 次配置基准**
+  （273/264/279；i2/i3 经内存 autotuner 复用**完全跳过** .best_config
+  缓存读取，直接重调优）；50 个获胜配置中 **35 个漂移**
+  （18 共有/53 去重总数）——漂移者含 `triton_per_*` persistent
+  reduction（softmax/rsqrt，XBLOCK 2/4 翻转 = **累加顺序变化**）与
+  `triton_poi_*` XBLOCK 族；
+- 同一 install 内 **GEMM pin 完美**：400/400 hits、0 misses、0 rebmk、
+  pad 344/344 —— GEMM 层零抖动；
+- 结合 initcheck 终审（生产内核干净），**跨 install 抖动的唯一存活
+  机制 = pin 未覆盖的 pointwise/reduction 选择噪声**。
+
+**Task 25i：pointwise/reduction 确定性钉扎（job 29533，运行中）**：
+- `AutotunePin` 扩展两个钩子：`CachingAutotuner.autotune_to_one_config`
+  （greedy 多配置基准）与 `CachingAutotuner._coordinate_descent_tuning`
+  （coordesc 精调）——pointwise autotune 的全部两个基准入口；
+- 内核身份键 = sha256(kernel_name + Triton 内核源码 + size hints)[:16]
+  （内容/形状派生，跨 install 稳定；源码哈希保证同名内核可区分）；
+- pin 命中 = 直接 `_precompile_config(录制的 triton.Config)` 编译，
+  **零基准**；`found_by_coordesc=True` 防止每次 launch 重入 coordesc
+  钩子（run() 以该标志跳过已调优内核）；miss = 首次基准冻结
+  （first-query-wins）并计数，语义与 GEMM 槽一致；
+- 表格式 v1 增加 `pointwise` 段（kernel_key → {kernel_name, config}）；
+- 验证协议（task25i_determinism.py）：capture install（门限不过最多
+  重捕 3 次——25b 曾见 5/20 坏簇）→ 2 个 pin install → 全对位哈希
+  一致 + 零 pin miss + 门限全过 = DETERMINISTIC_PIN；
+- 计划：in-process 验证过后 → 跨进程复制 → 门限重导出 → E2E
+  execute_plan 验收 → 配对性能重测 → CompilePlan 搜索空间整合。
