@@ -89,9 +89,12 @@ def _swap_attention_to_sdpa(policy):
         value_states = value_states[:, :, :, None, :].expand(
             batch_size, seq, Hkv, groups, head_dim
         ).reshape(batch_size, seq, H, head_dim)
+        # The eager path's fp32 upcast MASKED a dtype inconsistency: some
+        # call sites pass fp32 K/V (prefix-cache readback) with bf16 Q.
+        # SDPA requires one dtype — unify on the query's (compute) dtype.
         q = query_states.transpose(1, 2)
-        k = key_states.transpose(1, 2)
-        v = value_states.transpose(1, 2)
+        k = key_states.transpose(1, 2).to(q.dtype)
+        v = value_states.transpose(1, 2).to(q.dtype)
         out = F.scaled_dot_product_attention(
             q, k, v, attn_mask=attention_mask[:, None],
             scale=head_dim ** -0.5)
