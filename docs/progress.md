@@ -1870,3 +1870,54 @@ oracle 2-rep 口径独立确认 Task 13 赢幅（−0.624ms vs 冻结）；(2) �
 推理（prompt 审计：无 winner 披露、隔离子代理、反馈仅自身结果）；
 (5) 当前最优系统维持 fs_msB_nokv = hoist__prefill_cgc__on__nokv，无更好
 候选存在（20/20 oracle 实测）。
+
+### 10.23 Task 16：B=2 缩放验证（job 29356）——msB 赢幅不迁移、nokv
+增量部分迁移；plan 级 mark_step_begin 安装验证通过
+
+**动机**：Task 13 的 Phase-VI 系统主张（fs_msB_nokv，−0.7~−1.1ms）只立足
+B=1/s10；Task 8 已实锤跨 workload 排序漂移（其 B=2 oracle 最优无 prefill
+CG），Task 15 扩展空间 oracle 也只跑了 B=1。本任务用成熟 paired 协议在
+B=2/s10 复验，同时首次用 **plan 级 mark_step_begin**（Task-15a 的
+CompilePlan.mark_step_begin 轴）跑 GPU——验证 execute_plan 的安装/回滚与
+Task 13 harness wrapper 行为等价（Q3）。
+
+**协议**（benchmarks/task16_b2.py，commit 2918850；5 轮旋转 paired，
+iters=30/warmup=5）：fs_ai（冻结）/ fs_ai_dup（噪声对）/ fs_msB
+（plan.mark_step_begin=True）/ fs_msB_nokv（+kv_clone=False）。所有 plan
+先过 validate()（nokv 臂强制 msB=True，Task-15a 依赖编码实战）。正确性门
+= obs A only < 0.03（Task 9/10 口径）。eager anchor p50=158.956ms
+（与 Task 8 B=2 尺度一致）。
+
+**结果（5 轮 paired diff，ms）**：
+
+| 对比 | 逐轮 diff | 中位 | 判定 |
+|---|---|---|---|
+| msB − ai | +0.05, −0.155, −0.013, −0.069, −0.063 | **−0.063** | 4/5 负但 ≈ 噪声底 0.064 → **赢幅消失** |
+| nokv − ai | −0.351, −0.254, −0.303, −0.399, −0.311 | **−0.311** | **5/5 负，~4.9× 噪声 → 迁移** |
+| nokv − msB | −0.401, −0.099, −0.29, −0.33, −0.248 | −0.29 | 5/5 负（nokv 增量与 msB 无关地稳健） |
+| dup − ai（噪声底） | +0.064, −0.033, +0.094, +0.06, +0.123 | 0.064 | — |
+
+p50A：fs_ai 34.40-34.44（±0.04 紧致）；**fs_msB_nokv 34.04-34.19 全部 5
+轮均为最低臂**。
+
+**Q3（plan 级安装验证）通过**：report 标志逐臂核实（fs_ai/dup
+mark_step_begin=False/clone=True；fs_msB True/True；fs_msB_nokv
+True/False）；**四臂 max_abs_diff_A 完全相同 = 0.020786**（B=2 门内）、
+stale 0.0——plan 级安装产出与 harness wrapper 相同的正确输出，回滚无泄漏。
+CG 取证（安装后单 predict，Task-14 已修正的首 predict 口径）：fs_ai/dup
+12 launches/12 staging，msB 臂 4/4——B=2 复现 Task 13 首 predict 模式；
+kernel GPU 27.5ms vs wall 34.4ms。
+
+**机制解读**：B=1 是 launch/host-bound（staging host 簿记占 wall ~3.7%，
+Task 14 定量），显式步边界让 trees 记账确定性化直接省 wall；B=2 每 predict
+GPU 工作翻倍（18.1→27.5ms）而 host 开销不变 → host 侧节省大部分被 GPU
+执行掩盖，msB 单独赢幅塌缩到噪声。nokv 增量（去 4.71MB×B D2D clone +
+host ops）数据量随 B 翻倍故仍有实赢但幅度缩至 −0.31（B=1 −0.73~−1.08）。
+**与 Task 8 漂移主题一致：lever 收益是 workload 机制（launch-bound vs
+GPU-bound）的函数，不是系统常数**。
+
+**判定**：(1) msB 单独赢幅 **B=1-specific**（−0.063 ≈ 噪声）；(2) nokv
+增量迁移（−0.311，5/5 负）；(3) plan 级 msB == harness wrapper（输出逐
+值相同 + 标志正确）——Task-15a 编译轴 GPU 验证闭环；(4) **fs_msB_nokv
+在 B=2 仍是最优系统**（−0.311 vs 冻结，5 轮全最低），Phase-VI 系统主张
+现覆盖 B=1/B=2 两个 batch 尺度。
