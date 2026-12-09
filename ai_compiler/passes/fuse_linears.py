@@ -103,10 +103,19 @@ class FuseSharedInputLinearsPass(GraphPass):
                    "split. Mathematically identical slices; bf16 tiling may differ.")
 
     def is_legal(self, gm, ctx):
-        cands = [(x, ms) for x, ms in _find_groups(gm) if _fuseable(gm, ms)[0]]
+        groups = _find_groups(gm)
+        cands, reject_reasons = [], []
+        for x, ms in groups:
+            ok, why = _fuseable(gm, ms)
+            if ok:
+                cands.append((x, ms))
+            else:
+                reject_reasons.append(why)
         if not cands:
-            return (False, "no shared-input linear groups with fuseable constant "
-                           "weights (uniform K dims + dtype + bias presence)")
+            detail = (f"rejects: {sorted(set(reject_reasons))[:3]}"
+                      if reject_reasons else "no groups at all")
+            return (False, f"{len(groups)} shared-input group(s) found; "
+                           f"0 fuseable ({detail})")
         sizes = ",".join(str(len(m)) for _, m in cands)
         return (True, f"{len(cands)} fuseable groups (sizes {sizes}); "
                       f"{sum(len(m) for _, m in cands)} linear nodes -> "

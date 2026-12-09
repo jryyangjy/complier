@@ -91,6 +91,8 @@ case "$PHASE" in
                 --tag "${TASK18_TAG:-t18fuse}"
         elif [ "${TASK18_SUBPHASE}" = "dump" ]; then
             python benchmarks/task18_dump.py
+        elif [ "${TASK18_SUBPHASE}" = "diag" ]; then
+            python benchmarks/task18_diag.py
         else
             python benchmarks/task18_gemms.py \
                 --predicts "${TASK18_PREDICTS:-5}" --warmup "${TASK18_WARMUP:-5}" \
