@@ -215,6 +215,7 @@ case "$PHASE" in
         ART="${FLOWSPEC_ARTIFACTS:-/cluster/data/users/yjy/FlowSpec/artifacts}/task25h"
         mkdir -p "$ART"
         echo "=== arm 1: plain baseline ==="
+        FLOWSPEC_COPY_SPY=1 \
         python benchmarks/task25h_initcheck_run.py --tag plain \
             || echo "plain arm FAILED rc=$?"
         echo "=== arm 2: compute-sanitizer initcheck ==="
@@ -226,6 +227,7 @@ case "$PHASE" in
         # print-limit: job 29527 hit the 100-print default cap (4000 total,
         # first 100 all cudaMemcpy-source at denoise step 0); need the full
         # picture to separate memcpy noise from __global__ kernel reads.
+        FLOWSPEC_COPY_SPY=1 \
         PYTORCH_NO_CUDA_MEMORY_CACHING=1 \
         "$SAN" --tool initcheck --print-limit 20000 \
             --error-exitcode 0 --log-file "$SANLOG" \

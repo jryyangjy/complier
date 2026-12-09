@@ -59,6 +59,43 @@ def main():
     icfg.triton.cudagraph_trees = False
     print("triton.cudagraph_trees =", icfg.triton.cudagraph_trees, flush=True)
 
+    # FLOWSPEC_COPY_SPY=1: log every Python-level Tensor.copy_ (ptr/shape/
+    # dtype/contiguity) so initcheck's flagged cudaMemcpy SOURCE addresses
+    # can be matched back to the exact tensor offline (job 29528: 4000
+    # uninit-source errors in exactly 2 buffer groups, stacks all
+    # Python-level copy_ under dynamo eval frames — no .py names).
+    if os.environ.get("FLOWSPEC_COPY_SPY") == "1":
+        _orig_tc = torch.Tensor.copy_
+        spy_log = []
+
+        def _spy_copy(self, src, non_blocking=False):
+            try:
+                spy_log.append({
+                    "dst": self.data_ptr(),
+                    "src": src.data_ptr() if torch.is_tensor(src) else None,
+                    "shape": (list(src.shape)
+                              if torch.is_tensor(src) else str(src)),
+                    "dtype": str(src.dtype) if torch.is_tensor(src) else None,
+                    "contig": (bool(src.is_contiguous())
+                               if torch.is_tensor(src) else None)})
+            except Exception:
+                pass
+            return _orig_tc(self, src, non_blocking)
+
+        torch.Tensor.copy_ = _spy_copy
+
+        def _dump_spy():
+            art0 = Path(os.environ.get(
+                "FLOWSPEC_ARTIFACTS",
+                "/cluster/data/users/yjy/FlowSpec/artifacts")) / "task25h"
+            art0.mkdir(parents=True, exist_ok=True)
+            (art0 / f"copyspy_{args.tag}.jsonl").write_text(
+                "\n".join(json.dumps(r) for r in spy_log))
+            print(f"[copyspy] {len(spy_log)} copy_ calls logged", flush=True)
+
+        import atexit
+        atexit.register(_dump_spy)
+
     from p2_multilevel import load_policy
     from run_smolvla import build_batch
     from ai_compiler.autotune_pin import AutotunePin
