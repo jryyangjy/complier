@@ -286,6 +286,47 @@ def main():
         finally:
             aot_mod.AOT_COUNTER = orig_counter
 
+    if "y5" in phases:
+        # y4 follow-up (discriminator): 3 installs, AOT reset each.
+        # y4 showed install2 vs install3 module content IDENTICAL (0 new
+        # files) while install1 vs install2 differed in exactly 2 kernels
+        # (1 triton template + 1 persistent_reduction) and jitters.
+        #   * i2==i3 hashes AND i1!=i2 => residual jitter is SELECTION-
+        #     driven (those 2 flips); stabilize the counter fully.
+        #   * i2!=i3 with identical content => selection exonerated;
+        #     numerics depend on pool contents => uninitialized reads.
+        import itertools
+        import torch._functorch.aot_autograd as aot_mod
+        orig_counter = aot_mod.AOT_COUNTER
+
+        def _reset5():
+            aot_mod.AOT_COUNTER = itertools.count(0)
+
+        try:
+            p = CompilePlan.from_dict(copy.deepcopy(pd))
+            assert not p.validate()
+            recs = [one_install(f"y5_{i}", p, pre=_reset5)
+                    for i in (1, 2, 3)]
+            hashes = [r.get("obs_bit_hashes") or {} for r in recs]
+            pairs = {}
+            for a, b in ((0, 1), (1, 2), (0, 2)):
+                pairs[f"i{a + 1}_vs_i{b + 1}"] = {
+                    nm: hashes[a].get(nm) == hashes[b].get(nm)
+                    for nm in OBS_NAMES}
+            out["phases"]["y5_three_install"] = {
+                "installs": recs,
+                "pairwise_hash_equal": pairs,
+                "i1_eq_i2_all": all(pairs["i1_vs_i2"].values()),
+                "i2_eq_i3_all": all(pairs["i2_vs_i3"].values()),
+                "i1_eq_i3_all": all(pairs["i1_vs_i3"].values())}
+            persist()
+            print(f"[y5] i1==i2:{out['phases']['y5_three_install']['i1_eq_i2_all']}"
+                  f" i2==i3:{out['phases']['y5_three_install']['i2_eq_i3_all']}"
+                  f" i1==i3:{out['phases']['y5_three_install']['i1_eq_i3_all']}"
+                  f" errs={[r.get('error') for r in recs]}", flush=True)
+        finally:
+            aot_mod.AOT_COUNTER = orig_counter
+
     summ = {k: ("BIT-STABLE" if v.get("stable") else "BIT-JITTER")
             for k, v in out["phases"].items() if "stable" in v}
     out["verdict"] = {"per_phase": summ,

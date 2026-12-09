@@ -73,8 +73,15 @@ def main():
         gg = torch.Generator().manual_seed(t25c.OBS_SEEDS[nm])
         obs[nm] = build_batch(policy, "cuda", gg, B=1)
 
+    # prefill compile=False (eager): job 29525 crashed in cudagraphify_impl
+    # inside a PREFILL graph module (bf16 1x241x960 persistent_reduction —
+    # prefix length 241): the prefill region compiles through dynamo
+    # mode="reduce-overhead" whose cudagraph wrap ignores prefill.cudagraph
+    # =False, and graph capture is illegal under
+    # PYTORCH_NO_CUDA_MEMORY_CACHING=1 + the sanitizer. w0 proved prefill
+    # outputs bit-identical across installs => eager prefill loses nothing.
     d = {"graph_passes": ["per_request_licm", "fuse_shared_input_linears"],
-         "prefill": {"compile": True, "mode": "reduce-overhead",
+         "prefill": {"compile": False, "mode": "reduce-overhead",
                      "scope": "prefill", "vision": "off",
                      "kv_clone": False, "cudagraph": False},
          "denoise": {"compile": True, "mode": "max-autotune-no-cudagraphs",
