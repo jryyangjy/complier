@@ -100,7 +100,7 @@ def main():
             ys.append(y)
         return ys
 
-    stacked = torch.stack(per_img)  # [768, H]  (batch dim folded into M)
+    stacked = torch.cat(per_img)    # [768, H]  (batch dim folded into M)
 
     def batched():
         return F.linear(F.linear(stacked, fc1_w, fc1_b), fc2_w, fc2_b)
