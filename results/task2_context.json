@@ -259,13 +259,911 @@
   },
   "smoke": {
     "patches": 24,
-    "evidence": null,
-    "triton_kernels": null,
+    "evidence": {
+      "evidence_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task2_kernels",
+      "shapes": [
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_up",
+          "tile_applied": [
+            64,
+            64,
+            32,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 14044,
+            "ttgir": 26412,
+            "ptx": 30915
+          },
+          "tile_match": true
+        },
+        {
+          "shape_name": "vision_mlp_down",
+          "tile_applied": [
+            64,
+            32,
+            64,
+            4,
+            3
+          ],
+          "source": "p1_3_winner",
+          "bytes": {
+            "ttir": 13966,
+            "ttgir": 26083,
+            "ptx": 29561
+          },
+          "tile_match": true
+        }
+      ],
+      "all_ok": true,
+      "skipped": [
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.0.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.1.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.2.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.3.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.4.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.5.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.6.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.7.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.8.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.9.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.10.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.k_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.v_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.q_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        },
+        {
+          "module": "vlm.model.vision_model.encoder.layers.11.self_attn.out_proj",
+          "shape": [
+            768,
+            768
+          ],
+          "shape_name": "vision_attn_proj",
+          "source": "p1_3_winner",
+          "reason": "triton_not_faster_vs_addmm(speedup=0.541)"
+        }
+      ]
+    },
+    "triton_kernels": {
+      "launches": 72,
+      "gpu_ms": 2.2936
+    },
     "runtime_m": {
       "3072x768": 1024,
       "768x3072": 1024
     },
-    "error": "JSONDecodeError: Expecting ',' delimiter: line 566065 column 10 (char 22481680)",
-    "ok": false
+    "error": null,
+    "ok": true
   }
 }
