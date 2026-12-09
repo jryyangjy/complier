@@ -139,6 +139,31 @@ def test_vision_batch_cameras_axis():
     assert p_old.validate() == [], p_old.validate()
 
 
+def test_attention_qk_dtype_axis():
+    # Phase VI Task 24: attention QK^T dtype axis. Default "fp32" (the model
+    # default, backward compatible); "bf16" is legal, serializes, and MUST
+    # change the execution fingerprint (different captured kernels AND
+    # numerics); anything else is rejected by validation.
+    p = pl.CompilePlan()
+    assert p.attention_qk_dtype == "fp32"
+    assert p.validate() == [], p.validate()
+    assert "fp32" in pl.ATTENTION_QK_DTYPES and "bf16" in pl.ATTENTION_QK_DTYPES
+    p_b = pl.CompilePlan.from_dict({"attention_qk_dtype": "bf16"})
+    assert p_b.attention_qk_dtype == "bf16"
+    assert p_b.validate() == [], p_b.validate()
+    assert p_b.to_dict()["attention_qk_dtype"] == "bf16"
+    assert (p_b.execution_fingerprint()
+            != pl.CompilePlan.from_dict({}).execution_fingerprint())
+    # old plans without the field deserialize to "fp32"
+    old = {"prefill": {"compile": True, "mode": "reduce-overhead",
+                       "scope": "prefill"}}
+    p_old = pl.CompilePlan.from_dict(old)
+    assert p_old.attention_qk_dtype == "fp32"
+    assert p_old.validate() == [], p_old.validate()
+    bad = pl.CompilePlan.from_dict({"attention_qk_dtype": "fp16"})
+    assert any("attention_qk_dtype" in x for x in bad.validate())
+
+
 def test_legal_vs_benefit_separation():
     # KV hoisting: a LEGAL, lossless transform whose measured E2E benefit is negative.
     info = pass_info()
@@ -168,7 +193,8 @@ if __name__ == "__main__":
     names = ["test_registry_has_candidate_set", "test_default_plan_is_legal",
              "test_roundtrip", "test_validate_catches_problems",
              "test_legal_vs_benefit_separation", "test_vision_axis",
-             "test_fp32_precision_axis", "test_vision_batch_cameras_axis"]
+             "test_fp32_precision_axis", "test_vision_batch_cameras_axis",
+             "test_attention_qk_dtype_axis"]
     for name in names:
         try:
             globals()[name](); print("PASS", name)

@@ -153,6 +153,15 @@ case "$PHASE" in
             --rounds "${TASK24_ROUNDS:-5}" --iters "${TASK24_ITERS:-30}" \
             --warmup "${TASK24_WARMUP:-5}" --batch "${TASK24_BATCH:-1}" \
             --tag "${TASK24_TAG:-t24qk}" ;;
+    task24axis)
+        # Phase VI Task 24 axis promotion: plan-level E2E smoke check
+        # (attention_qk_dtype axis through execute_plan — report flags,
+        # correctness gate, rollback restoration, paired smoke timing).
+        # NOTE: reads TASK24AXIS_* envs.
+        python benchmarks/task24_axis_e2e.py \
+            --rounds "${TASK24AXIS_ROUNDS:-3}" --iters "${TASK24AXIS_ITERS:-20}" \
+            --warmup "${TASK24AXIS_WARMUP:-5}" --batch "${TASK24AXIS_BATCH:-1}" \
+            --tag "${TASK24AXIS_TAG:-t24axis}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.

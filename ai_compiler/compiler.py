@@ -913,6 +913,8 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
     orig_embed = model.embed_prefix
     orig_pac = policy.predict_action_chunk   # Task 15: msB wrapper target
     orig_tf32 = torch.backends.cuda.matmul.allow_tf32   # Task 20: fp32 axis
+    # Task 24: attention QK^T dtype axis target (bound method, pre-swap)
+    orig_attention_iface = model.vlm_with_expert.get_attention_interface
     uninstall_cache = None
     uninstall_chunk = None
     restore_kernel = None
@@ -926,6 +928,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         model.embed_prefix = orig_embed
         policy.predict_action_chunk = orig_pac
         torch.backends.cuda.matmul.allow_tf32 = orig_tf32
+        model.vlm_with_expert.get_attention_interface = orig_attention_iface
         for L, f in _saved_layers:
             L.forward = f
         for parent, attr, orig in _saved_attrs:
@@ -975,6 +978,16 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                                     "allow_tf32": bool(
                                         torch.backends.cuda.matmul.allow_tf32),
                                     "previous": bool(orig_tf32)}
+
+        # Phase VI Task 24 (§10.32): attention QK^T dtype axis. Installed
+        # BEFORE the prefill-scope compile and the denoise IR capture — both
+        # trace through get_attention_interface (text AND expert attention),
+        # and the CUDA graph freezes the kernel choice at capture time.
+        # Rollback: _rollback restores the original bound method (captured
+        # pre-install). "fp32" (default) installs nothing, recorded.
+        from .attention import install_attention_qk_dtype
+        install_attention_qk_dtype(model, report,
+                                   dtype=plan.attention_qk_dtype)
 
         # Phase VI Task 6 ordering: when the vision-tower BODY is compiled
         # (plan.prefill.vision in {inductor, cg}), the kernel tier must be applied

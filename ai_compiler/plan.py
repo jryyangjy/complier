@@ -77,6 +77,16 @@ KERNEL_TIERS = {"default", "triton_vision"}
 # CONVENTION CHANGE (10-bit mantissa), NOT bit-identical. "highest" = IEEE
 # fp32 (the historical default and the eager-reference convention).
 FP32_PRECISIONS = {"highest", "high"}
+# Phase VI Task 24 (§10.32): attention QK^T dtype axis. The shared eager
+# attention chain upcasts Q/K to fp32 ONLY for QK^T (Task-23 census: 160 of
+# 176 fp32 sgemm launches = expert attention inside the denoise graph,
+# ~1.02ms @ B=1); "bf16" runs QK^T on bf16 tensorop inputs (fp32
+# accumulate, fp32 mask/softmax) — chain structure preserved, no fmha
+# overhead (the Task-21 differential). Job 29415: kernel GPU −0.75ms,
+# sgemm 176→0, launches identical, wall median −0.54ms 5/5. NUMERICS
+# CONVENTION CHANGE (bf16 input rounding), NOT bit-identical. "fp32" =
+# model default (historical behavior).
+ATTENTION_QK_DTYPES = {"fp32", "bf16"}
 
 
 @dataclass
@@ -176,6 +186,13 @@ class CompilePlan:
     # model.embed_prefix), rolled back with it. Changes execution structure
     # AND numerics (batched GEMM tiling — not bit-identical). Default False.
     vision_batch_cameras: bool = False
+    # Phase VI Task 24: attention QK^T dtype (ATTENTION_QK_DTYPES). "bf16"
+    # installs the eager-chain-preserving bf16-QK^T swap (ai_compiler.
+    # attention) BEFORE the prefill compile and the denoise IR capture —
+    # the CUDA graph freezes the kernel choice at capture time. Changes
+    # kernels AND numerics (bf16 input rounding — not bit-identical).
+    # Default "fp32" = model default, backward compatible.
+    attention_qk_dtype: str = "fp32"
     source: str = "rules"
 
     @classmethod
@@ -194,6 +211,7 @@ class CompilePlan:
             mark_step_begin=bool(d.get("mark_step_begin", False)),
             fp32_precision=str(d.get("fp32_precision", "highest")),
             vision_batch_cameras=bool(d.get("vision_batch_cameras", False)),
+            attention_qk_dtype=str(d.get("attention_qk_dtype", "fp32")),
             source=str(source or d.get("source", "rules")),
         )
 
@@ -205,6 +223,7 @@ class CompilePlan:
                 "mark_step_begin": self.mark_step_begin,
                 "fp32_precision": self.fp32_precision,
                 "vision_batch_cameras": self.vision_batch_cameras,
+                "attention_qk_dtype": self.attention_qk_dtype,
                 "kernel_schedule": self.kernel_schedule.to_dict()}
 
     def execution_dict(self):
@@ -227,6 +246,10 @@ class CompilePlan:
                 # -> 1 batched call) AND the numerics (batched GEMM tiling is
                 # not bit-identical) — distinct execution, distinct fingerprint.
                 "vision_batch_cameras": self.vision_batch_cameras,
+                # attention_qk_dtype changes captured kernels (fp32 sgemm vs
+                # bf16 tensorop QK^T) AND the numerics (bf16 input rounding)
+                # — distinct executions, distinct fingerprints.
+                "attention_qk_dtype": self.attention_qk_dtype,
                 # kernel_schedule is execution-relevant: the Task-2 executor
                 # (kernel_patch.apply_kernel_schedule) consumes it, so two plans with
                 # different schedules run different kernels and MUST get distinct
@@ -256,6 +279,8 @@ class CompilePlan:
             problems.append(f"kernel_tier={self.kernel_tier!r} not in {sorted(KERNEL_TIERS)}")
         if self.fp32_precision not in FP32_PRECISIONS:
             problems.append(f"fp32_precision={self.fp32_precision!r} not in {sorted(FP32_PRECISIONS)}")
+        if self.attention_qk_dtype not in ATTENTION_QK_DTYPES:
+            problems.append(f"attention_qk_dtype={self.attention_qk_dtype!r} not in {sorted(ATTENTION_QK_DTYPES)}")
         for rname in ("prefill", "denoise"):
             r = getattr(self, rname)
             if r.mode not in COMPILE_MODES:

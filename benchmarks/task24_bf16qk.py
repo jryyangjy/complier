@@ -53,6 +53,9 @@ from run_smolvla import build_batch
 from p6_graph_experiment import _time_predict
 from ai_compiler.plan import CompilePlan
 from ai_compiler.compiler import execute_plan
+# Task 24 promotion: the bf16-QK^T factory now lives in the compiler package
+# (single source of truth); re-exported here for tests/test_bf16qk_swap.py.
+from ai_compiler.attention import make_bf16qk_forward  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ABS_GATE = 0.03
@@ -81,50 +84,6 @@ def _artifacts_root():
     import os
     return Path(os.environ.get(
         "FLOWSPEC_ARTIFACTS", "/cluster/data/users/yjy/FlowSpec/artifacts"))
-
-
-def make_bf16qk_forward(H, Hkv, groups):
-    """Factory for the bf16-QK^T eager attention variant (pure function of
-    the head geometry — unit-testable without the full policy).
-
-    The eager chain structure is preserved EXACTLY (same launches, no fmha):
-    GQA expansion, mask/softmax in fp32, PV bmm in the query dtype — only
-    the QK^T matmul runs on bf16 inputs (tensorop, fp32 accumulate) instead
-    of the fp32 upcast.
-    """
-    def bf16qk_forward(attention_mask, batch_size, head_dim,
-                       query_states, key_states, value_states):
-        # GQA expansion — identical to eager_attention_forward
-        seq = key_states.shape[1]
-        key_states = key_states[:, :, :, None, :].expand(
-            batch_size, seq, Hkv, groups, head_dim
-        ).reshape(batch_size, seq, H, head_dim)
-        value_states = value_states[:, :, :, None, :].expand(
-            batch_size, seq, Hkv, groups, head_dim
-        ).reshape(batch_size, seq, H, head_dim)
-        # dtype unification (Task-21 lesson): some call sites pass fp32 K/V
-        # (prefix-cache readback) with bf16 Q — unify on the query's dtype.
-        q = query_states.transpose(1, 2)
-        k = key_states.transpose(1, 2).to(q.dtype)
-        v = value_states.transpose(1, 2).to(q.dtype)
-        # QK^T in bf16 tensorop (fp32 accumulate inside), upcast AFTER for
-        # scale/mask/softmax stability (matches current fp32 softmax path).
-        att_weights = torch.matmul(q, k.transpose(2, 3)).to(torch.float32)
-        att_weights *= head_dim ** -0.5
-        big_neg = torch.finfo(att_weights.dtype).min
-        masked = torch.where(attention_mask[:, None], att_weights, big_neg)
-        probs = nn.functional.softmax(masked, dim=-1)
-        probs = probs.to(v.dtype)
-        # v is already [B, H, seq, D] (transposed above) — PV matmul directly,
-        # NO further permute (the original's value_states.permute(0,2,1,3)
-        # converts its untransposed [B, seq, H, D] layout; permuting again
-        # double-transposes -> broadcast failure, caught by dynamo job 29389).
-        att_output = torch.matmul(probs, v)
-        att_output = att_output.permute(0, 2, 1, 3)
-        att_output = att_output.reshape(batch_size, -1, H * head_dim)
-        return att_output
-
-    return bf16qk_forward
 
 
 def _swap_attention_to_bf16qk(policy):
