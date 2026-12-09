@@ -2876,11 +2876,33 @@ max-autotune 编译图**（所有非 MA 配置全稳）。x0 稳定 → 抖动�
    reduce-overhead、忽略 denoise.mode——x4 因此跑了 RO；记录在案
    （当前最优系统总带 LICM，走 IR 路径，不受影响）。
 
-**25e（job 29510，进行中）**：结构漂移 vs 运行态终裁——y1 控制对 +
-**code cache 内容哈希集合 diff**（inductor 内核模块按内容哈希命名 →
-S2\\S1 = 仅 install 2 存在的新内核源 = 编译产物漂移直接证据）；
-y2 真·no-cudagraphs MA 对（白名单修复后首次有效）；y3
-`max_autotune_gemm_backends="TRITON"` 运行时补丁对（候选生成级去
-cuBLAS——25d x3 证明表级过滤无效，必须候选级）+ 确定性税计时。
-每个 install 记录 execute_plan report 的**实际 region 配置**（29509
-教训：永不信任 plan 值，验证实际跑了什么）。
+**25e（job 29510，完成）**：结构漂移 vs 运行态终裁——
+
+| 阶段 | 配置 | 判定 | 结构证据 |
+|---|---|---|---|
+| y1 | MA+pin 控制对 | **BIT-JITTER** | install2 仅新增 **2 个**缓存文件 |
+| y2 | **真**·max-autotune-no-cudagraphs 对 | **BIT-JITTER** | cudagraph_trees **无罪** |
+| y3 | TRITON-only gemm backends 对 | **BIT-JITTER** | cuBLAS **无罪**；税 p50 19.07-19.10 vs ~18.5（**+0.5~0.7ms**） |
+
+- **y1 结构 diff 决定性**：新增的 2 个文件与既有变体 **diff 仅第 1 行
+  `# AOT ID: ['N_inference']`**（AOT ID = functorch 进程级编译计数器，
+  嵌入源码注释；运行时仅用于 debug 节点命名，无数值作用）→
+  **生成代码跨 install 语义相同**，AOT ID 只是缓存卫生问题
+  （每 install 新哈希 → 缓存永不复用该模块）；
+- 全部静态假设死亡清单：输入 ✓ 选择 ✓ 原子操作 ✓ fusion 基准 ✓
+  cuBLAS（y3）✓ cudagraph（y2）✓ eager 区（base 稳）✓ 代码漂移
+  （仅注释）✓ install 内运行态（25d x0）✓；
+- **量级约束**：max_abs 跨 install 变动 0.0005-0.003 = TF32 噪声级，
+  **非 ULP 级** → 某些元素确实算出不同的值；
+- 存活假设：(a) 模板内核内/周边的**未初始化/越界读取**（pool 垃圾
+  跨 install 不同、install 内稳定——完美匹配全部观测）；(b) Triton
+  cubin 特化差异产生不同 math（可能性低但未证伪）；
+- 附带发现：pin 模式 selection_fp 来自静态表，**对 live 选择盲**
+  （y3 候选集切换后 fp 不变）——fp 语义待修；y3 全命中（hits=400
+  rebmk=0）证明时序字典超集兼容候选子集。
+
+**25f（job 29511，进行中）**：输出取证——z1 双 install 全输出 diff
+法证（n_diff/maxΔ/top 索引/驱动 max_abs 的元素）；z2 **denoise_step
+spy 逐步轨迹**（首个发散 step 定位）；z3 **分配器垃圾敏感性**
+（已知模式 churn 后再 install，obs-A 哈希是否随垃圾变）。若 (a) 成立，
+下一步 = compute-sanitizer initcheck 定位具体内核/缓冲区。
