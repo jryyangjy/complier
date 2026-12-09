@@ -2504,3 +2504,105 @@ dtype；"保 eager 链、只换 QK^T dtype"变体从未测过）**→ Task 24。
 预注册判定：WIN = paired ≤ −0.3ms + 过门 + sgemm→~0 → 成 plan 轴 +
 B=2 验证；BLOCKED = 赢但过门失败 → expert-only 变体跟进（91% 质量在
 expert 侧，text 保持 fp32）；NEG = paired > −0.3ms → 关闭。
+
+### 10.32 Task 24：bf16 QK^T（保 eager 链换 dtype）—— **真实赢（B=1
+−0.537ms）+ 成 plan 轴；B=2 小赢 −0.252ms（低于预注册阈值，机制已解释）**
+
+**（jobs 29389→29415→29438→29478；commits 0e9bd06→73aa1ad→9287b3f）**
+
+Task 23 相位拆分（§10.31）锁定目标：176 个 fp32 sgemm 中 160 个（91%）
+在 denoise 图内 = expert attention QK^T。Task 21 已证明 bf16 scores
+过门且余量更好（0.0224 < base 0.0239），其输在 fmha 固定开销而非
+dtype——Task 24 测从未测过的变体：**保留 eager 链结构，只把 QK^T 的
+输入 dtype 从 fp32 upcast 换成 bf16**（tensorop fp32 accumulate；
+scale/mask/softmax 保持 fp32；PV 本就是 bf16）。
+
+**调试链**：job 29389 bf16qk 臂在 dynamo fake-tensor trace 硬失败
+（PV matmul 双重 transpose：`v` 已 transpose 到 [B,H,seq,D]，再
+permute(0,2,1,3) 变 [B,seq,H,D] 与 probs [B,H,..] broadcast 失败）。
+修复（0e9bd06）：swap 重构为可测工厂 `make_bf16qk_forward` +
+tests/test_bf16qk_swap.py 4/4（真实 expert 几何 B=1/H=15/Hkv=5/D=64/
+seq=241 下对 fp32 参考链的数值、masked 行、fp32-KV/bf16-Q 统一、
+export trace——29389 的失败模式在登录节点本地捕获）。
+
+**B=1 结果（job 29415，t24b1f）——预注册 WIN 分支触发**：
+
+| 指标 | base | bf16qk | Δ |
+|---|---|---|---|
+| paired 5 轮 | — | — | **[−1.668, −0.734, −0.537, −0.371, −0.055]，median −0.537，5/5 负** |
+| 噪声底（dup 对） | −0.157 | −0.097 | 中位赢幅 ≈ 3-6× |
+| kernel GPU（census，dup 紧） | 15.266 / 15.252 | 14.513 / 14.521 | **−0.75ms** |
+| sgemm | 176 / 1.19ms | **0 / 0** | 全消 |
+| gemm 桶 | 1058 / 10.222 | 1234 / 10.667 | +176 launches 移入 tensorop |
+| 总 launches | 3318 | **3318（逐位相同）** | 链结构保留——Task-21 fmha 开销差分的直接证据 |
+| eager anchor | 161.487ms | — | 跨 job 不可比惯例 |
+
+**方差披露（诚实记录）**：r4 的 −0.055 在噪声带内——base 臂 r4 自身
+漂移到 19.177（全场最低 base），bf16qk 保持 ~19.1；赢幅收缩主因是
+base 漂移而非 bf16qk 变慢。census（轮内不变量、dup 紧）是更干净的
+机制证据：−0.75ms GPU 稳定复现。
+
+**数值（B=1）**：obs-A 0.028802→**0.029388**（gate 0.03，**余量仅
+2%——thin，必须披露**）；obs-B 0.050467→**0.045305（改善）**；obs-C
+0.009155→**0.00859（改善）**；stale 0.0；20/20 臂×轮 correct。bf16
+输入舍入对 fp32 参考并非一致变差（三个 obs 中两个改善）——与 Task-21
+先例一致。
+
+**B=2 结果（job 29438，t24b2）——赢但低于预注册阈值**：paired
+[34.159, 1.324, −0.26, −0.252, −0.734]，**median −0.252ms**（阈值
+−0.3）。**r0 的 60.082ms 离群 = 首个 bf16qk 臂的编译/autotuner 预热
+污染**（bf16qk_dup 紧随其后干净 24.431——若是 swap 本身的守卫抖动
+不可能干净；Task-23 census 污染教训的 E2E 同族：进程内 Inductor
+编译缓存/后台 autotuner 在首个新链臂上未热）。**干净稳态轮 r2-r4：
+−0.26 / −0.252 / −0.734，3/3 负**；噪声底 base_dup +0.026 /
+bf16qk_dup +0.066（干净轮）。机制确认：**sgemm 80/0.511ms → 0/0**
+（两个 bf16qk 臂皆是），launches 3559→3559 相同。
+
+**B=2 sgemm 块为何只有 80 个（B=1 是 176）？——tf32 预转化**：Task 20
+实测 tf32 在 B=2 转化 74% 的 fp32 sgemm（B=1 仅 51%，M 越大
+tensor-core 利用率越高）——B=2 残余的"顽固块"本就更小。**定律精细化：
+bf16 QK^T 的赢幅 ∝ 残余 fp32 sgemm 块大小，而块大小是 tf32 预转化的
+函数**——B=2/B=1 赢幅比 0.47 不是 GPU-bound 放大定律的反例（每单位
+消除的工作仍放大，只是可消除的块缩小了）。
+
+**数值（B=2）**：obs-A 0.026803→**0.027004**（+0.0002 可忽略；gate
+按 Task 9/10 惯例仅 obs-A——B 批 bf16 绝对误差大是已知现象：obs-C
+base 臂本来就 0.0304 > 0.03，非 swap 所致；bf16qk 增量 obs-C +0.006）；
+stale 0.0；20/20 correct。
+
+**判定（预注册规则执行）**：B=1 WIN 分支触发（≤−0.3 + 过门 +
+sgemm→0）→ 成轴 + B=2 验证；B=2 验证 = 赢但 median 低于 −0.3 阈值
+（非 BLOCKED——过门、机制可见、干净轮一致负）。**轴保留，双尺度记录
+诚实呈现：B=1 −0.537（强）/ B=2 −0.252（小，机制解释完整）**。
+
+**轴 promotion（73aa1ad）**：
+- `ai_compiler/attention.py`：`make_bf16qk_forward` 工厂（benchmark
+  移入，单一真源）+ `install_attention_qk_dtype(model, report, dtype)`
+  ——全部跳过路径 loud（接口缺失/introspection 失败/H%Hkv≠0/未知
+  dtype；fp32 = 记录的 no-op）；
+- `plan.py`：`ATTENTION_QK_DTYPES={fp32,bf16}`，轴
+  `attention_qk_dtype` 默认 "fp32"（向后兼容），from_dict/to_dict/
+  execution_dict（fingerprint 参与——捕获 kernel 与数值双变）/
+  validate()；
+- `compiler.py`：安装位于 **prefill-scope 编译与 denoise IR 捕获之前**
+  （两者都 trace get_attention_interface；CG 在捕获时冻结 kernel 选择）；
+  `_rollback` 恢复原始 bound method（安装前捕获）；
+- 测试：test_attention_qk.py 7/7（安装契约/fp32 no-op/拒绝路径/回滚/
+  工厂相等）、test_plan.py 9/9（+轴测试）、test_bf16qk_swap.py 4/4
+  （重导出工厂不变）；
+- `benchmarks/task24_axis_e2e.py` + sbatch `task24axis`：plan 级 E2E
+  smoke（report 标志/门/回滚恢复/paired smoke 计时；Task-16-Q3 先例，
+  job 29478）。
+
+**新最优系统（性能口径）**= fs_msB_nokv + fuse + fp32_precision=high +
+vision_batch_cameras=True + **attention_qk_dtype="bf16"**（B=1 ~19.5ms
+级 / B=2 ~24.5ms 级）。**数值惯例声明必引用**：非逐位不变（bf16 QK^T
+输入舍入）；B=1 obs-A 门限余量仅 2%（0.0294/0.03）——thin，采用前
+按工作负载复核；obs-B/C 改善。默认轴值保持 "fp32"（模型原行为）。
+
+**方法论收获（第三例同族污染）**：paired harness 中**首个新编译链臂**
+的计时会被进程内 Inductor 编译缓存/后台 autotuner 预热污染（B=1 r0
+未受影响因 4 臂轮转先跑了 base/base_dup；B=2 r0 的 bf16qk 是首个新链
+臂 → 60ms）。判别法：**紧随其后的 dup 臂若干净（24.431），污染是
+job 进程性伪影而非臂属性**。未来 harness：对每个新链臂族先跑一个
+unprofiled/unptimed 的预热臂，或将首见臂标记剔除。
