@@ -67,17 +67,33 @@ def main():
     if os.environ.get("FLOWSPEC_COPY_SPY") == "1":
         _orig_tc = torch.Tensor.copy_
         spy_log = []
+        _caller_budget = {}  # shape-sig -> remaining traceback captures
 
         def _spy_copy(self, src, non_blocking=False):
             try:
-                spy_log.append({
+                shape = (list(src.shape) if torch.is_tensor(src)
+                         else str(src))
+                sig = tuple(shape) if isinstance(shape, list) else shape
+                entry = {
                     "dst": self.data_ptr(),
+                    "dst_shape": list(self.shape),
                     "src": src.data_ptr() if torch.is_tensor(src) else None,
-                    "shape": (list(src.shape)
-                              if torch.is_tensor(src) else str(src)),
+                    "shape": shape,
                     "dtype": str(src.dtype) if torch.is_tensor(src) else None,
                     "contig": (bool(src.is_contiguous())
-                               if torch.is_tensor(src) else None)})
+                               if torch.is_tensor(src) else None)}
+                if _caller_budget.get(sig, 3) > 0:
+                    _caller_budget[sig] = _caller_budget.get(sig, 3) - 1
+                    import traceback as _tb
+                    frames = []
+                    for fr in _tb.extract_stack()[:-2]:
+                        fn = fr.filename
+                        if fn.endswith(".py"):
+                            frames.append(f"{fn.split('/')[-1]}:{fr.lineno}")
+                        if len(frames) >= 10:
+                            break
+                    entry["caller"] = list(reversed(frames))
+                spy_log.append(entry)
             except Exception:
                 pass
             return _orig_tc(self, src, non_blocking)
