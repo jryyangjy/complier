@@ -238,6 +238,21 @@ case "$PHASE" in
         echo "=== initcheck log summary (last 40 lines) ==="
         tail -40 "$SANLOG" 2>/dev/null || echo "no sanitizer log"
         ;;
+    task25i)
+        # Phase VI Task 25i: deterministic pointwise/reduction pinning
+        # (y6 verdict: ~270 pointwise/reduction config benchmarks re-run
+        # per install, 50 winners drift => selection drift is the jitter;
+        # initcheck 29531: production kernels clean). Capture one
+        # gate-passing install (<=3 attempts) of the FULL best system,
+        # then 2 pin installs; require all-pairs bit-identity + zero pin
+        # misses + gate pass. Extends AutotunePin with
+        # CachingAutotuner.autotune_to_one_config/_coordinate_descent_tuning
+        # hooks (triton.Config recorded per sha256(kernel_name+src+hints)).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25i_determinism.py \
+            --iters "${TASK25I_ITERS:-0}" \
+            --warmup "${TASK25I_WARMUP:-3}" \
+            --tag "${TASK25I_TAG:-t25i}" $TASK25I_EXTRA ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

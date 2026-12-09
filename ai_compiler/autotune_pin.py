@@ -37,6 +37,23 @@ Decision points covered (verified against torch 2.9.1+cu128 source):
     DIFFERENT candidate subset on replay than at capture, breaking table
     completeness; with it off the main benchmark always sees the FULL
     candidate set and the captured slot is complete for replay.
+  * POINTWISE/REDUCTION (Task 25i; added after the y6/initcheck verdict):
+    ``CachingAutotuner.autotune_to_one_config`` (greedy multi-config
+    benchmark) and ``CachingAutotuner._coordinate_descent_tuning``
+    (coordinate-descent refinement) — the two benchmark entry points of
+    the pointwise/reduction autotuner that max-autotune forces for EVERY
+    triton_poi_*/triton_per_* kernel. Job 29532 (y6): ~270 config
+    benchmarks re-run per install, 50 winning configs drift install-to-
+    install (persistent-reduction accumulation-order flips => the dense
+    TF32-scale cross-install diffs), while the GEMM side pins 400/400.
+    A pin hit short-circuits BOTH hooks: the recorded triton.Config is
+    recompiled directly (``_precompile_config``) and NO benchmark runs, so
+    selection is table-driven exactly like the GEMM slots. Kernel identity
+    = sha256(kernel_name + Triton kernel source + size hints)[:16] — all
+    three are content/shape-derived and stable across installs once the
+    AOT-ID counter drift is neutralized (and the source hash makes the
+    key injective even without it). A miss freezes the first benchmarked
+    winner (first-query-wins) and is COUNTED, mirroring the GEMM semantics.
 
 Untouched by design: codegen, Triton compilation, CUDA-graph capture, the
 model itself. Pinning changes WHICH kernel is selected, not how it runs.
@@ -50,7 +67,10 @@ Table format (``flowspec-autotune-pin-v1``)::
     {"format": ..., "meta": {torch, triton, gpu, fp32_precision, ...},
      "choices": {op: {cache_key: {precision: {choice_hash: ms}}}},
      "descriptions": {choice_hash: str},
-     "pad": {pad_mm_key: bool}, "base_mm_time": {pad_mm_key: float}}
+     "pad": {pad_mm_key: bool}, "base_mm_time": {pad_mm_key: float},
+     "pointwise": {kernel_key: {"kernel_name": str,
+                                "config": {kwargs, num_warps, num_stages,
+                                           num_ctas, maxnreg}}}}
 
 ``meta`` is validated on load (torch version, GPU name, fp32 matmul
 precision must match) — a pin table is only meaningful for the exact
@@ -63,6 +83,40 @@ import time
 from pathlib import Path
 
 PIN_FORMAT = "flowspec-autotune-pin-v1"
+
+
+def _pw_key(autotuner) -> str:
+    """Stable pointwise-kernel identity: kernel_name + Triton kernel source
+    + size hints (all content/shape-derived; the source hash keeps the key
+    injective across graph modules that share a kernel_name suffix)."""
+    import hashlib
+    kn = str(autotuner.inductor_meta.get("kernel_name", "?"))
+    try:
+        src = str(autotuner.fn.src)
+    except Exception:
+        src = "<nosrc>"
+    hints = str(autotuner.size_hints)
+    return hashlib.sha256(f"{kn}\x00{src}\x00{hints}".encode()) \
+                       .hexdigest()[:16]
+
+
+def _pw_cfg_ser(cfg) -> dict:
+    """Serialize a triton.Config to JSON-safe fields (triton 3.5.1)."""
+    assert getattr(cfg, "pre_hook", None) is None, "pre_hook not serializable"
+    assert getattr(cfg, "ir_override", None) is None, \
+        "ir_override not serializable"
+    return {"kwargs": dict(cfg.kwargs), "num_warps": cfg.num_warps,
+            "num_stages": cfg.num_stages,
+            "num_ctas": getattr(cfg, "num_ctas", 1),
+            "maxnreg": getattr(cfg, "maxnreg", None)}
+
+
+def _pw_cfg_deser(d: dict):
+    import triton
+    return triton.Config(kwargs=dict(d["kwargs"]), num_warps=d["num_warps"],
+                         num_stages=d["num_stages"],
+                         num_ctas=d.get("num_ctas", 1),
+                         maxnreg=d.get("maxnreg"))
 
 
 def _stack_meta() -> dict:
@@ -110,6 +164,7 @@ class AutotunePin:
             "descriptions": t.get("descriptions", {}),
             "pad": t.get("pad", {}),
             "base_mm_time": t.get("base_mm_time", {}),
+            "pointwise": t.get("pointwise", {}),
         }
         self.meta = t.get("meta", {})
         self.stats = {"lookups": 0, "hits": 0, "misses": 0, "rebmk": 0,
@@ -117,7 +172,9 @@ class AutotunePin:
                       "pad_gets": 0, "pad_hits": 0, "pad_native": 0,
                       "pad_sets": 0, "pad_unknown": 0,
                       "bmt_gets": 0, "bmt_hits": 0, "bmt_native": 0,
-                      "bmt_sets": 0}
+                      "bmt_sets": 0,
+                      "pw_lookups": 0, "pw_hits": 0, "pw_freeze": 0,
+                      "pw_native": 0}
         self.miss_detail: list[dict] = []
         self.events: list[dict] = []
         self._patches: list[tuple] = []
@@ -252,12 +309,70 @@ class AutotunePin:
                 pin.miss_detail.append({"kind": "bmt", "key": key[:160]})
             orig_set_bmt(key, value)
 
+        # ---- pointwise/reduction autotuner hooks (Task 25i) ----------------
+        import torch._inductor.runtime.triton_heuristics as _th
+        orig_atoc = _th.CachingAutotuner.autotune_to_one_config
+        orig_cdt = _th.CachingAutotuner._coordinate_descent_tuning
+
+        def _pw_after(self_, res_cfg, src):
+            key = _pw_key(self_)
+            kn = str(self_.inductor_meta.get("kernel_name", "?"))
+            if pin.record or pin.mode == "capture":
+                pin.events.append(
+                    {"kind": "pw", "key": key, "kernel_name": kn,
+                     "config": _pw_cfg_ser(res_cfg), "src": src})
+            elif pin.mode == "pin":
+                pin.table["pointwise"].setdefault(
+                    key, {"kernel_name": kn, "config": _pw_cfg_ser(res_cfg)})
+                pin.stats["pw_freeze"] += 1
+                pin.miss_detail.append(
+                    {"kind": "pw", "key": key, "kernel_name": kn[:80]})
+
+        def autotune_to_one_config(self_, *args, **kwargs):
+            pin.stats["pw_lookups"] += 1
+            slot = pin.table["pointwise"].get(_pw_key(self_))
+            if slot is not None and pin.mode == "pin":
+                pin.stats["pw_hits"] += 1
+                cfg = _pw_cfg_deser(slot["config"])
+                # run() skips coordinate_descent_tuning once the current
+                # launcher's config carries this flag — without it EVERY
+                # launch would re-enter the (pinned) coordesc hook.
+                cfg.found_by_coordesc = True
+                self_.launchers = [
+                    self_._precompile_config(cfg).make_launcher()]
+                return
+            res = orig_atoc(self_, *args, **kwargs)
+            if self_.launchers:
+                if pin.mode == "pin":
+                    pin.stats["pw_native"] += 1
+                _pw_after(self_, self_.launchers[0].config, "greedy")
+            return res
+
+        def _coordinate_descent_tuning(self_, launcher, *args, **kwargs):
+            pin.stats["pw_lookups"] += 1
+            slot = pin.table["pointwise"].get(_pw_key(self_))
+            if slot is not None and pin.mode == "pin":
+                pin.stats["pw_hits"] += 1
+                cfg = _pw_cfg_deser(slot["config"])
+                cfg.found_by_coordesc = True  # see autotune_to_one_config
+                return self_._precompile_config(cfg).make_launcher()
+            res = orig_cdt(self_, launcher, *args, **kwargs)
+            cfg = getattr(res, "config", None)
+            if cfg is not None:
+                if pin.mode == "pin":
+                    pin.stats["pw_native"] += 1
+                _pw_after(self_, cfg, "coordesc")
+            return res
+
         codecache.PersistentCache.lookup = lookup
         _sa.AlgorithmSelectorCache.prescreen_choices = staticmethod(prescreen)
         _padmm.get_cached_should_pad = get_should_pad
         _padmm.set_cached_should_pad = set_should_pad
         _padmm.get_cached_base_mm_benchmark_time = get_bmt
         _padmm.set_cached_base_mm_benchmark_time = set_bmt
+        _th.CachingAutotuner.autotune_to_one_config = autotune_to_one_config
+        _th.CachingAutotuner._coordinate_descent_tuning = \
+            _coordinate_descent_tuning
         self._patches = [
             (codecache.PersistentCache, "lookup", orig_lookup),
             (_sa.AlgorithmSelectorCache, "prescreen_choices", orig_prescreen),
@@ -265,6 +380,8 @@ class AutotunePin:
             (_padmm, "set_cached_should_pad", orig_set_pad),
             (_padmm, "get_cached_base_mm_benchmark_time", orig_get_bmt),
             (_padmm, "set_cached_base_mm_benchmark_time", orig_set_bmt),
+            (_th.CachingAutotuner, "autotune_to_one_config", orig_atoc),
+            (_th.CachingAutotuner, "_coordinate_descent_tuning", orig_cdt),
         ]
         self._installed = True
         return self
@@ -319,6 +436,18 @@ class AutotunePin:
         t = self.build_table()
         return self._winners_from(t["choices"], t["descriptions"], top)
 
+    def pw_winners(self, table: dict | None = None) -> dict:
+        """{kernel_key8: "kernel_name::config-sig"} — selection fingerprint
+        input for the pointwise/reduction side (empty table => {})."""
+        t = (table or self.build_table()).get("pointwise", {})
+        out = {}
+        for key, entry in sorted(t.items()):
+            cfg = entry["config"]
+            sig = (f"kw={sorted(cfg['kwargs'].items())}"
+                   f",w={cfg['num_warps']},s={cfg['num_stages']}")
+            out[key] = f"{entry.get('kernel_name', '?')[:64]}::{sig}"
+        return out
+
     # ----------------------------------------------------------- table I/O
     def build_table(self, extra_meta: dict | None = None) -> dict:
         """Materialize the decision table from recorded events (capture) or
@@ -328,6 +457,7 @@ class AutotunePin:
         descriptions: dict = {}
         pad: dict = dict(self.table["pad"])
         bmt: dict = dict(self.table["base_mm_time"])
+        pointwise: dict = dict(self.table["pointwise"])
         for ev in self.events:
             if ev["kind"] == "lookup":
                 slot = choices.setdefault(ev["op"], {}) \
@@ -340,13 +470,18 @@ class AutotunePin:
             elif ev["kind"] == "bmt":
                 if ev["value"] is not None:
                     bmt[ev["key"]] = ev["value"]
+            elif ev["kind"] == "pw":
+                pointwise[ev["key"]] = {
+                    "kernel_name": ev["kernel_name"],
+                    "config": ev["config"]}
         meta = dict(_stack_meta())
         meta.update(self.meta or {})
         if extra_meta:
             meta.update(extra_meta)
         return {"format": PIN_FORMAT, "meta": meta,
                 "choices": choices, "descriptions": descriptions,
-                "pad": pad, "base_mm_time": bmt}
+                "pad": pad, "base_mm_time": bmt,
+                "pointwise": pointwise}
 
     @staticmethod
     def save(table: dict, path: str | Path):
@@ -380,7 +515,8 @@ class AutotunePin:
                 "table_slots": n_slots,
                 "table_choice_entries": n_choices,
                 "table_pad": len(self.table["pad"]),
-                "table_bmt": len(self.table["base_mm_time"])}
+                "table_bmt": len(self.table["base_mm_time"]),
+                "table_pointwise": len(self.table["pointwise"])}
 
 
 def lib_stub(s: str) -> int:
