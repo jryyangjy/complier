@@ -1,0 +1,46 @@
+{
+  "probe": {
+    "cg_consolidated_export": {
+      "install_s": 10.6,
+      "vision_compiled": {
+        "mode": "reduce-overhead",
+        "layout": "export_single_region",
+        "route": "torch.export -> compile(gm)",
+        "fuse_pass": null,
+        "graph_nodes": 446,
+        "modules": [
+          "encoder+post_layernorm+connector (exported)"
+        ]
+      },
+      "vision_error": null,
+      "max_abs_vs_eager_A": 0.024836,
+      "correct": true
+    },
+    "cg_consolidated_export_fuse": {
+      "install_s": 9.1,
+      "vision_compiled": {
+        "mode": "reduce-overhead",
+        "layout": "export_single_region",
+        "route": "torch.export -> compile(gm)",
+        "fuse_pass": {
+          "name": "fuse_shared_input_linears",
+          "legal": true,
+          "legality_reason": "shared-input constant-weight linear groups fused (mathematically identical slices; bf16 tiling may differ)",
+          "nodes_before": 446,
+          "nodes_after": 422,
+          "subgraphs_replaced": 12,
+          "cache_mem_delta_bytes": 0,
+          "benefit_class": "positive",
+          "benefit_evidence": "12 groups fused (36 linear nodes -> 12 GEMMs + splits); expect fewer tiny-GEMM launches"
+        },
+        "graph_nodes": 446,
+        "modules": [
+          "encoder+post_layernorm+connector (exported)"
+        ]
+      },
+      "vision_error": null,
+      "max_abs_vs_eager_A": 0.024836,
+      "correct": true
+    }
+  }
+}

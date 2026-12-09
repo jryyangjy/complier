@@ -1,0 +1,18 @@
+{
+  "probe": {
+    "cg_consolidated_export": {
+      "install_s": 5.5,
+      "vision_compiled": null,
+      "vision_error": null,
+      "max_abs_vs_eager_A": 0.023503,
+      "correct": true
+    },
+    "cg_consolidated_export_fuse": {
+      "install_s": 4.6,
+      "vision_compiled": null,
+      "vision_error": null,
+      "max_abs_vs_eager_A": 0.023503,
+      "correct": true
+    }
+  }
+}
