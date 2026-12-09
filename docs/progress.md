@@ -2924,11 +2924,30 @@ max-autotune 编译图**（所有非 MA 配置全稳）。x0 稳定 → 抖动�
 （base 同款、BIT-STABLE）输出 pkv 相同 → 分叉在 denoise step-0
 内核内；此裁决与 25h 并行不互为前提。
 
-**25h（job 29517，已提交）**：compute-sanitizer initcheck 直接定位。
-最小化单 predict 运行器（benchmarks/task25h_initcheck_run.py）：
-prefill+denoise 全 cudagraph=False（CUDA graph  defeats sanitizer
-instrumentation）、MA+pin（时序表命中 → 无现场 benchmark，instrument
-开销可控）、双臂：plain 基线哈希 + `PYTORCH_NO_CUDA_MEMORY_CACHING=1`
-下 `compute-sanitizer --tool initcheck`（每次分配都是新鲜 cudaMalloc，
-initcheck 的分配状态跟踪能看到从未写过的内存；caching allocator 会
-把回收块标记"已初始化"而掩盖 stale 读取）。产出：违规内核名 + 地址。
+**25h（job 29517，DEAD——工具链不支持）**：compute-sanitizer initcheck
+路线在本机不可用：节点仅有 /usr/local/cuda（compute-sanitizer
+2023.1.0，CUDA 12.0 世代），GPU 为 sm_120（compute cap 12.0，驱动
+580.173.02）→ `Error: Device not supported`。conda 环境内亦无
+sanitizer。**转向无 sanitizer 的二分定位**（下表），另评估下载
+CUDA 12.8+ sanitizer 的可行性（login 节点有外网）。
+
+**25f w0 重跑（job 29519，完成）——prefill 无罪终裁**：首版按位置
+参数读 spy 入参崩溃于 bf16（`_pkv_hash` 已修：bf16→fp32 精确单射后
+哈希）；t25w3 有效数据：6/6 obs 的 step-0 调用中 **x_t、timestep、
+pkv（16 层 × k/v = 32 张量）全部 bit 相同**，而 z2 证明 step-0 输出
+必分叉 → **垃圾读取确定发生在 denoise step-0 前向内部**（prefill /
+输入 / KV 前缀全部出局）。附带：step 1-9 的 x_t 52/54 互异（混沌
+放大），pkv 仍全同（crop 恢复前缀）。
+
+**无 sanitizer 二分阶梯（每项 = 双 install 对，机制 = 运行期
+`max_autotune_gemm_backends` 控制候选生成，pin 表时序字典为超集 →
+命中保持全量）**：
+
+| 作业 | 配置 | 裁决目标 |
+|---|---|---|
+| 29520 (t25cub) | y3 臂 `--backends ATEN`（cuBLAS-only 候选）+ pin | Triton GEMM 模板是否有罪 |
+| （已跑）29510 y3 | `--backends TRITON`（Triton-only） | 已证 JITTER：cuBLAS 无罪 |
+| 待定 J2 | `allow_buffer_reuse=False` + pin | memory planner 复用是否暴露 stale 读 |
+| 待定 J3 | `max_autotune_pointwise=False` + pin | pointwise/reduction autotune 内核 |
+
+25e y3 已参数化（`--backends`，默认 TRITON；commit 见 git log）。
