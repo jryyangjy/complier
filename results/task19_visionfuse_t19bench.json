@@ -1,0 +1,2861 @@
+{
+  "protocol": {
+    "phase": "task19_vision_fuse_paired",
+    "rounds": 5,
+    "iters": 30,
+    "warmup": 5,
+    "batch": 1,
+    "steps": 10,
+    "design": "paired rotated rounds; ONLY the vision axis varies (denoise = LICM+fuse everywhere); B-C = pass effect, C-A = route cost",
+    "region_base": {
+      "graph_passes": [],
+      "prefill": {
+        "compile": true,
+        "mode": "default",
+        "scope": "default"
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "cudagraph_scope": "per-unit"
+      },
+      "cache": "static_cache",
+      "kernel_tier": "default",
+      "source": "rules"
+    }
+  },
+  "eager_ref": {
+    "p50_ms": 151.96,
+    "ok": true
+  },
+  "rounds": [
+    {
+      "order": [
+        "fs_best",
+        "fs_best_dup",
+        "vis_export",
+        "vis_export_dup",
+        "vis_export_fuse",
+        "vis_export_fuse_dup"
+      ],
+      "arms": {
+        "fs_best": {
+          "round": 0,
+          "vision": "cg_consolidated",
+          "install_s": 6.35,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.434,
+          "raw_ms": [
+            22.211,
+            22.302,
+            22.313,
+            22.321,
+            22.321,
+            22.328,
+            22.333,
+            22.334,
+            22.34,
+            22.402,
+            22.402,
+            22.408,
+            22.411,
+            22.421,
+            22.423,
+            22.434,
+            22.451,
+            22.501,
+            22.502,
+            22.504,
+            22.506,
+            22.507,
+            22.519,
+            22.524,
+            22.528,
+            22.53,
+            22.53,
+            22.532,
+            22.544,
+            22.55
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best_dup": {
+          "round": 0,
+          "vision": "cg_consolidated",
+          "install_s": 5.71,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.455,
+          "raw_ms": [
+            22.286,
+            22.328,
+            22.349,
+            22.368,
+            22.37,
+            22.372,
+            22.405,
+            22.406,
+            22.42,
+            22.421,
+            22.423,
+            22.433,
+            22.437,
+            22.442,
+            22.444,
+            22.455,
+            22.457,
+            22.458,
+            22.471,
+            22.472,
+            22.483,
+            22.485,
+            22.498,
+            22.501,
+            22.511,
+            22.541,
+            22.546,
+            22.581,
+            22.595,
+            22.637
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export": {
+          "round": 0,
+          "vision": "cg_consolidated_export",
+          "install_s": 6.28,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": null,
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.693,
+          "raw_ms": [
+            22.416,
+            22.417,
+            22.45,
+            22.465,
+            22.468,
+            22.513,
+            22.531,
+            22.547,
+            22.581,
+            22.604,
+            22.625,
+            22.627,
+            22.635,
+            22.654,
+            22.684,
+            22.693,
+            22.696,
+            22.697,
+            22.703,
+            22.714,
+            22.717,
+            22.738,
+            22.76,
+            22.763,
+            22.768,
+            22.799,
+            22.878,
+            22.893,
+            22.894,
+            23.02
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_dup": {
+          "round": 0,
+          "vision": "cg_consolidated_export",
+          "install_s": 6.27,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": null,
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.537,
+          "raw_ms": [
+            22.219,
+            22.252,
+            22.371,
+            22.377,
+            22.387,
+            22.419,
+            22.438,
+            22.461,
+            22.463,
+            22.47,
+            22.472,
+            22.501,
+            22.514,
+            22.533,
+            22.536,
+            22.537,
+            22.548,
+            22.565,
+            22.583,
+            22.599,
+            22.602,
+            22.608,
+            22.616,
+            22.619,
+            22.622,
+            22.627,
+            22.673,
+            22.717,
+            22.748,
+            23.639
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_fuse": {
+          "round": 0,
+          "vision": "cg_consolidated_export_fuse",
+          "install_s": 6.35,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "shared-input constant-weight linear groups fused (mathematically identical slices; bf16 tiling may differ)",
+              "nodes_before": 446,
+              "nodes_after": 422,
+              "subgraphs_replaced": 12,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "12 groups fused (36 linear nodes -> 12 GEMMs + splits); expect fewer tiny-GEMM launches"
+            },
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.397,
+          "raw_ms": [
+            22.126,
+            22.204,
+            22.239,
+            22.248,
+            22.255,
+            22.309,
+            22.309,
+            22.317,
+            22.325,
+            22.358,
+            22.369,
+            22.371,
+            22.371,
+            22.381,
+            22.385,
+            22.397,
+            22.398,
+            22.408,
+            22.412,
+            22.414,
+            22.415,
+            22.432,
+            22.434,
+            22.435,
+            22.436,
+            22.437,
+            22.458,
+            22.527,
+            22.534,
+            22.575
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_fuse_dup": {
+          "round": 0,
+          "vision": "cg_consolidated_export_fuse",
+          "install_s": 6.2,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "shared-input constant-weight linear groups fused (mathematically identical slices; bf16 tiling may differ)",
+              "nodes_before": 446,
+              "nodes_after": 422,
+              "subgraphs_replaced": 12,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "12 groups fused (36 linear nodes -> 12 GEMMs + splits); expect fewer tiny-GEMM launches"
+            },
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.405,
+          "raw_ms": [
+            22.222,
+            22.259,
+            22.287,
+            22.31,
+            22.321,
+            22.327,
+            22.348,
+            22.35,
+            22.358,
+            22.379,
+            22.386,
+            22.396,
+            22.399,
+            22.4,
+            22.401,
+            22.405,
+            22.408,
+            22.42,
+            22.42,
+            22.421,
+            22.427,
+            22.431,
+            22.46,
+            22.461,
+            22.463,
+            22.472,
+            22.501,
+            22.509,
+            22.549,
+            22.549
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "fs_best_dup",
+        "vis_export",
+        "vis_export_dup",
+        "vis_export_fuse",
+        "vis_export_fuse_dup",
+        "fs_best"
+      ],
+      "arms": {
+        "fs_best_dup": {
+          "round": 1,
+          "vision": "cg_consolidated",
+          "install_s": 5.64,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.472,
+          "raw_ms": [
+            22.105,
+            22.252,
+            22.276,
+            22.288,
+            22.302,
+            22.318,
+            22.343,
+            22.344,
+            22.359,
+            22.373,
+            22.407,
+            22.424,
+            22.434,
+            22.434,
+            22.46,
+            22.472,
+            22.566,
+            22.951,
+            23.013,
+            23.157,
+            23.173,
+            23.288,
+            23.3,
+            23.597,
+            23.617,
+            23.629,
+            23.983,
+            24.212,
+            24.788,
+            25.117
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export": {
+          "round": 1,
+          "vision": "cg_consolidated_export",
+          "install_s": 6.47,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": null,
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.518,
+          "raw_ms": [
+            22.189,
+            22.273,
+            22.346,
+            22.418,
+            22.449,
+            22.449,
+            22.451,
+            22.452,
+            22.466,
+            22.468,
+            22.47,
+            22.481,
+            22.489,
+            22.494,
+            22.516,
+            22.518,
+            22.526,
+            22.545,
+            22.545,
+            22.547,
+            22.563,
+            22.585,
+            22.591,
+            22.592,
+            22.615,
+            22.619,
+            22.66,
+            22.66,
+            22.683,
+            22.859
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_dup": {
+          "round": 1,
+          "vision": "cg_consolidated_export",
+          "install_s": 6.36,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": null,
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.517,
+          "raw_ms": [
+            22.32,
+            22.351,
+            22.366,
+            22.375,
+            22.384,
+            22.395,
+            22.4,
+            22.401,
+            22.437,
+            22.444,
+            22.445,
+            22.478,
+            22.485,
+            22.494,
+            22.515,
+            22.517,
+            22.52,
+            22.534,
+            22.539,
+            22.545,
+            22.556,
+            22.559,
+            22.6,
+            22.603,
+            22.613,
+            22.624,
+            22.638,
+            22.649,
+            22.666,
+            22.687
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_fuse": {
+          "round": 1,
+          "vision": "cg_consolidated_export_fuse",
+          "install_s": 6.3,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "shared-input constant-weight linear groups fused (mathematically identical slices; bf16 tiling may differ)",
+              "nodes_before": 446,
+              "nodes_after": 422,
+              "subgraphs_replaced": 12,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "12 groups fused (36 linear nodes -> 12 GEMMs + splits); expect fewer tiny-GEMM launches"
+            },
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.499,
+          "raw_ms": [
+            22.228,
+            22.254,
+            22.266,
+            22.391,
+            22.394,
+            22.445,
+            22.463,
+            22.468,
+            22.473,
+            22.474,
+            22.478,
+            22.482,
+            22.487,
+            22.494,
+            22.499,
+            22.499,
+            22.512,
+            22.533,
+            22.536,
+            22.541,
+            22.549,
+            22.583,
+            22.619,
+            22.73,
+            22.844,
+            22.976,
+            23.072,
+            23.214,
+            23.283,
+            412.037
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_fuse_dup": {
+          "round": 1,
+          "vision": "cg_consolidated_export_fuse",
+          "install_s": 6.25,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "shared-input constant-weight linear groups fused (mathematically identical slices; bf16 tiling may differ)",
+              "nodes_before": 446,
+              "nodes_after": 422,
+              "subgraphs_replaced": 12,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "12 groups fused (36 linear nodes -> 12 GEMMs + splits); expect fewer tiny-GEMM launches"
+            },
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.35,
+          "raw_ms": [
+            22.211,
+            22.236,
+            22.26,
+            22.272,
+            22.286,
+            22.303,
+            22.312,
+            22.32,
+            22.331,
+            22.333,
+            22.337,
+            22.339,
+            22.343,
+            22.346,
+            22.348,
+            22.35,
+            22.351,
+            22.365,
+            22.37,
+            22.376,
+            22.403,
+            22.405,
+            22.41,
+            22.451,
+            22.467,
+            22.508,
+            22.529,
+            22.53,
+            23.291,
+            408.11
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best": {
+          "round": 1,
+          "vision": "cg_consolidated",
+          "install_s": 5.71,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.464,
+          "raw_ms": [
+            22.285,
+            22.319,
+            22.324,
+            22.329,
+            22.333,
+            22.341,
+            22.346,
+            22.352,
+            22.38,
+            22.386,
+            22.405,
+            22.416,
+            22.417,
+            22.429,
+            22.464,
+            22.464,
+            22.472,
+            22.478,
+            22.494,
+            22.506,
+            22.509,
+            22.511,
+            22.513,
+            22.523,
+            22.542,
+            22.546,
+            22.548,
+            22.55,
+            22.57,
+            22.647
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "vis_export",
+        "vis_export_dup",
+        "vis_export_fuse",
+        "vis_export_fuse_dup",
+        "fs_best",
+        "fs_best_dup"
+      ],
+      "arms": {
+        "vis_export": {
+          "round": 2,
+          "vision": "cg_consolidated_export",
+          "install_s": 6.31,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": null,
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.546,
+          "raw_ms": [
+            22.241,
+            22.353,
+            22.372,
+            22.388,
+            22.441,
+            22.445,
+            22.451,
+            22.474,
+            22.483,
+            22.508,
+            22.511,
+            22.512,
+            22.513,
+            22.525,
+            22.532,
+            22.546,
+            22.553,
+            22.555,
+            22.583,
+            22.591,
+            22.593,
+            22.598,
+            22.602,
+            22.603,
+            22.616,
+            22.624,
+            22.641,
+            22.683,
+            22.692,
+            22.729
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_dup": {
+          "round": 2,
+          "vision": "cg_consolidated_export",
+          "install_s": 6.32,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": null,
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.557,
+          "raw_ms": [
+            22.288,
+            22.354,
+            22.378,
+            22.409,
+            22.453,
+            22.467,
+            22.476,
+            22.49,
+            22.493,
+            22.494,
+            22.496,
+            22.521,
+            22.539,
+            22.547,
+            22.556,
+            22.557,
+            22.573,
+            22.603,
+            22.606,
+            22.619,
+            22.648,
+            22.65,
+            22.662,
+            22.67,
+            22.68,
+            22.706,
+            22.719,
+            22.739,
+            22.755,
+            24.066
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_fuse": {
+          "round": 2,
+          "vision": "cg_consolidated_export_fuse",
+          "install_s": 6.44,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "shared-input constant-weight linear groups fused (mathematically identical slices; bf16 tiling may differ)",
+              "nodes_before": 446,
+              "nodes_after": 422,
+              "subgraphs_replaced": 12,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "12 groups fused (36 linear nodes -> 12 GEMMs + splits); expect fewer tiny-GEMM launches"
+            },
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.517,
+          "raw_ms": [
+            22.339,
+            22.344,
+            22.395,
+            22.404,
+            22.431,
+            22.439,
+            22.445,
+            22.452,
+            22.475,
+            22.49,
+            22.497,
+            22.499,
+            22.504,
+            22.507,
+            22.513,
+            22.517,
+            22.526,
+            22.527,
+            22.529,
+            22.547,
+            22.553,
+            22.565,
+            22.566,
+            22.601,
+            22.612,
+            22.629,
+            22.674,
+            22.686,
+            22.693,
+            22.717
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_fuse_dup": {
+          "round": 2,
+          "vision": "cg_consolidated_export_fuse",
+          "install_s": 6.45,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "shared-input constant-weight linear groups fused (mathematically identical slices; bf16 tiling may differ)",
+              "nodes_before": 446,
+              "nodes_after": 422,
+              "subgraphs_replaced": 12,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "12 groups fused (36 linear nodes -> 12 GEMMs + splits); expect fewer tiny-GEMM launches"
+            },
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.6,
+          "raw_ms": [
+            22.329,
+            22.342,
+            22.378,
+            22.471,
+            22.49,
+            22.506,
+            22.514,
+            22.517,
+            22.523,
+            22.53,
+            22.534,
+            22.537,
+            22.539,
+            22.598,
+            22.599,
+            22.6,
+            22.608,
+            22.609,
+            22.623,
+            22.652,
+            22.677,
+            22.684,
+            22.705,
+            22.707,
+            22.71,
+            22.731,
+            22.76,
+            22.79,
+            22.82,
+            22.849
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best": {
+          "round": 2,
+          "vision": "cg_consolidated",
+          "install_s": 5.32,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.413,
+          "raw_ms": [
+            22.164,
+            22.206,
+            22.218,
+            22.237,
+            22.243,
+            22.285,
+            22.296,
+            22.306,
+            22.343,
+            22.352,
+            22.355,
+            22.364,
+            22.364,
+            22.377,
+            22.396,
+            22.413,
+            22.415,
+            22.418,
+            22.422,
+            22.423,
+            22.432,
+            22.453,
+            22.476,
+            22.493,
+            22.51,
+            22.51,
+            22.569,
+            22.579,
+            22.586,
+            22.668
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best_dup": {
+          "round": 2,
+          "vision": "cg_consolidated",
+          "install_s": 5.33,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.679,
+          "raw_ms": [
+            22.435,
+            22.439,
+            22.459,
+            22.528,
+            22.545,
+            22.548,
+            22.565,
+            22.572,
+            22.579,
+            22.602,
+            22.631,
+            22.639,
+            22.653,
+            22.668,
+            22.67,
+            22.679,
+            22.683,
+            22.703,
+            22.704,
+            22.707,
+            22.711,
+            22.711,
+            22.713,
+            22.727,
+            22.748,
+            22.755,
+            22.769,
+            22.769,
+            22.817,
+            22.896
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "vis_export_dup",
+        "vis_export_fuse",
+        "vis_export_fuse_dup",
+        "fs_best",
+        "fs_best_dup",
+        "vis_export"
+      ],
+      "arms": {
+        "vis_export_dup": {
+          "round": 3,
+          "vision": "cg_consolidated_export",
+          "install_s": 6.0,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": null,
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.632,
+          "raw_ms": [
+            22.406,
+            22.453,
+            22.466,
+            22.479,
+            22.486,
+            22.498,
+            22.51,
+            22.551,
+            22.552,
+            22.559,
+            22.571,
+            22.589,
+            22.59,
+            22.604,
+            22.62,
+            22.632,
+            22.636,
+            22.646,
+            22.657,
+            22.658,
+            22.673,
+            22.679,
+            22.691,
+            22.74,
+            22.76,
+            22.818,
+            22.852,
+            22.86,
+            22.89,
+            22.998
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_fuse": {
+          "round": 3,
+          "vision": "cg_consolidated_export_fuse",
+          "install_s": 5.87,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "shared-input constant-weight linear groups fused (mathematically identical slices; bf16 tiling may differ)",
+              "nodes_before": 446,
+              "nodes_after": 422,
+              "subgraphs_replaced": 12,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "12 groups fused (36 linear nodes -> 12 GEMMs + splits); expect fewer tiny-GEMM launches"
+            },
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.438,
+          "raw_ms": [
+            22.161,
+            22.24,
+            22.255,
+            22.315,
+            22.316,
+            22.32,
+            22.329,
+            22.358,
+            22.36,
+            22.37,
+            22.39,
+            22.395,
+            22.397,
+            22.398,
+            22.434,
+            22.438,
+            22.446,
+            22.463,
+            22.47,
+            22.481,
+            22.493,
+            22.495,
+            22.502,
+            22.504,
+            22.511,
+            22.528,
+            22.531,
+            22.583,
+            22.584,
+            22.631
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_fuse_dup": {
+          "round": 3,
+          "vision": "cg_consolidated_export_fuse",
+          "install_s": 5.83,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "shared-input constant-weight linear groups fused (mathematically identical slices; bf16 tiling may differ)",
+              "nodes_before": 446,
+              "nodes_after": 422,
+              "subgraphs_replaced": 12,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "12 groups fused (36 linear nodes -> 12 GEMMs + splits); expect fewer tiny-GEMM launches"
+            },
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.384,
+          "raw_ms": [
+            22.067,
+            22.2,
+            22.207,
+            22.22,
+            22.23,
+            22.253,
+            22.258,
+            22.263,
+            22.267,
+            22.296,
+            22.298,
+            22.328,
+            22.328,
+            22.352,
+            22.364,
+            22.384,
+            22.387,
+            22.397,
+            22.401,
+            22.401,
+            22.407,
+            22.432,
+            22.442,
+            22.467,
+            22.503,
+            22.538,
+            22.581,
+            22.597,
+            22.62,
+            22.663
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best": {
+          "round": 3,
+          "vision": "cg_consolidated",
+          "install_s": 5.34,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.598,
+          "raw_ms": [
+            22.403,
+            22.443,
+            22.446,
+            22.474,
+            22.477,
+            22.486,
+            22.508,
+            22.536,
+            22.541,
+            22.546,
+            22.567,
+            22.568,
+            22.572,
+            22.587,
+            22.593,
+            22.598,
+            22.609,
+            22.623,
+            22.628,
+            22.64,
+            22.663,
+            22.683,
+            22.716,
+            22.728,
+            22.75,
+            22.766,
+            22.777,
+            22.826,
+            22.863,
+            23.03
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best_dup": {
+          "round": 3,
+          "vision": "cg_consolidated",
+          "install_s": 5.3,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.594,
+          "raw_ms": [
+            22.33,
+            22.34,
+            22.358,
+            22.369,
+            22.435,
+            22.443,
+            22.449,
+            22.452,
+            22.483,
+            22.492,
+            22.504,
+            22.522,
+            22.541,
+            22.548,
+            22.56,
+            22.594,
+            22.601,
+            22.617,
+            22.624,
+            22.637,
+            22.643,
+            22.646,
+            22.651,
+            22.668,
+            22.678,
+            22.681,
+            22.688,
+            22.728,
+            22.78,
+            22.815
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export": {
+          "round": 3,
+          "vision": "cg_consolidated_export",
+          "install_s": 5.93,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": null,
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.577,
+          "raw_ms": [
+            22.362,
+            22.37,
+            22.376,
+            22.381,
+            22.435,
+            22.458,
+            22.48,
+            22.485,
+            22.489,
+            22.509,
+            22.526,
+            22.547,
+            22.564,
+            22.572,
+            22.576,
+            22.577,
+            22.577,
+            22.578,
+            22.582,
+            22.591,
+            22.605,
+            22.619,
+            22.639,
+            22.648,
+            22.665,
+            22.667,
+            22.716,
+            22.756,
+            22.766,
+            22.776
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    },
+    {
+      "order": [
+        "vis_export_fuse",
+        "vis_export_fuse_dup",
+        "fs_best",
+        "fs_best_dup",
+        "vis_export",
+        "vis_export_dup"
+      ],
+      "arms": {
+        "vis_export_fuse": {
+          "round": 4,
+          "vision": "cg_consolidated_export_fuse",
+          "install_s": 5.94,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "shared-input constant-weight linear groups fused (mathematically identical slices; bf16 tiling may differ)",
+              "nodes_before": 446,
+              "nodes_after": 422,
+              "subgraphs_replaced": 12,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "12 groups fused (36 linear nodes -> 12 GEMMs + splits); expect fewer tiny-GEMM launches"
+            },
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.381,
+          "raw_ms": [
+            22.245,
+            22.293,
+            22.302,
+            22.305,
+            22.321,
+            22.327,
+            22.332,
+            22.334,
+            22.339,
+            22.339,
+            22.341,
+            22.353,
+            22.362,
+            22.363,
+            22.373,
+            22.381,
+            22.388,
+            22.389,
+            22.396,
+            22.399,
+            22.416,
+            22.417,
+            22.418,
+            22.421,
+            22.44,
+            22.445,
+            22.516,
+            22.516,
+            22.634,
+            22.701
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_fuse_dup": {
+          "round": 4,
+          "vision": "cg_consolidated_export_fuse",
+          "install_s": 5.89,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "shared-input constant-weight linear groups fused (mathematically identical slices; bf16 tiling may differ)",
+              "nodes_before": 446,
+              "nodes_after": 422,
+              "subgraphs_replaced": 12,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "12 groups fused (36 linear nodes -> 12 GEMMs + splits); expect fewer tiny-GEMM launches"
+            },
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.479,
+          "raw_ms": [
+            22.275,
+            22.312,
+            22.322,
+            22.341,
+            22.345,
+            22.398,
+            22.408,
+            22.428,
+            22.436,
+            22.437,
+            22.451,
+            22.457,
+            22.458,
+            22.461,
+            22.47,
+            22.479,
+            22.482,
+            22.492,
+            22.498,
+            22.501,
+            22.503,
+            22.506,
+            22.518,
+            22.532,
+            22.538,
+            22.544,
+            22.555,
+            22.555,
+            22.602,
+            22.643
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best": {
+          "round": 4,
+          "vision": "cg_consolidated",
+          "install_s": 5.32,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.37,
+          "raw_ms": [
+            22.156,
+            22.189,
+            22.233,
+            22.245,
+            22.27,
+            22.292,
+            22.313,
+            22.342,
+            22.348,
+            22.348,
+            22.355,
+            22.358,
+            22.36,
+            22.369,
+            22.369,
+            22.37,
+            22.37,
+            22.381,
+            22.398,
+            22.399,
+            22.418,
+            22.424,
+            22.442,
+            22.465,
+            22.467,
+            22.489,
+            22.551,
+            22.557,
+            22.607,
+            22.664
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "fs_best_dup": {
+          "round": 4,
+          "vision": "cg_consolidated",
+          "install_s": 5.33,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "fused_single_region",
+            "modules": [
+              "encoder+post_layernorm+connector (fused _VisionBody)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.659,
+          "raw_ms": [
+            22.438,
+            22.494,
+            22.501,
+            22.505,
+            22.515,
+            22.525,
+            22.527,
+            22.529,
+            22.538,
+            22.55,
+            22.566,
+            22.578,
+            22.627,
+            22.64,
+            22.643,
+            22.659,
+            22.691,
+            22.698,
+            22.699,
+            22.704,
+            22.704,
+            22.71,
+            22.713,
+            22.713,
+            22.722,
+            22.728,
+            22.735,
+            22.756,
+            22.819,
+            22.823
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export": {
+          "round": 4,
+          "vision": "cg_consolidated_export",
+          "install_s": 5.93,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": null,
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.622,
+          "raw_ms": [
+            22.345,
+            22.417,
+            22.448,
+            22.475,
+            22.483,
+            22.495,
+            22.509,
+            22.512,
+            22.556,
+            22.563,
+            22.587,
+            22.593,
+            22.596,
+            22.598,
+            22.611,
+            22.622,
+            22.624,
+            22.632,
+            22.652,
+            22.652,
+            22.652,
+            22.666,
+            22.671,
+            22.689,
+            22.699,
+            22.715,
+            22.727,
+            22.732,
+            22.735,
+            22.774
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        },
+        "vis_export_dup": {
+          "round": 4,
+          "vision": "cg_consolidated_export",
+          "install_s": 5.96,
+          "passes": [
+            {
+              "name": "per_request_licm",
+              "legal": true,
+              "legality_reason": "16 hoist chains validated by dependency analysis",
+              "nodes_before": 2591,
+              "nodes_after": 2169,
+              "subgraphs_replaced": 16,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "unknown",
+              "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+            },
+            {
+              "name": "fuse_shared_input_linears",
+              "legal": true,
+              "legality_reason": "24 fuseable groups (sizes 3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2,3,2,2); 56 linear nodes -> 24 fused GEMMs",
+              "nodes_before": 2169,
+              "nodes_after": 2185,
+              "subgraphs_replaced": 24,
+              "cache_mem_delta_bytes": 0,
+              "benefit_class": "positive",
+              "benefit_evidence": "24 groups fused (56 linear nodes -> 24 GEMMs + splits); expect fewer tiny-GEMM launches"
+            }
+          ],
+          "vision_compiled": {
+            "mode": "reduce-overhead",
+            "layout": "export_single_region",
+            "route": "torch.export -> compile(gm)",
+            "fuse_pass": null,
+            "graph_nodes": 446,
+            "modules": [
+              "encoder+post_layernorm+connector (exported)"
+            ]
+          },
+          "vision_error": null,
+          "req2_4_compile_delta": 8,
+          "obs_max_abs_vs_eager": {
+            "A": 0.024836,
+            "B": 0.042136,
+            "C": 0.012191
+          },
+          "stale_max_abs": 0.0,
+          "p50A": 22.617,
+          "raw_ms": [
+            22.368,
+            22.438,
+            22.438,
+            22.439,
+            22.453,
+            22.507,
+            22.519,
+            22.528,
+            22.542,
+            22.544,
+            22.589,
+            22.597,
+            22.603,
+            22.614,
+            22.615,
+            22.617,
+            22.63,
+            22.634,
+            22.642,
+            22.649,
+            22.651,
+            22.665,
+            22.672,
+            22.674,
+            22.677,
+            22.69,
+            22.692,
+            22.716,
+            22.741,
+            22.829
+          ],
+          "finite": true,
+          "max_abs_diff": 0.024836,
+          "correct": true
+        }
+      }
+    }
+  ],
+  "analysis": {
+    "paired_fuse_minus_export": [
+      -0.296,
+      -0.019,
+      -0.029,
+      -0.139,
+      -0.241
+    ],
+    "paired_export_minus_best": [
+      0.259,
+      0.054,
+      0.133,
+      -0.021,
+      0.252
+    ],
+    "paired_fuse_minus_best": [
+      -0.037,
+      0.035,
+      0.104,
+      -0.16,
+      0.011
+    ],
+    "paired_noise_best_dup": [
+      0.021,
+      0.008,
+      0.266,
+      -0.004,
+      0.289
+    ],
+    "paired_noise_export_dup": [
+      -0.156,
+      -0.001,
+      0.011,
+      0.055,
+      -0.005
+    ],
+    "paired_noise_fuse_dup": [
+      0.008,
+      -0.149,
+      0.083,
+      -0.054,
+      0.098
+    ],
+    "p50A_per_round": {
+      "fs_best": [
+        22.434,
+        22.464,
+        22.413,
+        22.598,
+        22.37
+      ],
+      "fs_best_dup": [
+        22.455,
+        22.472,
+        22.679,
+        22.594,
+        22.659
+      ],
+      "vis_export": [
+        22.693,
+        22.518,
+        22.546,
+        22.577,
+        22.622
+      ],
+      "vis_export_dup": [
+        22.537,
+        22.517,
+        22.557,
+        22.632,
+        22.617
+      ],
+      "vis_export_fuse": [
+        22.397,
+        22.499,
+        22.517,
+        22.438,
+        22.381
+      ],
+      "vis_export_fuse_dup": [
+        22.405,
+        22.35,
+        22.6,
+        22.384,
+        22.479
+      ]
+    },
+    "median_paired_fuse_minus_export": -0.139,
+    "median_paired_export_minus_best": 0.133,
+    "median_paired_fuse_minus_best": 0.011,
+    "median_paired_noise_best_dup": 0.021,
+    "median_paired_noise_export_dup": -0.001,
+    "median_paired_noise_fuse_dup": 0.008,
+    "correctness": {
+      "fs_best": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "fs_best_dup": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "vis_export": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "vis_export_dup": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "vis_export_fuse": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      },
+      "vis_export_fuse_dup": {
+        "max_abs_diff_A": 0.024836,
+        "obs_max_abs_vs_eager": {
+          "A": 0.024836,
+          "B": 0.042136,
+          "C": 0.012191
+        },
+        "stale_max_abs": 0.0,
+        "correct": true,
+        "error": null
+      }
+    }
+  },
+  "census": {
+    "fs_best": {
+      "kernel_launches": 3777,
+      "kernel_gpu_time_ms": 16.803,
+      "graph_launch_events": 4,
+      "gemm_kernel_launches": 1070,
+      "gemm_kernel_gpu_ms": 9.66
+    },
+    "fs_best_dup": {
+      "kernel_launches": 3777,
+      "kernel_gpu_time_ms": 16.834,
+      "graph_launch_events": 4,
+      "gemm_kernel_launches": 1070,
+      "gemm_kernel_gpu_ms": 9.683
+    },
+    "vis_export": {
+      "kernel_launches": 3774,
+      "kernel_gpu_time_ms": 16.819,
+      "graph_launch_events": 4,
+      "gemm_kernel_launches": 1070,
+      "gemm_kernel_gpu_ms": 9.682
+    },
+    "vis_export_dup": {
+      "kernel_launches": 3774,
+      "kernel_gpu_time_ms": 16.786,
+      "graph_launch_events": 4,
+      "gemm_kernel_launches": 1070,
+      "gemm_kernel_gpu_ms": 9.674
+    },
+    "vis_export_fuse": {
+      "kernel_launches": 3702,
+      "kernel_gpu_time_ms": 16.999,
+      "graph_launch_events": 4,
+      "gemm_kernel_launches": 998,
+      "gemm_kernel_gpu_ms": 9.887
+    },
+    "vis_export_fuse_dup": {
+      "kernel_launches": 3702,
+      "kernel_gpu_time_ms": 16.996,
+      "graph_launch_events": 4,
+      "gemm_kernel_launches": 998,
+      "gemm_kernel_gpu_ms": 9.877
+    }
+  }
+}

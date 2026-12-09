@@ -2078,9 +2078,10 @@ transform 在 launch-bound（B=1）与 GPU-bound（B=2）区间收益 2× 分化
 （对照 Task 16：host 侧 msB 在 B=2 归零）——减 GPU 工作的优化在
 GPU-bound 区间放大。
 
-### 10.26 Task 19：vision-body fusion via export 路径 —— ViT 每层 q/k/v
-共享输入 = 12 个可融合三元组；probe 通过，6 臂 paired bench 进行中
-（jobs 29373-29375，commits a98bbd3→9b65913）
+### 10.26 Task 19：vision-body fusion via export 路径 —— **负结果（中性）：
+pass 净效应 −0.139 但被 export 路由代价 +0.133 恰好抵消；census 显示
+vision GEMM 非 launch-bound（−72 launches 反而 GPU +0.20ms）**——融合
+赢幅是 GEMM 尺寸的函数（jobs 29373-29375，commits a98bbd3→9b65913）
 
 **动机**：Task 18 的融合赢在 denoise 循环图（每步 56 linears→24 GEMM）。
 同一 transform 是否也适用于 **vision body**？SmolVLMVisionAttention
@@ -2111,10 +2112,78 @@ Task 18 的"is_legal 拒绝原因必须可诊断"之外，还有
 nodes -> 12 GEMMs + splits)"**（12 = 缩减基准模型的 ViT 层数）；两模式
 predict 正确（max_abs 0.024836 == 系统基线值——vision 路径数值行为不变）。
 
-**Bench 设计（29375 进行中）**：6 臂 paired（denoise 侧全臂一致 = 当前
-最优系统含 denoise fuse，**唯一变量 = vision 轴**）：fs_best（dynamo
-路由）/ vis_export（export 路由对照）/ vis_export_fuse（处理组）各带
-dup 噪声对。关键 diff：**B−C = pass 净效应**、C−A = 路由切换代价
-（export vs dynamo 同区域）、B−A = 总交换效应。预期：ViT GEMM 的 M 维
-~千级 patch 数，非 tiny——赢幅应小于 denoise 侧（−54 launch/predict
-量级），且需扣除潜在路由代价。
+**Bench（29375，t19bench，6 臂 × 5 rounds，B=1/s10，eager anchor
+151.96；denoise 侧全臂一致 = 当前最优系统，唯一变量 = vision 轴）**：
+
+| diff | 5 rounds | median | 判读 |
+|---|---|---|---|
+| B−C（pass 净效应） | [−0.296,−0.019,−0.029,−0.139,−0.241] | **−0.139** | 5/5 负但两轮在噪声带内（best_dup 噪声对有过 0.266/0.289 离群） |
+| C−A（export 路由代价） | [0.259,0.054,0.133,−0.021,0.252] | **+0.133** | 4/5 正——路由切换有真实 host 侧代价 |
+| B−A（总交换） | [−0.037,0.035,0.104,−0.16,0.011] | **+0.011 ≈ 中性** | 两者恰好抵消 |
+
+**Census（机制定性，决定性）**：
+
+| 臂 | launches | GEMM launches | kernel GPU | GEMM GPU |
+|---|---|---|---|---|
+| fs_best（dynamo） | 3777 | 1070 | 16.80 | 9.66 |
+| vis_export | 3774 | 1070 | 16.82 | 9.68 |
+| vis_export_fuse | **3702（−75）** | **998（−72）** | **17.00（+0.20）** | **9.89（+0.22）** |
+
+三行读数：(1) export 路由本身 kernel 层面**中性**（−3 launches，GPU
+持平）——C−A 的 +0.133 是 host/capture 侧代价非 GPU；(2) vision 融合
+**launch 大降但 GPU 时间反升**——与 denoise 侧完全相反：ViT GEMM 的
+M 维是千级 patch 数（占用率已饱和，非 launch-bound），三合一后
+[3H,K]×[K,M] 的 tiling 不如独立 [H,K] GEMM，且 split_with_sizes →
+view/transpose 链引入额外 copy；(3) B−C 的 −0.139 wall 赢主要来自
+launch/replay 结构（B=1 launch-bound 残余红利），GPU 本体是亏的——
+**在 GPU-bound 的 B=2 大概率中性甚至为负**（无需实测即可由 census
+推出方向）。
+
+**判定**：(1) **负结果关闭"vision-body 融合"方向**：净效应中性
+（+0.011），且机制上 GPU 本体变差——保持 dynamo 路由，vision 轴不变；
+(2) **融合赢幅是 GEMM 尺寸的函数**（定律补全）：tiny launch-bound
+GEMM（denoise，B=1/B=2）→ 大赢；patch 级已饱和 GEMM（vision）→
+launch 降但 GPU 升；与 Triton lever 关闭（Task 6）、整区 GPU 惩罚
+定律（Task 10/12）同构——**每个 lever 的收益边界由其所作用的硬件
+机制决定**；(3) 若未来想要这 −0.14：module 级权重手术（compile 前
+monkeypatch fused QKV module）可免路由代价，但 EV 低（0.14ms 部分在
+噪声带、B=2 预期为负、surgery 脆弱）——不追；(4) 工程遗产：export
+路由模式（cg_consolidated_export{,_fuse}）作为能力储备保留在代码中
+（未来任何需要 vision 侧 FX pass 的实验可直接复用），_VISION_INSTALLABLE
+单一真源修复杜绝第三次 silent-skip。
+
+### 10.27 剖析：fp32 sgemm 残余（~2.5ms）根因定位 —— **smolvlm_with_expert
+的 eager_attention_forward 把 Q/K upcast fp32 做 QK^T**；文本侧全部
+attention（VLM self + expert cross）走此路径，vision tower 独用 bf16
+SDPA——Task 20 候选 lever（静态定位，job 29372 trace 佐证）
+
+Task 16/18 census 的未解残余：bf16 管线里 ~2.4-2.6ms fp32
+non-tensor-core GEMM（magma_sgemmEx×176 + simt_sgemm×80+）。用
+task16 B=2 trace（fs_msB_nokv，CPU 静态分析）+ 源码定位：
+
+**Trace 证据**（artifacts/task16/traces/fs_msB_nokv.json）：sgemm 共
+313 kernels / 2.572ms；magma 网格 z=30（batch 维），160 launch =
+**16/步 × 10 步**（= 缩减模型层数）；idx 523-4230 **均匀分布在整个
+denoise 循环**（相位直方图平坦）——不是 prefill 一次性开销，是每步
+每层的循环内成本。
+
+**源码根因**（third_party/lerobot/.../smolvlm_with_expert.py）：
+`eager_attention_forward`（L552-570）——注释明说 "Attention here is
+upcasted to float32 **to match the original eager implementation**"
+（openpi 数值惯例）：Q/K `.to(torch.float32)` →
+`torch.matmul(q_fp32, k_fp32^T)` = **fp32 batched GEMM**；
+`get_attention_interface()` 默认返回它，**文本侧全部 attention**
+（VLM self-attn forward_attn_layer + expert cross-attn
+forward_cross_attn_layer，每层每步）都走这条 fp32 路径。vision tower
+（SmolVLMVisionAttention）用 HF ALL_ATTENTION_FUNCTIONS（sdpa→flash）
+——census 里的 flash_fwd 1.93ms 来自那里。PV matmul 在 probs 回cast
+后是 bf16；fp32 成本集中在 QK^T + fp32 softmax/where。
+
+**含义**：~2.5ms（B=2 kernel GPU 的 ~9%）花在"为对齐原始实现而保留
+的 fp32 attention 数值惯例"上。两个候选 lever（Task 20）：
+(a) **pass：eager-attention 模式 → F.scaled_dot_product_attention**
+（bool mask ≡ where(mask,att,big_neg)；GQA expand ≡ enable_gqa；
+bf16 或 fp32-SDPA 两档）；(b) **零代码探针：allow_tf32=True**——
+若 cuBLAS 对这些 fp32 GEMM 启用 TF32 tensor core，可能白捡大部分收益。
+两者都是数值惯例变更，门 = max_abs<0.03 惯例 + 明确标注风险
+（下游任务成功率从未测量过，本系统一切"正确性"都是输出差惯例）。
