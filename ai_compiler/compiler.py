@@ -912,6 +912,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
     orig_vlmf = model.vlm_with_expert.forward
     orig_embed = model.embed_prefix
     orig_pac = policy.predict_action_chunk   # Task 15: msB wrapper target
+    orig_tf32 = torch.backends.cuda.matmul.allow_tf32   # Task 20: fp32 axis
     uninstall_cache = None
     uninstall_chunk = None
     restore_kernel = None
@@ -924,6 +925,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         model.vlm_with_expert.forward = orig_vlmf
         model.embed_prefix = orig_embed
         policy.predict_action_chunk = orig_pac
+        torch.backends.cuda.matmul.allow_tf32 = orig_tf32
         for L, f in _saved_layers:
             L.forward = f
         for parent, attr, orig in _saved_attrs:
@@ -961,6 +963,18 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
             report["cache"] = "static_cache"
         else:
             report["cache"] = plan.cache.functionalize
+
+        # Phase VI Task 20 (§10.28): fp32-matmul precision BEFORE any region
+        # compile/capture — the CUDA graph freezes the cuBLAS kernel choice
+        # (TF32 tensor-core vs IEEE sgemm) at capture time, and the flag is
+        # process-global, so it must be set here and restored by _rollback.
+        # "high" = allow TF32 (measured −0.35ms paired @ B=1, numerics
+        # convention change); "highest" = IEEE fp32 (historical default).
+        torch.backends.cuda.matmul.allow_tf32 = (plan.fp32_precision == "high")
+        report["fp32_precision"] = {"requested": plan.fp32_precision,
+                                    "allow_tf32": bool(
+                                        torch.backends.cuda.matmul.allow_tf32),
+                                    "previous": bool(orig_tf32)}
 
         # Phase VI Task 6 ordering: when the vision-tower BODY is compiled
         # (plan.prefill.vision in {inductor, cg}), the kernel tier must be applied

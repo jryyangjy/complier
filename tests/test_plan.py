@@ -12,8 +12,10 @@ from ai_compiler.passes import (REGISTERED_PASS_NAMES, CANDIDATE_PASSES, get_pas
 def test_registry_has_candidate_set():
     # Phase VI Task 1.4: candidates == implemented passes only (no stubs).
     # Task 6 added functionalize_index_put (real pass, un-capturable scatter rewrite).
+    # Task 18 added fuse_shared_input_linears (shared-input linear fusion, §10.25).
     want = {"loop_invariant_hoisting", "per_request_licm",
-            "redundant_cast_elimination", "cse", "functionalize_index_put"}
+            "redundant_cast_elimination", "cse", "functionalize_index_put",
+            "fuse_shared_input_linears"}
     assert want == REGISTERED_PASS_NAMES, REGISTERED_PASS_NAMES
 
 
@@ -96,6 +98,25 @@ def test_validate_catches_problems():
     assert any("kernel_tier" in x for x in probs)
 
 
+def test_fp32_precision_axis():
+    # Phase VI Task 20: fp32_precision defaults to "highest" (IEEE, the
+    # historical convention); "high" (TF32) is legal and MUST change the
+    # execution fingerprint (different captured kernels AND numerics);
+    # anything else is rejected by validation.
+    p = pl.CompilePlan()
+    assert p.fp32_precision == "highest"
+    assert p.validate() == []
+    assert "high" in pl.FP32_PRECISIONS and "highest" in pl.FP32_PRECISIONS
+    d = {"fp32_precision": "high"}
+    p_hi = pl.CompilePlan.from_dict(d)
+    assert p_hi.validate() == [], p_hi.validate()
+    assert p_hi.to_dict()["fp32_precision"] == "high"
+    assert (p_hi.execution_fingerprint()
+            != pl.CompilePlan.from_dict({}).execution_fingerprint())
+    bad = pl.CompilePlan.from_dict({"fp32_precision": "tf32"})
+    assert any("fp32_precision" in x for x in bad.validate())
+
+
 def test_legal_vs_benefit_separation():
     # KV hoisting: a LEGAL, lossless transform whose measured E2E benefit is negative.
     info = pass_info()
@@ -124,7 +145,8 @@ if __name__ == "__main__":
     fails = 0
     names = ["test_registry_has_candidate_set", "test_default_plan_is_legal",
              "test_roundtrip", "test_validate_catches_problems",
-             "test_legal_vs_benefit_separation", "test_vision_axis"]
+             "test_legal_vs_benefit_separation", "test_vision_axis",
+             "test_fp32_precision_axis"]
     for name in names:
         try:
             globals()[name](); print("PASS", name)

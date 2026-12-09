@@ -70,6 +70,13 @@ PLAN_SOURCES = {"rules", "ai-graph", "ai-region", "ai-kernel", "ai-full", "autot
 # Linears use (measured verdicts in results/p1_triton_gemm.json; executor:
 # ai_compiler/kernel_patch.py). "default" = stock cuBLAS/addmm path.
 KERNEL_TIERS = {"default", "triton_vision"}
+# Phase VI Task 20 (§10.28): fp32-matmul precision axis. "high" allows TF32
+# tensor cores for fp32 GEMMs (torch.backends.cuda.matmul.allow_tf32=True —
+# the exact lever the Task-20 probe toggled): the eager-attention fp32 QK^T
+# stragglers (§10.27) partly convert, −0.35ms paired @ B=1. NUMERICS
+# CONVENTION CHANGE (10-bit mantissa), NOT bit-identical. "highest" = IEEE
+# fp32 (the historical default and the eager-reference convention).
+FP32_PRECISIONS = {"highest", "high"}
 
 
 @dataclass
@@ -158,6 +165,10 @@ class CompilePlan:
     # the trees live-output failure family requires explicit step boundaries
     # when the KV clone is dropped (validate() enforces the dependency).
     mark_step_begin: bool = False
+    # Phase VI Task 20: fp32-matmul precision (FP32_PRECISIONS). Installed by
+    # execute_plan (allow_tf32 before ANY region compile/capture — the CUDA
+    # graph freezes the kernel choice), rolled back with it.
+    fp32_precision: str = "highest"
     source: str = "rules"
 
     @classmethod
@@ -174,6 +185,7 @@ class CompilePlan:
             kernel_tier=str(d.get("kernel_tier", "default")),
             licm=LicmSpec.from_dict(d.get("licm")),
             mark_step_begin=bool(d.get("mark_step_begin", False)),
+            fp32_precision=str(d.get("fp32_precision", "highest")),
             source=str(source or d.get("source", "rules")),
         )
 
@@ -183,6 +195,7 @@ class CompilePlan:
                 "cache": self.cache.functionalize, "source": self.source,
                 "kernel_tier": self.kernel_tier, "licm": self.licm.to_dict(),
                 "mark_step_begin": self.mark_step_begin,
+                "fp32_precision": self.fp32_precision,
                 "kernel_schedule": self.kernel_schedule.to_dict()}
 
     def execution_dict(self):
@@ -198,6 +211,9 @@ class CompilePlan:
                 # mark_step_begin changes the execution (per-call trees step
                 # boundary), so it MUST participate in the fingerprint.
                 "mark_step_begin": self.mark_step_begin,
+                # fp32_precision changes captured kernels (TF32 vs IEEE sgemm)
+                # AND the numerics — distinct executions, distinct fingerprints.
+                "fp32_precision": self.fp32_precision,
                 # kernel_schedule is execution-relevant: the Task-2 executor
                 # (kernel_patch.apply_kernel_schedule) consumes it, so two plans with
                 # different schedules run different kernels and MUST get distinct
@@ -225,6 +241,8 @@ class CompilePlan:
             problems.append(f"unknown source: {self.source}")
         if self.kernel_tier not in KERNEL_TIERS:
             problems.append(f"kernel_tier={self.kernel_tier!r} not in {sorted(KERNEL_TIERS)}")
+        if self.fp32_precision not in FP32_PRECISIONS:
+            problems.append(f"fp32_precision={self.fp32_precision!r} not in {sorted(FP32_PRECISIONS)}")
         for rname in ("prefill", "denoise"):
             r = getattr(self, rname)
             if r.mode not in COMPILE_MODES:
