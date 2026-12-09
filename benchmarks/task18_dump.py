@@ -33,7 +33,9 @@ def main():
             if any(k in t for k in ("mm", "linear", "matmul", "addmm")):
                 matlike.append(n)
     out = {"n_nodes": len(list(gm.graph.nodes)),
-           "placeholders": [str(a) for a in gm.graph.args],
+           "placeholders": [n.target if not hasattr(n.target, "name") else
+                            n.target.name for n in gm.graph.nodes
+                            if n.op == "placeholder"],
            "target_histogram": dict(hist.most_common(40)),
            "matlike_count": len(matlike)}
     samples = []
