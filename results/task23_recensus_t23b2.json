@@ -1,0 +1,485 @@
+{
+  "protocol": {
+    "phase": "task23_recensus",
+    "predicts": 3,
+    "warmup": 8,
+    "batch": 2,
+    "system": "new best: fs_msB_nokv + fuse + fp32_precision=high + vision_batch_cameras=True",
+    "note": "warmup-before-profile (Task-22 E2E census caught background autotuner activity)"
+  },
+  "wall": {
+    "p50_ms": 25.02,
+    "ok": true
+  },
+  "census": {
+    "n_predicts": 3,
+    "kernel_launches_per_predict": 3555.0,
+    "kernel_gpu_ms_per_predict": 20.479,
+    "memcpy_ms_per_predict": 0.264,
+    "phase_attribution": {
+      "ambiguous": false,
+      "graph_classification": {
+        "fpxr46d23hhgbwaksbwu2c4o6eltrtjjgj35mnhgzrn6u43o22ie": {
+          "calls_per_predict": 10.0,
+          "windows_ms": 12.14,
+          "phase": "denoise"
+        },
+        "fkt2txy3xwymlisdq25sdpjdw2sd6wyomth5lt7ojn3uux4p74o2": {
+          "calls_per_predict": 1.0,
+          "windows_ms": 7.721,
+          "phase": "prefill_graph"
+        },
+        "fn4d67fotcmgfqq6lzxacwhd6yjpeewmtqv3fqx4svuuuj5pr2t6": {
+          "calls_per_predict": 1.0,
+          "windows_ms": 2.52,
+          "phase": "prefill_graph"
+        }
+      },
+      "phase_ms_per_predict": {
+        "eager_glue": 0.787,
+        "prefill_graph": 9.402,
+        "denoise": 10.29
+      },
+      "phase_launches_per_predict": {
+        "eager_glue": 141.0,
+        "prefill_graph": 434.0,
+        "denoise": 2980.0
+      }
+    },
+    "top_kernels": [
+      {
+        "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2_tn_align8>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2_tn_align8::Params)",
+        "count_per_predict": 512.0,
+        "total_ms_per_predict": 3.995,
+        "avg_us": 7.8,
+        "grid": [
+          128,
+          2,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 13
+      },
+      {
+        "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_64x2_tn_align8>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_64x2_tn_align8::Params)",
+        "count_per_predict": 208.0,
+        "total_ms_per_predict": 2.476,
+        "avg_us": 11.9,
+        "grid": [
+          128,
+          4,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 25
+      },
+      {
+        "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8::Params)",
+        "count_per_predict": 12.0,
+        "total_ms_per_predict": 1.827,
+        "avg_us": 152.26,
+        "grid": [
+          384,
+          2,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "occ%": 0
+      },
+      {
+        "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_tn_align8::Params)",
+        "count_per_predict": 12.0,
+        "total_ms_per_predict": 1.704,
+        "avg_us": 142.0,
+        "grid": [
+          192,
+          2,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 0
+      },
+      {
+        "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x6_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x6_tn_align8::Params)",
+        "count_per_predict": 36.0,
+        "total_ms_per_predict": 1.394,
+        "avg_us": 38.73,
+        "grid": [
+          768,
+          2,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 17
+      },
+      {
+        "name": "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<64, 128, 128, 4, cutlass::bfloat16_t> >, false, false, false, false, true, true, false, false>(pytorch_flash::Flash_fwd_params)",
+        "count_per_predict": 12.0,
+        "total_ms_per_predict": 1.229,
+        "avg_us": 102.43,
+        "grid": [
+          8,
+          6,
+          12
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 17
+      },
+      {
+        "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_tn_align8>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_tn_align8::Params)",
+        "count_per_predict": 12.0,
+        "total_ms_per_predict": 0.852,
+        "avg_us": 70.98,
+        "grid": [
+          1536,
+          3,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 83
+      },
+      {
+        "name": "void cutlass::Kernel2<cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_nn_align1>(cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_nn_align1::Params)",
+        "count_per_predict": 96.0,
+        "total_ms_per_predict": 0.638,
+        "avg_us": 6.65,
+        "grid": [
+          4,
+          1,
+          30
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 6
+      },
+      {
+        "name": "void magma_sgemmEx_kernel<float, float, float, false, false, 6, 3, 5, 3, 3>(int, int, int, Tensor, int, Tensor, int, Tensor, int, Tensor, int, int, int, float const*, float const*, float, float, int, cublasLtEpilogue_t, int, void const*, long)",
+        "count_per_predict": 80.0,
+        "total_ms_per_predict": 0.516,
+        "avg_us": 6.44,
+        "grid": [
+          4,
+          2,
+          30
+        ],
+        "block": [
+          8,
+          8,
+          1
+        ],
+        "occ%": 6
+      },
+      {
+        "name": "void cutlass::Kernel2<cutlass_80_tensorop_s1688gemm_64x64_32x6_nn_align1>(cutlass_80_tensorop_s1688gemm_64x64_32x6_nn_align1::Params)",
+        "count_per_predict": 80.0,
+        "total_ms_per_predict": 0.489,
+        "avg_us": 6.11,
+        "grid": [
+          1,
+          1,
+          30
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 0
+      },
+      {
+        "name": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x64_64x4_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x64_64x4_tn_align8::Params)",
+        "count_per_predict": 32.0,
+        "total_ms_per_predict": 0.447,
+        "avg_us": 13.96,
+        "grid": [
+          64,
+          3,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 0
+      },
+      {
+        "name": "void cutlass__5x_cudnn::Kernel<cutlass_tensorop_bf16_s16816fprop_optimized_bf16_128x128_32x3_nhwc_align8>(cutlass_tensorop_bf16_s16816fprop_optimized_bf16_128x128_32x3_nhwc_align8::Params)",
+        "count_per_predict": 1.0,
+        "total_ms_per_predict": 0.366,
+        "avg_us": 366.42,
+        "grid": [
+          192,
+          2,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 17
+      },
+      {
+        "name": "void cutlass::Kernel2<cutlass_80_tensorop_s1688gemm_64x64_16x6_nn_align4>(cutlass_80_tensorop_s1688gemm_64x64_16x6_nn_align4::Params)",
+        "count_per_predict": 80.0,
+        "total_ms_per_predict": 0.284,
+        "avg_us": 3.55,
+        "grid": [
+          4,
+          2,
+          30
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 12
+      },
+      {
+        "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_19",
+        "count_per_predict": 80.0,
+        "total_ms_per_predict": 0.255,
+        "avg_us": 3.19,
+        "grid": [
+          188,
+          1,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "occ%": 18
+      },
+      {
+        "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_view_7",
+        "count_per_predict": 80.0,
+        "total_ms_per_predict": 0.252,
+        "avg_us": 3.15,
+        "grid": [
+          188,
+          1,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "occ%": 18
+      },
+      {
+        "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_view_8",
+        "count_per_predict": 80.0,
+        "total_ms_per_predict": 0.21,
+        "avg_us": 2.62,
+        "grid": [
+          125,
+          1,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 6
+      },
+      {
+        "name": "triton_poi_fused__to_copy_add_addmm_mean_mm_mul_pow_rsqrt_t_view_5",
+        "count_per_predict": 320.0,
+        "total_ms_per_predict": 0.209,
+        "avg_us": 0.65,
+        "grid": [
+          141,
+          1,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "occ%": 14
+      },
+      {
+        "name": "void cutlass::Kernel2<cutlass_80_tensorop_s1688gemm_64x64_16x6_tn_align4>(cutlass_80_tensorop_s1688gemm_64x64_16x6_tn_align4::Params)",
+        "count_per_predict": 26.0,
+        "total_ms_per_predict": 0.199,
+        "avg_us": 7.67,
+        "grid": [
+          16,
+          1,
+          30
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 17
+      },
+      {
+        "name": "triton_per_fused__softmax__to_copy_bitwise_and_bmm_cat_exp_expand_le_mul_prepare_softmax_online_scalar_tensor_sub_unsqueeze_view_where_12",
+        "count_per_predict": 80.0,
+        "total_ms_per_predict": 0.19,
+        "avg_us": 2.37,
+        "grid": [
+          1500,
+          1,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 74
+      },
+      {
+        "name": "void cutlass::Kernel2<cutlass_80_tensorop_s1688gemm_64x64_32x6_tn_align4>(cutlass_80_tensorop_s1688gemm_64x64_32x6_tn_align4::Params)",
+        "count_per_predict": 37.0,
+        "total_ms_per_predict": 0.179,
+        "avg_us": 4.84,
+        "grid": [
+          8,
+          2,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 0
+      },
+      {
+        "name": "triton_poi_fused_addmm_gelu_view_6",
+        "count_per_predict": 12.0,
+        "total_ms_per_predict": 0.169,
+        "avg_us": 14.08,
+        "grid": [
+          18432,
+          1,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 100
+      },
+      {
+        "name": "triton_poi_fused__unsafe_view_mul_silu_split_with_sizes_16",
+        "count_per_predict": 160.0,
+        "total_ms_per_predict": 0.154,
+        "avg_us": 0.96,
+        "grid": [
+          200,
+          1,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 10
+      },
+      {
+        "name": "triton_per_fused__softmax_bitwise_and_cat_exp_expand_le_mul_prepare_softmax_online_scalar_tensor_slice_sub_unsqueeze_view_where_22",
+        "count_per_predict": 80.0,
+        "total_ms_per_predict": 0.149,
+        "avg_us": 1.86,
+        "grid": [
+          1500,
+          1,
+          1
+        ],
+        "block": [
+          64,
+          1,
+          1
+        ],
+        "occ%": 37
+      },
+      {
+        "name": "triton_poi_fused__to_copy__unsafe_view_bmm_cat_clone_expand_transpose_unsqueeze_10",
+        "count_per_predict": 80.0,
+        "total_ms_per_predict": 0.145,
+        "avg_us": 1.81,
+        "grid": [
+          19,
+          8,
+          1
+        ],
+        "block": [
+          256,
+          1,
+          1
+        ],
+        "occ%": 15
+      },
+      {
+        "name": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_21",
+        "count_per_predict": 80.0,
+        "total_ms_per_predict": 0.131,
+        "avg_us": 1.63,
+        "grid": [
+          8,
+          60,
+          1
+        ],
+        "block": [
+          128,
+          1,
+          1
+        ],
+        "occ%": 24
+      }
+    ],
+    "graph_launches": {
+      "count_per_predict": 12.0,
+      "total_ms_per_predict": 4.573
+    },
+    "stream_syncs": {
+      "count_per_predict": 7.7,
+      "total_ms_per_predict": 9.906
+    }
+  }
+}

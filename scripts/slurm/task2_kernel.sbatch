@@ -144,6 +144,15 @@ case "$PHASE" in
             --predicts "${TASK23_PREDICTS:-3}" --warmup "${TASK23_WARMUP:-8}" \
             --iters "${TASK23_ITERS:-30}" --batch "${TASK23_BATCH:-1}" \
             --tag "${TASK23_TAG:-t23rec}" ;;
+    task24)
+        # Phase VI Task 24: bf16 QK^T for attention (eager chain preserved;
+        # Task-23 phase attribution found 160/176 fp32 sgemm in the denoise
+        # graph = expert attention QK^T; Task-21 proved bf16 scores gate-safe
+        # but lost on fmha overhead — this tests the dtype swap alone).
+        python benchmarks/task24_bf16qk.py \
+            --rounds "${TASK24_ROUNDS:-5}" --iters "${TASK24_ITERS:-30}" \
+            --warmup "${TASK24_WARMUP:-5}" --batch "${TASK24_BATCH:-1}" \
+            --tag "${TASK24_TAG:-t24qk}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
