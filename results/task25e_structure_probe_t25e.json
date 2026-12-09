@@ -1,0 +1,442 @@
+{
+ "protocol": {
+  "phase": "task25e_structure_probe",
+  "table": "results/autotune_pin_denoise_t25c.json",
+  "phases": [
+   "y1",
+   "y2",
+   "y3"
+  ],
+  "cache_root": "/cluster/data/users/yjy/FlowSpec/cache/inductor",
+  "seeds": {
+   "A": 1000,
+   "B": 101,
+   "C": 202,
+   "D": 3000,
+   "E": 3001,
+   "F": 3002
+  }
+ },
+ "phases": {
+  "y1_ma_pin": {
+   "installs": [
+    {
+     "label": "y1_ma_pin1",
+     "install_s": 22.0,
+     "region_cfg": {
+      "denoise": {
+       "strategy": "ir",
+       "cudagraph_scope": "per-unit",
+       "ir": true
+      },
+      "fingerprint": "None"
+     },
+     "obs_bit_hashes": {
+      "A": "6f868707b081bb49",
+      "B": "3b8d393f761bbc0c",
+      "C": "feef716edc18bb17",
+      "D": "11a599dde3f5d855",
+      "E": "40e55f1ab1eb1fbc",
+      "F": "cb7bf161148d2575"
+     },
+     "obs_max_abs": {
+      "A": 0.02696,
+      "B": 0.056649,
+      "C": 0.035624,
+      "D": 0.035149,
+      "E": 0.022767,
+      "F": 0.0237
+     },
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0
+     },
+     "selection_fp": "44136fa355b3678a"
+    },
+    {
+     "label": "y1_ma_pin2",
+     "install_s": 20.5,
+     "region_cfg": {
+      "denoise": {
+       "strategy": "ir",
+       "cudagraph_scope": "per-unit",
+       "ir": true
+      },
+      "fingerprint": "None"
+     },
+     "obs_bit_hashes": {
+      "A": "758353fc1a719ebc",
+      "B": "45e4159a7f58a515",
+      "C": "3bcf0e671f1ae25f",
+      "D": "4c4e00778d905016",
+      "E": "bc0fcdb58faaeb00",
+      "F": "52cac27b033e1994"
+     },
+     "obs_max_abs": {
+      "A": 0.026985,
+      "B": 0.055323,
+      "C": 0.03149,
+      "D": 0.03509,
+      "E": 0.023125,
+      "F": 0.023606
+     },
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0
+     },
+     "selection_fp": "44136fa355b3678a"
+    }
+   ],
+   "snapshot_sizes": [
+    3900,
+    3900,
+    3902
+   ],
+   "new_files_after_install2": [],
+   "new_files_after_install3": [
+    "4y/c4ygeewgrqkfpwfa6khqm3m6ydp7iypdpu22skiaiffkpvoyr62o.py",
+    "57/c57bbykk2dh5w5iwitnhzgfpqduintqccuzu5vqrrez6fydybe7d.py"
+   ],
+   "n_new_after_i2": 0,
+   "n_new_after_i3": 2,
+   "new_kernel_identities": [],
+   "per_obs_distinct": {
+    "A": 2,
+    "B": 2,
+    "C": 2,
+    "D": 2,
+    "E": 2,
+    "F": 2
+   },
+   "stable": false
+  },
+  "y2_no_cg": {
+   "installs": [
+    {
+     "label": "y2_no_cg1",
+     "install_s": 20.6,
+     "region_cfg": {
+      "denoise": {
+       "strategy": "ir",
+       "cudagraph_scope": "per-unit",
+       "ir": true
+      },
+      "fingerprint": "None"
+     },
+     "obs_bit_hashes": {
+      "A": "14e2254d5fcce000",
+      "B": "a263e8607f69cc11",
+      "C": "2d0d2501ab88e95c",
+      "D": "100f492acfc542dc",
+      "E": "d22d14279a628d84",
+      "F": "141dd55c1ab96b5b"
+     },
+     "obs_max_abs": {
+      "A": 0.025657,
+      "B": 0.058893,
+      "C": 0.035561,
+      "D": 0.035969,
+      "E": 0.022767,
+      "F": 0.021939
+     },
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0
+     },
+     "selection_fp": "44136fa355b3678a"
+    },
+    {
+     "label": "y2_no_cg2",
+     "install_s": 20.6,
+     "region_cfg": {
+      "denoise": {
+       "strategy": "ir",
+       "cudagraph_scope": "per-unit",
+       "ir": true
+      },
+      "fingerprint": "None"
+     },
+     "obs_bit_hashes": {
+      "A": "2e69f6418dfc58f7",
+      "B": "73f9354b6274aae3",
+      "C": "7309ff7625e3db43",
+      "D": "193c8bae0d6bf92b",
+      "E": "790f72fa937b1729",
+      "F": "1a441aaccf1f89fd"
+     },
+     "obs_max_abs": {
+      "A": 0.026221,
+      "B": 0.060091,
+      "C": 0.035735,
+      "D": 0.033829,
+      "E": 0.022767,
+      "F": 0.022677
+     },
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0
+     },
+     "selection_fp": "44136fa355b3678a"
+    }
+   ],
+   "snapshot_sizes": [
+    3902,
+    3904,
+    3906
+   ],
+   "new_files_after_install2": [
+    "fm/cfmj5ewsvsb2rdpp4luexerxz4fx7yich4z2scmkzm5fayxjv6ms.py",
+    "y3/cy3cunworghh6puwtitqcxus7g3upsekr53mdsmzqugtimt7bbpa.py"
+   ],
+   "new_files_after_install3": [
+    "ai/cai7m2fok77obfgz63ygakmp56ocvmn5e52qw44sfgw2zg7gdxz2.py",
+    "jn/cjnisw5opursuo36pofwfgp5e3botjn3ooswwmvfioxrthcc52kh.py"
+   ],
+   "n_new_after_i2": 2,
+   "n_new_after_i3": 2,
+   "new_kernel_identities": [
+    "fm/cfmj5ewsvsb2rdpp4luexerxz4fx7yich4z2scmkzm5fayxjv6ms.py: @triton_heuristics.template(",
+    "y3/cy3cunworghh6puwtitqcxus7g3upsekr53mdsmzqugtimt7bbpa.py: @triton_heuristics.template("
+   ],
+   "per_obs_distinct": {
+    "A": 2,
+    "B": 2,
+    "C": 2,
+    "D": 2,
+    "E": 2,
+    "F": 2
+   },
+   "stable": false
+  },
+  "y3_triton_only": {
+   "installs": [
+    {
+     "label": "y3_triton_only1",
+     "install_s": 20.7,
+     "region_cfg": {
+      "denoise": {
+       "strategy": "ir",
+       "cudagraph_scope": "per-unit",
+       "ir": true
+      },
+      "fingerprint": "None"
+     },
+     "obs_bit_hashes": {
+      "A": "d1ecd0b11fdc1f36",
+      "B": "c50476071d3b72d2",
+      "C": "a830382a54169cec",
+      "D": "4bb5b0a9a69a22f0",
+      "E": "e5eb6b0c8f110f6b",
+      "F": "a3f1a11239399128"
+     },
+     "obs_max_abs": {
+      "A": 0.024765,
+      "B": 0.060386,
+      "C": 0.038509,
+      "D": 0.034453,
+      "E": 0.023617,
+      "F": 0.023169
+     },
+     "p50A": 19.095,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0
+     },
+     "selection_fp": "44136fa355b3678a"
+    },
+    {
+     "label": "y3_triton_only2",
+     "install_s": 20.9,
+     "region_cfg": {
+      "denoise": {
+       "strategy": "ir",
+       "cudagraph_scope": "per-unit",
+       "ir": true
+      },
+      "fingerprint": "None"
+     },
+     "obs_bit_hashes": {
+      "A": "a4737d8f334e5b02",
+      "B": "d59b55a5db921691",
+      "C": "dfb4f57908a06657",
+      "D": "4891119763332d12",
+      "E": "7a00ac9ae56365b0",
+      "F": "3faf15d92c59e546"
+     },
+     "obs_max_abs": {
+      "A": 0.026578,
+      "B": 0.05626,
+      "C": 0.031264,
+      "D": 0.035429,
+      "E": 0.02318,
+      "F": 0.02276
+     },
+     "p50A": 19.068,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0
+     },
+     "selection_fp": "44136fa355b3678a"
+    }
+   ],
+   "snapshot_sizes": [
+    3906,
+    3966,
+    3968
+   ],
+   "new_files_after_install2": [
+    "2v/40240867f68fe63e8ea45e3b01a477d5971e1ee7600884faeee0c249572ae2ad.best_config",
+    "2v/c2vwkysc3eyp4hokdjdmo47twdq6prd3gs7lnmxjgaea5zxtwcwj.py",
+    "2z/58647cd184bad4fad68ab85014f936381afe3bc13a40c493d14c5d575f5d2186.best_config",
+    "2z/c2z64wv6eqjtdr3tsa7urlzm5o2s63htsjbr3e452qxt3zikqnhd.py",
+    "47/105233682150a25e3f73f55983f877a9bbf1e848cdcdf19d3fac484854a5c10d.best_config",
+    "47/c476tylw2gl7go45jfxljjbjac36kig5673mivxb4cphyfaukigc.py",
+    "5b/c5bdk7c2c3qm5te6yjeguvzaz76x4e43wjufjp3rwuquktdvrd6u.py",
+    "5u/67a7aaff9c41068af4352f9f0637176a6334e0d94e5fa2568749154ee9c76431.best_config",
+    "5u/c5udvzvrhpegcqewav6hxjgut74plnpddm622qw6xe4ywdg7zw3k.py",
+    "6r/c6rnyfxfwyxrk7w5iofqsuzfwfxkdin3ps5pomvnw6beigap5qjc.kernel_perf",
+    "6r/c6rnyfxfwyxrk7w5iofqsuzfwfxkdin3ps5pomvnw6beigap5qjc.py",
+    "7j/c7jlosusx3b7hzeibmnvu5u7ptsxuiodfhy4wfg3x2mwn4gkzxor.py",
+    "7j/ccab811c91a44cd5ed0e3ce619a64d6572c873cdb7a725ba14700a7e7b07fc1c.best_config",
+    "bk/cbkgfgmt7cseqhyfk5yxxnlmvcx2cer35ohdk5pdqc2psq3rdkl7.py",
+    "c6/cc6bxrpbutdib4egctgyddin4ohhtffusibwkwsrpl47p5ypcq6q.py",
+    "ce/cceuu5zlizbm5idw5ys55rp73vklwmpjlngld2hgijamncswyfzf.py",
+    "ce/d4bfb9800244bad1f79c33eb5e61ee1a119578bb115ca3456ad05119d19d3fb1.best_config",
+    "di/041fed3bfc0371a0b91b352e3a21997c9e3cd2553842e3bf296144a03e775b79.best_config",
+    "di/cdi3kb4rljpg5aysqxupkbajuqrguw7ubk3vkybww6z6rqrdb76u.py",
+    "gg/9895f287e77a6b3d200861ff77fb047cb57a33b392e28519519064e33e807b2a.best_config",
+    "gg/cggkjxp2mnsbq6q3vrabqiafdjylqp3oy7dk6fcqc4vlzrk2p3vx.py",
+    "gn/7d13c7725dfc8b75e255a3a63556343dcac7a70a525aed654a250d90920eef63.best_config",
+    "gn/cgnafvggr6bytcmss7g2vz7jghyfky5x464gj3npizostga5dvxe.py",
+    "gu/cgu3477pi6c6ehju7ceppoxgxjwbups3kswartwhzelbre7wonzw.py",
+    "jb/ba1a85684f3527d1f81548daa80e6cdd3b476e6a36a217b3721bd25c0d038eb9.best_config",
+    "jb/cjbaxgyod2o2twdxs7bdm3ae7rpcugev4evggadv45qjwtrgjjnj.py",
+    "jd/cjdbjk3g6qkh4zt6clmsbdd234oniyqsibbvm35bpocwwhyryvbp.py",
+    "jw/0003870e93eae63ad2cf98aae62ad71e670b514b755a08da6b32ea7d75e7a385.best_config",
+    "jw/cjwrkcww5awdb7pqhxuejd6gxjhqi2u5xmhstbllqzjyaxokzjem.py",
+    "le/clejdf6xcajvfumogvtjiqavej5uojjg76fp6bgwaieh5gldofjc.py",
+    "ln/4855fa03254f0d1476e91bd720a810b26b46de2d5fbe5e2d8385f0e7e444b63a.best_config",
+    "ln/cln3l6jiu42cmiaqfloxpvooop6th7pyn6x6du5y7wnjkrpkmii6.py",
+    "ly/clybnvykyafzkqx725ohdgatzzg7b7uz3f4wwsza7akwhcam7kks.py",
+    "o4/co4ymamz7sycggmydaeyfc2aqwrjjfbgfxdnekipm4ce3f6mvet6.py",
+    "o4/d4003e2aba449444ad1122b3c534597469ba5806b6ba6560601b16628e2f3a34.best_config",
+    "oo/3db7045ee2a54cf46babdcec2fa8b53fa62ca14dc55d479ddd04a7cdc073a01a.best_config",
+    "oo/coof4e76p5xx3vhwzaby4xnqapzd2sdbi3kibcjamwgfigthzntx.py",
+    "qg/cqgsz7yw4jidpyzl6zg5vgwncydyvckll7awpvnpffdxsuh6432u.py",
+    "ql/beb3c8832af26a87e8819b93cf8c25334ad19b07417f495d79a1d28541e341fa.best_config",
+    "ql/cqlbmu3ucuxes44zyvt27mt567jqqxwyhclqtc5vl5k6zndf2b2m.py"
+   ],
+   "new_files_after_install3": [
+    "ur/curd3ngvw4po5bda5jsrgywglhxm5aaq3zsyjdtrtzu2ed5u67xv.py",
+    "wl/cwlipo5zne3lesy2r3i5vxwwn376bzlogpz5ticgg7o2qwkkto7r.py"
+   ],
+   "n_new_after_i2": 60,
+   "n_new_after_i3": 2,
+   "new_kernel_identities": [
+    "2v/c2vwkysc3eyp4hokdjdmo47twdq6prd3gs7lnmxjgaea5zxtwcwj.py: @triton_heuristics.pointwise(",
+    "2z/c2z64wv6eqjtdr3tsa7urlzm5o2s63htsjbr3e452qxt3zikqnhd.py: @triton_heuristics.persistent_reduction(",
+    "47/c476tylw2gl7go45jfxljjbjac36kig5673mivxb4cphyfaukigc.py: @triton_heuristics.persistent_reduction(",
+    "5b/c5bdk7c2c3qm5te6yjeguvzaz76x4e43wjufjp3rwuquktdvrd6u.py: @triton_heuristics.template(",
+    "5u/c5udvzvrhpegcqewav6hxjgut74plnpddm622qw6xe4ywdg7zw3k.py: @triton_heuristics.persistent_reduction(",
+    "6r/c6rnyfxfwyxrk7w5iofqsuzfwfxkdin3ps5pomvnw6beigap5qjc.py: @triton_heuristics.template(",
+    "7j/c7jlosusx3b7hzeibmnvu5u7ptsxuiodfhy4wfg3x2mwn4gkzxor.py: @triton_heuristics.persistent_reduction(",
+    "bk/cbkgfgmt7cseqhyfk5yxxnlmvcx2cer35ohdk5pdqc2psq3rdkl7.py: @triton_heuristics.template(",
+    "c6/cc6bxrpbutdib4egctgyddin4ohhtffusibwkwsrpl47p5ypcq6q.py: @triton_heuristics.template(",
+    "ce/cceuu5zlizbm5idw5ys55rp73vklwmpjlngld2hgijamncswyfzf.py: @triton_heuristics.pointwise(",
+    "di/cdi3kb4rljpg5aysqxupkbajuqrguw7ubk3vkybww6z6rqrdb76u.py: @triton_heuristics.pointwise(",
+    "gg/cggkjxp2mnsbq6q3vrabqiafdjylqp3oy7dk6fcqc4vlzrk2p3vx.py: @triton_heuristics.persistent_reduction(",
+    "gn/cgnafvggr6bytcmss7g2vz7jghyfky5x464gj3npizostga5dvxe.py: @triton_heuristics.persistent_reduction(",
+    "gu/cgu3477pi6c6ehju7ceppoxgxjwbups3kswartwhzelbre7wonzw.py: @triton_heuristics.template("
+   ],
+   "per_obs_distinct": {
+    "A": 2,
+    "B": 2,
+    "C": 2,
+    "D": 2,
+    "E": 2,
+    "F": 2
+   },
+   "stable": false
+  }
+ },
+ "verdict": {
+  "per_phase": {
+   "y1_ma_pin": "BIT-JITTER",
+   "y2_no_cg": "BIT-JITTER",
+   "y3_triton_only": "BIT-JITTER"
+  },
+  "wall_s": 407.4
+ }
+}

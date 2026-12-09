@@ -190,6 +190,17 @@ case "$PHASE" in
             --rounds "${TASK25C_ROUNDS:-4}" --iters "${TASK25C_ITERS:-30}" \
             --warmup "${TASK25C_WARMUP:-5}" --batch "${TASK25C_BATCH:-1}" \
             --tag "${TASK25C_TAG:-t25c}" $TASK25C_EXTRA ;;
+    task25f)
+        # Phase VI Task 25f: output forensics for the MA cross-install jitter
+        # (25e killed cuBLAS/cudagraph/fusion/code-drift hypotheses; alive:
+        # template-kernel uninitialized reads vs cubin specialization).
+        # z1 full-output diff forensics, z2 per-step trajectory spy,
+        # z3 allocator-garbage sensitivity.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25f_forensics_probe.py \
+            --phases "${TASK25F_PHASES:-z1,z2,z3}" \
+            --table "${TASK25F_TABLE:-results/autotune_pin_denoise_t25c.json}" \
+            --tag "${TASK25F_TAG:-t25f}" $TASK25F_EXTRA ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
