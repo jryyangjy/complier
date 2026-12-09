@@ -85,12 +85,15 @@ def main():
                 if _caller_budget.get(sig, 3) > 0:
                     _caller_budget[sig] = _caller_budget.get(sig, 3) - 1
                     import traceback as _tb
+                    # [:-1] drops ONLY the spy frame itself — [:-2] ate the
+                    # real direct caller of copy_ (job 29530 bug: showed the
+                    # grandparent velocity:341 instead of the copier).
                     frames = []
-                    for fr in _tb.extract_stack()[:-2]:
+                    for fr in _tb.extract_stack()[:-1]:
                         fn = fr.filename
-                        if fn.endswith(".py"):
+                        if fn:
                             frames.append(f"{fn.split('/')[-1]}:{fr.lineno}")
-                        if len(frames) >= 10:
+                        if len(frames) >= 12:
                             break
                     entry["caller"] = list(reversed(frames))
                 spy_log.append(entry)
