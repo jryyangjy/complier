@@ -20,7 +20,12 @@ GPU-only.
 from __future__ import annotations
 import time
 import torch
-from .plan import CompilePlan, RegionSpec
+from .plan import CompilePlan, RegionSpec, VISION_MODES
+
+# Single source of truth for "which vision modes install a region" — hardcoded
+# tuples here silently SKIPPED the Task-19 export modes once already (probe
+# t19probe: vision_compiled=null, no error). Derive from plan.VISION_MODES.
+_VISION_INSTALLABLE = VISION_MODES - {"off"}
 
 
 class _VisionBody(torch.nn.Module):
@@ -568,7 +573,7 @@ def _install_prefill_scope(model, spec, report, saved_layers=None, saved_attrs=N
     # scope itself is eager (vision-only experiment), or combined with the
     # scope=prefill CG config (the Task 6 arms). Install before the scope gate.
     vision = getattr(spec, "vision", "off")
-    if vision in ("inductor", "cg", "cg_consolidated", "cg_consolidated_full"):
+    if vision in _VISION_INSTALLABLE:
         if saved_attrs is not None:
             _install_vision_scope(model, vision, report, saved_attrs,
                                   batch=batch, noise=noise, policy=policy)
@@ -963,8 +968,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         # /captured graph from the start. Patching a child module's forward AFTER
         # torch.compile would invalidate dynamo guards and force recompile /
         # re-capture churn. Without the vision axis the historical order is kept.
-        _vision_active = getattr(plan.prefill, "vision", "off") in (
-            "inductor", "cg", "cg_consolidated", "cg_consolidated_full")
+        _vision_active = getattr(plan.prefill, "vision", "off") in _VISION_INSTALLABLE
         if _vision_active:
             _apply_kernel_tier()
 

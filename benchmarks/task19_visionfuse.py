@@ -111,6 +111,13 @@ def _probe(policy, obs, ref):
                             .get("vision_error"))
                     rec["vision_compiled"] = vc
                     rec["vision_error"] = verr
+                    if vc is None and verr is None:
+                        # silent skip = the mode never installed (this happened
+                        # once via a hardcoded mode tuple in compiler.py); a
+                        # "correct" predict under vision=off proves nothing.
+                        rec["error"] = ("vision mode silently not installed: "
+                                        "no vision_compiled and no vision_error "
+                                        "in the report")
                     o = policy.predict_action_chunk(obs[0], noise=obs[1]).cpu()
                     mad = (o - ref).abs().max().item()
                     rec["max_abs_vs_eager_A"] = round(mad, 6)
