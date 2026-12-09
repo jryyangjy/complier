@@ -2077,3 +2077,44 @@ resolvable"）；(4) **lever 收益是 workload 机制的函数再次实证**：
 transform 在 launch-bound（B=1）与 GPU-bound（B=2）区间收益 2× 分化
 （对照 Task 16：host 侧 msB 在 B=2 归零）——减 GPU 工作的优化在
 GPU-bound 区间放大。
+
+### 10.26 Task 19：vision-body fusion via export 路径 —— ViT 每层 q/k/v
+共享输入 = 12 个可融合三元组；probe 通过，6 臂 paired bench 进行中
+（jobs 29373-29375，commits a98bbd3→9b65913）
+
+**动机**：Task 18 的融合赢在 denoise 循环图（每步 56 linears→24 GEMM）。
+同一 transform 是否也适用于 **vision body**？SmolVLMVisionAttention
+（modeling_smolvlm.py:193-195）的 q/k/v_proj 消费**同一个 hidden_states
+节点**——每层一个可融合三元组（MLP 是 fc1→act→fc2 无 gate/up 对）。
+障碍：Task-6 区域经 `torch.compile(module)`（dynamo）编译，**无 FX pass
+钩子**——需要把同一区域改走 export 路径。
+
+**实现**（compiler.py 新 vision 模式）：`cg_consolidated_export` =
+torch.export(_VisionBody)→compile(gm, reduce-overhead)；
+`cg_consolidated_export_fuse` = 中间插 fuse_shared_input_linears。
+区域粒度与 Task-6 完全一致（encoder+post_ln+connector；embeddings 留
+eager，index_put_ blocker 不入区）。workload 特化同 Task-10 惯例：
+all-ones mask 下 create_bidirectional_mask 折叠为 None → 区域内烘焙
+attention_mask=None；显式非 None mask 运行时走 eager 原路径。
+
+**探针故障模式再现（第二次 silent-skip 事故）**：首探针（29373）两模式
+均 "correct=True"——但 `vision_compiled=null` 且 `vision_error=null`：
+compiler.py 两处**硬编码模式元组**（installer 调用点 + kernel-tier 排序
+门）不含新模式 → vision 轴被静默跳过，测的是 vision=off。修复：
+`_VISION_INSTALLABLE = VISION_MODES - {"off"}`（plan.py 单一真源）+
+探针遇 "无 vision_compiled 且无 vision_error" 显式报错。教训升级：
+Task 18 的"is_legal 拒绝原因必须可诊断"之外，还有
+**"模式/门枚举必须单一真源驱动；探针必须对 no-op 安装 fail loud"**。
+
+**探针通过（29374，t19probe2）**：export 路由安装成功（vision graph
+446 节点）；fuse pass 在 vision 图上 **legal："12 groups fused (36 linear
+nodes -> 12 GEMMs + splits)"**（12 = 缩减基准模型的 ViT 层数）；两模式
+predict 正确（max_abs 0.024836 == 系统基线值——vision 路径数值行为不变）。
+
+**Bench 设计（29375 进行中）**：6 臂 paired（denoise 侧全臂一致 = 当前
+最优系统含 denoise fuse，**唯一变量 = vision 轴**）：fs_best（dynamo
+路由）/ vis_export（export 路由对照）/ vis_export_fuse（处理组）各带
+dup 噪声对。关键 diff：**B−C = pass 净效应**、C−A = 路由切换代价
+（export vs dynamo 同区域）、B−A = 总交换效应。预期：ViT GEMM 的 M 维
+~千级 patch 数，非 tiny——赢幅应小于 denoise 侧（−54 launch/predict
+量级），且需扣除潜在路由代价。
