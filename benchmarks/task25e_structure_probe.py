@@ -153,11 +153,13 @@ def main():
     def persist():
         res_path.write_text(json.dumps(out, indent=1))
 
-    def one_install(label, plan, *, pin_on=True, iters=0):
+    def one_install(label, plan, *, pin_on=True, iters=0, pre=None):
         """Install + predict-all-obs; returns record with bits + region cfg."""
         pin = AutotunePin(table, mode="pin") if pin_on else None
         if pin:
             pin.install()
+        if pre:
+            pre()
         rec = {"label": label}
         t0 = time.perf_counter()
         try:
@@ -200,11 +202,11 @@ def main():
         time.sleep(3)  # let async code-cache writes land before snapshot
         return rec
 
-    def phase(label, plan, *, iters=0):
+    def phase(label, plan, *, iters=0, pre=None):
         s1 = _code_cache_snapshot(cache_root)
-        r1 = one_install(f"{label}1", plan, iters=iters)
+        r1 = one_install(f"{label}1", plan, iters=iters, pre=pre)
         s2 = _code_cache_snapshot(cache_root)
-        r2 = one_install(f"{label}2", plan, iters=iters)
+        r2 = one_install(f"{label}2", plan, iters=iters, pre=pre)
         s3 = _code_cache_snapshot(cache_root)
         new2, new3 = s2 - s1, s3 - s2
         bits = {nm: sorted({r1.get("obs_bit_hashes", {}).get(nm),
@@ -253,6 +255,36 @@ def main():
             phase(f"y3_{args.backends.lower()}_only", p, iters=args.iters)
         finally:
             icfg.max_autotune_gemm_backends = old
+
+    if "y4" in phases:
+        # AOT-counter-reset hypothesis (leading): the generated module
+        # header embeds "# AOT ID: [N_graph]" with N = process-global
+        # torch._functorch.aot_autograd.AOT_COUNTER (aot_autograd.py
+        # next(AOT_COUNTER)); module content-hash => module FILENAME =>
+        # AutotuneCache._prepare_key input (.best_config key). A drifting
+        # counter therefore invalidates the pointwise/reduction autotune
+        # cache EVERY install => fresh benchmarks => timing-noise winner
+        # flips => different reduction configs => dense TF32-scale diffs.
+        # Evidence: ATEN-only+pin (29520, GEMM selection deterministic by
+        # construction) still BIT-JITTER with ~54 new pointwise/
+        # persistent_reduction modules per install; 84 fresh .best_config
+        # files written in 3h of probe jobs. Reset the counter before each
+        # install => identical module content across installs => code-cache
+        # hits + .best_config replay => prediction: BIT-STABLE, ~0 new
+        # files, install time collapses (no recompiles).
+        import itertools
+        import torch._functorch.aot_autograd as aot_mod
+        orig_counter = aot_mod.AOT_COUNTER
+
+        def _reset():
+            aot_mod.AOT_COUNTER = itertools.count(0)
+
+        try:
+            p = CompilePlan.from_dict(copy.deepcopy(pd))
+            assert not p.validate()
+            phase("y4_aot_reset", p, iters=args.iters, pre=_reset)
+        finally:
+            aot_mod.AOT_COUNTER = orig_counter
 
     summ = {k: ("BIT-STABLE" if v.get("stable") else "BIT-JITTER")
             for k, v in out["phases"].items() if "stable" in v}

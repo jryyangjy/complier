@@ -47,12 +47,14 @@ def main():
           os.environ.get("PYTORCH_NO_CUDA_MEMORY_CACHING"), flush=True)
     torch.manual_seed(0); torch.cuda.manual_seed_all(0)
 
-    # The vision encoder goes through the DYNAMO path's own torch.compile
-    # (compiler.py vt_forward), which wraps inductor cudagraph_trees
-    # regardless of prefill.cudagraph=False — same semantic hole as 25d x4.
-    # Job 29522: under PYTORCH_NO_CUDA_MEMORY_CACHING=1 the graph-pool
-    # memory check fails ("storage data ptrs are not allocated in pool").
-    # Disable trees globally so BOTH arms run the identical no-graph program.
+    # Graph capture defeats sanitizer instrumentation and crashes under
+    # PYTORCH_NO_CUDA_MEMORY_CACHING=1 (job 29522: cudagraph_trees pool
+    # check; job 29523: vision cg_consolidated hardcodes torch.compile
+    # mode="reduce-overhead" ignoring prefill.cudagraph=False — non-tree
+    # cudagraphify_impl then fails "operation not permitted when stream
+    # is capturing"). w0 proved prefill/vision outputs bit-identical
+    # across installs, so vision="off" (eager) loses no detection power.
+    # Trees guard kept as belt-and-braces for any remaining dynamo path.
     import torch._inductor.config as icfg
     icfg.triton.cudagraph_trees = False
     print("triton.cudagraph_trees =", icfg.triton.cudagraph_trees, flush=True)
@@ -73,7 +75,7 @@ def main():
 
     d = {"graph_passes": ["per_request_licm", "fuse_shared_input_linears"],
          "prefill": {"compile": True, "mode": "reduce-overhead",
-                     "scope": "prefill", "vision": "cg_consolidated",
+                     "scope": "prefill", "vision": "off",
                      "kv_clone": False, "cudagraph": False},
          "denoise": {"compile": True, "mode": "max-autotune-no-cudagraphs",
                      "cudagraph": False, "granularity": 1,
