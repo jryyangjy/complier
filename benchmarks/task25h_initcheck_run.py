@@ -47,6 +47,16 @@ def main():
           os.environ.get("PYTORCH_NO_CUDA_MEMORY_CACHING"), flush=True)
     torch.manual_seed(0); torch.cuda.manual_seed_all(0)
 
+    # The vision encoder goes through the DYNAMO path's own torch.compile
+    # (compiler.py vt_forward), which wraps inductor cudagraph_trees
+    # regardless of prefill.cudagraph=False — same semantic hole as 25d x4.
+    # Job 29522: under PYTORCH_NO_CUDA_MEMORY_CACHING=1 the graph-pool
+    # memory check fails ("storage data ptrs are not allocated in pool").
+    # Disable trees globally so BOTH arms run the identical no-graph program.
+    import torch._inductor.config as icfg
+    icfg.triton.cudagraph_trees = False
+    print("triton.cudagraph_trees =", icfg.triton.cudagraph_trees, flush=True)
+
     from p2_multilevel import load_policy
     from run_smolvla import build_batch
     from ai_compiler.autotune_pin import AutotunePin
