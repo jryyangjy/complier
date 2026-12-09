@@ -2849,3 +2849,38 @@ x3 的 paired 计时定量。
 **结果文件**：results/task25c_pin_probe_t25c.json（29507）、
 results/autotune_pin_denoise_t25c{,_b2}.json（钉扎表）；native cache
 快照在 $FLOWSPEC_ARTIFACTS/task25c/native_cache/。
+
+**25d 实测（job 29509；29508 因 25d 探针两个 bug 报废：25c 模块
+`torch` 全局未注入 + `_bit_stability` 对错误记录不抗 None）**：
+
+| 阶段 | 实际执行 | 判定 |
+|---|---|---|
+| x0 | MA+pin，单 install 内 3 次重复 predict × 6 obs | **BIT-STABLE** |
+| xb | base（reduce-overhead+cg）对 | **BIT-STABLE** |
+| xb2 | base B=2 对（**补上 25c F 缺失的 B=2 base envelope**） | **BIT-STABLE** |
+| x1 | MA+pin 控制对（fp 44136fa3，hits=400 rebmk=0 misses=0） | **BIT-JITTER**（2/2 互异 ×6 obs） |
+| x2 | *名义* no-cg → **实际 default**（IR 路径白名单 bug） | STABLE（仅再证非 MA 稳定） |
+| x3 | 表级 cuBLAS 过滤（**被设计击败**：缺候选槽→现场重测→cuBLAS 重新获胜） | BIT-JITTER（对 cuBLAS 假说无判定力） |
+| x4 | *名义* no-passes → **实际 reduce-overhead**（dynamo 路径 cudagraph 下强制 RO） | STABLE（同上） |
+
+**推理更新**：base 在**相同 M=50 形状**上跑 cuBLAS 且 BIT-STABLE →
+裸 cuBLAS 调用在本系统确定 → cuBLAS 假说大幅降权；抖动**特异于
+max-autotune 编译图**（所有非 MA 配置全稳）。x0 稳定 → 抖动是
+跨 install 的，不在 install 内运行态。
+
+**发现的两个编译器语义漏洞（已修/已记录）**：
+1. `compiler.py` IR 路径 mode 白名单缺 `max-autotune-no-cudagraphs`
+   → validate() 合法的值被静默降级为 "default"（x2 hits=0 的根源）
+   ——已加入白名单（commit 8415827）；
+2. dynamo 路径（无 LICM passes 时）`cudagraph=True` 强制
+   reduce-overhead、忽略 denoise.mode——x4 因此跑了 RO；记录在案
+   （当前最优系统总带 LICM，走 IR 路径，不受影响）。
+
+**25e（job 29510，进行中）**：结构漂移 vs 运行态终裁——y1 控制对 +
+**code cache 内容哈希集合 diff**（inductor 内核模块按内容哈希命名 →
+S2\\S1 = 仅 install 2 存在的新内核源 = 编译产物漂移直接证据）；
+y2 真·no-cudagraphs MA 对（白名单修复后首次有效）；y3
+`max_autotune_gemm_backends="TRITON"` 运行时补丁对（候选生成级去
+cuBLAS——25d x3 证明表级过滤无效，必须候选级）+ 确定性税计时。
+每个 install 记录 execute_plan report 的**实际 region 配置**（29509
+教训：永不信任 plan 值，验证实际跑了什么）。
