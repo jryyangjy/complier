@@ -2241,3 +2241,71 @@ z=B×heads，M=50 tiny）——**Task 21 候选：eager-attention→SDPA/flash
 rewrite**（消掉全部剩余 fp32 attention + softmax/where 开销；数值
 步长更大：bf16 scores 8-bit 尾数）；(4) 回归保险：默认 highest 不变，
 旧 plan/旧测量全部向后兼容。
+
+### 10.29 Task 21：eager-attention → bf16 SDPA ceiling probe —— **负
+结果（−0.387ms）：seq≈50 时 fused-attention kernel 单次调用成本高于
+整条 eager 链；§10.27 开启的"fp32 attention 消除"章节就此关闭**
+（job 29379；harness benchmarks/task21_sdpa.py，commits cf02d88/
+96a6c0c）
+
+**设计**：module-level ceiling probe（先测天花板再决定要不要建正式
+FX pass）——`SmolVLMWithExpertModel.get_attention_interface` 换成
+bf16 `F.scaled_dot_product_attention`（GQA expand 与 eager 逐步
+一致、bool attn_mask ≡ where(mask,·,big_neg)、scale ≡ post-matmul
+mul），叠加在当前最优系统（tf32 on）之上。4 臂 paired 旋转
+（base/base_dup/sdpa/sdpa_dup），5 轮×30 iters。调试链：job 29378
+首跑硬失败——eager 的 fp32 upcast 一直**掩盖**着 K/V 的 dtype 不
+一致（prefix-cache readback 传 fp32 K/V + bf16 Q），SDPA 拒绝混合
+dtype；修复 = `.to(q.dtype)` 统一（96a6c0c）。这本身是个发现：
+eager 路径的隐式 upcast 是一层 dtype 卫生遮羞布。
+
+**结果（B=1，eager anchor 151.7ms）**：
+
+| 指标 | base | sdpa | Δ |
+|---|---|---|---|
+| paired median (5 轮) | — | — | **+0.387**（5/5 正：0.607/0.213/0.212/0.387/0.416） |
+| 噪声底（dup 对 median） | +0.134 | −0.023 | 信号 > 噪声 |
+| kernel launches | 3761 | 3321 | −440 |
+| kernel GPU 总时长 | 16.404 | 16.680 | **+0.276**（dup 复现 16.396/16.681） |
+| sgemm | 176 / 1.192ms | **0 / 0** | 全部消除 |
+| flash/fmha | 72 / 1.098ms（vision） | 248 / 4.042ms | **+2.94** |
+| max_abs（obs A / 门限 0.03） | 0.0239 | 0.0224 | 双过门；stale=0.0 全臂 |
+
+**Per-kernel 差分（census trace 逐 kernel join，机制决定性）**：
+- **消除侧 ~−3.0ms**：magma_sgemmEx\<true\>（TF32 fp32 bmm）
+  176/1.192 + cutlass_80_tensorop_s1688gemm（fp32 TC GEMM）
+  80/0.496 + cutlass_75_tensorop_bf16 96/0.650 + RoPE 类
+  triton_poi（cos/sin/cumsum）160/0.453 + GQA expand clone
+  160/0.156 + softmax 准备 160/0.280 + 其余 glue ~0.4；
+- **新增侧 ~+3.7ms**：**fmha_cutlassF_bf16（mem-efficient 后端，非
+  flash**——sm_120/Blackwell 上 PyTorch flash 后端不可用，自动落
+  mem-efficient）176 次调用/2.943ms（**16.7µs/次**）+ per-call
+  bool-mask 转换/clone glue（~10 个 triton kernel 族）~0.75；
+- fusion 重编号（_18→_13、_24→_20 等）证实图被 dynamo 重新融合——
+  差分中部分"消失/新增"是重排噪声，但净 +0.276ms 在 dup 对中精确
+  复现，结论不受影响。
+
+**机制判定**：文本侧 attention seq≈50、head_dim=64——**fused
+attention kernel 的优势（免 score materialization、softmax 融合）
+在 tiny seq 下无法摊销 cutlass fmha 的单次固定成本**；eager 链虽然
+是 5-6 个独立 kernel，但每个都是 tiny-size 下接近最优的实现，整条
+链 ~17µs/次 vs fmha+glue ~21µs/次。视觉塔同一 mem-efficient 后端
+在 M=729 patch 尺度下是赢的（base 臂 72 flash launches/1.098ms 存
+在且系统最优）——**与 Task 19/20 同构的尺寸定律第四例**：lever 的
+收益是 kernel 工作尺度（GEMM size / seq len）的函数，tiny 尺度下
+"减少 kernel 种类"不换"降低 kernel 总成本"。
+
+**B=2 外推（不 probe，直接关闭）**：机制是 per-call kernel 经济
+学，与 batch 无关；且 B=2 下 tf32 已转化 74%（残余 sgemm 仅
+0.53ms vs B=1 的 1.19ms）——**可回收的更少、fmha 固定成本结构
+不变**，B=2 只会更负。预注册判定规则（ceiling ≥0.5ms → 建正式 FX
+pass）触发负分支：**eager-attention→SDPA rewrite 方向关闭**，不建
+FX pass。
+
+**章节闭合（§10.27 开启的 fp32 attention 线索）**：tf32-on 下文本
+侧 eager attention 链总成本 ~2.7-3.0ms GPU（B=1）——这就是该实现在
+该尺度下的**实际地板**：SDPA 族 fused kernel 不能更低（fmha 单次成
+本反超），cuBLAS 族已是最优 tiny-GEMM 实现。要更便宜只剩算法路径
+（减少 attention 调用次数/更长序列摊销），非编译器 lever。**当前最
+优系统不变 = fs_msB_nokv + fuse + fp32_precision=high**（B=1
+~22.1ms paired 复现，本 job base 臂 21.9-22.3）。
