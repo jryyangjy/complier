@@ -3003,3 +3003,17 @@ cudagraph=False——29522/29523/29525 三次崩溃的根源；w0 已证二者
   （euler_integrate → licm_denoise_step → 编译图执行）；3900 条未
   打印（默认 print-limit 100）→ 29528 用 `--print-limit 20000`
   取全量，区分 memcpy 噪声与 `__global__` 内核读取。
+
+**29528 全量解析（print-limit 20000，506k 行日志）——形态收拢**：
+- 4000 条**全部**是 `cudaMemcpy source` 未初始化读；**零**条
+  `__global__` 内核读取 → "内核读未初始化内存"假说修正为
+  **"eager copy_ 的源张量含未初始化数据"**；
+- 地址恰好聚成 **2 个缓冲组**（各 2000 个 32B granule ≈ 64KB 跨度；
+  no-caching 下 VA 跨步复用 → 每步每缓冲 ~100 granule ≈ 3.2KB 垃圾，
+  bf16 [1,50,32] 恰为 3200B——待证）；
+- 栈：**全部**是 Python 层 `THPVariable_copy_`（`tensor.copy_()`）
+  在 dynamo `custom_eval_frame` 解释帧内发起 → 非 inductor 生成内核，
+  是编译区内的 Python 级 copy_；静态排查（crop/RoPE/cat 路径）无
+  匹配 → 25h 加 **`Tensor.copy_` spy**（FLOWSPEC_COPY_SPY=1，记录
+  每次调用的 src/dst data_ptr+shape+dtype+contig → jsonl），29529
+  带 spy 重跑 sanitizer 臂，离线用违例地址反查具体张量。
