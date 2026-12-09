@@ -2310,10 +2310,10 @@ FX pass。
 优系统不变 = fs_msB_nokv + fuse + fp32_precision=high**（B=1
 ~22.1ms paired 复现，本 job base 臂 21.9-22.3）。
 
-### 10.30 Task 22：cross-camera vision batching —— **probe GO（job 29383）：
-新机制类"跨调用批处理重复区域实例"；B=1 MLP 12.1%/gelu 14.1%，
-B=2 MLP 43.5%（wave-quant 悬崖），conv 37.8%；组合估计 ~0.5ms ≫ 噪声
-地板；E2E paired 进行中（job 29384）**
+### 10.30 Task 22：cross-camera vision batching —— **决定性真实赢（job
+29383 probe GO → job 29384 E2E −2.118ms 5/5，32-45× 噪声地板）：新机制
+类"跨调用批处理重复区域实例"；B=1 ~20.0ms（eager −87%），自 Task 20
+以来首个新最优系统**
 
 **发现（Task 21 census 后系统排查）**：vision tower 每次 predict 运行
 **3 次**——policy 有 3 个相机（camera1/2/3，各 3×256×256），
@@ -2378,7 +2378,44 @@ bound-method `is` 比较陷阱：每次访问重建对象，比 `__func__`）。
 0.0156；真实权重 + 全 pipeline 由 E2E gate 判定：obs-A max_abs < 0.03，
 记录不假设）。
 
-**进行中**：E2E paired benchmark（job 29384，harness commit 3e2e385）
-——4 臂（base/base_dup/batch/batch_dup）paired rotated rounds，base =
-Task-21 最优系统原样，batch 臂 + `vision_batch_cameras=True`；census
-新增 conv/relu_gemm 桶直接验证机制（3 convs→1、3 replays→1）。
+**E2E paired 结果（job 29384，harness commit 3e2e385）= 决定性真实赢**：
+
+| 指标 | base | batch | Δ |
+|---|---|---|---|
+| p50A（5 轮 paired） | 22.10-22.41ms | 20.00-20.16ms | **median −2.118ms（5/5 负）** |
+| 噪声地板（dup 对） | — | — | 0.047 / 0.066 → **32-45×** |
+| kernel launches | 3761 | 3318 | −443 |
+| kernel GPU | 16.418ms | 15.302ms | −1.116ms |
+| relu-epilogue GEMM（MLP 族） | 264 / 4.064ms | 73 / 2.277ms | **−191 / −1.787ms** |
+| flash（vision attention） | 72 / 1.095ms | 12 / 0.647ms | −60 / −0.448ms |
+| conv | 12 / 0.610ms | 4 / 0.400ms | −8 / −0.210ms |
+| sgemm（文本 attention，对照） | 176 / 1.190ms | 176 / 1.186ms | ~0（不受影响，正确） |
+| gemm wmma/tensorop | 1206 / 10.383ms | 1058 / 10.256ms | −148 / −0.127ms |
+
+paired 序列 [−2.086, −2.088, −2.245, −2.127, −2.118]，紧带。eager
+anchor 154.123ms → batch 臂 ~20.0ms = **−87% vs eager**。wall 节省
+（2.118）> kernel GPU 节省（1.116）：额外 ~1ms 为 host 侧——2 个更少
+的 CG replay（staging/launch/generation 记账，Task 13/14 机制再现）+
+443 个更少 launches。
+
+**机制洞察（probe 保守的原因）**：E2E 的 vision MLP 节省（relu 桶
+−1.787ms ≈ 44%）**高于** pipelined probe 的 12.1%——因为真实系统里
+3 个相机是 3 个**独立 CG replay**，replay 之间在 host 侧串行（staging
+间隔），每个 replay 内部 GEMM 以孤立调用效率运行（≈ per-call-sync
+35%），而非 pipelined 效率（12%）。probe 的 pipelined 对比是**保守
+下界**——判定规则宁可低估也安全（与 §10.29 ceiling-probe 同族方法
+论：probe 给下界，E2E 给真值）。
+
+**数值（记录不假设）**：obs-A base 0.023869 → batch **0.028802**（门限
+0.03 通过，余量 4%——batched tiling bf16 舍入，与 Task 20 B=2 84% 余
+量同类的声明义务）；obs-B 0.0473→0.0505、obs-C 0.0103→0.0092（B/C
+非门控对象——Task 10 教训：全 obs 门控会误伤冻结基线，B 批 bf16 绝对
+误差本就大）；stale 0.0；全臂 correct=True。install 11.8s（含新 shape
+捕获），vision_batch report installed=true。
+
+**新最优系统 = fs_msB_nokv + fuse + fp32_precision=high +
+vision_batch_cameras=True**（B=1 ~20.0ms；Task 6 以来最大单项 lever，
+且是**首个非 plan-轴搜索产物**——census 驱动的机制发现）。定律第五
+例：**重复区域实例的跨调用批处理**是 GPU-bound 与 launch-bound 双
+区间通用赢面（probe 双尺度 12.1%/43.5% + E2E 2.118ms）；B=2 预期更
+大（悬崖尺度 + GPU-bound 放大定律，Task 18）。
