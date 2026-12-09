@@ -1,0 +1,4078 @@
+{
+ "protocol": {
+  "phase": "task25_denoise_census",
+  "batch": 1,
+  "system": "best system denoise IR path: static_cache + tf32 high + bf16 QK^T + LICM + fuse",
+  "note": "read-only static census; no timing"
+ },
+ "capture": {
+  "n_nodes": 2576
+ },
+ "licm": {
+  "legal": true,
+  "reason": "16 hoist chains validated by dependency analysis",
+  "report": {
+   "name": "per_request_licm",
+   "legal": true,
+   "legality_reason": "16 hoist chains validated by dependency analysis",
+   "nodes_before": 2576,
+   "nodes_after": 2153,
+   "subgraphs_replaced": 16,
+   "cache_mem_delta_bytes": 0,
+   "benefit_class": "unknown",
+   "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+  }
+ },
+ "shape_prop": {
+  "method": "interpreter-real-run",
+  "n_nodes_with_meta": 2153,
+  "placeholders": [
+   "xt",
+   "t",
+   "prefix_pad_masks",
+   "pfx_0_k",
+   "pfx_0_v",
+   "pfx_1_k",
+   "pfx_1_v",
+   "pfx_2_k",
+   "pfx_2_v",
+   "pfx_3_k",
+   "pfx_3_v",
+   "pfx_4_k",
+   "pfx_4_v",
+   "pfx_5_k",
+   "pfx_5_v",
+   "pfx_6_k",
+   "pfx_6_v",
+   "pfx_7_k",
+   "pfx_7_v",
+   "pfx_8_k",
+   "pfx_8_v",
+   "pfx_9_k",
+   "pfx_9_v",
+   "pfx_10_k",
+   "pfx_10_v",
+   "pfx_11_k",
+   "pfx_11_v",
+   "pfx_12_k",
+   "pfx_12_v",
+   "pfx_13_k",
+   "pfx_13_v",
+   "pfx_14_k",
+   "pfx_14_v",
+   "pfx_15_k",
+   "pfx_15_v",
+   "h_1_k",
+   "h_1_v",
+   "h_3_k",
+   "h_3_v",
+   "h_5_k",
+   "h_5_v",
+   "h_7_k",
+   "h_7_v",
+   "h_9_k",
+   "h_9_v",
+   "h_11_k",
+   "h_11_v",
+   "h_13_k",
+   "h_13_v",
+   "h_15_k",
+   "h_15_v"
+  ],
+  "n_args": 51
+ },
+ "gemm_nodes_post_licm": 132,
+ "fuse_groups": [
+  {
+   "fuseable": true,
+   "input": "to_3",
+   "members": [
+    "linear_3",
+    "linear_4",
+    "linear_5"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.0.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.0.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.0.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_19",
+   "members": [
+    "linear_7",
+    "linear_8"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.0.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.0.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_29",
+   "members": [
+    "linear_14",
+    "linear_15"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.1.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.1.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_35",
+   "members": [
+    "linear_17",
+    "linear_18",
+    "linear_19"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.2.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.2.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.2.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_44",
+   "members": [
+    "linear_21",
+    "linear_22"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.2.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.2.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_54",
+   "members": [
+    "linear_28",
+    "linear_29"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.3.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.3.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_67",
+   "members": [
+    "linear_31",
+    "linear_32",
+    "linear_33"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.4.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.4.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.4.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_69",
+   "members": [
+    "linear_35",
+    "linear_36"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.4.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.4.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_79",
+   "members": [
+    "linear_42",
+    "linear_43"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.5.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.5.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_99",
+   "members": [
+    "linear_45",
+    "linear_46",
+    "linear_47"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.6.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.6.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.6.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_94",
+   "members": [
+    "linear_49",
+    "linear_50"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.6.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.6.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_104",
+   "members": [
+    "linear_56",
+    "linear_57"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.7.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.7.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_131",
+   "members": [
+    "linear_59",
+    "linear_60",
+    "linear_61"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.8.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.8.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.8.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_119",
+   "members": [
+    "linear_63",
+    "linear_64"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.8.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.8.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_129",
+   "members": [
+    "linear_70",
+    "linear_71"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.9.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.9.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_163",
+   "members": [
+    "linear_73",
+    "linear_74",
+    "linear_75"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.10.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.10.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.10.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_144",
+   "members": [
+    "linear_77",
+    "linear_78"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.10.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.10.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_154",
+   "members": [
+    "linear_84",
+    "linear_85"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.11.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.11.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_195",
+   "members": [
+    "linear_87",
+    "linear_88",
+    "linear_89"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.12.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.12.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.12.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_169",
+   "members": [
+    "linear_91",
+    "linear_92"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.12.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.12.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_179",
+   "members": [
+    "linear_98",
+    "linear_99"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.13.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.13.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_227",
+   "members": [
+    "linear_101",
+    "linear_102",
+    "linear_103"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.14.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.14.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.14.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_194",
+   "members": [
+    "linear_105",
+    "linear_106"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.14.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.14.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_204",
+   "members": [
+    "linear_112",
+    "linear_113"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.15.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.15.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  }
+ ],
+ "fuse_summary": {
+  "n_groups": 24,
+  "n_fuseable": 24,
+  "members_fused": 56
+ },
+ "static_gemm_launches_per_step": {
+  "post_licm": 132,
+  "deployed_post_fuse": 100,
+  "observed_task23_gemm_bucket_per_step": 255,
+  "note": "inductor may split/fuse further; splitK adds reduce launches (Task-23: 209/predict)"
+ },
+ "census_by_shape_post_licm": [
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 2048,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 32,
+   "flops_per_step": 147456000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.mlp.gate_proj": 1,
+    "vlm_with_expert.lm_expert.layers.0.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.mlp.gate_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.mlp.gate_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.mlp.up_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 147456000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.mlp.down_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 1440,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 103680000,
+   "modules": {
+    "action_time_mlp_in": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 69120000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.self_attn.q_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 69120000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.self_attn.o_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 51840000,
+   "modules": {
+    "action_time_mlp_out": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 320,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 23040000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.self_attn.k_proj": 1,
+    "vlm_with_expert.lm_expert.layers.0.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.k_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.k_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.v_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 32,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 2304000,
+   "modules": {
+    "action_in_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 32,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 2304000,
+   "modules": {
+    "action_out_proj": 1
+   }
+  },
+  {
+   "op": "matmul",
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 32,
+   "flops_per_step": null,
+   "modules": {
+    "?": 32
+   }
+  }
+ ],
+ "census_by_shape_deployed": [
+  {
+   "op": "linear(fused)",
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 294912000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.mlp.gate_proj+vlm_with_expert.lm_expert.layers.0.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.mlp.gate_proj+vlm_with_expert.lm_expert.layers.1.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.mlp.gate_proj+vlm_with_expert.lm_expert.layers.2.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.mlp.gate_proj+vlm_with_expert.lm_expert.layers.3.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.mlp.gate_proj+vlm_with_expert.lm_expert.layers.4.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.mlp.gate_proj+vlm_with_expert.lm_expert.layers.5.mlp.up_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 147456000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.mlp.down_proj": 1
+   }
+  },
+  {
+   "op": "linear(fused)",
+   "M": 50,
+   "N": 1600,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 8,
+   "flops_per_step": 115200000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.self_attn.q_proj+vlm_with_expert.lm_expert.layers.0.self_attn.k_proj+vlm_with_expert.lm_expert.layers.0.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.q_proj+vlm_with_expert.lm_expert.layers.2.self_attn.k_proj+vlm_with_expert.lm_expert.layers.2.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.q_proj+vlm_with_expert.lm_expert.layers.4.self_attn.k_proj+vlm_with_expert.lm_expert.layers.4.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.6.self_attn.q_proj+vlm_with_expert.lm_expert.layers.6.self_attn.k_proj+vlm_with_expert.lm_expert.layers.6.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.8.self_attn.q_proj+vlm_with_expert.lm_expert.layers.8.self_attn.k_proj+vlm_with_expert.lm_expert.layers.8.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.10.self_attn.q_proj+vlm_with_expert.lm_expert.layers.10.self_attn.k_proj+vlm_with_expert.lm_expert.layers.10.self_attn.v_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 1440,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 103680000,
+   "modules": {
+    "action_time_mlp_in": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 69120000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.self_attn.o_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 8,
+   "flops_per_step": 69120000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.1.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.7.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.9.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.11.self_attn.q_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 51840000,
+   "modules": {
+    "action_time_mlp_out": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 32,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 2304000,
+   "modules": {
+    "action_in_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 32,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 2304000,
+   "modules": {
+    "action_out_proj": 1
+   }
+  },
+  {
+   "op": "matmul",
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 32,
+   "flops_per_step": null,
+   "modules": {
+    "?": 32
+   }
+  }
+ ],
+ "same_shape_groups_post_fuse": [
+  {
+   "shape": [
+    "matmul",
+    "None",
+    "None",
+    "None",
+    "None"
+   ],
+   "count": 32
+  },
+  {
+   "shape": [
+    "linear",
+    "50",
+    "720",
+    "960",
+    "None"
+   ],
+   "count": 16
+  },
+  {
+   "shape": [
+    "linear",
+    "50",
+    "720",
+    "2048",
+    "None"
+   ],
+   "count": 16
+  },
+  {
+   "shape": [
+    "linear(fused)",
+    "50",
+    "4096",
+    "720",
+    "None"
+   ],
+   "count": 16
+  },
+  {
+   "shape": [
+    "linear",
+    "50",
+    "960",
+    "720",
+    "None"
+   ],
+   "count": 8
+  },
+  {
+   "shape": [
+    "linear(fused)",
+    "50",
+    "1600",
+    "720",
+    "None"
+   ],
+   "count": 8
+  }
+ ],
+ "bmm_detail": [
+  {
+   "node": "matmul",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_4",
+    "transpose_7"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_1",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_15",
+    "to_13"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_2",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_10",
+    "transpose_13"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_3",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_30",
+    "to_28"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_4",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_18",
+    "transpose_21"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_5",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_47",
+    "to_45"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_6",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_24",
+    "transpose_27"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_7",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_62",
+    "to_60"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_8",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_32",
+    "transpose_35"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_9",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_79",
+    "to_77"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_10",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_38",
+    "transpose_41"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_11",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_94",
+    "to_92"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_12",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_46",
+    "transpose_49"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_13",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_111",
+    "to_109"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_14",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_52",
+    "transpose_55"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_15",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_126",
+    "to_124"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_16",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_60",
+    "transpose_63"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_17",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_143",
+    "to_141"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_18",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_66",
+    "transpose_69"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_19",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_158",
+    "to_156"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_20",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_74",
+    "transpose_77"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_21",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_175",
+    "to_173"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_22",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_80",
+    "transpose_83"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_23",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_190",
+    "to_188"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_24",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_88",
+    "transpose_91"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_25",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_207",
+    "to_205"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_26",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_94",
+    "transpose_97"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_27",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_222",
+    "to_220"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_28",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_102",
+    "transpose_105"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_29",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_239",
+    "to_237"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "matmul_30",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_108",
+    "transpose_111"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_31",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_254",
+    "to_252"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  }
+ ],
+ "rows_deployed_raw": [
+  {
+   "node": "linear",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "action_in_proj",
+   "weight_target": "_m.action_in_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 32,
+   "z": null,
+   "dtype": "torch.float32",
+   "in_nodes": [
+    "xt",
+    "_m_action_in_proj_weight",
+    "_m_action_in_proj_bias"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_1",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "action_time_mlp_in",
+   "weight_target": "_m.action_time_mlp_in.weight",
+   "M": 50,
+   "N": 720,
+   "K": 1440,
+   "z": null,
+   "dtype": "torch.float32",
+   "in_nodes": [
+    "cat_1",
+    "_m_action_time_mlp_in_weight",
+    "_m_action_time_mlp_in_bias"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_2",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "action_time_mlp_out",
+   "weight_target": "_m.action_time_mlp_out.weight",
+   "M": 50,
+   "N": 720,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.float32",
+   "in_nodes": [
+    "silu",
+    "_m_action_time_mlp_out_weight",
+    "_m_action_time_mlp_out_bias"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_4",
+    "transpose_7"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_1",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_15",
+    "to_13"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_6",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.0.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.0.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias",
+    "_m_vlm_with_expert_lm_expert_layers_0_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_9",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.0.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.0.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_20",
+    "_m_vlm_with_expert_lm_expert_layers_0_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_10",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.1.self_attn.q_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.1.self_attn.q_proj.weight",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_20",
+    "_m_vlm_with_expert_lm_expert_layers_1_self_attn_q_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_2",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_10",
+    "transpose_13"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_3",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_30",
+    "to_28"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_13",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.1.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.1.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_1",
+    "_m_vlm_with_expert_lm_expert_layers_1_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_16",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.1.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.1.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_30",
+    "_m_vlm_with_expert_lm_expert_layers_1_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_4",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_18",
+    "transpose_21"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_5",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_47",
+    "to_45"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_20",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.2.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.2.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_2",
+    "_m_vlm_with_expert_lm_expert_layers_2_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_23",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.2.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.2.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_45",
+    "_m_vlm_with_expert_lm_expert_layers_2_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_24",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.3.self_attn.q_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.3.self_attn.q_proj.weight",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_52",
+    "_m_vlm_with_expert_lm_expert_layers_3_self_attn_q_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_6",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_24",
+    "transpose_27"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_7",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_62",
+    "to_60"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_27",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.3.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.3.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_3",
+    "_m_vlm_with_expert_lm_expert_layers_3_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_30",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.3.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.3.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_55",
+    "_m_vlm_with_expert_lm_expert_layers_3_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_8",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_32",
+    "transpose_35"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_9",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_79",
+    "to_77"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_34",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.4.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.4.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_4",
+    "_m_vlm_with_expert_lm_expert_layers_4_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_37",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.4.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.4.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_70",
+    "_m_vlm_with_expert_lm_expert_layers_4_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_38",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.5.self_attn.q_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.5.self_attn.q_proj.weight",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_84",
+    "_m_vlm_with_expert_lm_expert_layers_5_self_attn_q_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_10",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_38",
+    "transpose_41"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_11",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_94",
+    "to_92"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_41",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.5.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.5.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_5",
+    "_m_vlm_with_expert_lm_expert_layers_5_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_44",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.5.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.5.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_80",
+    "_m_vlm_with_expert_lm_expert_layers_5_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_12",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_46",
+    "transpose_49"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_13",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_111",
+    "to_109"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_48",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.6.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.6.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_6",
+    "_m_vlm_with_expert_lm_expert_layers_6_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_51",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.6.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.6.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_95",
+    "_m_vlm_with_expert_lm_expert_layers_6_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_52",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.7.self_attn.q_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.7.self_attn.q_proj.weight",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_116",
+    "_m_vlm_with_expert_lm_expert_layers_7_self_attn_q_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_14",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_52",
+    "transpose_55"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_15",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_126",
+    "to_124"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_55",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.7.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.7.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_7",
+    "_m_vlm_with_expert_lm_expert_layers_7_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_58",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.7.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.7.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_105",
+    "_m_vlm_with_expert_lm_expert_layers_7_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_16",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_60",
+    "transpose_63"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_17",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_143",
+    "to_141"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_62",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.8.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.8.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_8",
+    "_m_vlm_with_expert_lm_expert_layers_8_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_65",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.8.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.8.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_120",
+    "_m_vlm_with_expert_lm_expert_layers_8_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_66",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.9.self_attn.q_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.9.self_attn.q_proj.weight",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_148",
+    "_m_vlm_with_expert_lm_expert_layers_9_self_attn_q_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_18",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_66",
+    "transpose_69"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_19",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_158",
+    "to_156"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_69",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.9.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.9.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_9",
+    "_m_vlm_with_expert_lm_expert_layers_9_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_72",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.9.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.9.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_130",
+    "_m_vlm_with_expert_lm_expert_layers_9_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_20",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_74",
+    "transpose_77"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_21",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_175",
+    "to_173"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_76",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.10.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.10.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_10",
+    "_m_vlm_with_expert_lm_expert_layers_10_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_79",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.10.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.10.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_145",
+    "_m_vlm_with_expert_lm_expert_layers_10_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_80",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.11.self_attn.q_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.11.self_attn.q_proj.weight",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_180",
+    "_m_vlm_with_expert_lm_expert_layers_11_self_attn_q_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_22",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_80",
+    "transpose_83"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_23",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_190",
+    "to_188"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_83",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.11.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.11.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_11",
+    "_m_vlm_with_expert_lm_expert_layers_11_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_86",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.11.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.11.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_155",
+    "_m_vlm_with_expert_lm_expert_layers_11_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_24",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_88",
+    "transpose_91"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_25",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_207",
+    "to_205"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_90",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.12.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.12.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_12",
+    "_m_vlm_with_expert_lm_expert_layers_12_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_93",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.12.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.12.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_170",
+    "_m_vlm_with_expert_lm_expert_layers_12_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_94",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.13.self_attn.q_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.13.self_attn.q_proj.weight",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_212",
+    "_m_vlm_with_expert_lm_expert_layers_13_self_attn_q_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_26",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_94",
+    "transpose_97"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_27",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_222",
+    "to_220"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_97",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.13.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.13.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_13",
+    "_m_vlm_with_expert_lm_expert_layers_13_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_100",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.13.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.13.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_180",
+    "_m_vlm_with_expert_lm_expert_layers_13_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_28",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_102",
+    "transpose_105"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     291
+    ]
+   }
+  },
+  {
+   "node": "matmul_29",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_239",
+    "to_237"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     291
+    ],
+    "b": [
+     1,
+     15,
+     291,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_104",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.14.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.14.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_14",
+    "_m_vlm_with_expert_lm_expert_layers_14_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_107",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.14.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.14.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_195",
+    "_m_vlm_with_expert_lm_expert_layers_14_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_108",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.15.self_attn.q_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.15.self_attn.q_proj.weight",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_244",
+    "_m_vlm_with_expert_lm_expert_layers_15_self_attn_q_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "matmul_30",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "transpose_108",
+    "transpose_111"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     64
+    ],
+    "b": [
+     1,
+     15,
+     64,
+     241
+    ]
+   }
+  },
+  {
+   "node": "matmul_31",
+   "op": "matmul",
+   "target": "aten.matmul.default",
+   "module": null,
+   "weight_target": null,
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "to_254",
+    "to_252"
+   ],
+   "in_shapes": {
+    "a": [
+     1,
+     15,
+     50,
+     241
+    ],
+    "b": [
+     1,
+     15,
+     241,
+     64
+    ]
+   }
+  },
+  {
+   "node": "linear_111",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.15.self_attn.o_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.15.self_attn.o_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "alias_15",
+    "_m_vlm_with_expert_lm_expert_layers_15_self_attn_o_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_114",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "vlm_with_expert.lm_expert.layers.15.mlp.down_proj",
+   "weight_target": "_m.vlm_with_expert.lm_expert.layers.15.mlp.down_proj.weight",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "in_nodes": [
+    "mul_205",
+    "_m_vlm_with_expert_lm_expert_layers_15_mlp_down_proj_weight"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "linear_115",
+   "op": "linear",
+   "target": "aten.linear.default",
+   "module": "action_out_proj",
+   "weight_target": "_m.action_out_proj.weight",
+   "M": 50,
+   "N": 32,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.float32",
+   "in_nodes": [
+    "to_259",
+    "_m_action_out_proj_weight",
+    "_m_action_out_proj_bias"
+   ],
+   "in_shapes": null
+  },
+  {
+   "node": "_fused_0",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 1600,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.0.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.0.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.0.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ]
+  },
+  {
+   "node": "_fused_1",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.0.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.0.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_2",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.1.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.1.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_3",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 1600,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.2.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.2.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.2.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ]
+  },
+  {
+   "node": "_fused_4",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.2.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.2.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_5",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.3.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.3.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_6",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 1600,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.4.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.4.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.4.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ]
+  },
+  {
+   "node": "_fused_7",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.4.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.4.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_8",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.5.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.5.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_9",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 1600,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.6.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.6.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.6.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ]
+  },
+  {
+   "node": "_fused_10",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.6.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.6.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_11",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.7.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.7.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_12",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 1600,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.8.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.8.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.8.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ]
+  },
+  {
+   "node": "_fused_13",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.8.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.8.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_14",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.9.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.9.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_15",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 1600,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.10.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.10.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.10.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ]
+  },
+  {
+   "node": "_fused_16",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.10.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.10.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_17",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.11.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.11.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_18",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 1600,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.12.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.12.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.12.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ]
+  },
+  {
+   "node": "_fused_19",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.12.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.12.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_20",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.13.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.13.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_21",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 1600,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.14.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.14.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.14.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ]
+  },
+  {
+   "node": "_fused_22",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.14.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.14.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  },
+  {
+   "node": "_fused_23",
+   "op": "linear(fused)",
+   "module": null,
+   "weight_target": null,
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 1,
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.15.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.15.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ]
+  }
+ ]
+}

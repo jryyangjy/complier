@@ -1,0 +1,907 @@
+{
+ "protocol": {
+  "phase": "task25_denoise_census",
+  "batch": 1,
+  "system": "best system denoise IR path: static_cache + tf32 high + bf16 QK^T + LICM + fuse",
+  "note": "read-only static census; no timing"
+ },
+ "capture": {
+  "n_nodes": 2576
+ },
+ "licm": {
+  "legal": true,
+  "reason": "16 hoist chains validated by dependency analysis",
+  "report": {
+   "name": "per_request_licm",
+   "legal": true,
+   "legality_reason": "16 hoist chains validated by dependency analysis",
+   "nodes_before": 2576,
+   "nodes_after": 2153,
+   "subgraphs_replaced": 16,
+   "cache_mem_delta_bytes": 0,
+   "benefit_class": "unknown",
+   "benefit_evidence": "16 projection GEMMs hoisted to a once-per-request preheader; 32 prefix constants promoted to explicit inputs; measured in the Task 1.5 experiment"
+  }
+ },
+ "shape_prop": {
+  "method": "interpreter-real-run",
+  "n_nodes_with_meta": 2153,
+  "placeholders": [
+   "xt",
+   "t",
+   "prefix_pad_masks",
+   "pfx_0_k",
+   "pfx_0_v",
+   "pfx_1_k",
+   "pfx_1_v",
+   "pfx_2_k",
+   "pfx_2_v",
+   "pfx_3_k",
+   "pfx_3_v",
+   "pfx_4_k",
+   "pfx_4_v",
+   "pfx_5_k",
+   "pfx_5_v",
+   "pfx_6_k",
+   "pfx_6_v",
+   "pfx_7_k",
+   "pfx_7_v",
+   "pfx_8_k",
+   "pfx_8_v",
+   "pfx_9_k",
+   "pfx_9_v",
+   "pfx_10_k",
+   "pfx_10_v",
+   "pfx_11_k",
+   "pfx_11_v",
+   "pfx_12_k",
+   "pfx_12_v",
+   "pfx_13_k",
+   "pfx_13_v",
+   "pfx_14_k",
+   "pfx_14_v",
+   "pfx_15_k",
+   "pfx_15_v",
+   "h_1_k",
+   "h_1_v",
+   "h_3_k",
+   "h_3_v",
+   "h_5_k",
+   "h_5_v",
+   "h_7_k",
+   "h_7_v",
+   "h_9_k",
+   "h_9_v",
+   "h_11_k",
+   "h_11_v",
+   "h_13_k",
+   "h_13_v",
+   "h_15_k",
+   "h_15_v"
+  ],
+  "n_args": 51
+ },
+ "gemm_nodes_post_licm": 132,
+ "fuse_groups": [
+  {
+   "fuseable": true,
+   "input": "to_3",
+   "members": [
+    "linear_3",
+    "linear_4",
+    "linear_5"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.0.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.0.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.0.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_19",
+   "members": [
+    "linear_7",
+    "linear_8"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.0.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.0.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_29",
+   "members": [
+    "linear_14",
+    "linear_15"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.1.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.1.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_35",
+   "members": [
+    "linear_17",
+    "linear_18",
+    "linear_19"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.2.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.2.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.2.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_44",
+   "members": [
+    "linear_21",
+    "linear_22"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.2.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.2.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_54",
+   "members": [
+    "linear_28",
+    "linear_29"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.3.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.3.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_67",
+   "members": [
+    "linear_31",
+    "linear_32",
+    "linear_33"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.4.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.4.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.4.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_69",
+   "members": [
+    "linear_35",
+    "linear_36"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.4.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.4.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_79",
+   "members": [
+    "linear_42",
+    "linear_43"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.5.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.5.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_99",
+   "members": [
+    "linear_45",
+    "linear_46",
+    "linear_47"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.6.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.6.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.6.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_94",
+   "members": [
+    "linear_49",
+    "linear_50"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.6.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.6.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_104",
+   "members": [
+    "linear_56",
+    "linear_57"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.7.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.7.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_131",
+   "members": [
+    "linear_59",
+    "linear_60",
+    "linear_61"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.8.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.8.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.8.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_119",
+   "members": [
+    "linear_63",
+    "linear_64"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.8.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.8.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_129",
+   "members": [
+    "linear_70",
+    "linear_71"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.9.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.9.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_163",
+   "members": [
+    "linear_73",
+    "linear_74",
+    "linear_75"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.10.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.10.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.10.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_144",
+   "members": [
+    "linear_77",
+    "linear_78"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.10.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.10.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_154",
+   "members": [
+    "linear_84",
+    "linear_85"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.11.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.11.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_195",
+   "members": [
+    "linear_87",
+    "linear_88",
+    "linear_89"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.12.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.12.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.12.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_169",
+   "members": [
+    "linear_91",
+    "linear_92"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.12.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.12.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_179",
+   "members": [
+    "linear_98",
+    "linear_99"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.13.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.13.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "to_227",
+   "members": [
+    "linear_101",
+    "linear_102",
+    "linear_103"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.14.self_attn.q_proj",
+    "vlm_with_expert.lm_expert.layers.14.self_attn.k_proj",
+    "vlm_with_expert.lm_expert.layers.14.self_attn.v_proj"
+   ],
+   "N_each": [
+    960,
+    320,
+    320
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_194",
+   "members": [
+    "linear_105",
+    "linear_106"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.14.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.14.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  },
+  {
+   "fuseable": true,
+   "input": "mul_204",
+   "members": [
+    "linear_112",
+    "linear_113"
+   ],
+   "modules": [
+    "vlm_with_expert.lm_expert.layers.15.mlp.gate_proj",
+    "vlm_with_expert.lm_expert.layers.15.mlp.up_proj"
+   ],
+   "N_each": [
+    2048,
+    2048
+   ],
+   "K": 720
+  }
+ ],
+ "fuse_summary": {
+  "n_groups": 24,
+  "n_fuseable": 24,
+  "members_fused": 56
+ },
+ "static_gemm_launches_per_step": {
+  "post_licm": 132,
+  "deployed_post_fuse": 100,
+  "observed_task23_gemm_bucket_per_step": 255,
+  "note": "inductor may split/fuse further; splitK adds reduce launches (Task-23: 209/predict)"
+ },
+ "census_by_shape_post_licm": [
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 2048,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 32,
+   "flops_per_step": 147456000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.mlp.gate_proj": 1,
+    "vlm_with_expert.lm_expert.layers.0.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.mlp.gate_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.mlp.gate_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.mlp.up_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 147456000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.mlp.down_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 1440,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 103680000,
+   "modules": {
+    "action_time_mlp_in": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 69120000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.self_attn.q_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 69120000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.self_attn.o_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 51840000,
+   "modules": {
+    "action_time_mlp_out": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 320,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 23040000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.self_attn.k_proj": 1,
+    "vlm_with_expert.lm_expert.layers.0.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.k_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.k_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.v_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 32,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 2304000,
+   "modules": {
+    "action_in_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 32,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 2304000,
+   "modules": {
+    "action_out_proj": 1
+   }
+  },
+  {
+   "op": "matmul",
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 32,
+   "flops_per_step": null,
+   "modules": {
+    "?": 32
+   }
+  }
+ ],
+ "census_by_shape_deployed": [
+  {
+   "op": "linear(fused)",
+   "M": 50,
+   "N": 4096,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 294912000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.mlp.gate_proj+vlm_with_expert.lm_expert.layers.0.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.mlp.gate_proj+vlm_with_expert.lm_expert.layers.1.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.mlp.gate_proj+vlm_with_expert.lm_expert.layers.2.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.mlp.gate_proj+vlm_with_expert.lm_expert.layers.3.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.mlp.gate_proj+vlm_with_expert.lm_expert.layers.4.mlp.up_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.mlp.gate_proj+vlm_with_expert.lm_expert.layers.5.mlp.up_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 2048,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 147456000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.mlp.down_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.mlp.down_proj": 1
+   }
+  },
+  {
+   "op": "linear(fused)",
+   "M": 50,
+   "N": 1600,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 8,
+   "flops_per_step": 115200000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.self_attn.q_proj+vlm_with_expert.lm_expert.layers.0.self_attn.k_proj+vlm_with_expert.lm_expert.layers.0.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.q_proj+vlm_with_expert.lm_expert.layers.2.self_attn.k_proj+vlm_with_expert.lm_expert.layers.2.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.q_proj+vlm_with_expert.lm_expert.layers.4.self_attn.k_proj+vlm_with_expert.lm_expert.layers.4.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.6.self_attn.q_proj+vlm_with_expert.lm_expert.layers.6.self_attn.k_proj+vlm_with_expert.lm_expert.layers.6.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.8.self_attn.q_proj+vlm_with_expert.lm_expert.layers.8.self_attn.k_proj+vlm_with_expert.lm_expert.layers.8.self_attn.v_proj": 1,
+    "vlm_with_expert.lm_expert.layers.10.self_attn.q_proj+vlm_with_expert.lm_expert.layers.10.self_attn.k_proj+vlm_with_expert.lm_expert.layers.10.self_attn.v_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 1440,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 103680000,
+   "modules": {
+    "action_time_mlp_in": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 960,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 16,
+   "flops_per_step": 69120000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.0.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.1.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.2.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.4.self_attn.o_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.self_attn.o_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 960,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 8,
+   "flops_per_step": 69120000,
+   "modules": {
+    "vlm_with_expert.lm_expert.layers.1.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.3.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.5.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.7.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.9.self_attn.q_proj": 1,
+    "vlm_with_expert.lm_expert.layers.11.self_attn.q_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 51840000,
+   "modules": {
+    "action_time_mlp_out": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 720,
+   "K": 32,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 2304000,
+   "modules": {
+    "action_in_proj": 1
+   }
+  },
+  {
+   "op": "linear",
+   "M": 50,
+   "N": 32,
+   "K": 720,
+   "z": null,
+   "dtype": "torch.float32",
+   "count_per_step": 1,
+   "flops_per_step": 2304000,
+   "modules": {
+    "action_out_proj": 1
+   }
+  },
+  {
+   "op": "matmul",
+   "M": null,
+   "N": null,
+   "K": null,
+   "z": null,
+   "dtype": "torch.bfloat16",
+   "count_per_step": 32,
+   "flops_per_step": null,
+   "modules": {
+    "?": 32
+   }
+  }
+ ],
+ "same_shape_groups_post_fuse": [
+  {
+   "shape": [
+    "matmul",
+    "None",
+    "None",
+    "None",
+    "None"
+   ],
+   "count": 32
+  },
+  {
+   "shape": [
+    "linear",
+    "50",
+    "720",
+    "960",
+    "None"
+   ],
+   "count": 16
+  },
+  {
+   "shape": [
+    "linear",
+    "50",
+    "720",
+    "2048",
+    "None"
+   ],
+   "count": 16
+  },
+  {
+   "shape": [
+    "linear(fused)",
+    "50",
+    "4096",
+    "720",
+    "None"
+   ],
+   "count": 16
+  },
+  {
+   "shape": [
+    "linear",
+    "50",
+    "960",
+    "720",
+    "None"
+   ],
+   "count": 8
+  },
+  {
+   "shape": [
+    "linear(fused)",
+    "50",
+    "1600",
+    "720",
+    "None"
+   ],
+   "count": 8
+  }
+ ],
+ "bmm_detail": []
+}

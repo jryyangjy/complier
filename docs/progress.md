@@ -2606,3 +2606,73 @@ vision_batch_cameras=True + **attention_qk_dtype="bf16"**（B=1 ~19.5ms
 臂 → 60ms）。判别法：**紧随其后的 dup 臂若干净（24.431），污染是
 job 进程性伪影而非臂属性**。未来 harness：对每个新链臂族先跑一个
 unprofiled/unptimed 的预热臂，或将首见臂标记剔除。
+
+### 10.33 Task 25：denoise 图静态逐-GEMM 普查 —— **M=50 tiny-GEMM 族机制
+定位（最大剩余单项的完整结构解码；probe → Task 25b）**
+
+**动机**：Task 23 重排名后 denoise GEMM ~7.3ms（55%）是最大剩余单项；
+External-id kernel join 在 CUDA graph 下仅 0.6% 归因（Task 19 结构性
+限制）→ per-GEMM 归因必须走静态图分析（Task 18 fuse pass 先例）。
+harness = `benchmarks/task25_denoise_census.py`（sbatch task25）：
+复现最优系统 denoise IR 路径（static_cache + tf32 high + bf16 QK^T +
+_capture_ir(explicit_pfm) + per_request_licm + fuse 模拟），interpreter
+实跑记录每个节点的输出形状。
+
+**形状源演进（三轮，全部 commit 记录）**：
+- v1（job 29500）：ShapeProp 主路径崩溃（export 图的 immutable_list
+  常量 → map_aggregate 无 .shape）；re-export 回退 → **M 不可信**；
+- v2（29502）：GraphModule.run_node monkeypatch → **torch 2.9 已移除
+  run_node**（AttributeError；ep.module() 的 MRO = GraphModuleImpl →
+  StatefulGraphModule → GraphModule）；
+- v3/v4（29503/29504）：**torch.fx.interpreter.Interpreter 实跑记录 =
+  主路径成功**（真实输入逐节点执行，最忠实）。
+- **re-export meta 教训定量**：同一 QKV 流拿到 M=50/250/750/3615/4365
+  ——750=15×50、3615=15×241、4365=15×291，全部是 head-flatten 伪影
+  （H×token 数）；re-export 的 fake-tensor meta 对这类图不可信。
+- compiler._capture_ir 增加向后兼容 capture_out 参数（导出真实捕获
+  的 pfm/pkv/x_t/ts 供形状传播）。
+
+**结构解码（B=1，per denoise step）**：M=50 action-token 流、hidden
+720、16 expert 层（H=15/Hkv=5/D=64、MLP 2048）：
+- 68 linear：8 QKV-fused（N=1600=960+320+320，偶数层）+ 8 q_proj
+  （奇数层，k/v = LICM hoist 输入 h_X_k/v）+ 16 o_proj（960→720）+
+  16 gate/up-fused（N=4096，K=720）+ 16 down（2048→720）+ 4 fp32 胶
+  水（action_in_proj 32→720 / time_mlp_in 1440→720 / time_mlp_out
+  720→720 / action_out_proj 720→32，tf32 已转化）；
+- 32 attention matmul（**4D**，bf16 = Task-24 后）：**交替结构新发现**
+  ——偶数层 = self+prefix（QK^T [1,15,50,64]×[1,15,64,291]，291=241
+  prefix+50 action；PV 回 [1,15,50,64]），奇数层 = prefix-only
+  （N=241，K/V = hoisted h_X 输入）；
+- fuse 后 100 GEMM 节点/step（fuse 前 132；56→24 与 Task 18 一致）；
+  静态计数 vs Task-23 观察 gemm bucket 255/step —— inductor 拆分 +
+  split-K（splitKreduce 21/step）放大计数，精确映射留 task25b census；
+- FLOPs/step：linear ≈ 9.66G（gate/up 4.72 + down 2.36 + QKV-fused
+  0.92 + q 0.55 + o 1.11）+ fp32 胶水 0.16G + attention ≈ 0.82G ≈
+  **10.6G/step ≈ 106G/predict**。
+
+**机制定位（对照 Task-23 kernel census）**：
+- M=50 GEMM 族（64 launches/step = o16+down16+QKV8+q8+gateup16）=
+  Task-23 #1 kernel 族（cutlass 32x32 wmma bf16，704 launches/predict
+  含 ~64 prefill 侧，grid [64,4,1]=256 CTAs ≈ 1.5 waves @ 170 SMs，
+  **occ 13%**，avg 6.1µs）≈ **3.9ms/predict**；
+- 有效吞吐：o_proj 类 ~11 TFLOPS、gate/up-fused ~48 TFLOPS（对照
+  vision 侧 M=768 同普查 ~78 TFLOPS/s）——M=50 → 32-tile 下 2 个 M-tile
+  且第二 tile 56% 空转；**latency/wave-bound，非 FLOP-bound**；
+- 注意力 matmul 0.82G/step（交替结构）——量级小，低优先。
+
+**lever 排名**：(1) **max-autotune probe（Task 25b）**——手写 Triton
+lever 已关闭（Task 2：P1.3 Triton GEMM 输 cuBLAS），但 max-autotune
+是**不同机制**：inductor 对每个唯一 GEMM shape 基准测试 Triton 模板与
+aten/cuBLAS 并**自动选赢家**——只可能在模板真赢处偏离，不会像手写
+kernel 那样强制替换；**零代码**（denoise.mode ∈ COMPILE_MODES，
+compiler.py ir_mode 直通）。预注册判定：WIN = paired ≤ −0.3ms + 过门 +
+机制可见（kernel 族差分）；BLOCKED = 赢但过门失败；NEG = 关闭。
+数值惯例：max-autotune 选不同 kernel → 非逐位不变；gate = obs-A
+max_abs < 0.03（项目惯例）+ ma-vs-base 臂间差分单独记录（隔离
+autotune kernel 差分与 base 系统既有 bf16-QK^T 差分）。
+(2) 注意力 matmul（交替结构）——小，低优先；(3) fp32 胶水——tf32 已
+转化，可忽略。
+
+**结果文件**：results/task25_denoise_census_t25cen{,2,3,4}.json（v4 =
+完整：rows_deployed_raw 含 in_shapes/in_nodes + fuse_groups +
+census_by_shape）。
