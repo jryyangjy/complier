@@ -256,6 +256,20 @@ case "$PHASE" in
             --iters "${TASK25I_ITERS:-0}" \
             --warmup "${TASK25I_WARMUP:-3}" \
             --tag "${TASK25I_TAG:-t25i}" $TASK25I_EXTRA ;;
+    task25j)
+        # Phase VI Task 25j: pin-replay faithfulness + adoption protocol.
+        # 29534 verdict: the fully pinned system is in-process
+        # DETERMINISTIC (pin_i2==pin_i3 bit-identical, zero misses), but
+        # golden capture != pin replay (5/6 obs) and the pin replay FAILS
+        # the revised gate (obs-A 0.0320). Q1: capture-vs-pin decision
+        # equality (gemm_fp/pwfp/cache states) -> is the gap benchmark
+        # perturbation of the capture install? Q2: pin-replay gate pass
+        # rate over {capture->table->pin} iterations = adoption protocol.
+        # B0: replay the 29534 golden table in this fresh process = the
+        # true cross-process determinism test.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25j_probe.py \
+            --iters "${TASK25J_ITERS:-6}" --tag "${TASK25J_TAG:-t25j}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

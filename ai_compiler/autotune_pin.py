@@ -453,8 +453,14 @@ class AutotunePin:
         """Materialize the decision table from recorded events (capture) or
         from the live table (pin mode after rebmks). Last-write-wins per
         (op, cache_key, precision) slot; pad/bmt keys merge dicts."""
-        choices: dict = {}
-        descriptions: dict = {}
+        # Seed from the LIVE table (pin mode: loaded slots must survive —
+        # job 29534 bug: unseeded choices made effective_winners() return
+        # {} for pin installs, corrupting the selection fingerprint);
+        # recorded events then overwrite (last-write-wins) per slot.
+        choices: dict = {op: {ck: {p: dict(slot) for p, slot in precs.items()}
+                              for ck, precs in inputs.items()}
+                         for op, inputs in self.table["choices"].items()}
+        descriptions: dict = dict(self.table["descriptions"])
         pad: dict = dict(self.table["pad"])
         bmt: dict = dict(self.table["base_mm_time"])
         pointwise: dict = dict(self.table["pointwise"])
