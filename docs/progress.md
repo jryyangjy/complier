@@ -2749,3 +2749,103 @@ bf16），**唯一差异 = denoise.mode（reduce-overhead vs max-autotune，
 **结果文件**：results/task25b_maxautotune_t25bma.json（29505）+
 results/task25b_maxautotune_t25bcache.json（29506）；traces 在
 $FLOWSPEC_ARTIFACTS/task25b/traces/。
+
+---
+
+### 10.35 Task 25c：确定性 autotune 钉扎 —— 选择确定性 CONFIRMED、
+**性能 CONFIRMED（−0.912ms）、bit-identity REFUTED**（新发现：执行级
+数值抖动，独立于 kernel 选择）
+
+**用户指令**：推进 25b 后续菜单第 1 项（确定性钉扎），**不放宽数值
+门限**；自主开展后续研究，不因单配置未过验收关闭方向。
+
+**机制（ai_compiler/autotune_pin.py，commit 09c0c33）**：
+`AutotunePin` capture/pin 双模式包装器，patch 三个 torch 2.9.1 内部
+决策点：
+1. `codecache.PersistentCache.lookup` —— timing cache 命中表 → 直接
+   返回捕获的计时（**零 benchmark**）；pinned op 缺槽 → 现场 benchmark
+   + 整槽替换（计数 rebmk）；表外 op → 原样透传；
+2. `AlgorithmSelectorCache.prescreen_choices` → 空（CUTLASS 运行期参数
+   候选裁剪关闭——否则候选子集随运行期状态波动）；
+3. pad_mm 的 `should_pad`/`base_mm_time` 标量决策（同一 JSON 内
+   LocalCache 长键）→ 表优先。
+表格式 `flowspec-autotune-pin-v1`：meta 严格校验（torch/GPU/
+fp32_precision/triton 版本，load 时不符即拒绝）。**CompilePlan 轴
+`autotune_pin`**（commit 3d0898d）：仅与 autotuning denoise mode 合法
+组合（validate 拒绝静默 no-op），进 execution fingerprint（钉扎冻结
+一次选择抽签 = 不同的被执行程序）；execute_plan 在 region 编译前
+load+install，rollback 时 uninstall，report 带 LIVE final_stats。
+tests/test_plan.py 10/10 过。登录节点验证：命中免 benchmark、rebmk
+冻结计数、prescreen 关闭、pad 命中、hint 槽独立键。
+
+**Gate 语义修正（非放宽，commit 3d0898d）**：0.03 门在全部历史任务
+中从来只作用于 obs-A（25b 数据反证：obs-B 对**所有臂含 base** 都是
+0.036-0.050——若按全 obs 0.03 判，base 自己都不过门）。修订 =
+**obs-A < 0.03 绝对** + 非 A obs 与 base envelope 逐 obs parity
+（+0.005 margin）。obs-A 门一个字没动；parity 是新增的防退化条款。
+
+**探针（benchmarks/task25c_pin_probe.py，job 29507，全部真实数据）**：
+A0 base envelope → A 表征（2 warm + 2 cold + 1 子进程 capture）→
+B golden 捕获（过门 install 自身的 live 包装器导出表）→ C 钉扎验证
+（4 in-proc + 1 子进程）→ D paired 性能 + census → F B=2 workload。
+FX graph cache 强制关（否则缓存命中伪造确定性）。
+
+**结果**：
+- **A（选择抽签表征）**：warm（A1/A2）fp=e52a664b（原生缓存重放，
+  两次一致）；cold（A3/A4/A5，原生 timing JSON 移开）fp=6611a66d
+  （三次现场 benchmark 抽签一致——本 job 冷抽未翻车，25b 的 20 次
+  种群才有 25% 违例率）。**同 fp 不同数值**：A3/A4/A5 worst
+  0.0551/0.0535/0.0578、obs-A 0.0257/0.0276/0.0260——抖动已在选择
+  之外现形。
+- **B**：golden = A4（obs-A 0.027649 过门），表 = 13 槽
+  （mm×7 / addmm×2 / bmm×4），**5/13 槽 cuBLAS 获胜**（fp32
+  50×1440@1440×720 + 4 个 bf16 mm），其余 Triton 模板。
+- **C（仲裁）**：5 次钉扎 install（含跨进程）——**选择确定性
+  CONFIRMED**：单一 fp 44136fa3、rebmk=0、misses=0（表全覆盖）；
+  **bit-identity REFUTED**：全部 6 个 obs 的 5 次 install bit-hash
+  **5/5 互异**。数值带：obs-A 0.0268-0.0273（门内稳定）、obs-B
+  0.0535-0.0568、**obs-C 0.0331-0.0360（骑线）**。修订 gate 离线
+  重推：**2/5 过（C1/C3），3/5 败于 obs-C 0.0360 vs 阈 0.0350**
+  （margin 仅 0.001）——执行抖动恰好把骑线 obs 推过 parity 阈。
+  注：跨模式 fp 不可直接比（capture 记事件计时、pin 记全表——
+  blob 结构不同）；模式内部一致即有效。
+- **D（性能，4 轮旋转 paired）**：pin−base =
+  [−0.772, −0.959, −0.865, −0.972]，**median −0.912ms**（噪声底
+  ≤0.22）；census：cutlass_tc 1246→736 launches、triton 1697→2047、
+  triton_tem_fused 在 top-kernel——机制与 25b（−0.842）一致且更强。
+  运行中 verdict fast=False 是旧版代码 fast=(deterministic and …)
+  耦合所致（09c0c33 版本在跑）；HEAD 已解耦，数据支持 fast 独立成立。
+- **F（B=2）**：capture obs-A **0.03125 > 0.03**——B=2 workload 上
+  MA 系统 obs-A 越线；且 25c 没测 B=2 的 base envelope（parity 无
+  参照）→ 25d 补 xb2。
+
+**根因分析（新战线）**：抖动在选择全钉住后仍存在 → 与 autotune
+无关。已排除：输入（专用 Generator，逐位确定）、生成内核原子操作
+（**全 inductor 缓存 grep atomic_add = 0**）、fusion 基准漂移
+（`TritonBackend.benchmark_codegened_module` 有原生 `.kernel_perf`
+旁路缓存，31 个文件、本 job 仅新写 2 个——A3 起 fusion 决策稳定）、
+pad 决策（已钉扎）。**剩余嫌疑**：(1) cuBLAS/cuBLASLt 工作区依赖
+启发式（5/13 槽 cuBLAS 获胜 + eager matmul；split-K/算法选择随
+显存池状态浮动——量级与观察到的 ±0.001-0.003 相符）；(2)
+cudagraph_trees 交互；(3) 跨 install 编译产物差异（分配器对齐
+特化等）；(4) 其他运行期状态。
+
+**Task 25d（job 29508，进行中）**：二分实验——xb/xb2 base 对照对
+（B=1 + **B=2 envelope 补测**；25c D 阶段没存 bit-hash，此处重做）；
+x0 单 install 内 3 次重复 predict（**运行期状态 vs 编译产物**仲裁）；
+x1 控制对（复现抖动）；x2 max-autotune-no-cudagraphs 对（隔离
+cudagraph_trees）；x3 **cuBLAS 过滤表**对（5 个 cuBLAS 获胜槽剥除
+非 Triton 候选强制 Triton 获胜 + 测确定性税）；x4 无 graph passes
+对（隔离 eager LICM 区）。x5 臂 = 同一探针在
+CUBLAS_WORKSPACE_CONFIG=:4096:8 下重跑（cuBLAS 工作区假说全局检验）。
+
+**判定（截至本节写作时）**：钉扎解决了**选择波动**（用户目标①：
+单一指纹、零 rebmk、性能收益钉住 −0.912ms），但暴露出更底层的
+**执行级数值抖动**——它让骑线 obs 在 parity 阈上随机flip，因此
+pin 轴暂不进入采用判定；25d 定位根因后，若 x3（去 cuBLAS）稳定，
+"确定性 pin 表"（过滤非确定候选的变体）就是可采形态，确定性税由
+x3 的 paired 计时定量。
+
+**结果文件**：results/task25c_pin_probe_t25c.json（29507）、
+results/autotune_pin_denoise_t25c{,_b2}.json（钉扎表）；native cache
+快照在 $FLOWSPEC_ARTIFACTS/task25c/native_cache/。
