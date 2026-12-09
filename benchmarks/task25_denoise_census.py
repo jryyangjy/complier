@@ -57,25 +57,50 @@ def _opname(target):
     return parts[-2] if len(parts) >= 2 else str(target)
 
 
-def _shape_prop(gm, args):
-    """Return {node_name: (shape_tuple, dtype_str)} for every node, or raise."""
-    # Primary: ShapeProp (runs the graph eagerly, records tensor_meta).
+def _rec_shape(o):
+    if isinstance(o, torch.Tensor):
+        return (tuple(o.shape), str(o.dtype))
+    if isinstance(o, (list, tuple)):
+        return [_rec_shape(x) for x in o]
+    return None
+
+
+def _eager_shape_record(gm, args):
+    """PRIMARY (most faithful): run the GraphModule eagerly on the REAL
+    captured inputs with run_node monkeypatched to record every node's
+    output (shape, dtype). Job 29501 finding: the re-export fallback
+    produced inconsistent M values for same-stream QKV linears (50/250/
+    750/3615/4365) — re-export metas are NOT trustworthy here; ShapeProp
+    dies on export graphs' immutable_list constants."""
+    shapes = {}
+    orig = gm.run_node
+
+    def rn(n, *a, **k):
+        out = orig(n, *a, **k)
+        shapes[n.name] = _rec_shape(out)
+        return out
+
+    gm.run_node = rn
     try:
-        from torch.fx.passes.shape_prop import ShapeProp
-        sp = ShapeProp(gm)
-        sp.run(*args)
-        metas = {}
-        for n in gm.graph.nodes:
-            tm = n.meta.get("tensor_meta")
-            if tm is not None:
-                metas[n.name] = (tuple(tm.shape), str(tm.dtype))
-        if metas:
-            return metas, "shapeprop"
+        with torch.inference_mode():
+            gm(*args)
+    finally:
+        gm.run_node = orig
+    return shapes
+
+
+def _shape_prop(gm, args):
+    """Return ({node_name: (shape, dtype)} | None, method_str)."""
+    try:
+        metas = _eager_shape_record(gm, args)
+        n_tensor = sum(1 for v in metas.values()
+                       if isinstance(v, tuple))
+        if n_tensor:
+            return metas, "eager-run-node-record"
+        eager_err = "no tensor outputs recorded"
     except Exception as e:  # noqa: BLE001 — diagnostic fallback chain
-        sp_err = f"{type(e).__name__}: {e}"
-    else:
-        sp_err = "no tensor_meta recorded"
-    # Fallback: re-export and read fake-tensor node metas.
+        eager_err = f"{type(e).__name__}: {e}"
+    # Last resort (LOW CONFIDENCE — mark the result): re-export metas.
     import torch.export as te
     ep = te.export(gm, args, strict=False)
     metas = {}
@@ -83,7 +108,7 @@ def _shape_prop(gm, args):
         v = n.meta.get("val")
         if isinstance(v, torch.Tensor):
             metas[n.name] = (tuple(v.shape), str(v.dtype))
-    return metas, f"re-export ({sp_err})"
+    return metas, f"re-export-LOWCONF (eager failed: {eager_err})"
 
 
 def _module_family(weight_target):
@@ -108,7 +133,9 @@ def _census_nodes(gm, metas):
             continue
         row = {"node": n.name, "op": op, "target": str(n.target),
                "module": None, "weight_target": None,
-               "M": None, "N": None, "K": None, "z": None, "dtype": None}
+               "M": None, "N": None, "K": None, "z": None, "dtype": None,
+               "in_nodes": [a.name for a in n.args if isinstance(a, fx.Node)],
+               "in_shapes": None}
         args = [a for a in n.args if isinstance(a, fx.Node)]
 
         def meta_of(a):
@@ -132,10 +159,17 @@ def _census_nodes(gm, metas):
             a, b = (n.args[0], n.args[1]) if op != "addmm" else \
                    (n.args[1], n.args[2])
             am, bm = meta_of(a), meta_of(b)
-            if am and am[0] and len(am[0]) == 2:
+            row["in_shapes"] = {"a": am[0] if am else None,
+                                "b": bm[0] if bm else None}
+            # 3-D matmul = batched (attention QK^T / PV): z,M,K x z,K,N
+            if op == "matmul" and am and bm and am[0] and bm[0] \
+                    and len(am[0]) == 3 and len(bm[0]) == 3:
+                row["z"], row["M"], row["K"] = am[0]
+                row["z"], row["K"], row["N"] = bm[0]
+            elif am and am[0] and len(am[0]) == 2:
                 row["M"], row["K"] = am[0]
-            if bm and bm[0] and len(bm[0]) == 2:
-                row["K"], row["N"] = bm[0]
+                if bm and bm[0] and len(bm[0]) == 2:
+                    row["K"], row["N"] = bm[0]
             row["dtype"] = (bm or am or (None, None))[1]
             # constant-weight attribution when b is get_attr
             if isinstance(b, fx.Node) and b.op == "get_attr":
