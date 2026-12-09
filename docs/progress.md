@@ -2187,3 +2187,57 @@ bf16 或 fp32-SDPA 两档）；(b) **零代码探针：allow_tf32=True**——
 若 cuBLAS 对这些 fp32 GEMM 启用 TF32 tensor core，可能白捡大部分收益。
 两者都是数值惯例变更，门 = max_abs<0.03 惯例 + 明确标注风险
 （下游任务成功率从未测量过，本系统一切"正确性"都是输出差惯例）。
+
+### 10.28 Task 20：TF32 fp32-matmul 精度轴 —— **真实赢（零代码 lever）：
+B=1 −0.349ms / B=2 −0.915ms（双尺度 5/5）；已固化为 plan 轴
+fp32_precision；剩余 sgemm = attention QK^T bmm（Task 21 SDPA 候选）
+（jobs 29376/29377，commits a13e130→a35aabe）
+
+**动机（§10.27 根因的直接兑现）**：eager_attention_forward 的 fp32
+QK^T（~2.3-2.6ms sgemm/predict）默认走 IEEE fp32 cuBLAS（全代码库无
+人设过 allow_tf32；Task 18 B=2 job 日志里 Inductor 自己都在警告
+"TensorFloat32 tensor cores ... available but not enabled"）。零代码
+探针：`torch.backends.cuda.matmul.allow_tf32=True`（在 execute_plan
+捕获前设置——CUDA graph 冻结捕获时的 kernel 选择）。
+
+**结果（paired，当前最优系统 = LICM+fuse+msB+nokv 为底）**：
+
+| | B=1（29376，t20tf32） | B=2（29377，t20b2） |
+|---|---|---|
+| paired on−off | [−0.235,−0.396,−0.349,−0.416,−0.324] **median −0.349** | [−0.83,−0.915,−0.928,−0.758,−0.967] **median −0.915** |
+| 噪声地板 | 0.019 / −0.009 | −0.041 / −0.017 |
+| p50 | off 22.51-22.72 → on **22.21-22.34** | off 32.01-32.16 → on **31.18-31.39** |
+| census sgemm | 312→**176** launches（−136），2.27→1.19ms | 313→**80**（−233，74% 转化），2.56→0.53ms |
+| census tensor-core GEMM | +136 launches（精确对应），9.66→10.37ms | +233，17.86→19.08ms |
+| kernel GPU | 16.80→16.38（−0.42） | 26.68→25.81（−0.87） |
+| 正确性 | on 0.023869 **< 基线 0.024836** | on **0.025285**（门 0.03 的 84%） |
+
+**机制**：B=2 转化 74%（vs B=1 的 51%）——M 维更大 → tensor-core
+tile 利用率更高；wall 降 ≈ GPU 降（B=2 GPU-bound 直通，Task 18 定律
+再现）；转化后的 tensor-core GEMM 单核略慢于节省（+1.2 vs −2.0），
+净赚在 sgemm 侧。**赢幅随 batch 放大**（−0.35→−0.92），与 fuse 同
+型——GPU-bound 区间放大律的第三个实例。
+
+**数值惯例声明（必须随结果引用）**：TF32 = 10-bit 尾数，**非逐位
+不变**。B=1 下输出差反而小于 fp32-exact 基线（0.0239 < 0.0248——
+tf32 舍入与下游误差部分抵消，单样本非保证）；B=2 下 0.0253 达门限
+84%——**余量有限，batch 再放大需复测**。本项目一切"正确性"皆为
+输出差惯例（下游任务成功率从未测量），此 lever 是该惯例下最激进的
+数值变更，引用时必须带此标注。
+
+**工程固化（commit a35aabe）**：plan 轴 `fp32_precision ∈
+{highest, high}`（默认 highest = 历史惯例不变）；execute_plan 在
+**任何区域编译/捕获之前**设置 allow_tf32、_rollback 恢复；参与
+execution fingerprint（不同捕获 kernel + 不同数值 = 不同执行）；
+validate() 成员检查；test_fp32_precision_axis 新增，test_plan 7/7
+（顺带修复自 Task 18 起就 stale 的 registry want-set——当时只跑了
+pass 自己的测试文件）。
+
+**判定**：(1) **新最优系统 = fs_msB_nokv + fuse + fp32_precision=high**
+（B=1 ~22.0ms / B=2 ~31.2ms）；(2) 零代码全局 flag 值 −0.35/−0.92ms
+——**"环境默认值"本身是被忽视的 lever 类别**（Inductor 警告早就在了）；
+(3) 剩余 176/80 个 sgemm = attention QK^T bmm（magma_sgemmEx<true>，
+z=B×heads，M=50 tiny）——**Task 21 候选：eager-attention→SDPA/flash
+rewrite**（消掉全部剩余 fp32 attention + softmax/where 开销；数值
+步长更大：bf16 scores 8-bit 尾数）；(4) 回归保险：默认 highest 不变，
+旧 plan/旧测量全部向后兼容。
