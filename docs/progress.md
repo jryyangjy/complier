@@ -1969,7 +1969,8 @@ on__nokv = **33.942**，第 6 评估，与 B=1 round-1 命中同型；两控制�
 （早于 B=1 的 12/16：稳定性 pass 替代了确认轮，胜族内无新信息可采）。
 
 **判定**：(1) **fs_msB_nokv 在两个 batch 尺度上都是扩展空间 oracle
-最优**——Phase-VI 系统主张获得 B=1/B=2 双 workload 独立搜索确认；
+最优**——Phase-VI 系统主张获得 B=1/B=2 双 workload 独立搜索确认（后被
+Task 18 融合 lever 刷新，见 §10.25）；
 (2) Task 8/15 的"feedback-driven AI ≥ oracle"在两 workload 复现（B=2
 第 6 评估命中 + 自发稳定性验证）；(3) **oneshot 纯先验通道 workload
 依赖**：B=1 命中（+0.222）/ B=2 未命中（+2.674）——先验迁移质量由
@@ -1977,3 +1978,81 @@ on__nokv = **33.942**，第 6 评估，与 B=1 round-1 命中同型；两控制�
 先验盲区，两 workload 均胜出；(4) B=2 排序压缩（top 族间距 ~0.1-0.2ms）
 意味着 B=2 的"最优"分辨需要多 rep——coordinate 与 AI 的 gap（+0.043/
 −0.012）都在单 rep 噪声带内，实质持平。
+
+### 10.25 Task 18：fuse_shared_input_linears —— **真实赢：paired −1.0ms
+（5/5），kernel GPU −1.46ms，自 Task 6 以来首个纯 GPU-time 赢**；新最优
+系统 = fs_msB_nokv + fuse（jobs 29359-29370，tag t18fuse/t18fuse2）
+
+**动机（Task 16 B=2 kernel census 的延伸）**：B=2 trace 显示 **39% GPU
+时间在 tiny wmma GEMM**（cutlass 32x32 tile：5.958ms×832 + 4.891ms×72
+launch，~7μs/个——launch/occupancy-bound 而非 FLOP-bound）；flash
+attention 已被 SDPA 融合（flash_fwd 1.93ms——重写 SDPA 方向已死）；
+~2.4ms fp32 non-tensor-core 残余（magma_sgemmEx×176 + simt_sgemm×80，
+来源未明）。假设：把**共享同一输入节点、各自常量权重的 linear 组**
+（QKV 三元组、gate/up MLP 对）横向融合成单个大 GEMM，可把 N 次 tiny
+launch 换成 1 次更大、tiling 更优的 GEMM。
+
+**18a——GEMM 形状归因 harness（负结果，结构性限制）**：kineto trace
+External-id join（cpu_op "External id" ↔ kernel；cpu_op 无 correlation
+字段）在 CUDA-graph replay 下**只能归因 0.6% GPU 时间**——graph 内 kernel
+不携带捕获时 op 的 External id。放弃动态归因，转向静态图分析。
+
+**18b——pass 设计**（ai_compiler/passes/fuse_linears.py，commit
+f439631）：`FuseSharedInputLinearsPass`——按输入节点分组
+`aten.linear.default(x, W_i[, b_i])`（权重必须 get_attr 常量节点），组内
+≥2 且全部满足：2-D 权重、同 K 维、同 dtype、bias 全有或全无。变换：
+`W=cat([W_1..W_n], 0)`（register_buffer，persistent=False）→ 1 个
+`linear(x, W[, cat(b)])` + `aten.split_with_sizes.default` +
+`operator.getitem` 切片。数学上逐切片同值；bf16 tiling 可能不同——门是
+max_abs<0.03 惯例而非 bit-identity（与 Task 13 同）。保守拒绝策略：
+不合规组跳过不硬凑。排序：在 per_request_licm **之后**跑（LICM 先把
+16 条 k/v 前缀链移出循环体，剩余共享输入组才是融合对象）。单元测试
+4/4（对/三元组融合输出 allclose、mixed-bias 与 K 维不匹配跳过、注册表）。
+
+**18b 首跑 = null（静默拒绝）+ 18c/d 调试链**：首跑 paired +0.017≈噪声、
+census 两臂全同——pass 在真实图上**静默拒绝全部组**。三连诊断：
+(1) `_gemm_node_count` 匹配 bug——`rsplit(".",1)[-1]` 取到 overload 段
+"default" 恒 0（修为 op-name 段 parts[-2]，commit c7f2575）；
+(2) graph dump：export 图含 116 个 aten.linear.default，组确实存在
+（节点名下划线 vs target 点分是两回事）；(3) diag（task18_diag.py）：
+LICM 前后各 24 组，**全部拒绝于 "weight not resolvable"**——根因：
+export 图 get_attr target 是**点分路径**
+（"_m.vlm_with_expert.lm_expert.layers.0.self_attn.q_proj.weight"），
+plain getattr 走不进去。修复：复用 LICM 的
+`_resolve`/`_collect_attr_tensors`（覆盖 named_parameters/_buffers/
+_constants + 点分 walk + 末段索引，commit 6eebbd6）。
+
+**赢（job 29370，tag t18fuse2，5 rounds × 30 iters，B=1/s10，rotated
+arm order + 同 plan 噪声对）**：
+
+| 量 | fs_best（LICM） | fs_fuse（LICM+fuse） | Δ |
+|---|---|---|---|
+| paired fuse−best（5 rounds） | — | — | **[−0.861,−0.991,−1.105,−1.0,−1.033]，median −1.0（5/5）** |
+| 噪声地板（best_dup / fuse_dup） | 0.035 | 0.206 | 赢幅 ≈ 5-30× 噪声 |
+| p50（5 rounds） | 23.32-23.54 | 22.42-22.46 | — |
+| kernel launches | 4097 | 3777 | **−320** |
+| GEMM kernel launches | 1390 | 1070 | **−320** |
+| kernel GPU ms | 18.242 | 16.780 | **−1.46** |
+| GEMM GPU ms | 11.127 | 9.646 | −1.48 |
+| 输出正确性 | max_abs 0.024836 | **0.024836（bit-identical）** | 全臂同值 |
+
+pass 证据：LICM legal（16 chains，2591→2169 nodes）→ fuse legal
+（**"24 fuseable groups (sizes 3,2,2,…)"；56 linear nodes → 24 fused
+GEMMs**，2169→2185 nodes：−32 linear +24 split +24 getitem）；组构成 =
+8 个 QKV 三元组（8×3=24）+ 16 个 gate/up 对（16×2=32）= 56；
+fx gemm nodes 148→100；eager anchor 151.654。
+
+**机制判定**：−320 次 tiny-GEMM launch 直接对应 −320 kernel launches；
+GEMM GPU −1.48ms ≈ 总 kernel GPU −1.46ms——**赢全部来自 GEMM 本体**
+（更大 GEMM 的 tiling/occupancy 收益 + launch tail 消失），非 host 侧。
+wall −1.0 < GPU −1.46：部分 GPU 节省被其他关键路径遮蔽。输出 bit-
+identical（bf16 舍入恰好同值，与 Task 13 同现象；门是 max_abs 惯例）。
+
+**判定**：(1) **自 Task 6 以来首个纯 GPU-time 赢**——Task 13 系 host 侧
+（staging −0.86ms），Task 14 后 host-overhead 方向收益递减，本次是内核
+本体优化，且机制被 census 双向验证（launch 数与 GPU 时间同降）；
+(2) **新最优系统 = fs_msB_nokv + fuse_shared_input_linears**（graph_passes
+=[per_request_licm, fuse_shared_input_linears]）；(3) 静默拒绝→三连诊断
+→点分路径根因是 pass 开发的标准故障模式样本：**is_legal 的拒绝原因必须
+可诊断**（本靠 diag 子任务才看见 "not resolvable"）；(4) 跨 job 复验
+（job 29371，tag t18fuse3）进行中。
