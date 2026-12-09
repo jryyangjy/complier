@@ -1,0 +1,262 @@
+{
+  "phase": "search",
+  "strategy": "coordinate",
+  "workload": "2/10",
+  "wl_tag": "B2_s10",
+  "budget": 16,
+  "seed": 42,
+  "readoff": {
+    "1": 36.713,
+    "4": 34.584,
+    "8": 34.074,
+    "16": 33.997
+  },
+  "evaluated": [
+    "no_hoist__prefill_nocg__off__clone",
+    "hoist__prefill_nocg__off__clone",
+    "hoist__eager_prefill__off__clone",
+    "hoist__prefill_cg__off__clone",
+    "hoist__prefill_cgc__off__clone",
+    "hoist__prefill_cgc__on__clone",
+    "hoist__prefill_cgc__on__nokv",
+    "no_hoist__prefill_cgc__on__nokv",
+    "hoist__prefill_cg__on__nokv",
+    "hoist__prefill_cg__on__clone",
+    "no_hoist__prefill_cg__on__nokv"
+  ],
+  "invalid_ratio": 0.0,
+  "search_wall_s": 108.1,
+  "trace": [
+    {
+      "candidate": "no_hoist__prefill_nocg__off__clone",
+      "cum_evals": 1,
+      "status": "ok",
+      "p50": 36.713,
+      "p95": 37.233,
+      "wall_p50_ms": 36.705,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1001.6,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 0.0,
+        "first_call_s": 7.03,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 8.31,
+      "best_so_far_ms": 36.713
+    },
+    {
+      "candidate": "hoist__prefill_nocg__off__clone",
+      "cum_evals": 2,
+      "status": "ok",
+      "p50": 36.004,
+      "p95": 36.175,
+      "wall_p50_ms": 36.013,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1031.2,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 4.59,
+        "first_call_s": 4.7,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 10.5,
+      "best_so_far_ms": 36.004
+    },
+    {
+      "candidate": "hoist__eager_prefill__off__clone",
+      "cum_evals": 3,
+      "status": "ok",
+      "p50": 46.08,
+      "p95": 46.699,
+      "wall_p50_ms": 46.087,
+      "finite": true,
+      "max_abs_diff": 0.007739,
+      "mae": 0.001218,
+      "peak_mem_mb": 1036.5,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 2.15,
+        "first_call_s": 4.38,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 8.09,
+      "best_so_far_ms": 36.004
+    },
+    {
+      "candidate": "hoist__prefill_cg__off__clone",
+      "cum_evals": 4,
+      "status": "ok",
+      "p50": 34.584,
+      "p95": 34.782,
+      "wall_p50_ms": 34.593,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1031.2,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 4.67,
+        "first_call_s": 4.29,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 10.11,
+      "best_so_far_ms": 34.584
+    },
+    {
+      "candidate": "hoist__prefill_cgc__off__clone",
+      "cum_evals": 5,
+      "status": "ok",
+      "p50": 34.497,
+      "p95": 34.627,
+      "wall_p50_ms": 34.506,
+      "finite": true,
+      "max_abs_diff": 0.016219,
+      "mae": 0.004326,
+      "peak_mem_mb": 1101.4,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 5.75,
+        "first_call_s": 4.31,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 11.22,
+      "best_so_far_ms": 34.497
+    },
+    {
+      "candidate": "hoist__prefill_cgc__on__clone",
+      "cum_evals": 6,
+      "status": "ok",
+      "p50": 34.278,
+      "p95": 34.501,
+      "wall_p50_ms": 34.286,
+      "finite": true,
+      "max_abs_diff": 0.016219,
+      "mae": 0.004326,
+      "peak_mem_mb": 1102.7,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 5.65,
+        "first_call_s": 4.34,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 11.27,
+      "best_so_far_ms": 34.278
+    },
+    {
+      "candidate": "hoist__prefill_cgc__on__nokv",
+      "cum_evals": 7,
+      "status": "ok",
+      "p50": 34.074,
+      "p95": 34.18,
+      "wall_p50_ms": 34.081,
+      "finite": true,
+      "max_abs_diff": 0.016219,
+      "mae": 0.004326,
+      "peak_mem_mb": 1101.4,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 5.75,
+        "first_call_s": 4.34,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 11.36,
+      "best_so_far_ms": 34.074
+    },
+    {
+      "candidate": "no_hoist__prefill_cgc__on__nokv",
+      "cum_evals": 8,
+      "status": "ok",
+      "p50": 34.634,
+      "p95": 34.891,
+      "wall_p50_ms": 34.643,
+      "finite": true,
+      "max_abs_diff": 0.016219,
+      "mae": 0.004326,
+      "peak_mem_mb": 1091.5,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 0.01,
+        "first_call_s": 7.41,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 8.72,
+      "best_so_far_ms": 34.074
+    },
+    {
+      "candidate": "hoist__prefill_cg__on__nokv",
+      "cum_evals": 9,
+      "status": "ok",
+      "p50": 33.997,
+      "p95": 34.223,
+      "wall_p50_ms": 34.006,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1021.4,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 4.64,
+        "first_call_s": 4.37,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 10.28,
+      "best_so_far_ms": 33.997
+    },
+    {
+      "candidate": "hoist__prefill_cg__on__clone",
+      "cum_evals": 10,
+      "status": "ok",
+      "p50": 34.368,
+      "p95": 34.532,
+      "wall_p50_ms": 34.379,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1031.2,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 4.77,
+        "first_call_s": 4.43,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 10.48,
+      "best_so_far_ms": 33.997
+    },
+    {
+      "candidate": "no_hoist__prefill_cg__on__nokv",
+      "cum_evals": 11,
+      "status": "ok",
+      "p50": 34.858,
+      "p95": 35.176,
+      "wall_p50_ms": 34.789,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1021.4,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 0.0,
+        "first_call_s": 6.46,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 7.77,
+      "best_so_far_ms": 33.997
+    }
+  ]
+}
