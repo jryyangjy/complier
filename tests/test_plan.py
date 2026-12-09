@@ -117,6 +117,28 @@ def test_fp32_precision_axis():
     assert any("fp32_precision" in x for x in bad.validate())
 
 
+def test_vision_batch_cameras_axis():
+    # Phase VI Task 22: cross-camera vision batching axis. Default False
+    # (backward compatible); True is legal, serializes, and MUST change the
+    # execution fingerprint (restructured execution + batched-GEMM numerics).
+    p = pl.CompilePlan()
+    assert p.vision_batch_cameras is False
+    assert p.validate() == [], p.validate()
+    d = {"vision_batch_cameras": True}
+    p_b = pl.CompilePlan.from_dict(d)
+    assert p_b.vision_batch_cameras is True
+    assert p_b.validate() == [], p_b.validate()
+    assert p_b.to_dict()["vision_batch_cameras"] is True
+    assert (p_b.execution_fingerprint()
+            != pl.CompilePlan.from_dict({}).execution_fingerprint())
+    # old plans without the field deserialize to False
+    old = {"prefill": {"compile": True, "mode": "reduce-overhead",
+                       "scope": "prefill"}}
+    p_old = pl.CompilePlan.from_dict(old)
+    assert p_old.vision_batch_cameras is False
+    assert p_old.validate() == [], p_old.validate()
+
+
 def test_legal_vs_benefit_separation():
     # KV hoisting: a LEGAL, lossless transform whose measured E2E benefit is negative.
     info = pass_info()
@@ -146,7 +168,7 @@ if __name__ == "__main__":
     names = ["test_registry_has_candidate_set", "test_default_plan_is_legal",
              "test_roundtrip", "test_validate_catches_problems",
              "test_legal_vs_benefit_separation", "test_vision_axis",
-             "test_fp32_precision_axis"]
+             "test_fp32_precision_axis", "test_vision_batch_cameras_axis"]
     for name in names:
         try:
             globals()[name](); print("PASS", name)

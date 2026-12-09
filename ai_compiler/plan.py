@@ -169,6 +169,13 @@ class CompilePlan:
     # execute_plan (allow_tf32 before ANY region compile/capture — the CUDA
     # graph freezes the kernel choice), rolled back with it.
     fp32_precision: str = "highest"
+    # Phase VI Task 22: cross-camera vision batching — the per-camera
+    # embed_image calls become ONE vision-region call (Task-22a microbench:
+    # 3xM256 -> 1xM768 cuts the vision-MLP GEMM pair 35%; M=256 is wave-
+    # quantized at ~96 blocks/170 SMs). Installed by execute_plan (rebinds
+    # model.embed_prefix), rolled back with it. Changes execution structure
+    # AND numerics (batched GEMM tiling — not bit-identical). Default False.
+    vision_batch_cameras: bool = False
     source: str = "rules"
 
     @classmethod
@@ -186,6 +193,7 @@ class CompilePlan:
             licm=LicmSpec.from_dict(d.get("licm")),
             mark_step_begin=bool(d.get("mark_step_begin", False)),
             fp32_precision=str(d.get("fp32_precision", "highest")),
+            vision_batch_cameras=bool(d.get("vision_batch_cameras", False)),
             source=str(source or d.get("source", "rules")),
         )
 
@@ -196,6 +204,7 @@ class CompilePlan:
                 "kernel_tier": self.kernel_tier, "licm": self.licm.to_dict(),
                 "mark_step_begin": self.mark_step_begin,
                 "fp32_precision": self.fp32_precision,
+                "vision_batch_cameras": self.vision_batch_cameras,
                 "kernel_schedule": self.kernel_schedule.to_dict()}
 
     def execution_dict(self):
@@ -214,6 +223,10 @@ class CompilePlan:
                 # fp32_precision changes captured kernels (TF32 vs IEEE sgemm)
                 # AND the numerics — distinct executions, distinct fingerprints.
                 "fp32_precision": self.fp32_precision,
+                # vision_batch_cameras restructures execution (3 vision calls
+                # -> 1 batched call) AND the numerics (batched GEMM tiling is
+                # not bit-identical) — distinct execution, distinct fingerprint.
+                "vision_batch_cameras": self.vision_batch_cameras,
                 # kernel_schedule is execution-relevant: the Task-2 executor
                 # (kernel_patch.apply_kernel_schedule) consumes it, so two plans with
                 # different schedules run different kernels and MUST get distinct

@@ -991,6 +991,16 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                                _saved_attrs, batch=batch, noise=noise,
                                policy=policy)
 
+        # 2a) Phase VI Task 22: cross-camera vision batching (plan axis).
+        # Installed AFTER the prefill scope so it wraps whatever embed_prefix
+        # the scope install left in place; skipped (with a report reason) for
+        # scopes that compile/replace embed_prefix themselves. The existing
+        # _rollback restores model.embed_prefix (captured pre-install).
+        if plan.vision_batch_cameras:
+            from .vision_batch import install_vision_batching
+            install_vision_batching(model, report,
+                                    prefill_scope=plan.prefill.scope)
+
         # 2b) kernel tier (skipped when already applied above for the vision axis)
         if not _vision_active:
             _apply_kernel_tier()
