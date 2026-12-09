@@ -126,9 +126,11 @@ def main():
             for tag in ("keys", "values"):
                 t = getattr(layer, tag, None)
                 if torch.is_tensor(t):
-                    h[f"L{li}.{tag}"] = (list(t.shape),
-                                         _bit_hash(t.detach().cpu()
-                                                   .contiguous()))
+                    # bf16 has no numpy view; bf16->fp32 is exact+injective
+                    t = t.detach().cpu().contiguous()
+                    if t.dtype == torch.bfloat16:
+                        t = t.float()
+                    h[f"L{li}.{tag}"] = (list(t.shape), _bit_hash(t))
         return h
 
     def install_and_predict(label, *, spy_steps=False, obs_subset=None,
