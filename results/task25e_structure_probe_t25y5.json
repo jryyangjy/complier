@@ -1,0 +1,192 @@
+{
+ "protocol": {
+  "phase": "task25e_structure_probe",
+  "table": "results/autotune_pin_denoise_t25c.json",
+  "phases": [
+   "y5"
+  ],
+  "cache_root": "/cluster/data/users/yjy/FlowSpec/cache/inductor",
+  "seeds": {
+   "A": 1000,
+   "B": 101,
+   "C": 202,
+   "D": 3000,
+   "E": 3001,
+   "F": 3002
+  }
+ },
+ "phases": {
+  "y5_three_install": {
+   "installs": [
+    {
+     "label": "y5_1",
+     "install_s": 24.4,
+     "region_cfg": {
+      "denoise": {
+       "strategy": "ir",
+       "cudagraph_scope": "per-unit",
+       "ir": true
+      },
+      "fingerprint": "None"
+     },
+     "obs_bit_hashes": {
+      "A": "a682fa71b6170d10",
+      "B": "d1c6e2426dffc476",
+      "C": "ebdf795501fda5eb",
+      "D": "e3ab70a46f11c1bd",
+      "E": "18c5fb90bb7cc678",
+      "F": "f85ae15159e4f756"
+     },
+     "obs_max_abs": {
+      "A": 0.025513,
+      "B": 0.054064,
+      "C": 0.035664,
+      "D": 0.034193,
+      "E": 0.022767,
+      "F": 0.023522
+     },
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0
+     },
+     "selection_fp": "44136fa355b3678a"
+    },
+    {
+     "label": "y5_2",
+     "install_s": 22.9,
+     "region_cfg": {
+      "denoise": {
+       "strategy": "ir",
+       "cudagraph_scope": "per-unit",
+       "ir": true
+      },
+      "fingerprint": "None"
+     },
+     "obs_bit_hashes": {
+      "A": "a61992aec2f42dec",
+      "B": "2fc970785bb3cf4e",
+      "C": "583ee6d4a9b747e4",
+      "D": "386ebc1f1877ebba",
+      "E": "4489a09fdb2696c6",
+      "F": "2131c8dfe6af3a79"
+     },
+     "obs_max_abs": {
+      "A": 0.027958,
+      "B": 0.053756,
+      "C": 0.037509,
+      "D": 0.033037,
+      "E": 0.025699,
+      "F": 0.02463
+     },
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0
+     },
+     "selection_fp": "44136fa355b3678a"
+    },
+    {
+     "label": "y5_3",
+     "install_s": 23.1,
+     "region_cfg": {
+      "denoise": {
+       "strategy": "ir",
+       "cudagraph_scope": "per-unit",
+       "ir": true
+      },
+      "fingerprint": "None"
+     },
+     "obs_bit_hashes": {
+      "A": "7df96c1db67bdb59",
+      "B": "ee2193e0653d3997",
+      "C": "0d4010452087f9e3",
+      "D": "5c005072d2852200",
+      "E": "7315ba6938ffc484",
+      "F": "a4280d00e878eb18"
+     },
+     "obs_max_abs": {
+      "A": 0.028155,
+      "B": 0.057833,
+      "C": 0.03502,
+      "D": 0.034152,
+      "E": 0.02546,
+      "F": 0.021943
+     },
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0
+     },
+     "selection_fp": "44136fa355b3678a"
+    }
+   ],
+   "pairwise_hash_equal": {
+    "i1_vs_i2": {
+     "A": false,
+     "B": false,
+     "C": false,
+     "D": false,
+     "E": false,
+     "F": false
+    },
+    "i2_vs_i3": {
+     "A": false,
+     "B": false,
+     "C": false,
+     "D": false,
+     "E": false,
+     "F": false
+    },
+    "i1_vs_i3": {
+     "A": false,
+     "B": false,
+     "C": false,
+     "D": false,
+     "E": false,
+     "F": false
+    }
+   },
+   "i1_eq_i2_all": false,
+   "i2_eq_i3_all": false,
+   "i1_eq_i3_all": false
+  }
+ },
+ "verdict": {
+  "per_phase": {},
+  "wall_s": 207.0
+ }
+}
