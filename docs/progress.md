@@ -2309,3 +2309,76 @@ FX pass。
 （减少 attention 调用次数/更长序列摊销），非编译器 lever。**当前最
 优系统不变 = fs_msB_nokv + fuse + fp32_precision=high**（B=1
 ~22.1ms paired 复现，本 job base 臂 21.9-22.3）。
+
+### 10.30 Task 22：cross-camera vision batching —— **probe GO（job 29383）：
+新机制类"跨调用批处理重复区域实例"；B=1 MLP 12.1%/gelu 14.1%，
+B=2 MLP 43.5%（wave-quant 悬崖），conv 37.8%；组合估计 ~0.5ms ≫ 噪声
+地板；E2E paired 进行中（job 29384）**
+
+**发现（Task 21 census 后系统排查）**：vision tower 每次 predict 运行
+**3 次**——policy 有 3 个相机（camera1/2/3，各 3×256×256），
+`embed_prefix` 按相机循环 → 3 次相同的 CG replay。其 MLP GEMM 在
+M=256 patch 尺度（fc1 [256,768]×[768,3072]、fc2 [256,3072]×[3072,768]，
+bf16）仅 ~78 TFLOP/s（128×64 tile ~96 blocks vs 170 SMs，wave
+quantization），合计 ~3.3ms GPU = **当前最大单项**。另澄清 relu-epilogue
+GEMM 家族（264 launches/4.06ms）：模型用 gelu/silu 无 relu——relu tag
+是 cuBLASLt epilogue 命名 artifact，语义正确。
+
+**机制假设**：3 相机批处理为 ONE 调用（M=768）改善 per-row GEMM 效率
+（wave 填充 + 权重读取摊销）。probe-before-build：先测 raw cuBLASLt
+scaling（jobs 29380 fc2 链式 bug → 29382 stack/cat bug → 29383 最终）。
+
+**M-scaling 表（per-call-sync，bf16）**：
+
+| M | fc1 µs | fc2 µs | pair µs | pair µs/row | TFLOPS(fc1) |
+|---|---|---|---|---|---|
+| 196 | 23.52 | 26.34 | 49.86 | 0.2544 | 39.3 |
+| 256 | 23.81 | 30.30 | 54.11 | 0.2114 | 50.7 |
+| 512 | 29.14 | 43.36 | 72.50 | 0.1416 | 82.9 |
+| 768 | 51.63 | 54.14 | 105.78 | 0.1377 | 70.2 |
+| 1536 | 52.06 | 49.95 | 102.02 | 0.0664 | 139.2 |
+| 3072 | 91.12 | 85.89 | 177.01 | 0.0576 | 159.1 |
+
+**wave-quantization 悬崖**（负载定律第 4 例的 GEMM 尺度版）：M=1536
+pair=102.0µs ≈ M=768 的 105.8µs——**2× 工作量同时间**（139.2 vs
+70.2 TFLOPS）。B=2 工作负载（M=512→1536）正坐在悬崖上。
+
+**直接对比（pipelined，CG-faithful——关键方法论修正）**：
+
+| 尺度 | seq（3×） | batched（1×） | 降幅 | +gelu 降幅 | max_abs |
+|---|---|---|---|---|---|
+| B=1（M256→M768） | 109.84µs | 96.58µs | **12.1%** | **14.1%** | 0.0 |
+| B=2（M512→M1536） | 159.81µs | 90.37µs | **43.5%** | **44.3%** | 0.0156 |
+| conv（3×B1→1×B3） | 355.25µs | 220.88µs | **37.8%** | — | — |
+
+**方法论教训**：per-call-sync 表严重高估收益（同数据 35% → pipelined
+12.1%）——CG replay 内 kernel 是流水的，**pipelined 直接对比才是
+CG-faithful 数字**。判定规则相应精化：不只看 MLP 单项，weigh 完整
+lever（MLP 双尺度 + conv + 2 fewer replays/staging）。
+
+**GO 判定**：B=1 组合估计 = vision MLP ~3.3ms × ~14% ≈ 0.46ms + conv
+~0.13ms + replay 开销 ≈ **~0.5-0.6ms ≫ 噪声地板 0.1ms**，机制有支撑
+（wave quantization 实测 + 悬崖定位）→ **GO**。B=2 悬崖尺度预期更大。
+
+**实现（wrapper，commit 080b556）**：`ai_compiler/vision_batch.py`——
+rebind `model.embed_prefix` 为薄 wrapper：(1) `torch.cat` 堆叠相机 →
+ONE `embed_image` 调用（batched conv + 一次 captured-region replay）；
+(2) 临时 swap `vlm_with_expert.embed_image` 为按序分发预计算切片的
+iterator → **原始 embed_prefix 函数体逐字运行**（embedding scaling、
+mask 组装、special tokens、prefix padding 零重复、零语义漂移）；
+(3) finally 恢复原 embed_image。守护：scope 冲突（embed/full/
+embed_export 下 dynamo guard 会因 per-call swap 失效 → 拒装）；
+n<1 或 shape 不一致 → 原路径回退；消费次数不匹配 → StopIteration
+fail-loud（silent-skip 教训）。plan 轴 `vision_batch_cameras`
+（fingerprint 参与，默认 False）。测试 6/6 + 8/8 绿（CPU mock；
+bound-method `is` 比较陷阱：每次访问重建对象，比 `__func__`）。
+
+**数值注记**：batched GEMM tiling 与 per-camera 调用不同 → bf16 舍入
+差异，输出**非 bit-identical**（随机数据 B=1 max_abs=0.0、B=2
+0.0156；真实权重 + 全 pipeline 由 E2E gate 判定：obs-A max_abs < 0.03，
+记录不假设）。
+
+**进行中**：E2E paired benchmark（job 29384，harness commit 3e2e385）
+——4 臂（base/base_dup/batch/batch_dup）paired rotated rounds，base =
+Task-21 最优系统原样，batch 臂 + `vision_batch_cameras=True`；census
+新增 conv/relu_gemm 桶直接验证机制（3 convs→1、3 replays→1）。
