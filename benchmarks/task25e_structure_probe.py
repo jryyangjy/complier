@@ -1,0 +1,262 @@
+"""Task 25e — structure-drift vs runtime-state arbitration for the
+max-autotune execution jitter that survives full kernel-selection pinning
+(Task 25c §10.35: 5/5 distinct bit hashes under one fingerprint; Task 25d
+job 29509: x0 intra-install BIT-STABLE, xb/xb2 base BIT-STABLE (B=1/B=2),
+x1 MA+pin control BIT-JITTER; x2/x4 in 29509 were INVALID isolations —
+the IR-path mode whitelist silently downgraded no-cudagraphs to "default"
+(fixed in 25e) and the passes=[] plan fell to the dynamo path which forces
+reduce-overhead under cudagraph).
+
+Key inference so far: the BASE system runs cuBLAS on the SAME M=50 shapes
+and is bit-stable => plain cuBLAS calls are deterministic here; the jitter
+is specific to the max-autotune COMPILED denoise graph.
+
+Phases (each: 2 installs of ONE config; per-obs bit hashes across installs):
+
+  y1  MA+pin control pair + CODE-CACHE SET DIFF. Snapshot = set of all
+      relative file paths under TORCHINDUCTOR_CACHE_DIR after each install
+      (inductor names kernel modules by CONTENT hash => S2\\S1 = kernel
+      sources that exist only after install 2 = direct compile-artifact
+      drift evidence; empty => identical kernel sets).
+  y2  TRUE no-cudagraphs max-autotune pair (mode=max-autotune-no-cudagraphs,
+      denoise.cudagraph=False; IR path keeps the mode after the 25d whitelist
+      fix) + set diff. Stable => cudagraph_trees interaction; jitter => the
+      MA compilation itself.
+  y3  TRITON-only gemm backends pair: runtime patch
+      torch._inductor.config.max_autotune_gemm_backends="TRITON" (read at
+      lowering time by use_aten_gemm_kernels) => cuBLAS candidates never
+      generated; the golden table's timing dicts are supersets => expected
+      zero rebmk; winners of the 5 cuBLAS slots switch to best Triton.
+      + set diff + p50 (determinism tax).
+
+Every install records the ACTUAL compile region config from the execute_plan
+report (lesson of 29509: never trust the plan value, verify what ran).
+
+Verdict per phase: BIT-STABLE / BIT-JITTER + structure_drift (bool, |S2\\S1|).
+Results -> results/task25e_structure_probe_{tag}.json (persisted per phase).
+Env contract: TORCHINDUCTOR_FX_GRAPH_CACHE=0 (sbatch).
+"""
+from __future__ import annotations
+
+import argparse, copy, gc, json, os, sys, time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+
+ROOT = Path(__file__).resolve().parents[1]
+OBS_NAMES = ("A", "B", "C", "D", "E", "F")
+
+
+def _plan_dict() -> dict:
+    return {"graph_passes": ["per_request_licm", "fuse_shared_input_linears"],
+            "prefill": {"compile": True, "mode": "reduce-overhead",
+                        "scope": "prefill", "vision": "cg_consolidated",
+                        "kv_clone": False},
+            "denoise": {"compile": True, "mode": "max-autotune",
+                        "cudagraph": True, "granularity": 1,
+                        "cudagraph_scope": "per-unit"},
+            "cache": "static_cache", "kernel_tier": "default",
+            "source": "rules", "mark_step_begin": True,
+            "fp32_precision": "high",
+            "vision_batch_cameras": True,
+            "attention_qk_dtype": "bf16"}
+
+
+def _code_cache_snapshot(cache_root: Path) -> set:
+    skip_suffixes = (".tmp", ".lock")
+    out = set()
+    for p in cache_root.rglob("*"):
+        if p.is_file() and not p.name.endswith(skip_suffixes):
+            out.add(str(p.relative_to(cache_root)))
+    return out
+
+
+def _new_kernel_names(cache_root: Path, rel_paths: set, limit: int = 24) -> list:
+    """First meaningful line of newly-appeared files (kernel identity)."""
+    names = []
+    for rel in sorted(rel_paths)[:limit]:
+        p = cache_root / rel
+        try:
+            with open(p, "r", errors="replace") as f:
+                for line in f:
+                    ls = line.strip()
+                    if ls.startswith("def ") or ls.startswith("@triton") \
+                            or ls.startswith("def call"):
+                        names.append(f"{rel}: {ls[:90]}")
+                        break
+        except OSError:
+            names.append(f"{rel}: <unreadable>")
+    return names
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--phases", default="y1,y2,y3")
+    ap.add_argument("--table", default=str(
+        ROOT / "results" / "autotune_pin_denoise_t25c.json"))
+    ap.add_argument("--iters", type=int, default=10)
+    ap.add_argument("--warmup", type=int, default=3)
+    ap.add_argument("--tag", default="t25e")
+    args = ap.parse_args()
+    phases = [p.strip() for p in args.phases.split(",") if p.strip()]
+
+    global torch
+    import torch
+    assert torch.cuda.is_available(), "GPU node required"
+    assert os.environ.get("TORCHINDUCTOR_FX_GRAPH_CACHE") == "0", \
+        "TORCHINDUCTOR_FX_GRAPH_CACHE must be '0'"
+    print(f"hostname: {os.uname().nodename}", flush=True)
+    os.system("nvidia-smi --query-gpu=name,driver_version --format=csv,noheader")
+    print("torch", torch.__version__, "cuda ok",
+          torch.cuda.get_device_capability(0), flush=True)
+    torch.manual_seed(0); torch.cuda.manual_seed_all(0)
+
+    from p2_multilevel import load_policy
+    from run_smolvla import build_batch
+    from ai_compiler.autotune_pin import AutotunePin
+    from ai_compiler.compiler import execute_plan
+    from ai_compiler.plan import CompilePlan
+    import task25c_pin_probe as t25c
+    t25c.torch = torch  # run_install cleanup touches the 25c module global
+    _bit_hash, OBS_SEEDS = t25c._bit_hash, t25c.OBS_SEEDS
+
+    cache_root = Path(os.environ.get(
+        "TORCHINDUCTOR_CACHE_DIR",
+        "/cluster/data/users/yjy/FlowSpec/cache/inductor"))
+    print("code cache root:", cache_root, flush=True)
+
+    policy = load_policy()
+    obs = {}
+    for nm, off in OBS_SEEDS.items():
+        g = torch.Generator().manual_seed(off)
+        obs[nm] = build_batch(policy, "cuda", g, B=1)
+    ref = {}
+    with torch.inference_mode():
+        for nm in sorted(obs):
+            b, n = obs[nm]
+            ref[nm] = policy.predict_action_chunk(b, noise=n).cpu().clone()
+
+    table = AutotunePin.load(args.table)
+    out = {"protocol": {"phase": "task25e_structure_probe",
+                        "table": args.table, "phases": phases,
+                        "cache_root": str(cache_root),
+                        "seeds": dict(OBS_SEEDS)},
+           "phases": {}}
+    res_path = ROOT / "results" / f"task25e_structure_probe_{args.tag}.json"
+
+    def persist():
+        res_path.write_text(json.dumps(out, indent=1))
+
+    def one_install(label, plan, *, pin_on=True, iters=0):
+        """Install + predict-all-obs; returns record with bits + region cfg."""
+        pin = AutotunePin(table, mode="pin") if pin_on else None
+        if pin:
+            pin.install()
+        rec = {"label": label}
+        t0 = time.perf_counter()
+        try:
+            with torch.inference_mode():
+                _s, report, cleanup = execute_plan(
+                    policy, obs["A"][0], obs["A"][1], plan)
+                try:
+                    rec["install_s"] = round(time.perf_counter() - t0, 1)
+                    rec["region_cfg"] = {
+                        "denoise": report.get("regions", {}).get("denoise"),
+                        "fingerprint": str(report.get("fingerprint")
+                                           or report.get("plan_fingerprint")
+                                           )[:32]}
+                    bits, om = {}, {}
+                    for nm in OBS_NAMES:
+                        b, n = obs[nm]
+                        o = policy.predict_action_chunk(b, noise=n).cpu()
+                        bits[nm] = _bit_hash(o)
+                        if nm in ref:
+                            om[nm] = round((o - ref[nm]).abs().max().item(), 6)
+                    rec["obs_bit_hashes"] = bits
+                    rec["obs_max_abs"] = om
+                    if iters:
+                        from p6_graph_experiment import _time_predict
+                        rec["p50A"] = _time_predict(
+                            policy, obs["A"][0], obs["A"][1],
+                            iters, args.warmup)[0]
+                finally:
+                    cleanup(); gc.collect(); torch.cuda.empty_cache()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+        finally:
+            if pin:
+                pin.uninstall()
+        if pin:
+            rec["pin_stats"] = dict(pin.stats)
+            rec["selection_fp"] = t25c._fingerprint(pin.effective_winners())
+        torch.cuda.synchronize()
+        time.sleep(3)  # let async code-cache writes land before snapshot
+        return rec
+
+    def phase(label, plan, *, iters=0):
+        s1 = _code_cache_snapshot(cache_root)
+        r1 = one_install(f"{label}1", plan, iters=iters)
+        s2 = _code_cache_snapshot(cache_root)
+        r2 = one_install(f"{label}2", plan, iters=iters)
+        s3 = _code_cache_snapshot(cache_root)
+        new2, new3 = s2 - s1, s3 - s2
+        bits = {nm: sorted({r1.get("obs_bit_hashes", {}).get(nm),
+                            r2.get("obs_bit_hashes", {}).get(nm)} - {None})
+                for nm in OBS_NAMES}
+        stable = bool(bits) and all(len(v) == 1 for v in bits.values())
+        rec = {"installs": [r1, r2],
+               "snapshot_sizes": [len(s1), len(s2), len(s3)],
+               "new_files_after_install2": sorted(new2)[:40],
+               "new_files_after_install3": sorted(new3)[:40],
+               "n_new_after_i2": len(new2), "n_new_after_i3": len(new3),
+               "new_kernel_identities": _new_kernel_names(cache_root, new2),
+               "per_obs_distinct": {nm: len(v) for nm, v in bits.items()},
+               "stable": stable}
+        out["phases"][label] = rec
+        persist()
+        print(f"[{label}] {'BIT-STABLE' if stable else 'BIT-JITTER'} "
+              f"new-files i2={len(new2)} i3={len(new3)} "
+              f"regions={r1.get('region_cfg', {}).get('denoise')} "
+              f"errs={[r.get('error') for r in (r1, r2)]}", flush=True)
+        return rec
+
+    t0 = time.perf_counter()
+    pd = _plan_dict()
+
+    if "y1" in phases:
+        p = CompilePlan.from_dict(copy.deepcopy(pd))
+        assert not p.validate()
+        phase("y1_ma_pin", p)
+
+    if "y2" in phases:
+        d = copy.deepcopy(pd)
+        d["denoise"]["mode"] = "max-autotune-no-cudagraphs"
+        d["denoise"]["cudagraph"] = False
+        p = CompilePlan.from_dict(d)
+        assert not p.validate()
+        phase("y2_no_cg", p)
+
+    if "y3" in phases:
+        import torch._inductor.config as icfg
+        old = icfg.max_autotune_gemm_backends
+        icfg.max_autotune_gemm_backends = "TRITON"
+        try:
+            p = CompilePlan.from_dict(copy.deepcopy(pd))
+            assert not p.validate()
+            phase("y3_triton_only", p, iters=args.iters)
+        finally:
+            icfg.max_autotune_gemm_backends = old
+
+    summ = {k: ("BIT-STABLE" if v.get("stable") else "BIT-JITTER")
+            for k, v in out["phases"].items() if "stable" in v}
+    out["verdict"] = {"per_phase": summ,
+                      "wall_s": round(time.perf_counter() - t0, 1)}
+    persist()
+    print("VERDICT:", json.dumps(out["verdict"]), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

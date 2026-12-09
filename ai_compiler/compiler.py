@@ -1086,8 +1086,15 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                 # projections run ONCE per new observation request (new
                 # past_key_values object => new request) in the eager preheader.
                 licm = ctx["licm"]
+                # Task 25d: the whitelist MUST cover every autotuning mode the
+                # plan accepts — "max-autotune-no-cudagraphs" silently
+                # downgrading to "default" here (job 29509 x2: zero autotune
+                # lookups despite the plan asking for max-autotune) is a
+                # validate()-accepted value changing execution semantics.
                 ir_mode = den.mode if den.mode in ("default", "reduce-overhead",
-                                                   "max-autotune") else "default"
+                                                   "max-autotune",
+                                                   "max-autotune-no-cudagraphs") \
+                    else "default"
                 cgm = torch.compile(gm, mode=ir_mode) if den.compile else gm
                 state = {"pkv": None, "prefix_vals": (), "hoist_vals": ()}
 

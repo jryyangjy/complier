@@ -190,6 +190,18 @@ case "$PHASE" in
             --rounds "${TASK25C_ROUNDS:-4}" --iters "${TASK25C_ITERS:-30}" \
             --warmup "${TASK25C_WARMUP:-5}" --batch "${TASK25C_BATCH:-1}" \
             --tag "${TASK25C_TAG:-t25c}" $TASK25C_EXTRA ;;
+    task25e)
+        # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
+        # the MA execution jitter (25d: intra-install stable, base stable,
+        # MA+pin jitter; 25d x2/x4 were invalid isolations — fixed IR-path
+        # whitelist). y1 control + code-cache set diff, y2 TRUE no-cudagraphs
+        # MA, y3 TRITON-only gemm backends (runtime config patch).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25e_structure_probe.py \
+            --phases "${TASK25E_PHASES:-y1,y2,y3}" \
+            --table "${TASK25E_TABLE:-results/autotune_pin_denoise_t25c.json}" \
+            --iters "${TASK25E_ITERS:-10}" --warmup "${TASK25E_WARMUP:-3}" \
+            --tag "${TASK25E_TAG:-t25e}" $TASK25E_EXTRA ;;
     task25d)
         # Phase VI Task 25d: execution-level numerics jitter bisection under
         # FULLY pinned selection (25c phase C: one fingerprint, rebmk=0, but
