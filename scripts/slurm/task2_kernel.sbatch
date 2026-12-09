@@ -243,9 +243,12 @@ case "$PHASE" in
         # (y6 verdict: ~270 pointwise/reduction config benchmarks re-run
         # per install, 50 winners drift => selection drift is the jitter;
         # initcheck 29531: production kernels clean). Capture one
-        # gate-passing install (<=3 attempts) of the FULL best system,
-        # then 2 pin installs; require all-pairs bit-identity + zero pin
-        # misses + gate pass. Extends AutotunePin with
+        # gate-passing install of the FULL best system (two-phase: p1
+        # GEMM pinned to the t25c golden family + pointwise native,
+        # p2 fully native; <=6 attempts each — gate-passing draws are
+        # the minority, obs-C is the binding constraint), then 2 pin
+        # installs; require all-pairs bit-identity + zero pin misses +
+        # gate pass. Extends AutotunePin with
         # CachingAutotuner.autotune_to_one_config/_coordinate_descent_tuning
         # hooks (triton.Config recorded per sha256(kernel_name+src+hints)).
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0

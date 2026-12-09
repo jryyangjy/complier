@@ -1,0 +1,20 @@
+{
+ "protocol": {
+  "phase": "task25i_determinism",
+  "gate": "max_abs < 0.03 vs eager ref on ALL obs ['A', 'B', 'C', 'D', 'E', 'F']",
+  "seeds": {
+   "A": 1000,
+   "B": 101,
+   "C": 202,
+   "D": 3000,
+   "E": 3001,
+   "F": 3002
+  },
+  "fx_graph_cache": "0 (forced)"
+ },
+ "installs": [],
+ "verdict": {
+  "DETERMINISTIC_PIN": false,
+  "reason": "no gate-passing capture in 3 attempts"
+ }
+}

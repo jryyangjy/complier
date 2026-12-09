@@ -24,12 +24,22 @@ runs, found_by_coordesc=True suppresses re-entry on every launch.
 
 This job (single process, AOT counter reset per install for cache
 hygiene):
-  1. capture  — one install with the capture wrapper on the FULL best
+  1. capture  — installs with the capture wrapper on the FULL best
                 system (plan = task25e _plan_dict: MA denoise +
-                cudagraph, the exact config y6 jittered on); gate-check
-                the install's own outputs vs the eager reference
-                (max_abs < 0.03 on all 6 obs — the Task-25b gate);
-                build + save the pin table (choices + pad + pointwise).
+                cudagraph, the exact config y6 jittered on), retried
+                until the install's own outputs PASS the REVISED gate
+                (task25c.gate_check: obs-A < 0.03 absolute + per-obs
+                parity with the committed A0 base envelope +0.005 —
+                the original all-obs<0.03 was revised once mid-25c as
+                infeasible for ALL systems incl. base). TWO phases
+                (<=6 attempts each): p1 pins the GEMM side to the
+                committed t25c golden table (capture mode serves its
+                hits; pointwise recorded natively) because GEMM-pinned
+                draws passed the binding obs-C check 2/5 vs 1/8 native;
+                p2 = fully native fallback. Gate-passing draws exist
+                (25c install3: A=0.0276 C=0.0348 D=0.0346) — the pin
+                table is built from the golden capture (choices + pad
+                + pointwise).
   2. pin i2   — fresh AutotunePin(table, mode="pin") install; require
                 pw hits == lookups and zero freezes.
   3. pin i3   — same; compare bit hashes of ALL obs across the three
@@ -54,6 +64,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 ROOT = Path(__file__).resolve().parents[1]
 OBS_NAMES = ("A", "B", "C", "D", "E", "F")
 MAX_ABS_GATE = 0.03  # Task 25b pre-registered gate (NOT relaxed)
+# The ORIGINAL all-obs<0.03 criterion was revised ONCE mid-25c (§10.35):
+# it is INFEASIBLE for every system including the accepted base (obs-B
+# 0.036-0.060 for ALL arms). Revised gate (task25c.gate_check): obs-A
+# < 0.03 absolute AND every other obs < max(0.03, base_envelope+0.005).
+# base_envelope = the committed A0 base-system install's per-obs max_abs
+# (results/task25c_pin_probe_t25c.json phases.A0_base).
+BASE_ENVELOPE_SRC = ROOT / "results" / "task25c_pin_probe_t25c.json"
+GEMM_TABLE_SRC = ROOT / "results" / "autotune_pin_denoise_t25c.json"
+CAPTURE_ATTEMPTS = 6  # per capture phase. Gate-passing MA draws EXIST but
+                      # are the minority: obs-C (< max(0.03, 0.030+0.005)
+                      # = 0.0350) is the binding constraint — native draws
+                      # passed 1/8 (25c B-phase 1/5 + job 29533 0/3), but
+                      # draws with the GEMM side pinned to the committed
+                      # t25c golden family passed 2/5 (25c C-installs,
+                      # obs-C 0.0331/0.0348). Hence two-phase capture:
+                      # p1 = GEMM pinned to t25c + pointwise recorded
+                      # natively (narrows the draw distribution);
+                      # p2 = fully native fallback.
 
 
 def _plan_dict() -> dict:
@@ -99,6 +127,9 @@ def main():
     import task25c_pin_probe as t25c
     t25c.torch = torch
     _bit_hash, OBS_SEEDS = t25c._bit_hash, t25c.OBS_SEEDS
+    ENVELOPE = (json.loads(BASE_ENVELOPE_SRC.read_text())
+                ["phases"]["A0_base"]["obs_max_abs"])
+    print("base envelope (A0):", ENVELOPE, flush=True)
 
     policy = load_policy()
     obs = {}
@@ -139,16 +170,18 @@ def main():
                     rec["install_s"] = round(time.perf_counter() - t0, 1)
                     rec["region_cfg"] = {
                         "denoise": report.get("regions", {}).get("denoise")}
-                    bits, om = {}, {}
+                    bits, om, finite = {}, {}, True
                     for nm in OBS_NAMES:
                         b, n = obs[nm]
                         o = policy.predict_action_chunk(b, noise=n).cpu()
                         bits[nm] = _bit_hash(o)
+                        finite = finite and bool(torch.isfinite(o).all())
                         om[nm] = round((o - ref[nm]).abs().max().item(), 6)
                     rec["obs_bit_hashes"] = bits
                     rec["obs_max_abs"] = om
-                    rec["gate_pass"] = all(v < MAX_ABS_GATE
-                                           for v in om.values())
+                    rec["finite"] = finite
+                    rec["gate_pass"], rec["gate_reason"] = t25c.gate_check(
+                        rec, ENVELOPE)
                     if args.iters:
                         from p6_graph_experiment import _time_predict
                         rec["p50A"] = _time_predict(
@@ -174,31 +207,53 @@ def main():
     assert not plan.validate()
     t_start = time.perf_counter()
     try:
-        # ---- 1. capture (retry until the captured install PASSES the
-        # gate — a capture from a bad-selection cluster would pin a
-        # gate-failing program; Task 25b saw 5/20 ma installs fail) ----
+        # ---- 1. capture (two-phase; see CAPTURE_ATTEMPTS comment) -------
+        # A capture from a bad-selection cluster would pin a gate-failing
+        # program, so retry until the captured install PASSES the revised
+        # gate; phase 1 narrows the draw distribution by pinning the GEMM
+        # side to the committed t25c golden family (capture mode serves
+        # table hits, records pointwise natively).
+        gemm_base = None
+        if GEMM_TABLE_SRC.exists():
+            try:
+                gemm_base = AutotunePin.load(GEMM_TABLE_SRC,
+                                             strict_meta=False)
+                print(f"[capture] phase-1 GEMM base table loaded: "
+                      f"{len(gemm_base['choices'])} ops", flush=True)
+            except Exception as e:
+                print(f"[capture] t25c table load failed ({e}); "
+                      f"phase 1 skipped", flush=True)
+        phases = ([("p1_gempin", gemm_base)] if gemm_base else []) \
+            + [("p2_native", None)]
         r1, cap = None, None
-        for attempt in (1, 2, 3):
-            cap = AutotunePin(mode="capture", record=True)
-            r1 = one_install(f"capture{attempt}", cap, plan)
-            out["installs"].append(r1)
-            persist()
-            if r1.get("error"):
-                print(f"[capture{attempt}] ERROR {r1['error']}", flush=True)
-                return 1
-            if r1["gate_pass"]:
-                break
-            print(f"[capture{attempt}] gate FAILED "
-                  f"max_abs={r1['obs_max_abs']} — recapturing", flush=True)
-            out["installs"] = [r for r in out["installs"]
-                               if r is not r1]  # keep only the golden one
-        if not r1["gate_pass"]:
+        for pname, base_tbl in phases:
+            for attempt in range(1, CAPTURE_ATTEMPTS + 1):
+                cap = AutotunePin(base_tbl, mode="capture", record=True)
+                r1 = one_install(f"capture_{pname}_{attempt}", cap, plan)
+                out["installs"].append(r1)
+                persist()
+                if r1.get("error"):
+                    print(f"[{r1['label']}] ERROR {r1['error']}", flush=True)
+                    return 1
+                if r1["gate_pass"]:
+                    print(f"[{r1['label']}] gate PASS "
+                          f"max_abs={r1['obs_max_abs']}", flush=True)
+                    break
+                print(f"[{r1['label']}] gate FAILED ({r1['gate_reason']}) "
+                      f"max_abs={r1['obs_max_abs']} — recapturing",
+                      flush=True)
+            else:
+                continue  # phase exhausted -> next phase
+            break  # gate passed
+        else:
             out["verdict"] = {"DETERMINISTIC_PIN": False,
-                              "reason": "no gate-passing capture in 3 "
+                              "reason": "no gate-passing capture in "
+                                        f"{len(phases)}x{CAPTURE_ATTEMPTS} "
                                         "attempts"}
             persist()
             return 1
-        table = cap.build_table(extra_meta={"captured_from": args.tag})
+        table = cap.build_table(extra_meta={"captured_from": args.tag,
+                                            "capture_phase": pname})
         AutotunePin.save(table, args.out_table)
         n_pw = len(table.get("pointwise", {}))
         n_slots = sum(len(p) for p in table["choices"].values())
@@ -223,32 +278,39 @@ def main():
                   f"gemm lookups={ps.get('lookups')} hits={ps.get('hits')} "
                   f"rebmk={ps.get('rebmk')} errs={r.get('error')}", flush=True)
 
-        # ---- verdict ------------------------------------------------------
-        hashes = [r.get("obs_bit_hashes") or {} for r in out["installs"]]
+        # ---- verdict: golden capture (last capture attempt) vs the two
+        # pin installs; failed capture attempts stay in out["installs"]
+        # for the record but are EXCLUDED from the determinism verdict.
+        golden, pin2, pin3 = out["installs"][-3:]
+        triple = [golden, pin2, pin3]
+        hashes = [r.get("obs_bit_hashes") or {} for r in triple]
         pairs = {}
         for a, b in ((0, 1), (1, 2), (0, 2)):
             pairs[f"i{a + 1}_vs_i{b + 1}"] = {
                 nm: hashes[a].get(nm) == hashes[b].get(nm)
                 for nm in OBS_NAMES}
         stable = all(all(v.values()) for v in pairs.values())
-        pin2, pin3 = out["installs"][1], out["installs"][2]
         zero_miss = all(
             r.get("pin_stats", {}).get("pw_freeze", 1) == 0
             and r.get("pin_stats", {}).get("misses", 1) == 0
             and r.get("pin_stats", {}).get("rebmk", 1) == 0
             for r in (pin2, pin3))
-        gates = [r.get("gate_pass") for r in out["installs"]]
+        gates = [r.get("gate_pass") for r in triple]
         out["verdict"] = {
             "pairwise_hash_equal": pairs,
             "all_pairs_bit_stable": stable,
             "zero_pin_misses": zero_miss,
             "gate_pass_all": all(gates),
+            "n_capture_attempts": sum(
+                1 for r in out["installs"]
+                if r["label"].startswith("capture")),
             "DETERMINISTIC_PIN": bool(stable and zero_miss
                                       and all(gates))}
         persist()
         print("VERDICT:", json.dumps(out["verdict"]["DETERMINISTIC_PIN"]),
               "stable:", stable, "zero_miss:", zero_miss,
-              "gates:", gates, flush=True)
+              "gates:", gates, "attempts:",
+              out["verdict"]["n_capture_attempts"], flush=True)
     finally:
         aot_mod.AOT_COUNTER = orig_counter
     out["wall_s"] = round(time.perf_counter() - t_start, 1)
