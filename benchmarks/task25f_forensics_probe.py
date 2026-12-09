@@ -62,7 +62,7 @@ def _plan_dict() -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phases", default="z1,z2,z3")
+    ap.add_argument("--phases", default="w0,z1,z2,z3")
     ap.add_argument("--table", default=str(
         ROOT / "results" / "autotune_pin_denoise_t25c.json"))
     ap.add_argument("--tag", default="t25f")
@@ -114,11 +114,29 @@ def main():
     def persist():
         res_path.write_text(json.dumps(out, indent=1, default=str))
 
-    def install_and_predict(label, *, spy_steps=False, obs_subset=None):
+    def _pkv_hash(pkv) -> dict:
+        """Per-layer keys/values shapes+hashes of a DynamicCache-like pkv."""
+        try:
+            layers = pkv.layers
+        except AttributeError:
+            return {"raw": _bit_hash(pkv.detach().cpu().contiguous())
+                    if torch.is_tensor(pkv) else str(type(pkv))}
+        h = {}
+        for li, layer in enumerate(layers):
+            for tag in ("keys", "values"):
+                t = getattr(layer, tag, None)
+                if torch.is_tensor(t):
+                    h[f"L{li}.{tag}"] = (list(t.shape),
+                                         _bit_hash(t.detach().cpu()
+                                                   .contiguous()))
+        return h
+
+    def install_and_predict(label, *, spy_steps=False, obs_subset=None,
+                            capture_step0_inputs=False):
         """One MA+pin install; returns {obs: tensor(cpu)} + step hashes."""
         pin = AutotunePin(table, mode="pin")
         pin.install()
-        result, step_hashes = {}, {}
+        result, step_hashes, step0_inputs = {}, {}, {}
         try:
             with torch.inference_mode():
                 _s, report, cleanup = execute_plan(
@@ -126,9 +144,29 @@ def main():
                 spy = None
                 if spy_steps:
                     saved = []
+                    taken = set()
                     orig_step = policy.model.denoise_step
 
                     def spy(*a, __o=orig_step, **k):
+                        if capture_step0_inputs:
+                            # identify the obs by its x_t (noise) hash
+                            try:
+                                xt = a[2] if len(a) > 2 else None
+                                xh = (_bit_hash(xt.detach().cpu())
+                                      if torch.is_tensor(xt) else None)
+                            except Exception:
+                                xh = None
+                            key = xh or "unknown"
+                            if key not in taken:
+                                taken.add(key)
+                                ts = a[3] if len(a) > 3 else None
+                                step0_inputs[key] = {
+                                    "x_t": xh,
+                                    "timestep": (_bit_hash(
+                                        ts.detach().cpu())
+                                        if torch.is_tensor(ts) else str(ts)),
+                                    "pkv": _pkv_hash(a[1])
+                                    if len(a) > 1 else None}
                         o = __o(*a, **k)
                         saved.append(o.detach())
                         return o
@@ -140,7 +178,6 @@ def main():
                         o = policy.predict_action_chunk(b, noise=n)
                         result[nm] = o.detach().cpu().clone()
                         if spy_steps:
-                            k = len(saved)
                             for i, st in enumerate(saved):
                                 step_hashes[f"{nm}#{i}"] = _bit_hash(
                                     st.cpu())
@@ -151,7 +188,7 @@ def main():
                     cleanup(); gc.collect(); torch.cuda.empty_cache()
         finally:
             pin.uninstall()
-        return result, step_hashes, dict(pin.stats)
+        return result, step_hashes, dict(pin.stats), step0_inputs
 
     def forensics(o1, o2, r):
         d = (o1 - o2).abs()
@@ -167,11 +204,45 @@ def main():
 
     t0 = time.perf_counter()
 
+    # ---- w0: step-0 INPUT capture (prefill-vs-denoise arbitration) --------
+    if "w0" in phases:
+        r1, s1, st1, in1 = install_and_predict(
+            "w1", spy_steps=True, capture_step0_inputs=True)
+        r2, s2, st2, in2 = install_and_predict(
+            "w2", spy_steps=True, capture_step0_inputs=True)
+        cmp = {}
+        for key in sorted(set(in1) | set(in2)):
+            i1, i2 = in1.get(key), in2.get(key)
+            if i1 is None or i2 is None:
+                cmp[key] = {"present": [i1 is not None, i2 is not None]}
+                continue
+            pkv1, pkv2 = i1["pkv"], i2["pkv"]
+            pkv_eq = (pkv1 == pkv2) if isinstance(pkv1, dict) else None
+            cmp[key] = {"x_t_equal": i1["x_t"] == i2["x_t"],
+                        "timestep_equal": i1["timestep"] == i2["timestep"],
+                        "pkv_equal": pkv_eq,
+                        "pkv_n_tensors": len(pkv1) if isinstance(pkv1, dict)
+                        else None}
+            if not pkv_eq and isinstance(pkv1, dict):
+                diff_layers = sorted(k for k in set(pkv1) & set(pkv2 or {})
+                                     if pkv1[k] != pkv2[k])
+                cmp[key]["pkv_diff_layers"] = diff_layers[:12]
+                cmp[key]["pkv_n_diff_layers"] = len(diff_layers)
+        out["phases"]["w0_step0_inputs"] = {"per_call": cmp,
+                                            "pin_stats": [st1, st2]}
+        persist()
+        n_pkv_diff = sum(1 for v in cmp.values() if v.get("pkv_equal") is False)
+        print(f"[w0] step0 calls compared={len(cmp)} pkv_differ={n_pkv_diff} "
+              f"x_t_differ={sum(1 for v in cmp.values() if v.get('x_t_equal') is False)}",
+              flush=True)
+
     # ---- z1+z2 combined: two installs with full outputs + step spy -------
     if "z1" in phases or "z2" in phases:
-        r1, s1, st1 = install_and_predict("i1", spy_steps=("z2" in phases))
+        r1, s1, st1, _ = install_and_predict(
+            "i1", spy_steps=("z2" in phases))
         torch.save({nm: t for nm, t in r1.items()}, art / "install1.pt")
-        r2, s2, st2 = install_and_predict("i2", spy_steps=("z2" in phases))
+        r2, s2, st2, _ = install_and_predict(
+            "i2", spy_steps=("z2" in phases))
         torch.save({nm: t for nm, t in r2.items()}, art / "install2.pt")
         z1 = {}
         for nm in OBS_NAMES:
@@ -205,7 +276,7 @@ def main():
 
     # ---- z3: garbage sensitivity ------------------------------------------
     if "z3" in phases:
-        r1, _, _ = install_and_predict("g1", obs_subset=("A",))
+        r1, _, _, _ = install_and_predict("g1", obs_subset=("A",))
         h1 = _bit_hash(r1["A"])
         # churn the caching allocator with known patterns, then free
         pats = []
@@ -214,14 +285,14 @@ def main():
                                    device="cuda", dtype=torch.float32))
         del pats
         gc.collect(); torch.cuda.empty_cache()
-        r2, _, _ = install_and_predict("g2", obs_subset=("A",))
+        r2, _, _, _ = install_and_predict("g2", obs_subset=("A",))
         h2 = _bit_hash(r2["A"])
         # churn with a different pattern and run a third time
         pats = [torch.full((64 * 1024 * 1024,), 7.0, device="cuda",
                            dtype=torch.float32) for _ in range(4)]
         del pats
         gc.collect(); torch.cuda.empty_cache()
-        r3, _, _ = install_and_predict("g3", obs_subset=("A",))
+        r3, _, _, _ = install_and_predict("g3", obs_subset=("A",))
         h3 = _bit_hash(r3["A"])
         out["phases"]["z3_garbage_sensitivity"] = {
             "hashes": {"g1": h1, "g2_after_churn": h2, "g3_after_churn2": h3},
