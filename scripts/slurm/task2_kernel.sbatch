@@ -131,10 +131,19 @@ case "$PHASE" in
         # benchmark (batch arm adds vision_batch_cameras=True to the best
         # system; 4 arms paired rotated; probe job 29383 gave the GO:
         # B=1 MLP 12.1%/gelu 14.1%, B=2 MLP 43.5%, conv 37.8%).
+        # NOTE: this case reads TASK22_* envs (NOT TASK2_*).
         python benchmarks/task22_visionbatch_e2e.py \
             --rounds "${TASK22_ROUNDS:-5}" --iters "${TASK22_ITERS:-30}" \
             --warmup "${TASK22_WARMUP:-5}" --batch "${TASK22_BATCH:-1}" \
             --tag "${TASK22_TAG:-t22e2e}" ;;
+    task23)
+        # Phase VI Task 23: post-Task-22 census re-ranking on the NEW best
+        # system (steady-state, warmup-before-profile; phase attribution via
+        # CompiledFxGraph device windows; top-K kernel ranking).
+        python benchmarks/task23_recensus.py \
+            --predicts "${TASK23_PREDICTS:-3}" --warmup "${TASK23_WARMUP:-8}" \
+            --iters "${TASK23_ITERS:-30}" --batch "${TASK23_BATCH:-1}" \
+            --tag "${TASK23_TAG:-t23rec}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
