@@ -1,0 +1,123 @@
+{
+  "phase": "report",
+  "workload": "2/10",
+  "wl_tag": "B2_s10",
+  "oracle_best": {
+    "candidate": "hoist__prefill_cgc__on__nokv",
+    "ms": 33.954
+  },
+  "manual_best_comparison": {
+    "note": "REPORT-ONLY disclosure: hoist__prefill_cgc__on__nokv is the manually-found Task-13 best (fs_msB_nokv); it was in the space by design but its winner status was NEVER shown to any strategy/AI",
+    "candidate": "hoist__prefill_cgc__on__nokv",
+    "oracle_p50_ms": 33.954,
+    "gap_to_oracle_ms": 0.0
+  },
+  "strategies": {
+    "random": {
+      "readoff": {
+        "1": 33.92,
+        "4": 33.92,
+        "8": 33.92,
+        "16": 33.92
+      },
+      "n_evaluated": 16,
+      "invalid_ratio": 0.0,
+      "evaluated": [
+        "hoist__prefill_cgc__on__nokv",
+        "no_hoist__prefill_cg__on__clone",
+        "hoist__prefill_cg__off__clone",
+        "no_hoist__prefill_cg__off__clone",
+        "no_hoist__prefill_cgc__on__nokv",
+        "hoist__prefill_nocg__on__clone",
+        "hoist__prefill_cg__on__clone",
+        "hoist__prefill_cgc__on__clone",
+        "no_hoist__prefill_cg__on__nokv",
+        "hoist__prefill_nocg__off__clone",
+        "hoist__prefill_cgc__off__clone",
+        "hoist__eager_prefill__off__clone",
+        "no_hoist__eager_prefill__on__clone",
+        "hoist__eager_prefill__on__clone",
+        "no_hoist__prefill_nocg__off__clone",
+        "hoist__prefill_cg__on__nokv"
+      ],
+      "gap_to_oracle_at_16": -0.034
+    },
+    "coordinate": {
+      "readoff": {
+        "1": 36.713,
+        "4": 34.584,
+        "8": 34.074,
+        "16": 33.997
+      },
+      "n_evaluated": 11,
+      "invalid_ratio": 0.0,
+      "evaluated": [
+        "no_hoist__prefill_nocg__off__clone",
+        "hoist__prefill_nocg__off__clone",
+        "hoist__eager_prefill__off__clone",
+        "hoist__prefill_cg__off__clone",
+        "hoist__prefill_cgc__off__clone",
+        "hoist__prefill_cgc__on__clone",
+        "hoist__prefill_cgc__on__nokv",
+        "no_hoist__prefill_cgc__on__nokv",
+        "hoist__prefill_cg__on__nokv",
+        "hoist__prefill_cg__on__clone",
+        "no_hoist__prefill_cg__on__nokv"
+      ],
+      "gap_to_oracle_at_16": 0.043
+    }
+  },
+  "ai_rounds": [
+    {
+      "file": "oneshot_B2_s10.json",
+      "round": "oneshot",
+      "evaluated": [
+        "no_hoist__prefill_nocg__off__clone"
+      ],
+      "best_ms": 36.628,
+      "total_evaluated": 1,
+      "rationale_head": "The Task 8 oracle grid at this exact workload (B=2, s10) shows the best candidate had NO prefill CG (no_hoist__prefill_perunit__default p50=36.414ms vs eager prefill 164ms), so prefill_nocg matches th"
+    },
+    {
+      "file": "round_0_B2_s10.json",
+      "round": "0",
+      "evaluated": [
+        "no_hoist__prefill_cg__on__nokv",
+        "no_hoist__prefill_cgc__on__nokv",
+        "hoist__prefill_cg__on__nokv"
+      ],
+      "best_ms": 34.079,
+      "total_evaluated": 3,
+      "rationale_head": "First-round probes anchored on no_hoist__prefill_cg__on__nokv, the best-evidenced config (nokv increment transfers ~-0.31ms at B=2, msb=on is a near-neutral prerequisite and legality gate for nokv). T"
+    },
+    {
+      "file": "round_1_B2_s10.json",
+      "round": "1",
+      "evaluated": [
+        "hoist__prefill_cgc__on__nokv",
+        "hoist__prefill_cgc__on__clone",
+        "no_hoist__prefill_cgc__on__clone"
+      ],
+      "best_ms": 33.942,
+      "total_evaluated": 6,
+      "rationale_head": "My round-0 probes give graph delta (hoist vs no_hoist at prefill_cg, on/nokv) = 35.151-34.079 = -1.072ms and region delta (cgc vs cg at no_hoist, on/nokv) = 35.151-34.694 = -0.457ms; both exceed the ~"
+    },
+    {
+      "file": "round_2_B2_s10.json",
+      "round": "2",
+      "evaluated": [
+        "hoist__prefill_cgc__on__nokv",
+        "hoist__prefill_cg__on__nokv",
+        "hoist__prefill_cgc__on__clone"
+      ],
+      "best_ms": 33.975,
+      "total_evaluated": 9,
+      "rationale_head": "I do not expect a new candidate to beat the current best (33.942ms); instead this round tests stability and resolves the one ambiguous comparison. The best (cgc) vs runner-up (cg), both hoist+msb-on+n"
+    }
+  ],
+  "ai_feedback": {
+    "cum_best_ms": 33.942,
+    "gap_to_oracle": -0.012,
+    "rounds": 3
+  }
+}

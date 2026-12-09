@@ -1,0 +1,211 @@
+{
+  "phase": "ai_feedback",
+  "round": "2",
+  "workload": "2/10",
+  "wl_tag": "B2_s10",
+  "rationale": "I do not expect a new candidate to beat the current best (33.942ms); instead this round tests stability and resolves the one ambiguous comparison. The best (cgc) vs runner-up (cg), both hoist+msb-on+nokv, differ by only 0.137ms, which is at/below the ~0.1ms tie threshold plus the 0.6-0.9ms same-candidate noise, so re-measuring both decides whether vision cg_consolidated genuinely beats plain prefill CG at B=2. The third cell re-tests hoist__prefill_cgc__on__clone to replicate the kv=nokv increment (0.29ms on one prior sample) within the same region, confirming the Task-16 transfer of the no-clone win. A conclusion changes only if re-measurement flips the cg-vs-cgc ordering by more than ~0.15ms or the nokv-vs-clone delta vanishes (making clone the safer final pick).",
+  "evaluated": [
+    "hoist__prefill_cgc__on__nokv",
+    "hoist__prefill_cg__on__nokv",
+    "hoist__prefill_cgc__on__clone"
+  ],
+  "total_evaluated": 9,
+  "total_budget": 16,
+  "best_candidate": "hoist__prefill_cgc__on__nokv",
+  "best_ms": 33.975,
+  "invalid_ratio": 0.0,
+  "search_wall_s": 33.5,
+  "trace": [
+    {
+      "candidate": "hoist__prefill_cgc__on__nokv",
+      "cum_evals": 7,
+      "status": "ok",
+      "p50": 33.975,
+      "p95": 34.177,
+      "wall_p50_ms": 33.976,
+      "finite": true,
+      "max_abs_diff": 0.016219,
+      "mae": 0.004326,
+      "peak_mem_mb": 1091.5,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 6.45,
+        "first_call_s": 4.72,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 12.43,
+      "best_so_far_ms": 33.975
+    },
+    {
+      "candidate": "hoist__prefill_cg__on__nokv",
+      "cum_evals": 8,
+      "status": "ok",
+      "p50": 34.121,
+      "p95": 34.331,
+      "wall_p50_ms": 34.121,
+      "finite": true,
+      "max_abs_diff": 0.014903,
+      "mae": 0.003904,
+      "peak_mem_mb": 1021.4,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 4.08,
+        "first_call_s": 4.32,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 9.68,
+      "best_so_far_ms": 33.975
+    },
+    {
+      "candidate": "hoist__prefill_cgc__on__clone",
+      "cum_evals": 9,
+      "status": "ok",
+      "p50": 34.489,
+      "p95": 35.885,
+      "wall_p50_ms": 34.493,
+      "finite": true,
+      "max_abs_diff": 0.016219,
+      "mae": 0.004326,
+      "peak_mem_mb": 1102.7,
+      "kernel_tier": "default",
+      "patched_linears": 0,
+      "timings": {
+        "install_s": 5.87,
+        "first_call_s": 4.28,
+        "first_call_note": "compile + CUDA-graph capture, combined"
+      },
+      "eval_seconds": 11.44,
+      "best_so_far_ms": 33.975
+    }
+  ],
+  "plans": {
+    "hoist__prefill_cgc__on__nokv": {
+      "graph_passes": [
+        "per_request_licm"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "cg_consolidated",
+        "kv_clone": false
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": true,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "hoist__prefill_cg__on__nokv": {
+      "graph_passes": [
+        "per_request_licm"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": false
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": true,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    },
+    "hoist__prefill_cgc__on__clone": {
+      "graph_passes": [
+        "per_request_licm"
+      ],
+      "prefill": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": false,
+        "granularity": 1,
+        "scope": "prefill",
+        "cudagraph_scope": "per-unit",
+        "vision": "cg_consolidated",
+        "kv_clone": true
+      },
+      "denoise": {
+        "compile": true,
+        "mode": "reduce-overhead",
+        "cudagraph": true,
+        "granularity": 1,
+        "scope": "default",
+        "cudagraph_scope": "per-unit",
+        "vision": "off",
+        "kv_clone": true
+      },
+      "cache": "static_cache",
+      "source": "rules",
+      "kernel_tier": "default",
+      "licm": {
+        "hoist_chains": true
+      },
+      "mark_step_begin": true,
+      "kernel_schedule": {
+        "block_M": 128,
+        "block_N": 128,
+        "block_K": 32,
+        "threads": 256,
+        "num_stages": 2,
+        "layout": "kn",
+        "fusion": "bias",
+        "backend": "triton"
+      }
+    }
+  }
+}
