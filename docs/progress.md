@@ -1921,3 +1921,59 @@ GPU-bound）的函数，不是系统常数**。
 值相同 + 标志正确）——Task-15a 编译轴 GPU 验证闭环；(4) **fs_msB_nokv
 在 B=2 仍是最优系统**（−0.311 vs 冻结，5 轮全最低），Phase-VI 系统主张
 现覆盖 B=1/B=2 两个 batch 尺度。
+
+### 10.24 Task 17：B=2 扩展空间搜索（jobs 29357-29364）——oracle 最优
+再次 = 手工最优；AI feedback 轨第 6 评估命中；oneshot 先验通道在 B=2
+失效（新发现：workload-matched 旧空间先验可以更具误导性）
+
+**动机**：Task 15 的扩展空间搜索只在 B=1 跑过；Task 16 表明 B=2 的机制
+构成不同（msB 中性/nokv 迁移）。本任务把整套 Task-15 机器（20 候选空间、
+leak-free 协议、四轨搜索）平移到 B=2/s10——回答两个问题：(a) 扩展空间
+排序在 B=2 是否保持（手工最优还是第一吗）；(b) AI 搜索收敛性是否跨
+workload 成立。B=2 下先验关系**反转**：Task-8 旧空间网格从"不同
+workload 不同空间"变为"**同 workload 不同空间**"（workload-matched、
+space-mismatched）。
+
+**harness 适配（commit a99daea）**：prompt 先验块与 search lessons 改为
+workload-aware——B=2 明示"同 workload 不同空间"+ 注入 Task-16 实测知识
+（msB 赢幅 batch 尺度依赖、nokv 迁移、B=2 GPU-bound）；B=1 路径不变。
+两 workload prompt 均过 leak 审计（候选名仅以 member 身份出现、无 oracle
+数值、无 winner 披露）。
+
+**Oracle（job 29357，reps=2，20/20 正确，anchor drift 0.38%）**：**最优 =
+hoist__prefill_cgc__on__nokv 33.954ms = B=1 手工最优再次夺冠**（gap 0.0）。
+排名结构保持但**压缩**（top-6 跨度 0.67ms vs B=1 的 1.9ms——GPU-bound
+下各轴效应缩水）：轴效应 LICM −0.85~−0.95 / prefill CG vs nocg −1.6 /
+cgc −0.18~−0.46 / msB −0.16~−0.20 / **nokv −0.29~−0.45（独立 cross-
+validate Task 16 paired −0.31）**；eager_prefill 灾难 45.7-46.6。旧空间
+先验的"B=2 无 prefill CG 最优"结论**不迁移到扩展空间**（先验测的 prefill
+CG 不含 vision=cg_consolidated——Task 6 发现不在 Task 8 空间里）。
+
+**自动轨**：random eval-1 种子运气再现（首个洗牌即胜者，33.92，
+readoff 全预算持平）；coordinate 36.713→34.584→34.074→33.997（eval 16，
+gap +0.043，方法性收敛到胜族）。
+
+**AI oneshot = 新发现（负结果）**：选 no_hoist__prefill_nocg__off__clone
+（36.628，oracle 第 15，**gap +2.674 未命中**）。其推理局部自洽——先验
+（同 workload！）最优无 prefill CG、Task-16 说 msB 中性——但旧空间的
+region 结论先于 vision 轴存在，扩展空间里 CG+cgc 族在 B=2 依然全胜。
+**对照 B=1：mismatched 先验（B=2 旧空间→B=1 目标）反而传得更好**——
+先验的误导性取决于空间轴变化而非 workload 距离。
+
+**AI feedback 轨（leak-free，命中于第 6 评估）**：round 0 单轴探针
+（锚定 no_hoist cg__on__nokv：vision 轴 −0.457、graph 轴 −1.072）→
+**round 1 加性组合假设命中**（预测 ≈33.6，实测 hoist__prefill_cgc__
+on__nokv = **33.942**，第 6 评估，与 B=1 round-1 命中同型；两控制格确认
+轴加性、nokv delta 复测 −0.29）→ round 2 稳定性pass（胜者复测 33.975，
+散布 0.033；cgc>cg 序保持；nokv delta 再现）→ **9/16 预算收敛停止**
+（早于 B=1 的 12/16：稳定性 pass 替代了确认轮，胜族内无新信息可采）。
+
+**判定**：(1) **fs_msB_nokv 在两个 batch 尺度上都是扩展空间 oracle
+最优**——Phase-VI 系统主张获得 B=1/B=2 双 workload 独立搜索确认；
+(2) Task 8/15 的"feedback-driven AI ≥ oracle"在两 workload 复现（B=2
+第 6 评估命中 + 自发稳定性验证）；(3) **oneshot 纯先验通道 workload
+依赖**：B=1 命中（+0.222）/ B=2 未命中（+2.674）——先验迁移质量由
+空间轴覆盖决定，不由 workload 距离决定；feedback 轨用自身测量修正
+先验盲区，两 workload 均胜出；(4) B=2 排序压缩（top 族间距 ~0.1-0.2ms）
+意味着 B=2 的"最优"分辨需要多 rep——coordinate 与 AI 的 gap（+0.043/
+−0.012）都在单 rep 噪声带内，实质持平。
