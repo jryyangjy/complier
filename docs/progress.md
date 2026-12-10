@@ -3633,11 +3633,19 @@ FR2 仍 freeze 且 name_in_table 非空 => pw 键状态依赖（fn.src 含路
   （first-query-wins）；过门限表把它们表供化 => 25z7 验证
   「表回放 == 内存抽签」逐位一致。
 
-**在途（29666）**：
-- **25z7**：两次独立全新运行（独立进程 + 独立缓存目录）加载
-  过门限表，四判据全绿才判 PASS_DETERMINISTIC：
-  ① V1==V2 逐位一致（回放确定性）；② == D1 哈希（表回放复现
-  内存抽签）；③ 门限复现（A<0.03）；④ pw_freeze=0（表全覆盖，
-  系统内不再有任何计时抽签）。
-- PASS_DETERMINISTIC => **确定性 + 过门限系统成立**，解锁
-  pin_pipeline B=2 验证 + 机制折叠进 CompilePlan 搜索空间。
+**Task 25z7（29666 无效=路径 bug；29667 有效）：PASS_DETERMINISTIC
+—— 确定性 + 过门限冻结系统达成**：
+- 首跑（29666）harness 路径 bug（parent 传相对路径，child
+  `relative_to(ROOT)` 崩溃）=> HARNESS_ERROR；修复后（29667）：
+- **四判据全绿**：① V1==V2 六 obs 逐位一致（两次独立全新运行，
+  独立进程 + 独立缓存目录）；② == D1 记录哈希（**表回放精确
+  复现内存抽签**——freeze 槽表供化不改变数值）；③ 门限复现
+  （maxA=0.021984 < 0.03，六 obs 全过 parity）；④ pw_freeze=0
+  （70/70 全表供，**系统内不再有任何计时抽签**）。
+- **regime-flip 全案结案**：根因（pw freeze 计时抽签 +
+  `check_autotune_cache` codegen 短路旁路 pin 表）由库级修复
+  （57d3fbc 旁路 + pw 普查）根治；25z6 首签即找到过门限抽签
+  （maxA 0.0220 vs 此前 0.0308 坏簇）；25z7 验证系统完全冻结且
+  门限有效。**门限从未放宽**。
+- 解锁：pin_pipeline B=2 验证（task25r，job 29668 在途）+
+  机制折叠进 CompilePlan 搜索空间。
