@@ -603,6 +603,22 @@ case "$PHASE" in
         export TORCHINDUCTOR_CACHE_DIR=/cluster/data/users/yjy/FlowSpec/artifacts/task25z12_ind_${TASK25Z12_TAG:-t25z12}_$$
         mkdir -p "$TORCHINDUCTOR_CACHE_DIR"
         python benchmarks/task25z12_m50_microbench.py --tag "${TASK25Z12_TAG:-t25z12}" ;;
+    task25z13)
+        # Phase VI Task 25z13: M=50 denoise GEMM fusion-opportunity STATIC
+        # probe (the user's M=50 "重点" — operator fusion). 25z12 proved the
+        # isolated microbenchmark is a dead end; runtime kernel attribution
+        # is broken under CUDA graphs (Task 19/25: 0.6%). So answer the
+        # fusion question STATICALLY (Task-25 precedent): reproduce the
+        # best-system denoise IR path (static_cache + tf32 high + bf16 QK^T
+        # + _capture_ir + per_request_licm), shape-prop, then walk the
+        # CONSUMER chain of every M=50 bf16 GEMM node and classify post-GEMM
+        # ops (view-like = fusible epilogue / elementwise = epilogue / gemm =
+        # hard boundary). Explains WHY max-autotune fused only o_proj (its
+        # template name encodes mm+permute+view) and whether down/QKV/q/
+        # gate_up carry fusion opportunities Inductor missed. Read-only, no
+        # timing, no gate. Light job (capture + fx, no inductor compile).
+        python benchmarks/task25z13_m50_fusion_static.py \
+            --batch "${TASK25Z13_BATCH:-1}" --tag "${TASK25Z13_TAG:-t25z13}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
