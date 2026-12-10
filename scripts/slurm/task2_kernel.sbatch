@@ -667,6 +667,28 @@ case "$PHASE" in
             --ext-out results/autotune_pin_denoise_t25z16_ext.json \
             --ref-hash '{"A": "908a38308db11753", "B": "1613c52dbd5555c4", "C": "6991428f496c3a13", "D": "4b7a1de03cf2157f", "E": "7d2ba2156faa5c95", "F": "5497871f1508b7b1"}' \
             --results-prefix task25z16_b1_pw_census ;;
+    task25z17)
+        # Phase VI Task 25z17: gate validation of the B=1 EXTENDED table
+        # (task25z16b output: FR2==FR3 bit-identical, 0 freezes) through the
+        # PRODUCTION plan path (25l parameterized --table/--ref-hashes).
+        # Two deterministic regimes exist (25z16b): FR (fresh cache,
+        # self-contained, hashes 02ca280b...) and SH (shared cache, serves
+        # the A4-era gate-passing regime, hashes == REF_A4). Validate BOTH:
+        # TASK25Z17_FRESH=1 => fresh triton/inductor/xdg cache dirs (FR
+        # regime; ref = FR2/FR3 hashes); default => shared cache (SH regime;
+        # ref = REF_A4 hashes). TASK25Z17_REF_HASHES: expected 6-obs hashes.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        if [ -n "${TASK25Z17_FRESH:-}" ]; then
+            _R="/cluster/data/users/yjy/FlowSpec/artifacts/task25z17_${TASK25Z17_TAG:-t25z17}_$$"
+            mkdir -p "$_R/triton" "$_R/inductor" "$_R/xdg"
+            export TRITON_CACHE_DIR="$_R/triton"
+            export TORCHINDUCTOR_CACHE_DIR="$_R/inductor"
+            export XDG_CACHE_HOME="$_R/xdg"
+        fi
+        python benchmarks/task25l_plan_e2e.py \
+            --tag "${TASK25Z17_TAG:-t25z17}" \
+            --table results/autotune_pin_denoise_t25z16_ext.json \
+            --ref-hashes "${TASK25Z17_REF_HASHES:?set to the expected 6-obs hashes JSON}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
