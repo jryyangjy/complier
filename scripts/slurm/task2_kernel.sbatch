@@ -632,6 +632,18 @@ case "$PHASE" in
         # diagnostic: no timing gate, no numerics gate.
         python benchmarks/task25z14_fusion_products.py \
             --batch "${TASK25Z14_BATCH:-1}" --tag "${TASK25Z14_TAG:-t25z14}" ;;
+    task25z15)
+        # Phase VI Task 25z15: pinned-A4 capstone — latency + fusion-structure
+        # confirmation of the B=1 DETERMINISTIC system through the PRODUCTION
+        # plan path (CompilePlan.autotune_pin=A4 table -> execute_plan).
+        # 25l proved determinism+gate; 25z14 proved native MA wins ~-0.9ms
+        # via 7 tem_fused kernels; the offline A4 analysis (§10.45) showed
+        # the table's 7 Triton template winners map 1:1 to those kernels.
+        # This census+latency run proves the PINNED install materializes the
+        # 7 tem_fused kernels and keeps the win (paired base vs pin, B=1).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z15_pinned_capstone.py \
+            --tag "${TASK25Z15_TAG:-t25z15}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
