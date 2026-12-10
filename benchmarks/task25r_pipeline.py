@@ -118,6 +118,8 @@ def main():
     def persist(report):
         res_path.write_text(json.dumps(report, indent=1))
 
+    pipe.report_hook = persist  # incremental persistence (long run)
+
     t_start = time.perf_counter()
     try:
         report = pipe.run(batch=BATCH, paired_rounds=args.rounds,
