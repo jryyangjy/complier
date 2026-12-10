@@ -1,0 +1,568 @@
+{
+ "protocol": {
+  "phase": "task25o_perslot",
+  "batch": 2,
+  "table": "/cluster/data/users/yjy/FlowSpec/artifacts/task25m/table_iter5.json",
+  "envelope": {
+   "A": 0.027004,
+   "B": 0.023455,
+   "C": 0.028893,
+   "D": 0.016007,
+   "E": 0.027573,
+   "F": 0.032088
+  },
+  "ref_full_obsA": 0.034009
+ },
+ "slots": [
+  {
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 1440, 1440, 1, 0), ('cuda', 'torch.float32', 1440, 720, 1, 1440, 0)]",
+   "latency_winner": "mm",
+   "n_choices": 14
+  },
+  {
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 720, 720, 1, 0), ('cuda', 'torch.float32', 720, 720, 1, 720, 0)]",
+   "latency_winner": "triton_mm",
+   "n_choices": 14
+  },
+  {
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 960, 960, 1, 0), ('cuda', 'torch.bfloat16', 960, 720, 1, 960, 0)]",
+   "latency_winner": "triton_mm",
+   "n_choices": 16
+  },
+  {
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720, 1600, 1, 720, 0)]",
+   "latency_winner": "mm",
+   "n_choices": 16
+  },
+  {
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720, 4096, 1, 720, 0)]",
+   "latency_winner": "triton_mm",
+   "n_choices": 16
+  },
+  {
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720, 960, 1, 720, 0)]",
+   "latency_winner": "mm",
+   "n_choices": 16
+  },
+  {
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 2048, 2048, 1, 0), ('cuda', 'torch.bfloat16', 2048, 720, 1, 2048, 0)]",
+   "latency_winner": "triton_mm",
+   "n_choices": 16
+  },
+  {
+   "op": "addmm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 720, 0, 1, 0), ('cuda', 'torch.float32', 100, 32, 32, 1, 0), ('cuda', 'torch.float32', 32, 720, 1, 32, 0)]",
+   "latency_winner": "triton_mm",
+   "n_choices": 18
+  },
+  {
+   "op": "addmm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 32, 0, 1, 0), ('cuda', 'torch.float32', 100, 720, 720, 1, 0), ('cuda', 'torch.float32', 720, 32, 1, 720, 0)]",
+   "latency_winner": "triton_mm",
+   "n_choices": 15
+  },
+  {
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 64, 3200, 64, 1, 0), ('cuda', 'torch.bfloat16', 30, 64, 291, 18624, 291, 1, 0)]",
+   "latency_winner": "triton_bmm",
+   "n_choices": 17
+  },
+  {
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 291, 14592, 291, 1, 0), ('cuda', 'torch.bfloat16', 30, 291, 64, 18624, 64, 1, 0)]",
+   "latency_winner": "triton_bmm",
+   "n_choices": 13
+  },
+  {
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 64, 3200, 64, 1, 0), ('cuda', 'torch.bfloat16', 30, 64, 241, 15424, 241, 1, 0)]",
+   "latency_winner": "triton_bmm",
+   "n_choices": 17
+  },
+  {
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 241, 12096, 241, 1, 0), ('cuda', 'torch.bfloat16', 30, 241, 64, 15424, 64, 1, 0)]",
+   "latency_winner": "triton_bmm",
+   "n_choices": 13
+  }
+ ],
+ "arms": [
+  {
+   "label": "S00_force",
+   "obs_max_abs": {
+    "A": 0.034009,
+    "B": 0.032592,
+    "C": 0.026783,
+    "D": 0.02074,
+    "E": 0.02638,
+    "F": 0.030973
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.034009>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 55,
+    "pw_hits": 55,
+    "pw_freeze": 0,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 0,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 1440, 1440, 1, 0), ('cuda', 'torch.float32', 144",
+   "latency_winner": "mm",
+   "noop": false,
+   "delta_obsA": 0.0
+  },
+  {
+   "label": "S01_force",
+   "obs_max_abs": {
+    "A": 0.031148,
+    "B": 0.032571,
+    "C": 0.027246,
+    "D": 0.019481,
+    "E": 0.025589,
+    "F": 0.028051
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.031148>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 64,
+    "pw_hits": 41,
+    "pw_freeze": 23,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 1,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 720, 720, 1, 0), ('cuda', 'torch.float32', 720, ",
+   "latency_winner": "triton_mm",
+   "noop": false,
+   "delta_obsA": 0.002861
+  },
+  {
+   "label": "S02_force",
+   "obs_max_abs": {
+    "A": 0.034009,
+    "B": 0.032592,
+    "C": 0.026783,
+    "D": 0.02074,
+    "E": 0.02638,
+    "F": 0.030973
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.034009>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 58,
+    "pw_hits": 57,
+    "pw_freeze": 1,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 2,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 960, 960, 1, 0), ('cuda', 'torch.bfloat16', 960",
+   "latency_winner": "triton_mm",
+   "noop": false,
+   "delta_obsA": 0.0
+  },
+  {
+   "label": "S03_force",
+   "obs_max_abs": {
+    "A": 0.034009,
+    "B": 0.032592,
+    "C": 0.026783,
+    "D": 0.02074,
+    "E": 0.02638,
+    "F": 0.030973
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.034009>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 58,
+    "pw_hits": 57,
+    "pw_freeze": 1,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 3,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720",
+   "latency_winner": "mm",
+   "noop": false,
+   "delta_obsA": 0.0
+  },
+  {
+   "label": "S04_force",
+   "obs_max_abs": {
+    "A": 0.034009,
+    "B": 0.032592,
+    "C": 0.026783,
+    "D": 0.02074,
+    "E": 0.02638,
+    "F": 0.030973
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.034009>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 58,
+    "pw_hits": 57,
+    "pw_freeze": 1,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 4,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720",
+   "latency_winner": "triton_mm",
+   "noop": false,
+   "delta_obsA": 0.0
+  },
+  {
+   "label": "S05_force",
+   "obs_max_abs": {
+    "A": 0.034009,
+    "B": 0.032592,
+    "C": 0.026783,
+    "D": 0.02074,
+    "E": 0.02638,
+    "F": 0.030973
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.034009>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 58,
+    "pw_hits": 57,
+    "pw_freeze": 1,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 5,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720",
+   "latency_winner": "mm",
+   "noop": false,
+   "delta_obsA": 0.0
+  },
+  {
+   "label": "S06_force",
+   "obs_max_abs": {
+    "A": 0.032151,
+    "B": 0.029506,
+    "C": 0.032277,
+    "D": 0.020226,
+    "E": 0.025347,
+    "F": 0.032498
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.032151>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 55,
+    "pw_hits": 43,
+    "pw_freeze": 12,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 6,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 2048, 2048, 1, 0), ('cuda', 'torch.bfloat16', 2",
+   "latency_winner": "triton_mm",
+   "noop": false,
+   "delta_obsA": 0.001858
+  },
+  {
+   "label": "S07_force",
+   "obs_max_abs": {
+    "A": 0.030264,
+    "B": 0.029066,
+    "C": 0.029466,
+    "D": 0.019762,
+    "E": 0.024269,
+    "F": 0.029148
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.030264>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 55,
+    "pw_hits": 28,
+    "pw_freeze": 27,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 7,
+   "op": "addmm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 720, 0, 1, 0), ('cuda', 'torch.float32', 100, 32",
+   "latency_winner": "triton_mm",
+   "noop": false,
+   "delta_obsA": 0.003745
+  },
+  {
+   "label": "S08_force",
+   "obs_max_abs": {
+    "A": 0.030419,
+    "B": 0.027132,
+    "C": 0.02912,
+    "D": 0.019955,
+    "E": 0.027192,
+    "F": 0.035085
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.030419>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 55,
+    "pw_hits": 55,
+    "pw_freeze": 0,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 8,
+   "op": "addmm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 32, 0, 1, 0), ('cuda', 'torch.float32', 100, 720",
+   "latency_winner": "triton_mm",
+   "noop": false,
+   "delta_obsA": 0.00359
+  },
+  {
+   "label": "S09_force",
+   "obs_max_abs": {
+    "A": 0.034575,
+    "B": 0.030963,
+    "C": 0.032266,
+    "D": 0.020347,
+    "E": 0.02534,
+    "F": 0.032498
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.034575>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 55,
+    "pw_hits": 38,
+    "pw_freeze": 17,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 9,
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 64, 3200, 64, 1, 0), ('cuda', 'torch.bfloat1",
+   "latency_winner": "triton_bmm",
+   "noop": false,
+   "delta_obsA": -0.000566
+  },
+  {
+   "label": "S10_force",
+   "obs_max_abs": {
+    "A": 0.033954,
+    "B": 0.033904,
+    "C": 0.028985,
+    "D": 0.021756,
+    "E": 0.02443,
+    "F": 0.032402
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.033954>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 55,
+    "pw_hits": 41,
+    "pw_freeze": 14,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 10,
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 291, 14592, 291, 1, 0), ('cuda', 'torch.bflo",
+   "latency_winner": "triton_bmm",
+   "noop": false,
+   "delta_obsA": 5.5e-05
+  },
+  {
+   "label": "S11_force",
+   "obs_max_abs": {
+    "A": 0.035018,
+    "B": 0.030507,
+    "C": 0.029056,
+    "D": 0.021638,
+    "E": 0.024159,
+    "F": 0.03408
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.035018>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 55,
+    "pw_hits": 47,
+    "pw_freeze": 8,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 11,
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 64, 3200, 64, 1, 0), ('cuda', 'torch.bfloat1",
+   "latency_winner": "triton_bmm",
+   "noop": false,
+   "delta_obsA": -0.001009
+  },
+  {
+   "label": "S12_force",
+   "obs_max_abs": {
+    "A": 0.034872,
+    "B": 0.033334,
+    "C": 0.024968,
+    "D": 0.022051,
+    "E": 0.02464,
+    "F": 0.030918
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.034872>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 55,
+    "pw_hits": 49,
+    "pw_freeze": 6,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   },
+   "slot_idx": 12,
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 241, 12096, 241, 1, 0), ('cuda', 'torch.bflo",
+   "latency_winner": "triton_bmm",
+   "noop": false,
+   "delta_obsA": -0.000863
+  }
+ ],
+ "ranking": [
+  {
+   "slot_idx": 7,
+   "op": "addmm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 720, 0, 1, 0), ('cuda', 'torch.float32', 100, 32",
+   "delta_obsA": 0.003745
+  },
+  {
+   "slot_idx": 8,
+   "op": "addmm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 32, 0, 1, 0), ('cuda', 'torch.float32', 100, 720",
+   "delta_obsA": 0.00359
+  },
+  {
+   "slot_idx": 1,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 720, 720, 1, 0), ('cuda', 'torch.float32', 720, ",
+   "delta_obsA": 0.002861
+  },
+  {
+   "slot_idx": 6,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 2048, 2048, 1, 0), ('cuda', 'torch.bfloat16', 2",
+   "delta_obsA": 0.001858
+  },
+  {
+   "slot_idx": 10,
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 291, 14592, 291, 1, 0), ('cuda', 'torch.bflo",
+   "delta_obsA": 5.5e-05
+  },
+  {
+   "slot_idx": 9,
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 64, 3200, 64, 1, 0), ('cuda', 'torch.bfloat1",
+   "delta_obsA": -0.000566
+  },
+  {
+   "slot_idx": 12,
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 241, 12096, 241, 1, 0), ('cuda', 'torch.bflo",
+   "delta_obsA": -0.000863
+  },
+  {
+   "slot_idx": 11,
+   "op": "bmm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 30, 50, 64, 3200, 64, 1, 0), ('cuda', 'torch.bfloat1",
+   "delta_obsA": -0.001009
+  },
+  {
+   "slot_idx": 0,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.float32', 100, 1440, 1440, 1, 0), ('cuda', 'torch.float32', 144",
+   "delta_obsA": 0.0
+  },
+  {
+   "slot_idx": 2,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 960, 960, 1, 0), ('cuda', 'torch.bfloat16', 960",
+   "delta_obsA": 0.0
+  },
+  {
+   "slot_idx": 3,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720",
+   "delta_obsA": 0.0
+  },
+  {
+   "slot_idx": 4,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720",
+   "delta_obsA": 0.0
+  },
+  {
+   "slot_idx": 5,
+   "op": "mm",
+   "cache_key": "[('cuda', 'torch.bfloat16', 100, 720, 720, 1, 0), ('cuda', 'torch.bfloat16', 720",
+   "delta_obsA": 0.0
+  }
+ ],
+ "verdict": {
+  "top_slots": [
+   [
+    7,
+    0.003745
+   ],
+   [
+    8,
+    0.00359
+   ],
+   [
+    1,
+    0.002861
+   ],
+   [
+    6,
+    0.001858
+   ],
+   [
+    10,
+    5.5e-05
+   ]
+  ],
+  "note": "delta >= ~0.005 => forced-cuBLAS candidates for the hybrid table"
+ },
+ "wall_s": 936.3
+}
