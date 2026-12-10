@@ -481,6 +481,19 @@ case "$PHASE" in
         # deterministic pinning) -> SH (shared+extended+bypass).
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z3_pw_census.py --tag "${TASK25Z3_TAG:-t25z3}" ;;
+    task25z4)
+        # Phase VI Task 25z4: gate validation of the PINNED
+        # deterministic system. 25z3 establishes which table state is
+        # deterministic (extended table => 0 freezes, two fresh runs
+        # bit-identical); this job answers acceptance: does the frozen
+        # system pass the NEVER-relaxed gate (obs-A < 0.03 absolute +
+        # per-obs parity < max(0.03, base_env+0.005))? Children: BASE
+        # (25r-exact plan_base, fresh+preamble, no pin => envelope) +
+        # PIN (MA + --table pin, fresh+preamble => hashes + max_abs vs
+        # the same eager ref). Cross-check: PIN hashes == 25z3 FR2/FR3.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z4_gate.py --tag "${TASK25Z4_TAG:-t25z4}" \
+            --table "${TASK25Z4_TABLE:-}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
