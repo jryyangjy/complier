@@ -673,22 +673,27 @@ case "$PHASE" in
         # PRODUCTION plan path (25l parameterized --table/--ref-hashes).
         # Two deterministic regimes exist (25z16b): FR (fresh cache,
         # self-contained, hashes 02ca280b...) and SH (shared cache, serves
-        # the A4-era gate-passing regime, hashes == REF_A4). Validate BOTH:
-        # TASK25Z17_FRESH=1 => fresh triton/inductor/xdg cache dirs (FR
-        # regime; ref = FR2/FR3 hashes); default => shared cache (SH regime;
-        # ref = REF_A4 hashes). TASK25Z17_REF_HASHES: expected 6-obs hashes.
+        # the A4-era gate-passing regime, hashes == REF_A4). Validate BOTH
+        # via TASK25Z17_REGIME=fresh|shared. NOTE: the ref-hash JSON lives
+        # IN THE CASE BODY, not in --export: sbatch --export splits
+        # KEY=VALUE pairs on commas, which corrupts JSON values (jobs
+        # 29776/29777 failed on exactly that).
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
-        if [ -n "${TASK25Z17_FRESH:-}" ]; then
+        _REGIME="${TASK25Z17_REGIME:-fresh}"
+        if [ "$_REGIME" = "fresh" ]; then
             _R="/cluster/data/users/yjy/FlowSpec/artifacts/task25z17_${TASK25Z17_TAG:-t25z17}_$$"
             mkdir -p "$_R/triton" "$_R/inductor" "$_R/xdg"
             export TRITON_CACHE_DIR="$_R/triton"
             export TORCHINDUCTOR_CACHE_DIR="$_R/inductor"
             export XDG_CACHE_HOME="$_R/xdg"
+            _REF='{"A": "02ca280b52f1242f", "B": "3fc442d3d6bdd5f9", "C": "6a6f23c3c0226537", "D": "06277d00decbe8d6", "E": "fbcfca52e88ad306", "F": "f15b7ff66635b333"}'
+        else
+            _REF='{"A": "2da344061a2ff1b1", "B": "32bb98352f9dfe4a", "C": "e1df933d3c941244", "D": "ce74fc9813e08b8f", "E": "ed5e8b0b283026a4", "F": "e17efca27f583c1c"}'
         fi
         python benchmarks/task25l_plan_e2e.py \
             --tag "${TASK25Z17_TAG:-t25z17}" \
             --table results/autotune_pin_denoise_t25z16_ext.json \
-            --ref-hashes "${TASK25Z17_REF_HASHES:?set to the expected 6-obs hashes JSON}" ;;
+            --ref-hashes "$_REF" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
