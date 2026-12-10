@@ -131,16 +131,16 @@ def main():
     report["wall_s_total"] = round(time.perf_counter() - t_start, 1)
     persist(report)
 
-    v = report.get("verdict", {})
+    v = report.setdefault("verdict", {})
     perf = report.get("perf", {})
-    med = perf.get("median_diff_ms")
+    med = perf.get("median_diff_ms") if isinstance(perf, dict) else None
     validated = bool(v.get("PIPELINE_OK") and med is not None
                      and med <= PERF_WIN_MS)
-    report["verdict"]["PIPELINE_VALIDATED"] = validated
-    report["verdict"]["perf_threshold_ms"] = PERF_WIN_MS
+    v["PIPELINE_VALIDATED"] = validated
+    v["perf_threshold_ms"] = PERF_WIN_MS
     persist(report)
     print(f"[perf] median={med} wins={perf.get('wins')}/{args.rounds}")
-    print("VERDICT:", json.dumps(report["verdict"]), flush=True)
+    print("VERDICT:", json.dumps(v), flush=True)
     return 0 if validated else 1
 
 

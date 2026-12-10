@@ -371,6 +371,16 @@ case "$PHASE" in
         python benchmarks/task25r_pipeline.py \
             --rounds "${TASK25R_ROUNDS:-3}" --iters "${TASK25R_ITERS:-30}" \
             --warmup "${TASK25R_WARMUP:-5}" --tag "${TASK25R_TAG:-t25r}" ;;
+    task25s)
+        # Phase VI Task 25s: isolate the pw side of the 29557 full-force
+        # residual (all-GEMM-forced + re-captured pw = 0.0361 > gate,
+        # while 25n's all-forced + LATENCY pw measured 0.0266). Arms:
+        # A0 iter5 repro / A1 x2 all-forced + latency pw (fresh freezes,
+        # 25n replication on this draw) / A2 derived repro. Readout:
+        # A1~0.027 => re-captured pw carries the bias; A1~0.036 => pw
+        # innocent, the draw's GEMM candidate sets do.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25s_pw_attrib.py --tag "${TASK25S_TAG:-t25s}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

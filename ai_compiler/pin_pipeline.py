@@ -101,6 +101,7 @@ class PinPipeline:
         self.fingerprint = fingerprint
         self.envelope = None
         self.n_installs = 0
+        self._derived = None
         # optional callable(report) fired after each expensive step so
         # long runs can persist incrementally (sbatch jobs die too)
         self.report_hook = None
@@ -496,9 +497,14 @@ class PinPipeline:
             forced = self.report["hybrid"]["forced_slots"]
             ok = bool(adopted
                       and self.confirm_determinism(cand, adopted_pin))
-        if paired_rounds > 0:
+        if paired_rounds > 0 and ok:
             assert time_fn is not None, "time_fn required for perf"
             self.paired_perf(time_fn, rounds=paired_rounds)
+        elif paired_rounds > 0:
+            self.report["perf"] = {"skipped": "no gate-passing rung "
+                                              "(29557: even full-force "
+                                              "landed 0.036 > 0.03 on a "
+                                              "bad draw set)"}
         self.report["verdict"] = {
             "PIPELINE_OK": bool(ok),
             "outcome": self.report.get("outcome"),
