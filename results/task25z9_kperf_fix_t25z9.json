@@ -1,0 +1,244 @@
+{
+ "protocol": {
+  "phase": "task25z9_kperf_fix",
+  "fix": "kernel_perf read/write bypass (pin/capture)",
+  "ref_fresh_A": "fce271f5d03c8931",
+  "ref_pass_A": "e9a206123d692ab8",
+  "ref_shared_A": "27898158acb040d0"
+ },
+ "children": {
+  "K0": {
+   "rc": 0,
+   "seconds": 91.7,
+   "desc": "shared ind + EXT (fix on)",
+   "role": "K0",
+   "pid": 735141,
+   "table": "/cluster/home/yjy/FlowSpec/results/task25z3_table_ext.json",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "27898158acb040d0",
+     "B": "7ff49d75c95f7548",
+     "C": "3a656481e663cbee",
+     "D": "29fb44cb211076a7",
+     "E": "c31b383a150b7366",
+     "F": "436943d07fe09640"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 12739,
+     "pw_hits": 12739,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 12715,
+     "pw_recompile": 24,
+     "pw_cache_bypass": 205,
+     "kernel_perf_bypass": 200
+    },
+    "census": {
+     "n_gemm_hits": 400,
+     "n_gemm_drift": 0,
+     "gemm_drift_detail": [],
+     "n_pw_hit_lookups": 12739,
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct": [],
+     "pw_hit_distinct_n": 30,
+     "pw_hit_cfg_sample": [
+      {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 512
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 64
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 4096
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     ],
+     "n_probe_errors": 0,
+     "probe_errors": []
+    }
+   }
+  },
+  "K1": {
+   "rc": 0,
+   "seconds": 91.4,
+   "desc": "fresh ind + EXT (regression)",
+   "role": "K1",
+   "pid": 738280,
+   "table": "/cluster/home/yjy/FlowSpec/results/task25z3_table_ext.json",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "fce271f5d03c8931",
+     "B": "6575bf769f435c57",
+     "C": "354b8733f58ecb4b",
+     "D": "1125c49e6673d710",
+     "E": "860486682c094d71",
+     "F": "d08296ce64ad0e35"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 11969,
+     "pw_hits": 11969,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 11927,
+     "pw_recompile": 42,
+     "pw_cache_bypass": 215,
+     "kernel_perf_bypass": 200
+    },
+    "census": {
+     "n_gemm_hits": 400,
+     "n_gemm_drift": 0,
+     "gemm_drift_detail": [],
+     "n_pw_hit_lookups": 11969,
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct": [],
+     "pw_hit_distinct_n": 43,
+     "pw_hit_cfg_sample": [
+      {
+       "kwargs": {
+        "XBLOCK": 64,
+        "YBLOCK": 64
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1,
+        "YBLOCK": 8,
+        "R0_BLOCK": 16
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 8
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 64,
+        "YBLOCK": 64
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     ],
+     "n_probe_errors": 0,
+     "probe_errors": []
+    }
+   }
+  },
+  "K2": {
+   "rc": 0,
+   "seconds": 89.1,
+   "desc": "shared ind + PASS table",
+   "role": "K2",
+   "pid": 742019,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "27898158acb040d0",
+     "B": "7ff49d75c95f7548",
+     "C": "3a656481e663cbee",
+     "D": "29fb44cb211076a7",
+     "E": "c31b383a150b7366",
+     "F": "436943d07fe09640"
+    },
+    "max_abs": {
+     "A": 0.030907,
+     "B": 0.047666,
+     "C": 0.023934,
+     "D": 0.017096,
+     "E": 0.026064,
+     "F": 0.027298
+    },
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "pw_lookups": 12766,
+     "pw_hits": 12766,
+     "pw_freeze": 0,
+     "pw_reuse": 12742,
+     "pw_recompile": 24,
+     "pw_cache_bypass": 205,
+     "kernel_perf_bypass": 200
+    },
+    "freeze_slots": {}
+   }
+  }
+ },
+ "verdict": {
+  "hash_K0_sharedFixed": "27898158acb040d0",
+  "hash_K1_fresh": "fce271f5d03c8931",
+  "hash_K2_sharedPass": "27898158acb040d0",
+  "maxA_K2": 0.030907,
+  "ref_fresh": "fce271f5d03c8931",
+  "ref_pass": "e9a206123d692ab8",
+  "readout": "FIX_INSUFFICIENT: K0 still 27898158 \u2014 the .kernel_perf bypass did not neutralize the carrier; re-audit (another read path or a second carrier in the shared dir)"
+ }
+}
