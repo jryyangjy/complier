@@ -1,0 +1,580 @@
+{
+ "protocol": {
+  "phase": "task25x_regime_sample",
+  "batch": 2,
+  "known_states": {
+   "29542_ref": "4e39c86cbd815505",
+   "shared_29594": "27898158acb040d0",
+   "fresh_29602": "eec48f00d0cdf3ab",
+   "fresh_29611": "656f1c9a5cea61f2"
+  }
+ },
+ "children": {
+  "F1": {
+   "rc": 0,
+   "seconds": 93.5,
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F1_1796890993",
+   "role": "F1",
+   "pid": 397898,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "eager_preamble": false,
+   "use_pin": true,
+   "shared_cache": false,
+   "cache_env": {
+    "TRITON_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F1_1796890993/triton",
+    "TORCHINDUCTOR_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F1_1796890993/inductor"
+   },
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "eec48f00d0cdf3ab",
+     "B": "237123730fd22ed6",
+     "C": "a493e160e4f9abd1",
+     "D": "1c36736c302fa6af",
+     "E": "c9d7b561bbfdfa90",
+     "F": "1e9842e05861c54d"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 1165,
+     "pw_hits": 1150,
+     "pw_freeze": 15,
+     "rebmk": 0,
+     "pw_reuse": 1108,
+     "pw_recompile": 42
+    },
+    "pw_freeze_detail": [
+     {
+      "kind": "pw",
+      "key": "d31b49347674c371",
+      "kernel_name": "triton_poi_fused_native_layer_norm_2"
+     },
+     {
+      "kind": "pw",
+      "key": "cdae32222db67951",
+      "kernel_name": "triton_red_fused_add_addmm_native_layer_norm_view_3"
+     },
+     {
+      "kind": "pw",
+      "key": "aa863ace0488d601",
+      "kernel_name": "triton_per_fused_add_addmm_native_layer_norm_view_4"
+     },
+     {
+      "kind": "pw",
+      "key": "cb14e1438397dee4",
+      "kernel_name": "triton_poi_fused_add_addmm_native_layer_norm_view_5"
+     },
+     {
+      "kind": "pw",
+      "key": "b251c063842fe364",
+      "kernel_name": "triton_poi_fused_addmm_gelu_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "d32473d0aece213b",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_native_layer_norm_permute_view_11"
+     },
+     {
+      "kind": "pw",
+      "key": "cca0c3246325576a",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "5a66daf3291ed4c7",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "a03191d64da53ac8",
+      "kernel_name": "triton_poi_fused__to_copy_clone_transpose_3"
+     },
+     {
+      "kind": "pw",
+      "key": "62fa70742aba1543",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "c385a6badfb27b27",
+      "kernel_name": "triton_poi_fused_clone_permute_view_7"
+     },
+     {
+      "kind": "pw",
+      "key": "04cc52c93d7c1e27",
+      "kernel_name": "triton_poi_fused__unsafe_view_mul_silu_9"
+     },
+     {
+      "kind": "pw",
+      "key": "403c6079a6ee5fa0",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "56624d8624163c94",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "c7040905ce76af10",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     }
+    ]
+   }
+  },
+  "F2": {
+   "rc": 0,
+   "seconds": 94.3,
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F2_1796890993",
+   "role": "F2",
+   "pid": 401435,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "eager_preamble": false,
+   "use_pin": true,
+   "shared_cache": false,
+   "cache_env": {
+    "TRITON_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F2_1796890993/triton",
+    "TORCHINDUCTOR_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F2_1796890993/inductor"
+   },
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "656f1c9a5cea61f2",
+     "B": "01bc4cc8a0d2380e",
+     "C": "11363e69e3e44116",
+     "D": "19f117ac660d3dac",
+     "E": "c95b31d644649f0c",
+     "F": "20877e723854feb6"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 1165,
+     "pw_hits": 1150,
+     "pw_freeze": 15,
+     "rebmk": 0,
+     "pw_reuse": 1108,
+     "pw_recompile": 42
+    },
+    "pw_freeze_detail": [
+     {
+      "kind": "pw",
+      "key": "d31b49347674c371",
+      "kernel_name": "triton_poi_fused_native_layer_norm_2"
+     },
+     {
+      "kind": "pw",
+      "key": "cdae32222db67951",
+      "kernel_name": "triton_red_fused_add_addmm_native_layer_norm_view_3"
+     },
+     {
+      "kind": "pw",
+      "key": "aa863ace0488d601",
+      "kernel_name": "triton_per_fused_add_addmm_native_layer_norm_view_4"
+     },
+     {
+      "kind": "pw",
+      "key": "cb14e1438397dee4",
+      "kernel_name": "triton_poi_fused_add_addmm_native_layer_norm_view_5"
+     },
+     {
+      "kind": "pw",
+      "key": "b251c063842fe364",
+      "kernel_name": "triton_poi_fused_addmm_gelu_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "d32473d0aece213b",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_native_layer_norm_permute_view_11"
+     },
+     {
+      "kind": "pw",
+      "key": "cca0c3246325576a",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "5a66daf3291ed4c7",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "a03191d64da53ac8",
+      "kernel_name": "triton_poi_fused__to_copy_clone_transpose_3"
+     },
+     {
+      "kind": "pw",
+      "key": "62fa70742aba1543",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "c385a6badfb27b27",
+      "kernel_name": "triton_poi_fused_clone_permute_view_7"
+     },
+     {
+      "kind": "pw",
+      "key": "04cc52c93d7c1e27",
+      "kernel_name": "triton_poi_fused__unsafe_view_mul_silu_9"
+     },
+     {
+      "kind": "pw",
+      "key": "403c6079a6ee5fa0",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "56624d8624163c94",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "c7040905ce76af10",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     }
+    ]
+   }
+  },
+  "F3": {
+   "rc": 0,
+   "seconds": 102.6,
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F3_1796890993",
+   "role": "F3",
+   "pid": 405899,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "eager_preamble": false,
+   "use_pin": true,
+   "shared_cache": false,
+   "cache_env": {
+    "TRITON_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F3_1796890993/triton",
+    "TORCHINDUCTOR_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F3_1796890993/inductor"
+   },
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "656f1c9a5cea61f2",
+     "B": "01bc4cc8a0d2380e",
+     "C": "11363e69e3e44116",
+     "D": "19f117ac660d3dac",
+     "E": "c95b31d644649f0c",
+     "F": "20877e723854feb6"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 1165,
+     "pw_hits": 1150,
+     "pw_freeze": 15,
+     "rebmk": 0,
+     "pw_reuse": 1108,
+     "pw_recompile": 42
+    },
+    "pw_freeze_detail": [
+     {
+      "kind": "pw",
+      "key": "d31b49347674c371",
+      "kernel_name": "triton_poi_fused_native_layer_norm_2"
+     },
+     {
+      "kind": "pw",
+      "key": "cdae32222db67951",
+      "kernel_name": "triton_red_fused_add_addmm_native_layer_norm_view_3"
+     },
+     {
+      "kind": "pw",
+      "key": "aa863ace0488d601",
+      "kernel_name": "triton_per_fused_add_addmm_native_layer_norm_view_4"
+     },
+     {
+      "kind": "pw",
+      "key": "cb14e1438397dee4",
+      "kernel_name": "triton_poi_fused_add_addmm_native_layer_norm_view_5"
+     },
+     {
+      "kind": "pw",
+      "key": "b251c063842fe364",
+      "kernel_name": "triton_poi_fused_addmm_gelu_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "d32473d0aece213b",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_native_layer_norm_permute_view_11"
+     },
+     {
+      "kind": "pw",
+      "key": "cca0c3246325576a",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "5a66daf3291ed4c7",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "a03191d64da53ac8",
+      "kernel_name": "triton_poi_fused__to_copy_clone_transpose_3"
+     },
+     {
+      "kind": "pw",
+      "key": "62fa70742aba1543",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "c385a6badfb27b27",
+      "kernel_name": "triton_poi_fused_clone_permute_view_7"
+     },
+     {
+      "kind": "pw",
+      "key": "04cc52c93d7c1e27",
+      "kernel_name": "triton_poi_fused__unsafe_view_mul_silu_9"
+     },
+     {
+      "kind": "pw",
+      "key": "403c6079a6ee5fa0",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "56624d8624163c94",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "c7040905ce76af10",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     }
+    ]
+   }
+  },
+  "P1": {
+   "rc": 0,
+   "seconds": 94.9,
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_P1_1796890993",
+   "role": "P1",
+   "pid": 409943,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "eager_preamble": true,
+   "use_pin": true,
+   "shared_cache": false,
+   "cache_env": {
+    "TRITON_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_P1_1796890993/triton",
+    "TORCHINDUCTOR_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_P1_1796890993/inductor"
+   },
+   "eager_hashes": {
+    "A": "941eda2cf54f1c5c",
+    "B": "8e46ef2c8246bc57",
+    "C": "942fc3c165f908ad",
+    "D": "38d1b938132b3722",
+    "E": "a81d38042a988cef",
+    "F": "e3ebb2caccf519ae"
+   },
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "4e39c86cbd815505",
+     "B": "b99dbaed2f303580",
+     "C": "9d5fc5c972687cd6",
+     "D": "720c51f953c54514",
+     "E": "3a86ed8a95878ed9",
+     "F": "6ca46f4a3a8e0253"
+    },
+    "canary_match_29542": true,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 1165,
+     "pw_hits": 1150,
+     "pw_freeze": 15,
+     "rebmk": 0,
+     "pw_reuse": 1108,
+     "pw_recompile": 42
+    },
+    "pw_freeze_detail": [
+     {
+      "kind": "pw",
+      "key": "d31b49347674c371",
+      "kernel_name": "triton_poi_fused_native_layer_norm_2"
+     },
+     {
+      "kind": "pw",
+      "key": "cdae32222db67951",
+      "kernel_name": "triton_red_fused_add_addmm_native_layer_norm_view_3"
+     },
+     {
+      "kind": "pw",
+      "key": "aa863ace0488d601",
+      "kernel_name": "triton_per_fused_add_addmm_native_layer_norm_view_4"
+     },
+     {
+      "kind": "pw",
+      "key": "cb14e1438397dee4",
+      "kernel_name": "triton_poi_fused_add_addmm_native_layer_norm_view_5"
+     },
+     {
+      "kind": "pw",
+      "key": "b251c063842fe364",
+      "kernel_name": "triton_poi_fused_addmm_gelu_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "d32473d0aece213b",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_native_layer_norm_permute_view_11"
+     },
+     {
+      "kind": "pw",
+      "key": "cca0c3246325576a",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "5a66daf3291ed4c7",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "a03191d64da53ac8",
+      "kernel_name": "triton_poi_fused__to_copy_clone_transpose_3"
+     },
+     {
+      "kind": "pw",
+      "key": "62fa70742aba1543",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "c385a6badfb27b27",
+      "kernel_name": "triton_poi_fused_clone_permute_view_7"
+     },
+     {
+      "kind": "pw",
+      "key": "04cc52c93d7c1e27",
+      "kernel_name": "triton_poi_fused__unsafe_view_mul_silu_9"
+     },
+     {
+      "kind": "pw",
+      "key": "403c6079a6ee5fa0",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "56624d8624163c94",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "c7040905ce76af10",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     }
+    ]
+   }
+  },
+  "BASE": {
+   "rc": 0,
+   "seconds": 125.7,
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_BASE_1796890993",
+   "role": "BASE",
+   "pid": 413639,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "eager_preamble": false,
+   "use_pin": false,
+   "shared_cache": false,
+   "cache_env": {
+    "TRITON_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_BASE_1796890993/triton",
+    "TORCHINDUCTOR_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_BASE_1796890993/inductor"
+   },
+   "eager_hashes": {
+    "A": "941eda2cf54f1c5c",
+    "B": "8e46ef2c8246bc57",
+    "C": "942fc3c165f908ad",
+    "D": "38d1b938132b3722",
+    "E": "a81d38042a988cef",
+    "F": "e3ebb2caccf519ae"
+   },
+   "canary": {
+    "base_max_abs": {
+     "A": 0.032331,
+     "B": 0.039351,
+     "C": 0.017873,
+     "D": 0.017081,
+     "E": 0.018533,
+     "F": 0.021227
+    },
+    "gate_obsA_pass": false
+   }
+  },
+  "S1": {
+   "rc": 0,
+   "seconds": 92.5,
+   "cache_root": "SHARED",
+   "role": "S1",
+   "pid": 420180,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "eager_preamble": false,
+   "use_pin": true,
+   "shared_cache": true,
+   "cache_env": {
+    "TRITON_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/cache/triton",
+    "TORCHINDUCTOR_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/cache/inductor"
+   },
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "27898158acb040d0",
+     "B": "7ff49d75c95f7548",
+     "C": "3a656481e663cbee",
+     "D": "29fb44cb211076a7",
+     "E": "c31b383a150b7366",
+     "F": "436943d07fe09640"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 1722,
+     "pw_hits": 1722,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 1700,
+     "pw_recompile": 22
+    },
+    "pw_freeze_detail": []
+   }
+  }
+ },
+ "cache_roots": {
+  "F1": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F1_1796890993",
+  "F2": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F2_1796890993",
+  "F3": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_F3_1796890993",
+  "P1": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_P1_1796890993",
+  "BASE": "/cluster/data/users/yjy/FlowSpec/artifacts/task25x_BASE_1796890993",
+  "S1": "SHARED"
+ },
+ "verdict": {
+  "fresh_A_hashes": {
+   "F1": "eec48f00d0cdf3ab",
+   "F2": "656f1c9a5cea61f2",
+   "F3": "656f1c9a5cea61f2",
+   "P1": "4e39c86cbd815505",
+   "S1": "27898158acb040d0"
+  },
+  "fresh_stable": false,
+  "eager_preamble_effect": true,
+  "shared_matches_29594": true,
+  "fresh_matches_29611": false,
+  "base_gate_obsA": false,
+  "base_max_abs": {
+   "A": 0.032331,
+   "B": 0.039351,
+   "C": 0.017873,
+   "D": 0.017081,
+   "E": 0.018533,
+   "F": 0.021227
+  }
+ }
+}

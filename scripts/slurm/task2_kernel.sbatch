@@ -439,6 +439,19 @@ case "$PHASE" in
         # Board UUIDs recorded per child.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25x_regime_sample.py --tag "${TASK25X_TAG:-t25x}" ;;
+    task25y)
+        # Phase VI Task 25y: compile-protocol validation. 25x: fresh +
+        # EAGER PREAMBLE reproduced the 29542 REF canary EXACTLY
+        # (4e39c86c) — model: autotune benchmark decisions for
+        # unpinned kernels depend on GPU clock/warm state and are
+        # cached; eager preamble => warm-clock decisions == old era.
+        # Children: P2/P3 fresh+pinned+preamble (reproducibility x2),
+        # B2 fresh+25r-exact plan_base (denoise=reduce-overhead, no
+        # pin)+preamble => base envelope/gate under protocol, B3 same
+        # without preamble (cold baseline), B4 SHARED cache+preamble
+        # (today's deploy standing). Clock sampling per child.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25y_protocol.py --tag "${TASK25Y_TAG:-t25y}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
