@@ -38,6 +38,9 @@ ENVELOPE_SRC = ROOT / "results" / "task25c_pin_probe_t25c.json"
 REF_A4_PIN_HASHES = {"A": "2da344061a2ff1b1", "B": "32bb98352f9dfe4a",
                      "C": "e1df933d3c941244", "D": "ce74fc9813e08b8f",
                      "E": "ed5e8b0b283026a4", "F": "e17efca27f583c1c"}
+# task25z17: --table/--ref-hashes parameterize the acceptance run so an
+# EXTENDED table (task25z16 B=1 output) can be gate-validated against its
+# own FR2/FR3 reference hashes (defaults preserve the original A4 run).
 
 
 def _plan_dict() -> dict:
@@ -55,17 +58,17 @@ def _plan_dict() -> dict:
             "attention_qk_dtype": "bf16"}
 
 
-def phase_s() -> dict:
+def phase_s(table: str) -> dict:
     """CPU-only strategy-scope checks."""
     from ai_compiler.ai_strategy import parse_plan, pin_table_info
     from ai_compiler.plan import CompilePlan
     base = CompilePlan.from_dict(_plan_dict())
     out = {}
     # 1. legal: ai-region sets the table AND switches denoise to MA
-    raw = {"autotune_pin": TABLE,
+    raw = {"autotune_pin": table,
            "denoise": {"mode": "max-autotune"}}
     p = parse_plan(raw, "ai-region", base)
-    out["legal_plan_ok"] = (p.autotune_pin == TABLE
+    out["legal_plan_ok"] = (p.autotune_pin == table
                             and p.denoise.mode == "max-autotune"
                             and not p.validate())
     # 2. coupling: table WITHOUT MA mode must be rejected by validate().
@@ -75,27 +78,31 @@ def phase_s() -> dict:
                                      "denoise": {**_plan_dict()["denoise"],
                                                  "mode": "reduce-overhead"}})
     try:
-        parse_plan({"autotune_pin": TABLE}, "ai-region", base_ro)
+        parse_plan({"autotune_pin": table}, "ai-region", base_ro)
         out["coupling_rejected"] = False
     except ValueError as e:
         out["coupling_rejected"] = "max-autotune" in str(e) or "mode" in str(e)
     # 3. scope: ai-graph may not touch autotune_pin
     try:
-        parse_plan({"autotune_pin": TABLE}, "ai-graph", base)
+        parse_plan({"autotune_pin": table}, "ai-graph", base)
         out["scope_rejected"] = False
     except ValueError:
         out["scope_rejected"] = True
     # 4. context data: real tables enumerated
     info = pin_table_info()
     out["pin_tables"] = info
-    out["a4_listed"] = TABLE in info
+    out["table_listed"] = table in info
     return out
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", default="t25l")
+    ap.add_argument("--table", default=TABLE)
+    ap.add_argument("--ref-hashes", default=json.dumps(REF_A4_PIN_HASHES))
     args = ap.parse_args()
+    table = args.table
+    ref_hashes = json.loads(args.ref_hashes)
 
     global torch
     import torch
@@ -114,15 +121,15 @@ def main():
     ENVELOPE = (json.loads(ENVELOPE_SRC.read_text())
                 ["phases"]["A0_base"]["obs_max_abs"])
 
-    out = {"protocol": {"phase": "task25l_plan_e2e", "table": TABLE,
-                        "ref_a4_pin_hashes": REF_A4_PIN_HASHES,
+    out = {"protocol": {"phase": "task25l_plan_e2e", "table": table,
+                        "ref_pin_hashes": ref_hashes,
                         "fx_graph_cache": "0 (forced)"}}
     res_path = ROOT / "results" / f"task25l_plan_e2e_{args.tag}.json"
 
     def persist():
         res_path.write_text(json.dumps(out, indent=1))
 
-    out["phase_S"] = phase_s()
+    out["phase_S"] = phase_s(table)
     print("[S]", json.dumps({k: v for k, v in out["phase_S"].items()
                              if k != "pin_tables"}), flush=True)
     persist()
@@ -139,7 +146,7 @@ def main():
             ref[nm] = policy.predict_action_chunk(b, noise=n).cpu().clone()
 
     pd = _plan_dict()
-    pd["autotune_pin"] = TABLE
+    pd["autotune_pin"] = table
     plan = CompilePlan.from_dict(pd)
     assert not plan.validate()
 
@@ -165,7 +172,7 @@ def main():
             rec["finite"] = finite
             rec["gate_pass"], rec["gate_reason"] = t25c.gate_check(
                 rec, ENVELOPE)
-            rec["hashes_match_a4"] = bits == REF_A4_PIN_HASHES
+            rec["hashes_match_ref"] = bits == ref_hashes
             pin_rep = report.get("autotune_pin")
             rec["report_present"] = bool(pin_rep)
             if pin_rep:
@@ -193,15 +200,15 @@ def main():
         "phase_S_ok": (out["phase_S"]["legal_plan_ok"]
                        and out["phase_S"]["coupling_rejected"] is True
                        and out["phase_S"]["scope_rejected"] is True
-                       and out["phase_S"]["a4_listed"]),
-        "E2E_ok": bool(not rec.get("error") and rec.get("hashes_match_a4")
+                       and out["phase_S"]["table_listed"]),
+        "E2E_ok": bool(not rec.get("error") and rec.get("hashes_match_ref")
                        and rec.get("gate_pass") and rec.get("zero_misses")),
     }
     verdict["PLAN_AXIS_E2E"] = bool(verdict["phase_S_ok"]
                                     and verdict["E2E_ok"])
     out["verdict"] = verdict
     persist()
-    print(f"[E] gate={rec.get('gate_pass')} hash_a4={rec.get('hashes_match_a4')} "
+    print(f"[E] gate={rec.get('gate_pass')} hash_ref={rec.get('hashes_match_ref')} "
           f"zero_misses={rec.get('zero_misses')} install_s={rec.get('install_s')} "
           f"obsA={rec.get('obs_max_abs', {}).get('A')} err={rec.get('error')}",
           flush=True)
