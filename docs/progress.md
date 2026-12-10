@@ -3929,7 +3929,39 @@ base(reduce-overhead) vs max-autotune 于完整 best system，捕获**完整内�
   搜索空间内已是最优。进一步优化需自定义模板或不同 backend（Task 2/25z12
   已关闭 hand-Triton 路径）。
 
-**下一步**：(a)  investigate 为何 q/k/v/gate/up/down 模板未获胜（Inductor
-autotune 决策日志）；(b) 或 pivot 到 B=1 确定性系统（需 B=1 golden table，
-成本高）；(c) 或 investigate attention bmm 融合的 determinism（是否也受
-autotune stochasticity 影响）。
+**下一步**：见 §10.44（B=1 确定性系统已存在的修正判断）；另 (a)
+investigate 为何 q/k/v/gate/up/down 模板未获胜（Inductor autotune 决策
+日志）；(b) attention bmm 融合的 determinism。
+
+### 10.44 B=1 确定性系统已存在（25l 验证）—— 修正"需从头推导 B=1 golden
+表"的判断；GEMM pinning 为 shape 键控，t25c 即 B=1(M=50) A4 max-autotune 表
+
+**动机**：25z14 后评估 M=50 赢面确定化（B=1 确定性系统）可行性。先前判断
+"B=1(M=50)确定性系统不存在，需先推导 B=1 golden 表"。核查 pin 表谱系与
+25i-25l 结果后**修正此判断**。
+
+**核查发现**：
+1. **GEMM pinning 为 shape 键控**：pin 表 `choices` 顶层键为操作名
+   （mm/addmm/bmm），每个操作内按 shape 元组 `(device,dtype,M,K,N,...)`
+   键控。B=2 golden 表（t25pB2H1）含 M=100 denoise shapes，无法服务 B=1。
+2. **t25c 即 B=1(M=50) 表**：mm shapes 含 M=50
+   （`('cuda','torch.float32',50,1440,1440,...)`），bmm 含 `15,50,64`；
+   meta `golden_label="A4_ma_cold"`（MA=max-autotune），`n_gemm_slots=13,
+   n_pointwise=0, n_pad=19`。对照 t25c_b2/t25pB2H1 为 M=100（B=2）。
+3. **B=1 确定性系统已验证存在**：25l plan_e2e（t25l2）用 t25jA4 表（A4
+   max-autotune），phase_E `gate_pass=true, hashes_match_a4=true, misses=0,
+   pw_freeze=0`，obs_max_abs A=0.028455(<0.03)，verdict `PLAN_AXIS_E2E=
+   true`。即 **B=1 max-autotune pin 系统已过门限**。
+4. task25m 文档："Tasks 25i-25l validated the protocol at B=1 (in-process
+   + cross-process determinism, gate on pin replay, -0.91ms paired win)"。
+
+**修正**：B=1(M=50) max-autotune 确定性系统**已存在**（A4 表，25l 验证过
+门限），无需从头推导。先前"B=1 系统不存在"判断不准确。
+
+**待验证**：25l 验证于较早代码状态；当前代码已演进（25z 线）。需以当前代码
+重跑协议确认 B=1 系统仍过门限，并评估 A4 表是否已含 25z14 的 o_proj +
+attention bmm 融合赢面。
+
+**下一步**：(a) 以当前代码重验 B=1 确定性系统（25l 协议）；(b) 评估 A4 表
+是否已含 25z14 赢面，若无需重捕获 B=1 max-autotune 表；(c) investigate
+attention bmm 融合的 determinism。
