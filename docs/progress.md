@@ -4220,3 +4220,62 @@ B（reseed=1，shared，期望 REF_A4）/ C（reseed=1，fresh，期望 02ca280b
 **门限首验**——自含交付候选）。判定：reseed_is_flip = A2∧B∧C 全中；
 deliverable = C 过门限 > B 过门限（共享缓存 caveat）> 无（转表变体
 draw search，B=2 25z6 模式）。
+
+### 10.51 25z18 协议×缓存网格（job 29780）—— 三臂全 FAIL；根因定位：融合结构由基准驱动
+
+**网格结果**（results/task25z18_protocol_grid_t25z18.json，GPU-806baa89，
+每臂 ~75-80s）：
+
+| 臂 | reseed | 缓存 | 表 | 哈希 A | obsC | gate |
+|---|---|---|---|---|---|---|
+| A2 | 0 | shared | ext | 89f96c08 | 0.039026 | FAIL |
+| B | 1 | shared | ext | 02ca280b | 0.037351 | FAIL |
+| C | 1 | fresh | ext | 02ca280b | 0.037351 | FAIL |
+
+- **A2 = 89f96c08 全 6 obs 精确复现 25z17**（第 3 次）——25l 协议抽样
+  与缓存无关，稳固。
+- **B == C = 02ca280b**——reseed 协议下抽样与缓存无关（shared==fresh）。
+  但 **B ≠ REF_A4**（25z16b SH 在名义相同协议下抽到 REF_A4 2da34406）。
+- §10.50 的 "reseed_is_flip_factor" 预设判定 **False**（B≠REF_A4）。
+
+**门限的唯一约束项 = obsC**（gate_check 逐 obs parity）：
+envelope A0_base = {A:0.029388, B:0.059985, C:0.030014, D:0.032124,
+E:0.020528, F:0.015674}。阈值 = max(0.03, env+0.005)：
+- obsA < 0.03（绝对）；obsB < 0.064985（宽松——base 自身偏差 0.06）；
+  **obsC < 0.035014（最紧）**；obsD < 0.037124；obsE/F < 0.03。
+- 四抽样 obsC：REF_A4 **0.034502 PASS**（边际仅 0.0005）/ 908a3830
+  0.036456 / 02ca280b 0.037351 / 89f96c08 0.039026。**只有 REF_A4 过门限，
+  且边际 0.0005 在噪声边缘。** obsA 也紧（02ca280b obsA=0.029407，距
+  0.03 仅 0.0006）。
+
+**根因定位（代码级）**：残余非确定性 = **pw 融合结构（key-set）**，非
+每内核获胜配置。证据链：
+1. SH（REF_A4）vs B（02ca280b）：同表（ext）、同协议（reseed）、GEMM 侧
+   400/400 hits drift=0（完全相同）——位差只能来自 pw 侧。pw 钩子对同
+   key 确定性服务同 cfg（hit 路径 = 表查 + launcher reuse/recompile，无
+   基准）——故 key-set（哪些 op 聚成哪个 kernel）必不同。
+2. `config.benchmark_fusion` 默认 False（TORCHINDUCTOR_BENCHMARK_FUSION=1
+   才开），`combo_kernels` 默认 False——但 25z8 审计实测单运行读 215 个
+   `.kernel_perf`，说明 fusion 基准仍在跑（multi-template epilogue 路径，
+   scheduler.py:3199 `is_multi_template` 即使 benchmark_fusion=False 也基准）。
+3. **25z8 修复（.kernel_perf bypass）在 pin 模式强制每次编译跑 FRESH
+   fusion 基准**（os.path.exists→False 阻读 + write_atomic 阻写）——防
+   陈旧缓存污染，但代价是 fusion 决策每次按实时 GPU 时序重测。ComboKernel
+   判据 "fuse iff ms2-clone < ms1" 对近平局 → GPU 时钟/热态漂移 → 决策
+   翻转 → 结构翻转 → 位翻转。
+4. `.kernel_perf` 缓存键 = 生成内核源码的 **sha256 内容哈希**
+   （codecache.write: get_hash(content.strip()) → get_path(key)），跨缓存
+   目录稳定；load_cache 命中即跳过基准——**与 pin 表语义同构**。
+
+**修复方向 = fusion-timing pin**：把 fusion 基准时序纳入 pin 表
+（capture 模式记录 {源码hash: ms/ms_clone} → pin 模式从表服务、跳过基准
+→ 融合结构 = f(表)，彻底确定性）。与现有 pw/GEMM 钩子同构，TritonScheduling
+类（codegen/triton.py:4650）的 benchmark_codegened_module /
+benchmark_combo_kernel / benchmark_fused_nodes 可包装。
+
+**reseed vs 位置混淆**：现有全部数据里 reseed 与作业内位置完美混淆
+（所有 pos≥2 运行都带 reseed；所有 no-reseed 运行都是 pos1 或单运行
+作业）。25z18 无法区分二者。**25z19（job 29781）**：4 个 child，各用
+独立 fresh 缓存（缓存固定），reseed 模式 [0,1,0,1] 跨位置 1..4，加防御性
+fusion 基准 forensics（记录每次 benchmark 调用的源码hash+node names+ms）
+→ 判别 H_pos（位置驱动）vs H_reseed（reseed 驱动）+ 位级 forensics diff。
