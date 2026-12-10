@@ -3286,3 +3286,54 @@ cudagraph=False——29522/29523/29525 三次崩溃的根源；w0 已证二者
 - 注意：单臂 obsA 含 pw 冻结噪声 ~1e-3，排序有意义、绝对值暂定；
 - 结果 → results/task25o_perslot_t25o.json；下一步 = 混合表捕获 →
   pin → 门限 + 确定性 + 配对性能。
+
+**29541 判决：25o 逐槽排序完成（commit da9e746）—— 偏差集中在 4 槽**：
+- delta_i = 0.034009 − obsA_i（把单槽强制回 cuBLAS 家族后的差值）：
+  S07 +0.003745、S08 +0.003590、S01 +0.002861、S06 +0.001858 ——
+  四槽合计 0.0121 > 全表总偏差 0.0074（槽间交互 + pw 冻结噪声
+  ~1e-3）；S10/S09/S11/S12 delta ≤ 0.0001 甚至为负（其模板在
+  M=100 数值上**更接近** eager，S09-S12 保留模板）；S00/S02-S05
+  延迟获胜者本就是 cuBLAS 家族（强制 = no-op）；无任何单槽
+  delta ≥ 0.005 —— 混合表必须多槽联合；
+- 结果 → results/task25o_perslot_t25o.json（arms 存 cache_key 截断
+  至 80 字符——下游匹配须按前缀 + 唯一性断言）。
+
+**Task 25p（job 29542）：B=2 保真感知混合表 —— HYBRID_ADOPTED**：
+- 表变换 = 纯 timing 惩罚（25n 机制）：H1 = 对 25o delta ≥ 0.0015
+  的 4 槽（S01/S06/S07/S08）惩罚 triton_* timing（保持模板在
+  S09-S12）；H2 = 全槽强制 cuBLAS（已知过门限的回退，25n
+  cublas_gemm 臂）；
+- H1 协议（GEMM 家族切换改变 pw 融合内核集合 → pw 必须在混合
+  GEMM 选择下重录）：capture（变换后 timing 为 base、GEMM 由混合
+  timing 服务、pw 原生录制）→ build_table → pin replay：
+  capture gate PASS obsA=0.028011、pw 录到 60 内核（比纯延迟抽取
+  的 55 多 5 —— 混合融合集不同）；pin replay gate PASS
+  obsA=0.027565（<0.03 修订门限）、pw 55/55 + GEMM 400/400、
+  零 miss/freeze/rebmk；
+- D：2 次额外 pin replay 与采纳 pin **逐位相同**；
+- P：配对轮转 5 轮（base = reduce-overhead B=2，无 wrapper）：
+  diff = −3.752 / −3.702 / −3.716 / −3.771 / −3.762 ms，
+  **median −3.752ms，5/5**；base p50 ≈61.0ms、hybrid 57.2-57.3ms；
+- **判决 HYBRID_ADOPTED = True**（表 H1_top4，D bit-identical，
+  median −3.752ms）。B=2 收益 ≈ B=1 收益（−0.91ms）的 4 倍 ——
+  MA 模板族在 M=100/vision-B=2 下收益远大于 M=50，且 25o 的逐槽
+  保真强制几乎不付出性能代价；
+- 金表 → results/autotune_pin_denoise_t25pB2H1.json（26+ pw + 13
+  GEMM 槽 + pad，meta hybrid=H1_top4）。
+
+**至此确定性钉扎覆盖两个 workload**：B=1 延迟获胜钉扎（25k：
+−0.91ms ADOPTED）+ B=2 保真感知混合钉扎（25p：−3.75ms
+HYBRID_ADOPTED）—— 选择策略成为**实测的 plan 轴**：延迟优先
+（B=1）vs 保真约束混合（B=2），两者都逐位可复现且过门限。
+
+**Task 25p 工程注记（commit e767bac 内含）**：多行隐式 f-string
+拼接在首段含 `[D{i}]` + 次段含 `{expr}` + 再段含 `{a == b}` 时，
+CPython 3.10.12/3.12.16 双双报 "f-string: unmatched ']'"（逐字节
+复现验证；3.12 的 3 段变体可解析——触发条件仅部分刻画）。规避 =
+单行 f-string + 预计算比较变量。
+
+**下一步（task25q）**：B=2 H1 金表跨进程复现（新进程 bit-match
+29542 pin 哈希 + 门限，镜像 25j B0/25k V）+ 混合表走生产 plan 轴
+E2E（镜像 29538）+ 选择策略（延迟 vs 保真混合）形式化为
+CompilePlan/ai_strategy 轴（转换本身是确定性表变换，可成为
+autotune_pin_policy 类 plan 字段）。
