@@ -1,0 +1,204 @@
+{
+ "protocol": {
+  "phase": "task25z11_family_bisect",
+  "KC": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z11_KC",
+  "KD": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z11_KD",
+  "ref_fresh_A": "fce271f5d03c8931",
+  "ref_shared_A": "27898158acb040d0"
+ },
+ "children": {
+  "KC": {
+   "rc": 0,
+   "seconds": 90.3,
+   "ind": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z11_KC",
+   "role": "KC",
+   "pid": 878393,
+   "table": "/cluster/home/yjy/FlowSpec/results/task25z3_table_ext.json",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-cea0d2b9-3644-3169-70af-c3fa2ca6fa51)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "27898158acb040d0",
+     "B": "7ff49d75c95f7548",
+     "C": "3a656481e663cbee",
+     "D": "29fb44cb211076a7",
+     "E": "c31b383a150b7366",
+     "F": "436943d07fe09640"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 12730,
+     "pw_hits": 12730,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 12706,
+     "pw_recompile": 24,
+     "pw_cache_bypass": 205,
+     "kernel_perf_bypass": 200
+    },
+    "census": {
+     "n_gemm_hits": 400,
+     "n_gemm_drift": 0,
+     "gemm_drift_detail": [],
+     "n_pw_hit_lookups": 12730,
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct": [],
+     "pw_hit_distinct_n": 30,
+     "pw_hit_cfg_sample": [
+      {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 512
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 64
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 4096
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     ],
+     "n_probe_errors": 0,
+     "probe_errors": []
+    }
+   }
+  },
+  "KD": {
+   "rc": 0,
+   "seconds": 92.5,
+   "ind": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z11_KD",
+   "role": "KD",
+   "pid": 885954,
+   "table": "/cluster/home/yjy/FlowSpec/results/task25z3_table_ext.json",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-cea0d2b9-3644-3169-70af-c3fa2ca6fa51)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "fce271f5d03c8931",
+     "B": "6575bf769f435c57",
+     "C": "354b8733f58ecb4b",
+     "D": "1125c49e6673d710",
+     "E": "860486682c094d71",
+     "F": "d08296ce64ad0e35"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 11880,
+     "pw_hits": 11880,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 11838,
+     "pw_recompile": 42,
+     "pw_cache_bypass": 215,
+     "kernel_perf_bypass": 200
+    },
+    "census": {
+     "n_gemm_hits": 400,
+     "n_gemm_drift": 0,
+     "gemm_drift_detail": [],
+     "n_pw_hit_lookups": 11880,
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct": [],
+     "pw_hit_distinct_n": 43,
+     "pw_hit_cfg_sample": [
+      {
+       "kwargs": {
+        "XBLOCK": 64,
+        "YBLOCK": 64
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1,
+        "YBLOCK": 8,
+        "R0_BLOCK": 16
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 8
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 64,
+        "YBLOCK": 64
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     ],
+     "n_probe_errors": 0,
+     "probe_errors": []
+    }
+   }
+  }
+ },
+ "verdict": {
+  "hash_KC_bestConfigOnly": "27898158acb040d0",
+  "hash_KD_aotautogradOnly": "fce271f5d03c8931",
+  "ref_fresh": "fce271f5d03c8931",
+  "ref_shared": "27898158acb040d0",
+  "readout": "BESTCONFIG_CARRIER: KC (*.best_config only) = 27898158 => .best_config IS the carrier and the check_autotune_cache bypass has an uncovered read path (captured reference or C-level load); next: locate the bypass gap"
+ }
+}

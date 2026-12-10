@@ -3753,3 +3753,33 @@ cache 旁路修复（57d3fbc）已在库内**，回放路径不再被 codegen
   check_autotune_cache 旁路存在漏覆盖的读路径）。两者均 fce271f5
   => 载体为涌现的完整目录状态 / C 级 I/O => 以部署约束（逐运行全新
   目录）收尾，转向 M=50 GEMM 主线。
+
+**Task 25z11（29683）：BESTCONFIG_CARRIER —— 载体 = `.best_config`
+pointwise autotune 缓存（结构性扰动，非可补丁读路径）**：
+- **KC（仅 `.best_config` 857 个）= 27898158 翻转**（pw_cache_bypass=205
+  已触发仍翻转）；**KD（仅 `aotautograd/` 225 个）= fce271f5 清白**。
+  => 载体族 = `.best_config`；aotautograd 排除。族谱二分至此完备：
+  `.py`（KB）/`.kernel_perf`（KA）/`aotautograd`（KD）均 fresh，唯
+  `.best_config`（KC）翻转。
+- **旁路缺口的静态排查（torch 2.9.1 源码）**：`.best_config` 内容 =
+  pointwise triton.Config（XBLOCK/num_warps/num_stages/configs_hash）；
+  `read_best` 与 `AutotuneCache.create` 的**唯一**调用点在
+  `check_autotune_cache` 内（triton_heuristics:243-245），而该函数已被
+  pin 替换为强制 miss（`_th.check_autotune_cache`，两处调用点 2018 与
+  recheck:402 都经模块全局解析到旁路版）。`recheck_autotune_cache`
+  （codecache StaticAutotunerFuture.result → triton_heuristics:391）也
+  经被旁路的 `check_autotune_cache`，其命中收缩分支不触发。
+- **矛盾的解释 = 结构性扰动**：KC 的 pw_lookups=12730 vs KD=11880
+  （**差 850 ≈ 857 个 `.best_config`**），K0/K2（共享全目录）=12739/
+  12766 同向。`.best_config` 的存在**改变了 pointwise 内核的编译/查表
+  数量**（融合结构/编译模块集变化）=> 归约顺序变化 => regime 翻转。
+  这不是"读到一个陈旧 config"，而是"陈旧 autotune 缓存目录扰动了
+  codegen 的模块划分"——文件级 Python 旁路（check_autotune_cache /
+  AutotuneCache.create→None / force_disable_caches）均无法覆盖，因为
+  翻转不经由任何可补丁的 read_best 调用。
+- **收口（部署约束升格为硬规则）**：确定性钉扎**必须逐运行全新
+  TORCHINDUCTOR_CACHE_DIR**。部署路径（runtime/deploy）本就用全新目录，
+  主线不受影响；"任意缓存目录可部署"正式判定不成立。载体机制研究
+  到此闭环（不再追 Inductor 内部 codegen 扰动的更深层），**转向
+  M=50 denoise GEMM 主线**。
+- **结果文件**：results/task25z11_family_bisect_t25z11.json。
