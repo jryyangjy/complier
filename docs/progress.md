@@ -3783,3 +3783,39 @@ pointwise autotune 缓存（结构性扰动，非可补丁读路径）**：
   到此闭环（不再追 Inductor 内部 codegen 扰动的更深层），**转向
   M=50 denoise GEMM 主线**。
 - **结果文件**：results/task25z11_family_bisect_t25z11.json。
+
+### 10.41 M=50 denoise GEMM 主线启动 —— 25z12 隔离微基准：编译臂受
+dispatch 开销污染，但**干净地证实 Task 25b 赢 = 图内融合**（非纯 GEMM）
+
+**动机**：ncu/nsys 集群不可用（无 occupancy 计数器），故用 torch.profiler
+内核名 + CUDA-event 计时搭建 profiling 基础。对 Task 25 v4 census 的
+M=50 denoise GEMM 逐形状（bf16 主体：o_proj [50,960]×[960,720]、
+down_proj [50,2048]×[2048,720]、gate_up [50,720]×[720,4096]、q_proj
+[50,720]×[720,960]、qkv [50,720]×[720,1600]）+ M=768 size-law 对照，
+配对基准 eager torch.matmul（cuBLAS）vs torch.compile(max-autotune)。
+
+**Task 25z12（29684，12s，隔离 GEMM 无模型加载）**：
+- **eager cuBLAS M=50 GEMM 基线（干净、随形状缩放）**：o_proj 7.9 TF /
+  down_proj 10.2 TF / gate_up 26.5 TF / q_proj 6.3 TF / qkv 11.3 TF，
+  单 launch 0.0088-0.0144ms —— 定量坐实 §10.33 的 latency/wave-bound
+  （对照 **M=768 = 144.5 TF**，size-law：大 M 高吞吐、tiny M 被 launch/
+  dispatch 钉死）。
+- **compiled 臂被污染（不可作选核证据）**：5 个 M=50 形状 compiled 均
+  ~0.055-0.065ms **近似恒定、不随形状缩放** = dispatch/守卫开销主导而非
+  GEMM 时间。证据：qkv 的 compiled top_kernel = 与 eager **同一** cutlass
+  wmma 内核却慢 2.5x（同核 ⇒ 慢在 dispatch 非选核）；M=768 compiled≈
+  eager（0.972x，大 M 下开销可忽略）；全部 numerics=0.0（compiled 仍选
+  cuBLAS）。o_proj/down/gate_up/q_proj 的 profiler top_kernel 误捕
+  `multi_tensor_apply_kernel` 杂散内核（归因不可靠）。
+- **干净结论**：隔离纯 GEMM 下 cuBLAS 胜；**Task 25b 的 −0.84ms 赢是
+  图内融合赢**（`triton_tem_fused mm+view/permute` 把 view/permute 吸收
+  进 GEMM），隔离基准无融合可吃、又被 dispatch 开销污染 => **隔离微基准
+  是回答 M=50 问题的错误工具**。M=50 机制表征由 Task 25/25b 图内普查完成。
+- **附带洞见（Runtime 轴）**：tiny-M=50 GEMM 的每调用 dispatch 开销
+  (~0.015-0.02ms) ≈ 内核时间本身 => launch-bound 的本质；denoise 的
+  CUDA-graph 正是摊销此开销的 Runtime 手段（已启用）。
+- **M=50 下一步选项**：(a) 图内融合模板普查——为何 704 中仅 160 被
+  triton_tem_fused 替换、剩余 544（down/QKV/q/gateup）可否再融合；
+  (b) 把已验证机制（max-autotune + 门约束抽签 + 门验证 pin 表）折入
+  AI CompilePlan 搜索空间做联合优化。**结果文件**：
+  results/task25z12_m50_microbench_t25z12.json。

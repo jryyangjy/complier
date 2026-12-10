@@ -1,0 +1,253 @@
+{
+ "protocol": {
+  "phase": "task25z12_m50_microbench",
+  "purpose": "per-shape M=50 denoise GEMM kernel landscape (eager cuBLAS vs torch.compile max-autotune), profiling foundation absent ncu",
+  "shapes": [
+   [
+    "o_proj",
+    50,
+    960,
+    720
+   ],
+   [
+    "down_proj",
+    50,
+    2048,
+    720
+   ],
+   [
+    "gate_up_fused",
+    50,
+    720,
+    4096
+   ],
+   [
+    "q_proj",
+    50,
+    720,
+    960
+   ],
+   [
+    "qkv_fused",
+    50,
+    720,
+    1600
+   ],
+   [
+    "vision_ref_M768",
+    768,
+    720,
+    4096
+   ]
+  ],
+  "rounds": 5,
+  "win": 30,
+  "warmup": 10,
+  "timing": "CUDA-event windows, paired rounds",
+  "note": "isolated GEMM shapes from Task 25 v4 census; M=768 = size-law control (Task 19 cuBLAS wins)"
+ },
+ "shapes": {
+  "o_proj": {
+   "shape": "o_proj",
+   "M": 50,
+   "K": 960,
+   "N": 720,
+   "gflop_per_launch": 0.0691,
+   "eager_ms_median": 0.0088,
+   "compiled_ms_median": 0.0552,
+   "speedup_compiled_vs_eager": 0.159,
+   "eager_tflops": 7.9,
+   "compiled_tflops": 1.3,
+   "winner": "eager",
+   "compile_s": 2.14,
+   "eager_all_ms": [
+    0.0082,
+    0.0088,
+    0.0089,
+    0.0088,
+    0.0087
+   ],
+   "compiled_all_ms": [
+    0.0598,
+    0.056,
+    0.0545,
+    0.0543,
+    0.0552
+   ],
+   "max_abs_eager_vs_compiled": 0.0,
+   "compiled_top_kernel": "void at::native::(anonymous namespace)::multi_tensor_apply_kernel<at::native::(anonymous namespace)::TensorLis",
+   "compiled_top_kernel_count": 3
+  },
+  "down_proj": {
+   "shape": "down_proj",
+   "M": 50,
+   "K": 2048,
+   "N": 720,
+   "gflop_per_launch": 0.1475,
+   "eager_ms_median": 0.0144,
+   "compiled_ms_median": 0.0641,
+   "speedup_compiled_vs_eager": 0.225,
+   "eager_tflops": 10.2,
+   "compiled_tflops": 2.3,
+   "winner": "eager",
+   "compile_s": 0.98,
+   "eager_all_ms": [
+    0.0168,
+    0.0146,
+    0.014,
+    0.0144,
+    0.014
+   ],
+   "compiled_all_ms": [
+    0.0688,
+    0.0643,
+    0.0641,
+    0.0631,
+    0.0626
+   ],
+   "max_abs_eager_vs_compiled": 0.0,
+   "compiled_top_kernel": "void at::native::(anonymous namespace)::multi_tensor_apply_kernel<at::native::(anonymous namespace)::TensorLis",
+   "compiled_top_kernel_count": 3
+  },
+  "gate_up_fused": {
+   "shape": "gate_up_fused",
+   "M": 50,
+   "K": 720,
+   "N": 4096,
+   "gflop_per_launch": 0.2949,
+   "eager_ms_median": 0.0111,
+   "compiled_ms_median": 0.0653,
+   "speedup_compiled_vs_eager": 0.17,
+   "eager_tflops": 26.5,
+   "compiled_tflops": 4.5,
+   "winner": "eager",
+   "compile_s": 0.92,
+   "eager_all_ms": [
+    0.0101,
+    0.0115,
+    0.011,
+    0.0111,
+    0.0114
+   ],
+   "compiled_all_ms": [
+    0.0702,
+    0.0665,
+    0.0649,
+    0.0653,
+    0.0653
+   ],
+   "max_abs_eager_vs_compiled": 0.0,
+   "compiled_top_kernel": "void at::native::(anonymous namespace)::multi_tensor_apply_kernel<at::native::(anonymous namespace)::TensorLis",
+   "compiled_top_kernel_count": 3
+  },
+  "q_proj": {
+   "shape": "q_proj",
+   "M": 50,
+   "K": 720,
+   "N": 960,
+   "gflop_per_launch": 0.0691,
+   "eager_ms_median": 0.0111,
+   "compiled_ms_median": 0.0631,
+   "speedup_compiled_vs_eager": 0.175,
+   "eager_tflops": 6.3,
+   "compiled_tflops": 1.1,
+   "winner": "eager",
+   "compile_s": 0.91,
+   "eager_all_ms": [
+    0.0107,
+    0.0111,
+    0.011,
+    0.0113,
+    0.0114
+   ],
+   "compiled_all_ms": [
+    0.0673,
+    0.0636,
+    0.0631,
+    0.0621,
+    0.0625
+   ],
+   "max_abs_eager_vs_compiled": 0.0,
+   "compiled_top_kernel": "void at::native::(anonymous namespace)::multi_tensor_apply_kernel<at::native::(anonymous namespace)::TensorLis",
+   "compiled_top_kernel_count": 3
+  },
+  "qkv_fused": {
+   "shape": "qkv_fused",
+   "M": 50,
+   "K": 720,
+   "N": 1600,
+   "gflop_per_launch": 0.1152,
+   "eager_ms_median": 0.0102,
+   "compiled_ms_median": 0.0259,
+   "speedup_compiled_vs_eager": 0.394,
+   "eager_tflops": 11.3,
+   "compiled_tflops": 4.5,
+   "winner": "eager",
+   "compile_s": 0.0,
+   "eager_all_ms": [
+    0.0102,
+    0.0103,
+    0.0102,
+    0.0101,
+    0.0104
+   ],
+   "compiled_all_ms": [
+    0.0268,
+    0.0267,
+    0.0259,
+    0.0253,
+    0.0252
+   ],
+   "max_abs_eager_vs_compiled": 0.0,
+   "compiled_top_kernel": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2_nn_align8>(cutlass_80_wmma_te",
+   "compiled_top_kernel_count": 3
+  },
+  "vision_ref_M768": {
+   "shape": "vision_ref_M768",
+   "M": 768,
+   "K": 720,
+   "N": 4096,
+   "gflop_per_launch": 4.5298,
+   "eager_ms_median": 0.0313,
+   "compiled_ms_median": 0.0323,
+   "speedup_compiled_vs_eager": 0.972,
+   "eager_tflops": 144.5,
+   "compiled_tflops": 140.4,
+   "winner": "eager",
+   "compile_s": 0.0,
+   "eager_all_ms": [
+    0.0313,
+    0.0314,
+    0.0313,
+    0.0313,
+    0.0313
+   ],
+   "compiled_all_ms": [
+    0.0325,
+    0.0323,
+    0.0322,
+    0.0321,
+    0.0325
+   ],
+   "max_abs_eager_vs_compiled": 0.0,
+   "compiled_top_kernel": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x64_32x6_nn_align8>(cutlass_80_tensorop",
+   "compiled_top_kernel_count": 3
+  }
+ },
+ "summary": {
+  "m50_shapes_compiled_wins": [],
+  "m50_shapes_eager_wins": [
+   "o_proj",
+   "down_proj",
+   "gate_up_fused",
+   "q_proj",
+   "qkv_fused"
+  ],
+  "m50_total_eager_ms": 0.0556,
+  "m50_total_compiled_ms": 0.2736,
+  "m50_speedup": 0.203,
+  "m768_winner": "eager",
+  "m768_speedup": 0.972,
+  "readout": "M50_EAGER_WINS: eager (cuBLAS) wins all M=50 shapes in this isolated probe \u2014 the Task 25b win may depend on in-graph fusion (view/permute) absent here; inspect kernel names"
+ }
+}
