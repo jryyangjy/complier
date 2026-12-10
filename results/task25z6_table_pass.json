@@ -11,7 +11,23 @@
   "meta_fix": "meta_fix 2026-12-10 (task25q): fp32_precision corrected 'highest'->'high'. The capture ran via a MANUAL wrapper installed BEFORE execute_plan applied the fp32_precision='high' plan axis, so the install-time _capture_meta snapshot predates the axis (same family as the 29537 post-rollback stamping). All recorded GEMM slot keys are 'high' and the capture install's report shows allow_tf32=True; pin replay of job 29542 loaded this exact table with strict_meta=False. AutotunePin now snapshots _capture_meta at first recorded lookup (decision time).",
   "workload": "B=2",
   "policy": "fidelity_hybrid_top4",
-  "extended_by": "task25z6 t25z6 draw D1: PASSING draw (15 freeze slots)"
+  "extended_by": "task25z6 t25z6 draw D1: PASSING draw (15 freeze slots)",
+  "gate_verified": {
+   "max_abs_A": 0.021984,
+   "max_abs_all": {
+    "A": 0.021984,
+    "B": 0.038197,
+    "C": 0.020102,
+    "D": 0.021748,
+    "E": 0.021642,
+    "F": 0.024619
+   },
+   "gate": "obs-A max_abs < 0.03 absolute; others < max(0.03, base_env_25z4+0.005) \u2014 NEVER relaxed",
+   "validated_by": "task25z7 (job 29667): two independent fresh runs V1==V2 bit-identical == D1 draw hashes, 70/70 pw table-served, 0 freeze draws, gate reproduced",
+   "validated_at": "2026-12-10",
+   "protocol": "check_autotune_cache bypass (commit 57d3fbc) required for replay determinism",
+   "draw_origin": "task25z6 D1 first-draw freeze census (golden table + 15 freeze slots)"
+  }
  },
  "choices": {
   "mm": {

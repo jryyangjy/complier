@@ -52,15 +52,22 @@ def pin_table_info():
     """REAL captured autotune pin tables (flowspec-autotune-pin-v1) under
     results/, with their capture meta — so the AI reasons over tables that
     actually exist on this stack instead of inventing paths. Returns
-    {path: {meta, n_gemm_slots, n_pointwise, n_pad}}; {} when absent."""
+    {path: {meta, n_gemm_slots, n_pointwise, n_pad, gate}}; {} when absent.
+    'gate' exposes the table's numerics-gate standing (task25z6/25z7:
+    meta.gate_verified records the observed max_abs per obs + validation
+    provenance) — prefer tables whose gate is recorded as passing."""
     import json
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / "results"
+    cands = sorted(root.glob("autotune_pin_denoise_*.json"))
+    cands += sorted(p for p in root.glob("*table_pass*.json")
+                    if p not in cands)
     out = {}
-    for p in sorted(root.glob("autotune_pin_denoise_*.json")):
+    for p in cands:
         try:
             t = json.loads(p.read_text())
             meta = t.get("meta", {})
+            gv = meta.get("gate_verified") or {}
             out[str(p.relative_to(root.parent))] = {
                 "meta": meta,
                 # workload/policy are the selection-policy axis (task25q):
@@ -68,6 +75,9 @@ def pin_table_info():
                 # meta.policy says how its per-slot winners were chosen.
                 "workload": meta.get("workload"),
                 "policy": meta.get("policy"),
+                "gate": ({"max_abs_A": gv.get("max_abs_A"),
+                          "validated_by": gv.get("validated_by")}
+                         if gv else None),
                 "n_gemm_slots": sum(len(v) for v in t.get("choices", {}).values()),
                 "n_pointwise": len(t.get("pointwise", {})),
                 "n_pad": len(t.get("pad", {})),
@@ -144,7 +154,19 @@ def render_prompt(ctx, arm, baseline):
                          "task25p @ B=2: median -3.75ms, 5/5, gate pass, "
                          "bit-identical). Both are deterministic; choose by "
                          "workload, and prefer the fidelity-hybrid style when "
-                         "a latency winner fails the numerics gate."),
+                         "a latency winner fails the numerics gate. "
+                         "NUMERICS-GATE STANDING is part of the context "
+                         "(pin_tables[path].gate, from meta.gate_verified): "
+                         "tables whose freeze-draw census was measured under "
+                         "the never-relaxed gate (obs-A max_abs < 0.03 "
+                         "absolute + per-obs parity) record max_abs_A there — "
+                         "prefer gate-verified tables when the workload "
+                         "matches, since a table's kernel-selection draw "
+                         "moves the compiled-vs-eager error across the gate "
+                         "band (measured 0.022-0.048 across draws). A table "
+                         "without a recorded gate has NOT been gate-verified "
+                         "and may fail numerics even though it is "
+                         "deterministic."),
     }
     lines = [
         "You are the strategy generator for an application-specific VLA inference compiler.",
