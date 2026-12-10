@@ -3211,3 +3211,42 @@ cudagraph=False——29522/29523/29525 三次崩溃的根源；w0 已证二者
   final_stats 零 miss）；
 - 判据：PLAN_AXIS_E2E = S 全过 ∧ E 全过。结果 →
   results/task25l_plan_e2e_t25l.json。
+
+**29537 失败 → meta 假性不匹配修复（commit 60ee51d）**：
+- Phase S 全过；Phase E 在 strict load 处崩：表 meta
+  fp32_precision='highest' vs 当前 'high'；
+- 根因：`build_table` 的 meta 取自**调用时**的进程全局状态，而它在
+  cleanup/_rollback **之后**运行——回滚已把 allow_tf32 恢复为
+  False（读出 'highest'），但捕获 install 实际运行在
+  fp32_precision="high" 计划轴下（tf32 开）。槽位键从来都是
+  'high'（事件录制于 install 期间），只有 meta 字段错；
+- 修复：capture 模式在 `install()` 时快照 `_stack_meta()`（计划轴
+  生效期间）；build_table meta 优先级 = 现场栈 < capture 快照 <
+  已加载表 meta < extra_meta；两张已提交表（A4/t25c）meta 修正
+  'highest'→'high' 并在文件内记录 meta_fix 依据。
+
+**29538 判决：PLAN_AXIS_E2E = True（commit 941cd62）—— 钉扎轴全链闭合**：
+- S：ai-region 合法 plan（表 + MA）/ 耦合拒绝 / 作用域拒绝 /
+  pin_table_info 表枚举，全过；
+- E（生产路径，非手动 wrapper）：完整 best 系统 plan +
+  autotune_pin=A4 表走 execute_plan → 6-obs bit-match REF_A4 +
+  修订门限过（obsA=0.028455）+ report.autotune_pin 在 +
+  final_stats 零 miss/freeze/rebmk（400/400 GEMM + 51/51 pw），
+  install 23.1s；
+- **确定性钉扎轴至此六环全验**：in-process 确定性（29534/29535）+
+  跨进程确定性（29535 B0、29536 V）+ pin replay 过门限（A4）+
+  性能赢（−0.91ms median 5/5，29536）+ 生产 plan 路径（29538）+
+  AI 策略搜索空间（ai-region/ai-full 轴 + 真实表上下文）。
+
+**Task 25m（job 29539，运行中）：B=2 workload 协议重放**：
+- 动机（用户指令"不同 workload 验证数值稳定性"）：B=2 改变每个
+  GEMM 形状（denoise 流 M=50→100、vision B=1→2），B=1 的 A4 表
+  无法服务 B=2（新形状 miss → 重新基准 → 非确定）——协议必须
+  整体重放；
+- A0 = B=2 base 系统（reduce-overhead）→ 从该 install 导出修订
+  门限包络（B=2 无已提交包络；门限语义不变、不放宽）；
+- C = 采纳循环 {原生 capture → 表 → pin replay} ≤6 次，门限查在
+  **pin replay** 上（25j 协议）；D = 采纳表再 2 次 replay，
+  要求 bit-identity + 零 miss/freeze/rebmk + 门限；
+- 判据：B2_PINNED_DETERMINISTIC = 采纳 ∧ D 全过。结果 →
+  results/task25m_b2_t25m.json；表 → artifacts/task25m/。
