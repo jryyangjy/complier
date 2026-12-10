@@ -1,0 +1,135 @@
+{
+ "protocol": {
+  "phase": "task25l_plan_e2e",
+  "table": "results/autotune_pin_denoise_t25jA4.json",
+  "ref_a4_pin_hashes": {
+   "A": "2da344061a2ff1b1",
+   "B": "32bb98352f9dfe4a",
+   "C": "e1df933d3c941244",
+   "D": "ce74fc9813e08b8f",
+   "E": "ed5e8b0b283026a4",
+   "F": "e17efca27f583c1c"
+  },
+  "fx_graph_cache": "0 (forced)"
+ },
+ "phase_S": {
+  "legal_plan_ok": true,
+  "coupling_rejected": true,
+  "scope_rejected": true,
+  "pin_tables": {
+   "results/autotune_pin_denoise_t25c.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "high",
+     "captured_at": "2026-12-09T22:37:39",
+     "triton": "3.5.1",
+     "golden_label": "A4_ma_cold",
+     "golden_fp": "6611a66dce8cd881",
+     "meta_fix": "meta_fix 2026-12-10 (task25l/29537): fp32_precision corrected 'highest'->'high'. The original value was stamped by build_table AFTER cleanup/_rollback restored process globals; the capture install ran under the fp32_precision='high' plan axis (allow_tf32=True, see report.fp32_precision in every 25b-25k run and the base envelope A=0.029388). AutotunePin now snapshots meta at capture-install time."
+    },
+    "n_gemm_slots": 13,
+    "n_pointwise": 0,
+    "n_pad": 19
+   },
+   "results/autotune_pin_denoise_t25c_b2.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "highest",
+     "captured_at": "2026-12-09T23:01:03",
+     "triton": "3.5.1",
+     "workload": "B=2",
+     "golden_label": "F_b2_capture"
+    },
+    "n_gemm_slots": 13,
+    "n_pointwise": 0,
+    "n_pad": 15
+   },
+   "results/autotune_pin_denoise_t25d_nocublas.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "highest",
+     "captured_at": "2026-12-09T22:37:39",
+     "triton": "3.5.1",
+     "golden_label": "A4_ma_cold",
+     "golden_fp": "6611a66dce8cd881"
+    },
+    "n_gemm_slots": 13,
+    "n_pointwise": 0,
+    "n_pad": 19
+   },
+   "results/autotune_pin_denoise_t25i.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "highest",
+     "captured_at": "2026-12-10T06:42:21",
+     "triton": "3.5.1",
+     "captured_from": "t25i",
+     "capture_phase": "p2_native"
+    },
+    "n_gemm_slots": 13,
+    "n_pointwise": 26,
+    "n_pad": 19
+   },
+   "results/autotune_pin_denoise_t25jA4.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "high",
+     "captured_at": "2026-12-10T07:24:19",
+     "triton": "3.5.1",
+     "iter": 4,
+     "meta_fix": "meta_fix 2026-12-10 (task25l/29537): fp32_precision corrected 'highest'->'high'. The original value was stamped by build_table AFTER cleanup/_rollback restored process globals; the capture install ran under the fp32_precision='high' plan axis (allow_tf32=True, see report.fp32_precision in every 25b-25k run and the base envelope A=0.029388). AutotunePin now snapshots meta at capture-install time."
+    },
+    "n_gemm_slots": 13,
+    "n_pointwise": 26,
+    "n_pad": 19
+   }
+  },
+  "a4_listed": true
+ },
+ "phase_E": {
+  "install_s": 23.1,
+  "obs_bit_hashes": {
+   "A": "2da344061a2ff1b1",
+   "B": "32bb98352f9dfe4a",
+   "C": "e1df933d3c941244",
+   "D": "ce74fc9813e08b8f",
+   "E": "ed5e8b0b283026a4",
+   "F": "e17efca27f583c1c"
+  },
+  "obs_max_abs": {
+   "A": 0.028455,
+   "B": 0.054442,
+   "C": 0.034502,
+   "D": 0.036238,
+   "E": 0.022975,
+   "F": 0.022048
+  },
+  "finite": true,
+  "gate_pass": true,
+  "gate_reason": "ok",
+  "hashes_match_a4": true,
+  "report_present": true,
+  "final_stats": {
+   "lookups": 400,
+   "hits": 400,
+   "misses": 0,
+   "rebmk": 0,
+   "pw_lookups": 51,
+   "pw_hits": 51,
+   "pw_freeze": 0,
+   "pw_native": 0,
+   "pad_hits": 344
+  },
+  "zero_misses": true
+ },
+ "verdict": {
+  "phase_S_ok": true,
+  "E2E_ok": true,
+  "PLAN_AXIS_E2E": true
+ }
+}
