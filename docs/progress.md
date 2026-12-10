@@ -3337,3 +3337,20 @@ CPython 3.10.12/3.12.16 双双报 "f-string: unmatched ']'"（逐字节
 E2E（镜像 29538）+ 选择策略（延迟 vs 保真混合）形式化为
 CompilePlan/ai_strategy 轴（转换本身是确定性表变换，可成为
 autotune_pin_policy 类 plan 字段）。
+
+**29548 判决：B2_HYBRID_XPROC_E2E = True（commit c157811 之上）—— B=2 混合表验收镜像全闭合**：
+- S：pin_table_info 列出 t25pB2H1（workload=B=2、policy=
+  fidelity_hybrid_top4）+ A4 —— 选择策略轴在 AI 上下文中可见；
+- X（跨进程复现，25k-V/25j-B0 镜像）：2 次新进程 pin install 均
+  bit-match 29542 H1 pin 哈希（六 obs）+ 修订门限过 + 零
+  miss/freeze/rebmk + 两次互相同哈希 —— 混合表跨进程可复现；
+- E（生产 plan 轴，29538 镜像、B=2）：best 系统 plan +
+  autotune_pin=t25pB2H1 走 execute_plan，**strict load 通过** ——
+  同时验证 meta 修复（'highest'→'high'，根因 = 手动 wrapper 在
+  fp32_precision 轴生效前 install，install 时快照早于轴；修复 =
+  _capture_meta 在每次 recorded lookup 时重快照）；bit-match REF +
+  门限过（obsA=0.027565 恒定）+ final_stats 零 miss（22.2s
+  install）；
+- **B=2 混合钉扎至此与 B=1 完全对齐**：in-process 确定性 + 跨进程
+  确定性 + 门限 + 性能（−3.75ms median 5/5）+ 生产 plan 路径 +
+  AI 搜索空间（workload/policy 表元数据）。
