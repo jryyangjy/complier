@@ -544,6 +544,20 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z7_validate_pass.py --tag "${TASK25Z7_TAG:-t25z7}" \
             --table "${TASK25Z7_TABLE:-results/task25z6_table_pass.json}" ;;
+    task25z8)
+        # Phase VI Task 25z8: EMPIRICAL carrier identification.
+        # X1-replica run (shared inductor + fresh triton + EXT table
+        # + pin canary; expect 27898158) under a Python audit hook
+        # that records every open()/os.open() under the shared
+        # inductor dir => names the exact files the carrier serves
+        # (or proves zero reads => carrier is not file reads).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_CACHE_DIR=/cluster/data/users/yjy/FlowSpec/cache/inductor
+        export TRITON_CACHE_DIR=/cluster/data/users/yjy/FlowSpec/artifacts/task25z8_tri_${TASK25Z8_TAG:-t25z8}_$$
+        mkdir -p "$TRITON_CACHE_DIR"
+        export AUDIT_DIR=/cluster/data/users/yjy/FlowSpec/cache/inductor
+        python benchmarks/task25z8_cache_audit.py \
+            --json-out "results/task25z8_cache_audit_${TASK25Z8_TAG:-t25z8}.json" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
