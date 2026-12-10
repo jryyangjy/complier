@@ -1,0 +1,270 @@
+{
+ "protocol": {
+  "phase": "task25t_regime",
+  "batch": 2,
+  "ref_b2h1": {
+   "A": "4e39c86cbd815505",
+   "B": "b99dbaed2f303580",
+   "C": "9d5fc5c972687cd6",
+   "D": "720c51f953c54514",
+   "E": "3a86ed8a95878ed9",
+   "F": "6ca46f4a3a8e0253"
+  }
+ },
+ "children": [
+  {
+   "i": 1,
+   "rc": 0,
+   "info": {
+    "pid": 246413,
+    "env": {
+     "torch": "2.9.1+cu128",
+     "triton": "3.5.1",
+     "allow_tf32": false,
+     "precision": "highest",
+     "cudnn_version": 91002
+    },
+    "device": {
+     "nvidia_smi_L": [
+      "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)"
+     ],
+     "uuid": "_CudaDeviceProperties(name='NVIDIA GeForce RTX 5090', major=12, minor=0, total_memory=32109MB, multi_processor_count=170, uuid=40c915e4-0889-49d5-d3f1-83e18304cf87, pci_bus_id=129, pci_device_id=0, pci_domain_id=0, L2_cache_size=96MB)",
+     "cuda_visible": "0"
+    },
+    "ckpt_files": {
+     ".cache/huggingface/.gitignore": "684888c0ebb17f37",
+     ".cache/huggingface/CACHEDIR.TAG": "f6572428f6d5e157",
+     ".cache/huggingface/download/config.json.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/config.json.metadata": "04e30826988bf8b2",
+     ".cache/huggingface/download/model.safetensors.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/model.safetensors.metadata": "0f5b72cdb9291068",
+     ".cache/huggingface/download/policy_postprocessor.json.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/policy_postprocessor.json.metadata": "92ae6b25d79f2340",
+     ".cache/huggingface/download/policy_postprocessor_step_0_unnormalizer_processor.safetensors.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/policy_postprocessor_step_0_unnormalizer_processor.safetensors.metadata": "bd3f2da59a1d001e",
+     ".cache/huggingface/download/policy_preprocessor.json.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/policy_preprocessor.json.metadata": "1bd24e41fab76c9c",
+     ".cache/huggingface/download/policy_preprocessor_step_5_normalizer_processor.safetensors.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/policy_preprocessor_step_5_normalizer_processor.safetensors.metadata": "60915fe7164f73d4",
+     ".cache/huggingface/trees/5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6.json": "0493476a216c9573",
+     "config.json": "650584b56c104720",
+     "model.safetensors": "7cd549ac2351fb06",
+     "policy_postprocessor.json": "2b78bb742065288d",
+     "policy_postprocessor_step_0_unnormalizer_processor.safetensors": "490ab239d96e2636",
+     "policy_preprocessor.json": "7683d648280a72f0",
+     "policy_preprocessor_step_5_normalizer_processor.safetensors": "490ab239d96e2636",
+     "__n_files__": 21
+    },
+    "hf_vlm_files": {
+     "blobs/0ad5ecc2035b7031b88afb544ee95e2d49baa484": "82b84012e3add4d0",
+     "blobs/0e6d275190cd1cdf3339225b98b42116871ddc4e0c3210801f02bf2a1d2e164a": "0e6d275190cd1cdf",
+     "blobs/2463e842695989a207176fdb249327a494b05cfb": "ea6bc1237e96247f",
+     "blobs/2b5aee28d56c0e9d89ff6bc70818fba986a90ca9": "2dfea2a426162316",
+     "blobs/2c8743f020606f401ffa0c0ec7a7055da6ad7518b981ecdb060b62da3a60ec45": "2c8743f020606f40",
+     "blobs/2e2fd27c1e4a3998998b9922d6a6866523b42069": "8b262ec2acb7773c",
+     "blobs/2fb71423919f04851bdac96588267e6a9db95903ca94fcd7b7a0f51b5cd53d8a": "2fb71423919f0485",
+     "blobs/4696831e7181d72fd7736b0c119cd53141a46c940ca24c03ce05ba623b402dd4": "4696831e7181d72f",
+     "blobs/6121eec63636b076e23d9e2ceb019d5029cb73fb": "afc4bf5f519438b2",
+     "blobs/6265f0aa571ad624f67b5f19b79f1562b4bfd4e6db812815c1794172985b3e5e": "6265f0aa571ad624",
+     "blobs/69503b13f727ba3812b6803e97442a6de05ef5eb": "0b54e8aa4e53d538",
+     "blobs/69561703c23810bf58cd4fe81b2427df95339a5b55743f62d1e767bd4a83a1e2": "69561703c23810bf",
+     "blobs/71dc811700b6aa9274d3697ee7d4fb2d5375e766": "74135b8664b56088",
+     "blobs/749b03c76adc0311fdc2d347ace3c9f78c792816e519c3e28a17f12f27cd496d": "749b03c76adc0311",
+     "blobs/7d0a356562c7e474012c5e383de58d44d487a517c04190d26e5891db86cb2b1f": "7d0a356562c7e474",
+     "blobs/83df8c48da1f41e1a9129a4bc2aba000eb2b529f": "f3ad45028447b356",
+     "blobs/8e8e2950e6837a71a3d972a14eb287d8875c4c2d5e8cfd6001bf185115295cdd": "8e8e2950e6837a71",
+     "blobs/98b2b9d2f85a5c6c6b6c70ecf74e41d4b7d5d849": "9bc4f36b8d064f82",
+     "blobs/9faa8f3b4a922514a2e7773f20e99fdf7dc7b4eeeeaca1fb82cf18f7945ca23a": "9faa8f3b4a922514",
+     "blobs/a330cc444671c47e6a2de559405404043b2a49b015188250eca8c0c88d263b73": "a330cc444671c47e",
+     "blobs/a4005d1cf3170a31600a5c96f95768166cbc2b28": "5ece781dc8d2b2f3",
+     "blobs/a5aaa12d62d43a05a4a7456864c508d0b3c17c55a654c05fb568f6da0b7d212d": "a5aaa12d62d43a05",
+     "blobs/a6344aac8c09253b3b630fb776ae94478aa0275b": "11ad7efa24975ee4",
+     "blobs/ace259f4ff3a070cfcefc41c6b4ddaf52a5c1b988348004da13043ff4a6de5ae": "ace259f4ff3a070c",
+     "blobs/b9bfd456c9472c0acd5719d6e514c4b859891af205ee1a736552fd3497b8b0c3": "b9bfd456c9472c0a",
+     "blobs/bc9e790f2e90ebf3b1efe84ec82530d6c12e27b0a103703fe865a5faf24f2336": "bc9e790f2e90ebf3",
+     "blobs/bf7669a38692ad141d333db3be18bd55cb6e2c59": "149e315d9410368e",
+     "blobs/c20111c92ecee932e85de34e0afd9341f60bb210456bc5d8a4809c055dd5bc15": "c20111c92ecee932",
+     "blobs/d4797cdad0ba1958e7dfcc5e074d0b02ae3c4df80cce17ecab282dde37e0ddc1": "d4797cdad0ba1958",
+     "blobs/d931eb204e21ab4d905d62976aeaefe20360076f52760ba55b84a5b35088284f": "d931eb204e21ab4d",
+     "blobs/dc09c2b3264365dcc8de8cae7513b640a40624cd038ede20a0ffcac0f82ecb11": "dc09c2b3264365dc",
+     "blobs/eace9aa6d392fd94dbe0c90825074c53fd7ecd4a": "34835060c9f0f74d",
+     "blobs/f7e811e4cef2c214c80ea7572eacb102ea396a881fb9170577b20c10fe4fa485": "f7e811e4cef2c214",
+     "refs/main": "351bb151078da621",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/.gitattributes": "11ad7efa24975ee4",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/README.md": "afc4bf5f519438b2",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/added_tokens.json": "74135b8664b56088",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/chat_template.json": "9bc4f36b8d064f82",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/config.json": "ea6bc1237e96247f",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/generation_config.json": "34835060c9f0f74d",
+     "__n_files__": 73
+    },
+    "param_checksum": "371ccb0b10206ac1",
+    "n_params": 450046176,
+    "input_checksum": "98113c57abc9a00e",
+    "eager_hashes": {
+     "A": "941eda2cf54f1c5c",
+     "B": "8e46ef2c8246bc57",
+     "C": "942fc3c165f908ad",
+     "D": "38d1b938132b3722",
+     "E": "a81d38042a988cef",
+     "F": "e3ebb2caccf519ae"
+    }
+   }
+  },
+  {
+   "i": 2,
+   "rc": 0,
+   "info": {
+    "pid": 260256,
+    "env": {
+     "torch": "2.9.1+cu128",
+     "triton": "3.5.1",
+     "allow_tf32": false,
+     "precision": "highest",
+     "cudnn_version": 91002
+    },
+    "device": {
+     "nvidia_smi_L": [
+      "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)"
+     ],
+     "uuid": "_CudaDeviceProperties(name='NVIDIA GeForce RTX 5090', major=12, minor=0, total_memory=32109MB, multi_processor_count=170, uuid=40c915e4-0889-49d5-d3f1-83e18304cf87, pci_bus_id=129, pci_device_id=0, pci_domain_id=0, L2_cache_size=96MB)",
+     "cuda_visible": "0"
+    },
+    "ckpt_files": {
+     ".cache/huggingface/.gitignore": "684888c0ebb17f37",
+     ".cache/huggingface/CACHEDIR.TAG": "f6572428f6d5e157",
+     ".cache/huggingface/download/config.json.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/config.json.metadata": "04e30826988bf8b2",
+     ".cache/huggingface/download/model.safetensors.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/model.safetensors.metadata": "0f5b72cdb9291068",
+     ".cache/huggingface/download/policy_postprocessor.json.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/policy_postprocessor.json.metadata": "92ae6b25d79f2340",
+     ".cache/huggingface/download/policy_postprocessor_step_0_unnormalizer_processor.safetensors.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/policy_postprocessor_step_0_unnormalizer_processor.safetensors.metadata": "bd3f2da59a1d001e",
+     ".cache/huggingface/download/policy_preprocessor.json.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/policy_preprocessor.json.metadata": "1bd24e41fab76c9c",
+     ".cache/huggingface/download/policy_preprocessor_step_5_normalizer_processor.safetensors.lock": "e3b0c44298fc1c14",
+     ".cache/huggingface/download/policy_preprocessor_step_5_normalizer_processor.safetensors.metadata": "60915fe7164f73d4",
+     ".cache/huggingface/trees/5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6.json": "0493476a216c9573",
+     "config.json": "650584b56c104720",
+     "model.safetensors": "7cd549ac2351fb06",
+     "policy_postprocessor.json": "2b78bb742065288d",
+     "policy_postprocessor_step_0_unnormalizer_processor.safetensors": "490ab239d96e2636",
+     "policy_preprocessor.json": "7683d648280a72f0",
+     "policy_preprocessor_step_5_normalizer_processor.safetensors": "490ab239d96e2636",
+     "__n_files__": 21
+    },
+    "hf_vlm_files": {
+     "blobs/0ad5ecc2035b7031b88afb544ee95e2d49baa484": "82b84012e3add4d0",
+     "blobs/0e6d275190cd1cdf3339225b98b42116871ddc4e0c3210801f02bf2a1d2e164a": "0e6d275190cd1cdf",
+     "blobs/2463e842695989a207176fdb249327a494b05cfb": "ea6bc1237e96247f",
+     "blobs/2b5aee28d56c0e9d89ff6bc70818fba986a90ca9": "2dfea2a426162316",
+     "blobs/2c8743f020606f401ffa0c0ec7a7055da6ad7518b981ecdb060b62da3a60ec45": "2c8743f020606f40",
+     "blobs/2e2fd27c1e4a3998998b9922d6a6866523b42069": "8b262ec2acb7773c",
+     "blobs/2fb71423919f04851bdac96588267e6a9db95903ca94fcd7b7a0f51b5cd53d8a": "2fb71423919f0485",
+     "blobs/4696831e7181d72fd7736b0c119cd53141a46c940ca24c03ce05ba623b402dd4": "4696831e7181d72f",
+     "blobs/6121eec63636b076e23d9e2ceb019d5029cb73fb": "afc4bf5f519438b2",
+     "blobs/6265f0aa571ad624f67b5f19b79f1562b4bfd4e6db812815c1794172985b3e5e": "6265f0aa571ad624",
+     "blobs/69503b13f727ba3812b6803e97442a6de05ef5eb": "0b54e8aa4e53d538",
+     "blobs/69561703c23810bf58cd4fe81b2427df95339a5b55743f62d1e767bd4a83a1e2": "69561703c23810bf",
+     "blobs/71dc811700b6aa9274d3697ee7d4fb2d5375e766": "74135b8664b56088",
+     "blobs/749b03c76adc0311fdc2d347ace3c9f78c792816e519c3e28a17f12f27cd496d": "749b03c76adc0311",
+     "blobs/7d0a356562c7e474012c5e383de58d44d487a517c04190d26e5891db86cb2b1f": "7d0a356562c7e474",
+     "blobs/83df8c48da1f41e1a9129a4bc2aba000eb2b529f": "f3ad45028447b356",
+     "blobs/8e8e2950e6837a71a3d972a14eb287d8875c4c2d5e8cfd6001bf185115295cdd": "8e8e2950e6837a71",
+     "blobs/98b2b9d2f85a5c6c6b6c70ecf74e41d4b7d5d849": "9bc4f36b8d064f82",
+     "blobs/9faa8f3b4a922514a2e7773f20e99fdf7dc7b4eeeeaca1fb82cf18f7945ca23a": "9faa8f3b4a922514",
+     "blobs/a330cc444671c47e6a2de559405404043b2a49b015188250eca8c0c88d263b73": "a330cc444671c47e",
+     "blobs/a4005d1cf3170a31600a5c96f95768166cbc2b28": "5ece781dc8d2b2f3",
+     "blobs/a5aaa12d62d43a05a4a7456864c508d0b3c17c55a654c05fb568f6da0b7d212d": "a5aaa12d62d43a05",
+     "blobs/a6344aac8c09253b3b630fb776ae94478aa0275b": "11ad7efa24975ee4",
+     "blobs/ace259f4ff3a070cfcefc41c6b4ddaf52a5c1b988348004da13043ff4a6de5ae": "ace259f4ff3a070c",
+     "blobs/b9bfd456c9472c0acd5719d6e514c4b859891af205ee1a736552fd3497b8b0c3": "b9bfd456c9472c0a",
+     "blobs/bc9e790f2e90ebf3b1efe84ec82530d6c12e27b0a103703fe865a5faf24f2336": "bc9e790f2e90ebf3",
+     "blobs/bf7669a38692ad141d333db3be18bd55cb6e2c59": "149e315d9410368e",
+     "blobs/c20111c92ecee932e85de34e0afd9341f60bb210456bc5d8a4809c055dd5bc15": "c20111c92ecee932",
+     "blobs/d4797cdad0ba1958e7dfcc5e074d0b02ae3c4df80cce17ecab282dde37e0ddc1": "d4797cdad0ba1958",
+     "blobs/d931eb204e21ab4d905d62976aeaefe20360076f52760ba55b84a5b35088284f": "d931eb204e21ab4d",
+     "blobs/dc09c2b3264365dcc8de8cae7513b640a40624cd038ede20a0ffcac0f82ecb11": "dc09c2b3264365dc",
+     "blobs/eace9aa6d392fd94dbe0c90825074c53fd7ecd4a": "34835060c9f0f74d",
+     "blobs/f7e811e4cef2c214c80ea7572eacb102ea396a881fb9170577b20c10fe4fa485": "f7e811e4cef2c214",
+     "refs/main": "351bb151078da621",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/.gitattributes": "11ad7efa24975ee4",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/README.md": "afc4bf5f519438b2",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/added_tokens.json": "74135b8664b56088",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/chat_template.json": "9bc4f36b8d064f82",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/config.json": "ea6bc1237e96247f",
+     "snapshots/4cde9d208e19519c36917aa170fffc7e381aa0ad/generation_config.json": "34835060c9f0f74d",
+     "__n_files__": 73
+    },
+    "param_checksum": "371ccb0b10206ac1",
+    "n_params": 450046176,
+    "input_checksum": "98113c57abc9a00e",
+    "eager_hashes": {
+     "A": "941eda2cf54f1c5c",
+     "B": "8e46ef2c8246bc57",
+     "C": "942fc3c165f908ad",
+     "D": "38d1b938132b3722",
+     "E": "a81d38042a988cef",
+     "F": "e3ebb2caccf519ae"
+    }
+   }
+  }
+ ],
+ "child_compare": {
+  "param_checksum": true,
+  "input_checksum": true,
+  "eager_hashes": true,
+  "ckpt_files": true,
+  "env": true,
+  "device": true,
+  "ALL": true
+ },
+ "canary": {
+  "obs_bit_hashes": {
+   "A": "27898158acb040d0",
+   "B": "7ff49d75c95f7548",
+   "C": "3a656481e663cbee",
+   "D": "29fb44cb211076a7",
+   "E": "c31b383a150b7366",
+   "F": "436943d07fe09640"
+  },
+  "canary_match_29542": false,
+  "per_obs": {
+   "A": [
+    "27898158acb040d0",
+    "4e39c86cbd815505",
+    false
+   ],
+   "B": [
+    "7ff49d75c95f7548",
+    "b99dbaed2f303580",
+    false
+   ],
+   "C": [
+    "3a656481e663cbee",
+    "9d5fc5c972687cd6",
+    false
+   ],
+   "D": [
+    "29fb44cb211076a7",
+    "720c51f953c54514",
+    false
+   ],
+   "E": [
+    "c31b383a150b7366",
+    "3a86ed8a95878ed9",
+    false
+   ],
+   "F": [
+    "436943d07fe09640",
+    "6ca46f4a3a8e0253",
+    false
+   ]
+  }
+ },
+ "verdict": {
+  "children_stable": true,
+  "canary_ok": false
+ }
+}

@@ -391,6 +391,18 @@ case "$PHASE" in
         # 25p golden table vs its 29542 REF hashes.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25t_regime.py --tag "${TASK25T_TAG:-t25t}" ;;
+    task25u)
+        # Phase VI Task 25u: physical-GPU / node-state regime probe.
+        # 25t: weights/inputs/params stable within a job but the
+        # committed-regime canary FAILS (25p golden replay != 29542
+        # hashes, all 6 obs, zero-miss table-served selections in both
+        # eras). Submit TWO instances CONCURRENTLY (each 1 GPU per
+        # contract): compare physical board UUIDs, uptime/driver,
+        # eager-hash baselines and canary results. UUIDs differ +
+        # results differ => per-board numerics; equal results => node
+        # state.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25u_probe.py --tag "${TASK25U_TAG:-t25u}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
