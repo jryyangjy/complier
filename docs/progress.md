@@ -3354,3 +3354,55 @@ autotune_pin_policy 类 plan 字段）。
 - **B=2 混合钉扎至此与 B=1 完全对齐**：in-process 确定性 + 跨进程
   确定性 + 门限 + 性能（−3.75ms median 5/5）+ 生产 plan 路径 +
   AI 搜索空间（workload/policy 表元数据）。
+
+**Task 25q 判决（job 29548）：B2_HYBRID_XPROC_E2E = True（commit 155dbda）**：
+- S：pin_table_info 面检 workload/policy；X：B=2 金表 2 次新进程
+  pin install bit-match 29542 + 门限 + 零 miss + 互相同哈希；
+  E：生产 plan 轴 strict load 通过（验证 meta 修复）+ bit-match +
+  门限 + 零 miss（22.2s）。B=2 混合钉扎与 B=1 全链对齐。
+
+**选择策略轴形式化 + capture-meta 第二变体修复（commit c157811）**：
+- 全部 pin 表 meta 增加 workload（捕获 batch——跨 batch 全形状
+  miss 重基准）与 policy（latency_winners / fidelity_hybrid_top4）；
+  pin_table_info 一等键；ai_strategy scope_desc 按 workload 选表；
+- 25p 金表 meta 又是 'highest'：手动 wrapper 在 execute_plan 应用
+  fp32_precision 轴之前 install，install 时快照早于轴（29537 同族）；
+  修复 = _capture_meta 在每次 recorded lookup（决策时刻）重快照；
+  金表 meta 修正 + meta_fix 注记。
+
+**Task 25r（pin_pipeline，29550/29557）：链自动化两次运行**：
+- ai_compiler/pin_pipeline.py = 25m→25p 手动链的单一确定性推导
+  过程（envelope → capture loop → 归因 → 混合变换 → pw 重录 →
+  验证 → 配对性能）；离线 dry-run 精确复现 25p H1 机制；
+- 29550（首跑）：机制完美（全 replay bit-identical、零 miss、
+  perf median −3.76ms 3/3 = 25p 的 −3.752）但门限挂：capture loop
+  **最后一抽**（iter6 obsA=0.0443，六抽最差）成为归因 base，
+  one-shot top-3 强制（delta 和 0.0105）不够（pin 0.0385 > 0.03）；
+  25p 手动链恰好运气（好抽 iter5 0.0340）；
+- 修复（f454c85）：base = **最低 obsA 抽**（实测选择规则）+
+  **forcing ladder**（rung0 = delta≥0.0015 前缀，逐级加码，末级
+  全强制 = 25n 已知回退；坏抽向已知-good 极端退化而非失败方向）；
+- 29557（t25r2）：本轮**六抽全差**（0.0395-0.0478），ladder 逐级
+  0.0345/0.0313/0.0354/0.0377/0.0360/0.0361 —— **全强制 rung 也挂**。
+
+**Task 25s（29579）：pw 侧无罪 + 跨运行 regime 发现**：
+- 4 臂（29557 的表）：A0 iter5 = 0.039515（精确复现）；A1×2 全
+  强制+latency pw = 0.035345 **两次逐位相同**（29 个 fresh freeze
+  后 r2 全命中——freeze 会写回进程内表对象）；A2 derived = 0.03606；
+- A1 ≈ A2 ≠ 0.0266（25n）=> **重录 pw 不携带残余偏差**，25n 读数
+  在本抽上不复现；
+- **真正发现——两套跨运行数值 regime**：25m==29550==29548 base B=2
+  逐位相同（envelope A=0.027004 六 obs 全同、金表 REF 哈希复现）；
+  29557==29579 第二 regime（base envelope A=0.035972 B=0.044868
+  ——**base 自身超 0.03 门顶**，该 regime 下任何钉扎系统都不可过
+  修订门限）；翻转窗口 05:21-05:32（29550 结束→29557 开始），
+  其间无模型/编译路径代码变更。
+
+**Task 25t（job 29586，运行中）：regime 判别探针**：
+- 同作业内 2 个全新子进程各指纹：checkpoint 文件哈希、HF 缓存
+  VLM 文件哈希、load_policy 后全参数 checksum、build_batch 输入
+  checksum、eager 输出 6-obs 哈希、GPU uuid/nvidia-smi、库版本；
+  父进程比对 child1 vs child2；
+- 跨 regime 金丝雀：25p 金表 pin replay vs 已提交 29542 REF 哈希；
+- 判读矩阵：child 互异 => 节点内不稳定；child 同 + 金丝雀挂 +
+  参数同 => 计算侧漂移（缓存/驱动级）；参数异 => 权重侧漂移。
