@@ -7,7 +7,8 @@
   "captured_at": "2026-12-09T23:01:03",
   "triton": "3.5.1",
   "workload": "B=2",
-  "golden_label": "F_b2_capture"
+  "golden_label": "F_b2_capture",
+  "policy": "latency_winners"
  },
  "choices": {
   "mm": {

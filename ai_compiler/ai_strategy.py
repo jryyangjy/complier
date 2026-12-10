@@ -60,8 +60,14 @@ def pin_table_info():
     for p in sorted(root.glob("autotune_pin_denoise_*.json")):
         try:
             t = json.loads(p.read_text())
+            meta = t.get("meta", {})
             out[str(p.relative_to(root.parent))] = {
-                "meta": t.get("meta", {}),
+                "meta": meta,
+                # workload/policy are the selection-policy axis (task25q):
+                # a table is valid only for its capture batch size, and the
+                # meta.policy says how its per-slot winners were chosen.
+                "workload": meta.get("workload"),
+                "policy": meta.get("policy"),
                 "n_gemm_slots": sum(len(v) for v in t.get("choices", {}).values()),
                 "n_pointwise": len(t.get("pointwise", {})),
                 "n_pad": len(t.get("pad", {})),
@@ -120,11 +126,25 @@ def render_prompt(ctx, arm, baseline):
                          "max-autotune and freezes the whole kernel selection "
                          "(GEMM templates + pointwise/reduction configs + pad "
                          "decisions) => bit-reproducible inference on this "
-                         "stack. Measured (task25k): median -0.91ms vs "
-                         "reduce-overhead baseline, 5/5 rounds, gate pass, "
-                         "cross-process bit-identical replays. Only pick a "
-                         "table whose meta (torch/gpu/fp32_precision) matches "
-                         "the current stack — load() raises on mismatch."),
+                         "stack. Only pick a table whose meta (torch/gpu/"
+                         "fp32_precision) matches the current stack — load() "
+                         "raises on mismatch. ALSO match meta.workload to the "
+                         "serving batch size: a table captured at one batch "
+                         "misses every GEMM shape at another (fresh shapes "
+                         "re-benchmark => non-deterministic). The selection "
+                         "POLICY is encoded in the table itself (meta.policy): "
+                         "'latency_winners' = pure argmin of measured timings "
+                         "(measured task25k @ B=1: median -0.91ms vs "
+                         "reduce-overhead, 5/5, gate pass, cross-process "
+                         "bit-identical); 'fidelity_hybrid_top4' = latency "
+                         "winners except the 4 slots whose triton GEMM "
+                         "templates measurably biased action-chunk numerics "
+                         "past the parity gate, forced back to cuBLAS with "
+                         "pointwise re-captured under that selection (measured "
+                         "task25p @ B=2: median -3.75ms, 5/5, gate pass, "
+                         "bit-identical). Both are deterministic; choose by "
+                         "workload, and prefer the fidelity-hybrid style when "
+                         "a latency winner fails the numerics gate."),
     }
     lines = [
         "You are the strategy generator for an application-specific VLA inference compiler.",

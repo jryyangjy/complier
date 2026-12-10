@@ -3,11 +3,14 @@
  "meta": {
   "torch": "2.9.1+cu128",
   "gpu": "NVIDIA GeForce RTX 5090",
-  "fp32_precision": "highest",
+  "fp32_precision": "high",
   "captured_at": "2026-12-10T10:51:47",
   "triton": "3.5.1",
   "hybrid": "H1_top4",
-  "from": "/cluster/data/users/yjy/FlowSpec/artifacts/task25m/table_iter5.json"
+  "from": "/cluster/data/users/yjy/FlowSpec/artifacts/task25m/table_iter5.json",
+  "meta_fix": "meta_fix 2026-12-10 (task25q): fp32_precision corrected 'highest'->'high'. The capture ran via a MANUAL wrapper installed BEFORE execute_plan applied the fp32_precision='high' plan axis, so the install-time _capture_meta snapshot predates the axis (same family as the 29537 post-rollback stamping). All recorded GEMM slot keys are 'high' and the capture install's report shows allow_tf32=True; pin replay of job 29542 loaded this exact table with strict_meta=False. AutotunePin now snapshots _capture_meta at first recorded lookup (decision time).",
+  "workload": "B=2",
+  "policy": "fidelity_hybrid_top4"
  },
  "choices": {
   "mm": {

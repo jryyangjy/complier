@@ -8,7 +8,9 @@
   "triton": "3.5.1",
   "golden_label": "A4_ma_cold",
   "golden_fp": "6611a66dce8cd881",
-  "meta_fix": "meta_fix 2026-12-10 (task25l/29537): fp32_precision corrected 'highest'->'high'. The original value was stamped by build_table AFTER cleanup/_rollback restored process globals; the capture install ran under the fp32_precision='high' plan axis (allow_tf32=True, see report.fp32_precision in every 25b-25k run and the base envelope A=0.029388). AutotunePin now snapshots meta at capture-install time."
+  "meta_fix": "meta_fix 2026-12-10 (task25l/29537): fp32_precision corrected 'highest'->'high'. The original value was stamped by build_table AFTER cleanup/_rollback restored process globals; the capture install ran under the fp32_precision='high' plan axis (allow_tf32=True, see report.fp32_precision in every 25b-25k run and the base envelope A=0.029388). AutotunePin now snapshots meta at capture-install time.",
+  "workload": "B=1",
+  "policy": "latency_winners"
  },
  "choices": {
   "mm": {

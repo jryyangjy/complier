@@ -409,6 +409,15 @@ class AutotunePin:
 
     # -------------------------------------------------------------- helpers
     def _record(self, op, cache_key, precision, choices, timings, src):
+        if self.mode == "capture":
+            # Snapshot at DECISION time, not install time: the manual
+            # wrapper capture flow (25m-25p) installs the wrapper BEFORE
+            # execute_plan applies the fp32_precision axis, so the
+            # install-time snapshot predates it (29542 stamped 'highest'
+            # although every recorded decision ran under allow_tf32=True).
+            # The install-time snapshot remains the fallback for a capture
+            # run with zero recorded lookups.
+            self._capture_meta = _stack_meta()
         slot = {}
         descs = {}
         for c, t in timings.items():

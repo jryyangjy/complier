@@ -7,7 +7,9 @@
   "captured_at": "2026-12-10T06:42:21",
   "triton": "3.5.1",
   "captured_from": "t25i",
-  "capture_phase": "p2_native"
+  "capture_phase": "p2_native",
+  "workload": "B=1",
+  "policy": "latency_winners"
  },
  "choices": {
   "mm": {

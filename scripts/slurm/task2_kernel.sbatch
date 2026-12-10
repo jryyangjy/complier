@@ -332,6 +332,32 @@ case "$PHASE" in
         # fidelity-aware table (fast templates kept elsewhere).
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25o_perslot.py --tag "${TASK25O_TAG:-t25o}" ;;
+    task25p)
+        # Phase VI Task 25p: fidelity-aware hybrid pin tables at B=2.
+        # 25o ranked the bias slots (S01/S06/S07/S08); family switches
+        # change the pw fusion set, so pw is RE-CAPTURED under the
+        # hybrid GEMM selection (capture with transformed timings as
+        # base). H1 = force top-4 slots, keep templates on S09-S12
+        # (perf-preserving candidate); H2 = force all (25n gate-passing
+        # fallback). On the first gate-passing deterministic table:
+        # D = 2 replays bit-identity, P = paired perf vs base (5
+        # rounds; cost/benefit, no pre-registered win threshold).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25p_hybrid.py \
+            --rounds "${TASK25P_ROUNDS:-5}" --iters "${TASK25P_ITERS:-30}" \
+            --warmup "${TASK25P_WARMUP:-5}" --tag "${TASK25P_TAG:-t25p}" ;;
+    task25q)
+        # Phase VI Task 25q: B=2 hybrid golden table acceptance mirrors.
+        # S = pin_table_info surfaces workload/policy (selection-policy
+        # axis formalized in table meta); X = cross-process replication
+        # (2 fresh-process pin installs must bit-match the 29542 H1 pin
+        # hashes + revised B=2 gate + zero misses/freezes/rebmks +
+        # mutually identical — the 25k-V / 25j-B0 mirror); E = the
+        # production plan axis (best-system plan + autotune_pin through
+        # execute_plan, STRICT meta load — also validates the 25q
+        # 'highest'->'high' meta fix for the manually-captured table).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25q_hybrid_e2e.py --tag "${TASK25Q_TAG:-t25q}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

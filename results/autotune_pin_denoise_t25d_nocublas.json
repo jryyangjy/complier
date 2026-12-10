@@ -7,7 +7,9 @@
   "captured_at": "2026-12-09T22:37:39",
   "triton": "3.5.1",
   "golden_label": "A4_ma_cold",
-  "golden_fp": "6611a66dce8cd881"
+  "golden_fp": "6611a66dce8cd881",
+  "workload": "B=1",
+  "policy": "latency_winners"
  },
  "choices": {
   "mm": {
