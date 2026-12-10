@@ -1,0 +1,201 @@
+{
+ "protocol": {
+  "phase": "task25z5b_autograd_cache",
+  "table": "/cluster/home/yjy/FlowSpec/results/task25z3_table_ext.json",
+  "ref_fresh_A": "fce271f5d03c8931",
+  "ref_shared_A": "27898158acb040d0"
+ },
+ "children": {
+  "A0": {
+   "rc": 0,
+   "seconds": 86.5,
+   "desc": "X1 replica: shared inductor + fresh triton",
+   "extra_env": {},
+   "role": "A0",
+   "pid": 615926,
+   "table": "/cluster/home/yjy/FlowSpec/results/task25z3_table_ext.json",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "27898158acb040d0",
+     "B": "7ff49d75c95f7548",
+     "C": "3a656481e663cbee",
+     "D": "29fb44cb211076a7",
+     "E": "c31b383a150b7366",
+     "F": "436943d07fe09640"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 1722,
+     "pw_hits": 1722,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 1700,
+     "pw_recompile": 22,
+     "pw_cache_bypass": 204
+    },
+    "census": {
+     "n_gemm_hits": 400,
+     "n_gemm_drift": 0,
+     "gemm_drift_detail": [],
+     "n_pw_hit_lookups": 1722,
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct": [],
+     "pw_hit_distinct_n": 27,
+     "pw_hit_cfg_sample": [
+      {
+       "kwargs": {
+        "XBLOCK": 64
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 4096
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 2048
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 512
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1
+       },
+       "num_warps": 16,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     ],
+     "n_probe_errors": 0,
+     "probe_errors": []
+    }
+   }
+  },
+  "A1": {
+   "rc": 0,
+   "seconds": 86.0,
+   "desc": "A0 + TORCHINDUCTOR_AUTOGRAD_CACHE=0",
+   "extra_env": {
+    "TORCHINDUCTOR_AUTOGRAD_CACHE": "0"
+   },
+   "role": "A1",
+   "pid": 619991,
+   "table": "/cluster/home/yjy/FlowSpec/results/task25z3_table_ext.json",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "27898158acb040d0",
+     "B": "7ff49d75c95f7548",
+     "C": "3a656481e663cbee",
+     "D": "29fb44cb211076a7",
+     "E": "c31b383a150b7366",
+     "F": "436943d07fe09640"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 1722,
+     "pw_hits": 1722,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 1700,
+     "pw_recompile": 22,
+     "pw_cache_bypass": 204
+    },
+    "census": {
+     "n_gemm_hits": 400,
+     "n_gemm_drift": 0,
+     "gemm_drift_detail": [],
+     "n_pw_hit_lookups": 1722,
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct": [],
+     "pw_hit_distinct_n": 27,
+     "pw_hit_cfg_sample": [
+      {
+       "kwargs": {
+        "XBLOCK": 64
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 4096
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 2048
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 512
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1
+       },
+       "num_warps": 16,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     ],
+     "n_probe_errors": 0,
+     "probe_errors": []
+    }
+   }
+  }
+ },
+ "verdict": {
+  "hash_A0_sharedInd_freshTri": "27898158acb040d0",
+  "hash_A1_no_autograd_cache": "27898158acb040d0",
+  "ref_fresh_A": "fce271f5d03c8931",
+  "ref_shared_A": "27898158acb040d0",
+  "readout": "AOT_CACHE_NOT_THE_CARRIER: A1 still 27898158 \u2014 the delta lives in another part of the shared inductor dir; next: entry-level read tracing of the 2-char code-cache dirs"
+ }
+}

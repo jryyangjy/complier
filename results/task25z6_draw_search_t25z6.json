@@ -1,0 +1,253 @@
+{
+ "protocol": {
+  "phase": "task25z6_draw_search",
+  "batch": 2,
+  "golden": "/cluster/home/yjy/FlowSpec/results/autotune_pin_denoise_t25pB2H1.json",
+  "draws": 8,
+  "base_env_25z4": {
+   "A": 0.030301,
+   "B": 0.033575,
+   "C": 0.019395,
+   "D": 0.020428,
+   "E": 0.025386,
+   "F": 0.025074
+  }
+ },
+ "children": {
+  "D1": {
+   "rc": 0,
+   "seconds": 88.4,
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z6_D1_1796899214",
+   "role": "D1",
+   "pid": 615922,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-3fe4797c-2574-8f71-5a03-1bc8b4e499ff)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "e9a206123d692ab8",
+     "B": "e28cec90477893da",
+     "C": "546206510aabfd7e",
+     "D": "b6a6be2a270726b2",
+     "E": "4dda0d07dfaf3a2a",
+     "F": "c016b2d6567fc724"
+    },
+    "max_abs": {
+     "A": 0.021984,
+     "B": 0.038197,
+     "C": 0.020102,
+     "D": 0.021748,
+     "E": 0.021642,
+     "F": 0.024619
+    },
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "pw_lookups": 1165,
+     "pw_hits": 1150,
+     "pw_freeze": 15,
+     "pw_reuse": 1108,
+     "pw_recompile": 42,
+     "pw_cache_bypass": 215
+    },
+    "freeze_slots": {
+     "d31b49347674c371": {
+      "kernel_name": "triton_poi_fused_native_layer_norm_2",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 64,
+        "YBLOCK": 64
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "cdae32222db67951": {
+      "kernel_name": "triton_red_fused_add_addmm_native_layer_norm_view_3",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 1,
+        "YBLOCK": 8,
+        "R0_BLOCK": 16
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "aa863ace0488d601": {
+      "kernel_name": "triton_per_fused_add_addmm_native_layer_norm_view_4",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 32
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "cb14e1438397dee4": {
+      "kernel_name": "triton_poi_fused_add_addmm_native_layer_norm_view_5",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 64,
+        "YBLOCK": 64
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "b251c063842fe364": {
+      "kernel_name": "triton_poi_fused_addmm_gelu_view_6",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 512
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "d32473d0aece213b": {
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_native_layer_norm_permute_view_11",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 512
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "cca0c3246325576a": {
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_1",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 512
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "5a66daf3291ed4c7": {
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_2",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 512
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "a03191d64da53ac8": {
+      "kernel_name": "triton_poi_fused__to_copy_clone_transpose_3",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "62fa70742aba1543": {
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_view_6",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 512
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "c385a6badfb27b27": {
+      "kernel_name": "triton_poi_fused_clone_permute_view_7",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "04cc52c93d7c1e27": {
+      "kernel_name": "triton_poi_fused__unsafe_view_mul_silu_9",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "403c6079a6ee5fa0": {
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 512
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "56624d8624163c94": {
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     },
+     "c7040905ce76af10": {
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME",
+      "config": {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     }
+    }
+   }
+  }
+ },
+ "verdict": {
+  "draws_run": 1,
+  "passing_draw": "D1",
+  "pass_table": "/cluster/home/yjy/FlowSpec/results/task25z6_table_pass.json",
+  "per_draw_A": {
+   "D1": 0.021984
+  },
+  "per_draw_hashA": {
+   "D1": "e9a206123d692ab8"
+  },
+  "A_spread": null,
+  "readout": "GATE_PASSING_DRAW: D1 \u2014 frozen table written to results/task25z6_table_pass.json; validate with two independent fresh PIN runs (25z7): bit-identical hashes + gate reproduction"
+ }
+}

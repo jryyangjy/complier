@@ -520,6 +520,30 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z6_draw_search.py --tag "${TASK25Z6_TAG:-t25z6}" \
             --draws "${TASK25Z6_DRAWS:-8}" ;;
+    task25z5b)
+        # Phase VI Task 25z5b: decisive carrier test. 25z5: shared
+        # INDUCTOR dir is the carrier (X1 flip, X2 clean). Static
+        # forensics: shared dir uniquely has aotautograd/ (225 stale
+        # entries, torch._functorch AOTAutogradCacheEntry pickles) +
+        # fxgraph/ (inert: FX_GRAPH_CACHE=0). AOT cache is gated by
+        # TORCHINDUCTOR_AUTOGRAD_CACHE (default TRUE, never set in
+        # env.sh) — NOT by TORCHINDUCTOR_FX_GRAPH_CACHE. A0 = X1
+        # replica (control), A1 = A0 + TORCHINDUCTOR_AUTOGRAD_CACHE=0.
+        # A1 == fce271f5 => AOT cache confirmed; fix = env.sh hygiene.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z5b_autograd_cache.py --tag "${TASK25Z5B_TAG:-t25z5b}" ;;
+    task25z7)
+        # Phase VI Task 25z7: validate the gate-passing frozen system.
+        # 25z6 D1 (first draw) PASSES the gate: maxA=0.021984 < 0.03,
+        # all 6 obs pass parity; 15 freeze slots frozen into
+        # results/task25z6_table_pass.json (golden 55 -> 70 pw). Two
+        # INDEPENDENT fresh runs (separate procs + cache dirs) with
+        # the pass table must be: bit-identical to each other AND to
+        # D1's recorded hashes, gate-passing, zero freezes.
+        # PASS_DETERMINISTIC => unblocks pin_pipeline B=2 + folding.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z7_validate_pass.py --tag "${TASK25Z7_TAG:-t25z7}" \
+            --table "${TASK25Z7_TABLE:-results/task25z6_table_pass.json}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
