@@ -323,6 +323,15 @@ case "$PHASE" in
         # pin candidate; ~= full => bias is on the pointwise side.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25n_attrib.py --tag "${TASK25N_TAG:-t25n}" ;;
+    task25o)
+        # Phase VI Task 25o: per-slot attribution of the B=2 MA obs-A
+        # bias (25n: all-slots-cuBLAS removes it, 0.0340->0.0266).
+        # 13 single-slot force-cuBLAS arms (only that slot's triton_*
+        # timings penalized) rank the per-slot bias contribution;
+        # delta >= ~0.005 => forced-cuBLAS candidates for the hybrid
+        # fidelity-aware table (fast templates kept elsewhere).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25o_perslot.py --tag "${TASK25O_TAG:-t25o}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
