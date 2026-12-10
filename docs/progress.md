@@ -4176,3 +4176,47 @@ t25z17f（fresh，ref=FR2/FR3 哈希）+ t25z17s（shared，ref=REF_A4 哈希）
 0.0005 极薄）；t25z17f 给出 FR regime 的门限首验。两者任一过门限即
 B=1 确定性系统交付；FR regime 为部署首选（自含），SH regime 为 A4 时代
 连续性证据。
+
+### 10.50 25z17 双 regime 门限验证（jobs 29778/29779）—— 生产路径抽样 89f96c08 过不了门限；四抽样图谱
+
+**提交事故**（jobs 29776/29777，2s FAILED）：`sbatch --export` 以逗号分割
+KEY=VALUE 对，JSON 值内的逗号被当作分隔符 → `json.loads` char 24 崩溃。
+修复：参考哈希移入 case 体（TASK25Z17_REGIME=fresh|shared 选择）。
+
+**结果**（results/task25l_plan_e2e_t25z17{f,s}.json，扩展表经生产路径）：
+- **两作业哈希完全一致**：A=89f96c08f05d7536（全 6 obs 同）——fresh 与
+  shared 缓存给出同一抽样（**25l 协议下抽样与缓存状态无关**）。
+- zero_misses=True（GEMM 400/400，pw 4199/4199 与 4625/4625 全表服务，
+  0 freeze）——扩展表在生产路径完全生效。
+- **gate=False**：obsC=0.039026 >= max(0.03, 0.030014+0.005)=0.035014。
+  obs_max_abs：A=0.026497 B=0.058876 C=0.039026 D=0.036037 E=0.021749
+  F=0.022954。
+- 89f96c08 **恰为 25z16b FR 子运行（A4 golden + 13 runtime freeze）的哈希**
+  ——扩展表的 13 个新槽忠实记录了 FR 的 freeze 获胜者，生产路径表服务
+  复现了同一选择。
+
+**四抽样图谱**（B=1，扩展表/golden 表，当前代码）：
+
+| 抽样 | 协议 | 缓存 | 表 | pw 结构 | 门限 |
+|---|---|---|---|---|---|
+| REF_A4 2da34406 | child（reseed） | shared | ext | 28 键 | **PASS**（t25l2 证据 obsC 0.034502，边际 0.0005） |
+| 02ca280b | child（reseed） | fresh | ext | 38 键（FR2==FR3） | 未验证 |
+| 89f96c08 | 25l（无 reseed） | fresh==shared | ext | 28 键（=FR 结构） | **FAIL**（obsC 0.039026） |
+| 908a3830 | 25l | shared | golden（2 freeze） | — | FAIL（obsC 0.036456，t25l3） |
+
+**结构观测**（25z16b census）：pw 键集随运行变化（FR 28 distinct / FR2-FR3
+38 / SH 28；lookup 计数 4065-4946 波动）——**融合结构（哪些 op 聚成哪个
+kernel）是抽样的位级载体**（reduction 序内核的配置差 = FP 位差，25z8/
+57d3fbc 已证）。pin 表钉住的是每内核获胜配置，**不钉融合结构本身**
+（can_fuse 由新鲜基准决定）。
+
+**协议翻转变量候选**：child 协议 vs 25l 协议的唯一实质差异 = child 在
+execute_plan 前 **reseed**（manual_seed(0)+cuda.manual_seed_all(0)）。
+inductor 基准路径 grep 未见直接 RNG 使用——机制未明，经验判定。
+
+**25z18 设计**（job 29780 排队）：协议×缓存网格，每臂 = 独立子进程 +
+gate_check + forensics：A2（reseed=0，shared，期望复现 89f96c08 对照）/
+B（reseed=1，shared，期望 REF_A4）/ C（reseed=1，fresh，期望 02ca280b +
+**门限首验**——自含交付候选）。判定：reseed_is_flip = A2∧B∧C 全中；
+deliverable = C 过门限 > B 过门限（共享缓存 caveat）> 无（转表变体
+draw search，B=2 25z6 模式）。
