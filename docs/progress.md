@@ -4085,3 +4085,48 @@ FR2/FR3 位一致性 ⟺ 确定性 → SH 共享缓存对照。ref-hash 传 t25l
 
 **纪律**：不放宽门限；不因 t25l3 失败关闭 B=1 方向——GEMM 侧证据完好，
 缺口在 pw 覆盖，有已验证的治愈协议。
+
+### 10.48 25z15 capstone（job 29773）—— pin 系统融合结构坐实 + 延迟赢面测量
+
+**设计**：B=1 配对 base(reduce-overhead) vs pin(max-autotune + A4 表，
+生产 plan 路径 CompilePlan.autotune_pin → execute_plan)。每臂：install_s
++ 稳态延迟（10 warmup + 60 iters CUDA events：P50/P95/mean/std/min +
+峰值显存）+ 全内核名普查（25z14 协议）+ obsA max_abs。
+
+**结果**（results/task25z15_pinned_capstone_t25z15.json）：
+
+| 指标 | base | pin（A4） | Δ |
+|---|---|---|---|
+| 延迟 P50 | 22.598ms | **17.709ms** | **-4.889ms** |
+| 延迟 P95 / mean / std | 32.043 / 23.845 / 4.865 | 27.429 / 20.242 / 3.959 | 更稳 |
+| 内核 launches/predict | 3314 | 3112 | **-202** |
+| GPU kernel ms/predict | 14.541 | 13.534 | **-1.007** |
+| cutlass_tc launches | 1246 | 736 | -510 |
+| tem_fused launches（distinct） | 0 | **510（8）** | +510 |
+| poi_fused launches | 1031 | 861 | -170 |
+| obsA max_abs | 0.029388 | 0.029407 | 均 <0.03 |
+| install_s | 23.4 | 22.1 | ≈ |
+
+**融合结构坐实**：pin 臂物化 8 个 tem_fused 内核——25z14 的 7 个全部在
+（o_proj mm_permute_t_view 160x/1.042ms；4 个 attention bmm softmax 模板
+各 80x；add_addmm_mean_mul_pow_rsqrt 10x/0.052ms；addmm_t_view 10x/
+0.017ms）+ **第 8 个新模板 `triton_tem_fused_addmm_silu_t_view_4`**
+（10x/0.122ms，25z14 ma 臂没有）。第 8 模板 = pw 侧 regime 变动的直接
+证据（新鲜融合基准下融合结构存在 run 间差异）——支持 25z16 扩展表路线：
+扩展表必须覆盖 freeze/变体槽的并集。cutlass/poi 数字自洽：746(25z14
+ma)-10=736、871-10=861（第 8 模板吸收 10 个 cutlass + 10 个 poi launch）。
+
+**延迟赢面分解**：GPU kernel 时间 -1.007ms（与 25z14 配对 -0.903ms 同量级，
+不同 install）；P50 墙钟 -4.889ms >> kernel -1.0ms，其余 ~3.9ms 来自
+launch 开销削减（-202 launches/predict × ~15-20μs/launch 量级一致）。
+base 臂方差大（std 4.865，P95 32.0），pin 臂更稳（std 3.959）——确定性
+系统同时是更稳的系统。
+
+**小疵（记录在案）**：capstone 的 pin_final_stats 在 predict 之前读取
+（lookups=0 欠计数）；final_stats 是 install 期快照，完整 pin 统计以
+25z17（25l 式门限验证，predict 后读取）为准。census 是融合结构的真证据。
+
+**意义**：M=50 "重点"的交付物链条闭合中——A4 表含 7 模板赢面（§10.45）
++ 边际分析（§10.46）+ 失败诊断（§10.47）+ **pin 系统延迟/结构 capstone
+（本节）**。剩余：25z16 扩展表确定性（job 29775 排队）→ 25z17 门限验证
+→ 最终 B=1 确定性系统宣告。
