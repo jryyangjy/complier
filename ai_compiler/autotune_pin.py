@@ -179,11 +179,20 @@ class AutotunePin:
         self.events: list[dict] = []
         self._patches: list[tuple] = []
         self._installed = False
+        self._capture_meta: dict | None = None
 
     # ------------------------------------------------------------------ API
     def install(self):
         if self._installed:
             raise RuntimeError("AutotunePin already installed")
+        if self.mode == "capture":
+            # Snapshot the stack fingerprint WHILE plan axes are in effect:
+            # build_table runs AFTER cleanup/_rollback, which restores
+            # process globals — recording them there stamps the table with
+            # post-rollback state (task25l/29537: fp32_precision reverted
+            # to 'highest' although the capture ran with allow_tf32=True
+            # from the fp32_precision plan axis).
+            self._capture_meta = _stack_meta()
         import torch  # noqa: F401  (lazy: module imports on login node)
         from torch._inductor import codecache, select_algorithm as _sa
         from torch._inductor.fx_passes import pad_mm as _padmm
@@ -480,8 +489,14 @@ class AutotunePin:
                 pointwise[ev["key"]] = {
                     "kernel_name": ev["kernel_name"],
                     "config": ev["config"]}
+        # Meta precedence: live stack < capture-time snapshot (capture
+        # mode; the truth about when the decisions were made) < loaded
+        # table meta (pin-mode rebuilds) < extra_meta.
         meta = dict(_stack_meta())
-        meta.update(self.meta or {})
+        if getattr(self, "_capture_meta", None):
+            meta.update(self._capture_meta)
+        else:
+            meta.update(self.meta or {})
         if extra_meta:
             meta.update(extra_meta)
         return {"format": PIN_FORMAT, "meta": meta,

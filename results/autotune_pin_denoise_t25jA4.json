@@ -3,10 +3,11 @@
  "meta": {
   "torch": "2.9.1+cu128",
   "gpu": "NVIDIA GeForce RTX 5090",
-  "fp32_precision": "highest",
+  "fp32_precision": "high",
   "captured_at": "2026-12-10T07:24:19",
   "triton": "3.5.1",
-  "iter": 4
+  "iter": 4,
+  "meta_fix": "meta_fix 2026-12-10 (task25l/29537): fp32_precision corrected 'highest'->'high'. The original value was stamped by build_table AFTER cleanup/_rollback restored process globals; the capture install ran under the fp32_precision='high' plan axis (allow_tf32=True, see report.fp32_precision in every 25b-25k run and the base envelope A=0.029388). AutotunePin now snapshots meta at capture-install time."
  },
  "choices": {
   "mm": {
