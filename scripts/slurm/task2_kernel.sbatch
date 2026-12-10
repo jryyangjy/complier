@@ -578,6 +578,18 @@ case "$PHASE" in
         # stale .py wrappers are the carrier). Subset dirs prebuilt.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z10_subset_bisect.py --tag "${TASK25Z10_TAG:-t25z10}" ;;
+    task25z11)
+        # Phase VI Task 25z11: family-spectrum bisection completion.
+        # 25z10 NEITHER_SUBSET_CARRIES (.kernel_perf & .py each fresh).
+        # Census: shared dir also holds 857 *.best_config + 225
+        # aotautograd/ (extensionless, NOT covered by any bypass, NOT
+        # gated by FX_GRAPH_CACHE). KC = only *.best_config, KD = only
+        # aotautograd/. If KD=27898158 => aotautograd carrier (clean
+        # fix: disable aotautograd cache in pin mode). If both fresh =>
+        # emergent full-dir state => close with deploy constraint,
+        # pivot to M=50 GEMM. Subset dirs prebuilt.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z11_family_bisect.py --tag "${TASK25Z11_TAG:-t25z11}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

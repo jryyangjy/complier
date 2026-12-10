@@ -3729,6 +3729,27 @@ cache 旁路修复（57d3fbc）已在库内**，回放路径不再被 codegen
   /200 次）+ `.py`（66 次）；内容寻址抽查 **3/20 `.py` 文件名
   ≠ code_hash(内容)** => `.py` 命名非纯内容哈希，"良性"假设动摇。
 
-**在途（29672，25z10）**：KA（仅 `.kernel_perf` 子集，预期全新）
-vs KB（仅 `.py` 子集 3121 个；若 27898158 => 陈旧 `.py` 包装模块
-是载体，被加载而非重新生成）。
+**Task 25z10（29672）：NEITHER_SUBSET_CARRIES —— 载体非单一文件族**：
+- KA（仅 `.kernel_perf` 子集 44 + 伴生 266 `.py`）= **fce271f5**（全新区）。
+- KB（仅 `.py` 子集 3121 个）= **fce271f5**（全新区）。
+- 两子集单独均**无法**复现 27898158 => 载体既非 `.kernel_perf`
+  也非 `.py` 单独所致。结合 K2（全表供 pw_freeze=0 仍翻转）：
+  载体是**结构性**的（融合结构/编译模块集），且需要完整目录状态
+  或审计钩子漏掉的读路径。
+- **文件族普查（关键新线索）**：共享 inductor 目录 = 3121 `.py` +
+  **857 `.best_config`** + 44 `.kernel_perf` + **~340 无后缀文件**
+  （位于专用 `aotautograd/` 嵌套子目录）。25z10 两子集**均不含**
+  `.best_config` 与 `aotautograd/` 族 => 族谱二分留有两个未测族。
+- **旁路覆盖分析**：`check_autotune_cache_pin`（替换
+  `triton_heuristics.check_autotune_cache`，pw_cache_bypass=205 次
+  触发）名义上中和 `.best_config`；`.kernel_perf` 走 os.path.exists
+  旁路。但**两者都不覆盖 `aotautograd/` 无后缀族**——它是共享目录
+  翻转中最强的未测候选（且不受 TORCHINDUCTOR_FX_GRAPH_CACHE 门控，
+  该门控只管 fxgraph）。
+- **25z11 计划（族谱二分收尾）**：KC = 仅 `.best_config` 子集（857，
+  保留 `<2char>/<file>` 结构）；KD = 仅 `aotautograd/` 子集（~225 无
+  后缀，保留嵌套结构）。任一 = 27898158 => 该族是载体（KD 翻转则
+  pin 模式需禁用 aotautograd 缓存读——干净修复；KC 翻转则
+  check_autotune_cache 旁路存在漏覆盖的读路径）。两者均 fce271f5
+  => 载体为涌现的完整目录状态 / C 级 I/O => 以部署约束（逐运行全新
+  目录）收尾，转向 M=50 GEMM 主线。

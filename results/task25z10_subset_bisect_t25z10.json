@@ -1,0 +1,208 @@
+{
+ "protocol": {
+  "phase": "task25z10_subset_bisect",
+  "KA": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z10_KA",
+  "KB": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z10_KB",
+  "ref_fresh_A": "fce271f5d03c8931",
+  "ref_shared_A": "27898158acb040d0"
+ },
+ "children": {
+  "KA": {
+   "rc": 0,
+   "seconds": 96.4,
+   "ind": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z10_KA",
+   "role": "KA",
+   "pid": 765745,
+   "table": "/cluster/home/yjy/FlowSpec/results/task25z3_table_ext.json",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-cea0d2b9-3644-3169-70af-c3fa2ca6fa51)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "fce271f5d03c8931",
+     "B": "6575bf769f435c57",
+     "C": "354b8733f58ecb4b",
+     "D": "1125c49e6673d710",
+     "E": "860486682c094d71",
+     "F": "d08296ce64ad0e35"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 11928,
+     "pw_hits": 11928,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 11886,
+     "pw_recompile": 42,
+     "pw_cache_bypass": 215,
+     "kernel_perf_bypass": 200
+    },
+    "census": {
+     "n_gemm_hits": 400,
+     "n_gemm_drift": 0,
+     "gemm_drift_detail": [],
+     "n_pw_hit_lookups": 11928,
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct": [],
+     "pw_hit_distinct_n": 43,
+     "pw_hit_cfg_sample": [
+      {
+       "kwargs": {
+        "XBLOCK": 64,
+        "YBLOCK": 64
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1,
+        "YBLOCK": 8,
+        "R0_BLOCK": 16
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 8
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 64,
+        "YBLOCK": 64
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     ],
+     "n_probe_errors": 0,
+     "probe_errors": []
+    }
+   }
+  },
+  "KB": {
+   "rc": 0,
+   "seconds": 94.4,
+   "ind": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z10_KB",
+   "role": "KB",
+   "pid": 770396,
+   "table": "/cluster/home/yjy/FlowSpec/results/task25z3_table_ext.json",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-cea0d2b9-3644-3169-70af-c3fa2ca6fa51)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "fce271f5d03c8931",
+     "B": "6575bf769f435c57",
+     "C": "354b8733f58ecb4b",
+     "D": "1125c49e6673d710",
+     "E": "860486682c094d71",
+     "F": "d08296ce64ad0e35"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 11928,
+     "pw_hits": 11928,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 11886,
+     "pw_recompile": 42,
+     "pw_cache_bypass": 215,
+     "kernel_perf_bypass": 200
+    },
+    "census": {
+     "n_gemm_hits": 400,
+     "n_gemm_drift": 0,
+     "gemm_drift_detail": [],
+     "n_pw_hit_lookups": 11928,
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct": [],
+     "pw_hit_distinct_n": 43,
+     "pw_hit_cfg_sample": [
+      {
+       "kwargs": {
+        "XBLOCK": 64,
+        "YBLOCK": 64
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1,
+        "YBLOCK": 8,
+        "R0_BLOCK": 16
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 8
+       },
+       "num_warps": 2,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 64,
+        "YBLOCK": 64
+       },
+       "num_warps": 8,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      },
+      {
+       "kwargs": {
+        "XBLOCK": 1024
+       },
+       "num_warps": 4,
+       "num_stages": 1,
+       "num_ctas": 1,
+       "maxnreg": null
+      }
+     ],
+     "n_probe_errors": 0,
+     "probe_errors": []
+    }
+   }
+  }
+ },
+ "verdict": {
+  "hash_KA_kernelperfOnly": "fce271f5d03c8931",
+  "hash_KB_pyOnly": "fce271f5d03c8931",
+  "ref_fresh": "fce271f5d03c8931",
+  "ref_shared": "27898158acb040d0",
+  "readout": "NEITHER_SUBSET_CARRIES: KA==KB==fce271f5 => the carrier is neither .kernel_perf nor .py alone; it is a read path the Python audit hook misses (C-level I/O) or requires the full dir state => re-audit with broader coverage / strace"
+ }
+}
