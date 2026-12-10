@@ -644,6 +644,29 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z15_pinned_capstone.py \
             --tag "${TASK25Z15_TAG:-t25z15}" ;;
+    task25z16)
+        # Phase VI Task 25z16: B=1 WORKLOAD REPLAY of the 25z3 pw-freeze
+        # census protocol (task25z3 parameterized: --batch/--golden/
+        # --ext-out/--ref-hash/--results-prefix; defaults = original B=2).
+        # Trigger: 25l re-verification (job 29772, t25l3) FAILED on current
+        # code — the post-25l library fixes (check_autotune_cache bypass
+        # 57d3fbc + .kernel_perf bypass 1fd9463) force fresh fusion
+        # benchmarks in pin mode; the A4 golden table (26 pw slots) no
+        # longer covers the pw side (pw_lookups 51->4624, pw_freeze=2 =>
+        # runtime-frozen pw winners => drift => obsC gate FAIL + hashes
+        # != A4). Same disease 25z3 cured for B=2. Protocol: FR freeze
+        # census (fresh cache + A4 golden + eager preamble) -> extended
+        # table (A4 + FR freezes) -> FR2/FR3 two independent fresh runs
+        # (bit-identity <=> deterministic) -> SH shared-cache comparison.
+        # ref-hash = t25l3 (shared-cache) hashes: does the fresh-cache FR
+        # draw reproduce the shared-cache draw? (informational)
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z3_pw_census.py \
+            --tag "${TASK25Z16_TAG:-t25z16}" --batch 1 \
+            --golden results/autotune_pin_denoise_t25jA4.json \
+            --ext-out results/autotune_pin_denoise_t25z16_ext.json \
+            --ref-hash '{"A": "908a38308db11753", "B": "1613c52dbd5555c4", "C": "6991428f496c3a13", "D": "4b7a1de03cf2157f", "E": "7d2ba2156faa5c95", "F": "5497871f1508b7b1"}' \
+            --results-prefix task25z16_b1_pw_census ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

@@ -1,0 +1,219 @@
+{
+ "protocol": {
+  "phase": "task25l_plan_e2e",
+  "table": "results/autotune_pin_denoise_t25jA4.json",
+  "ref_a4_pin_hashes": {
+   "A": "2da344061a2ff1b1",
+   "B": "32bb98352f9dfe4a",
+   "C": "e1df933d3c941244",
+   "D": "ce74fc9813e08b8f",
+   "E": "ed5e8b0b283026a4",
+   "F": "e17efca27f583c1c"
+  },
+  "fx_graph_cache": "0 (forced)"
+ },
+ "phase_S": {
+  "legal_plan_ok": true,
+  "coupling_rejected": true,
+  "scope_rejected": true,
+  "pin_tables": {
+   "results/autotune_pin_denoise_t25c.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "high",
+     "captured_at": "2026-12-09T22:37:39",
+     "triton": "3.5.1",
+     "golden_label": "A4_ma_cold",
+     "golden_fp": "6611a66dce8cd881",
+     "meta_fix": "meta_fix 2026-12-10 (task25l/29537): fp32_precision corrected 'highest'->'high'. The original value was stamped by build_table AFTER cleanup/_rollback restored process globals; the capture install ran under the fp32_precision='high' plan axis (allow_tf32=True, see report.fp32_precision in every 25b-25k run and the base envelope A=0.029388). AutotunePin now snapshots meta at capture-install time.",
+     "workload": "B=1",
+     "policy": "latency_winners"
+    },
+    "workload": "B=1",
+    "policy": "latency_winners",
+    "gate": null,
+    "n_gemm_slots": 13,
+    "n_pointwise": 0,
+    "n_pad": 19
+   },
+   "results/autotune_pin_denoise_t25c_b2.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "highest",
+     "captured_at": "2026-12-09T23:01:03",
+     "triton": "3.5.1",
+     "workload": "B=2",
+     "golden_label": "F_b2_capture",
+     "policy": "latency_winners"
+    },
+    "workload": "B=2",
+    "policy": "latency_winners",
+    "gate": null,
+    "n_gemm_slots": 13,
+    "n_pointwise": 0,
+    "n_pad": 15
+   },
+   "results/autotune_pin_denoise_t25d_nocublas.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "highest",
+     "captured_at": "2026-12-09T22:37:39",
+     "triton": "3.5.1",
+     "golden_label": "A4_ma_cold",
+     "golden_fp": "6611a66dce8cd881",
+     "workload": "B=1",
+     "policy": "latency_winners"
+    },
+    "workload": "B=1",
+    "policy": "latency_winners",
+    "gate": null,
+    "n_gemm_slots": 13,
+    "n_pointwise": 0,
+    "n_pad": 19
+   },
+   "results/autotune_pin_denoise_t25i.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "highest",
+     "captured_at": "2026-12-10T06:42:21",
+     "triton": "3.5.1",
+     "captured_from": "t25i",
+     "capture_phase": "p2_native",
+     "workload": "B=1",
+     "policy": "latency_winners"
+    },
+    "workload": "B=1",
+    "policy": "latency_winners",
+    "gate": null,
+    "n_gemm_slots": 13,
+    "n_pointwise": 26,
+    "n_pad": 19
+   },
+   "results/autotune_pin_denoise_t25jA4.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "high",
+     "captured_at": "2026-12-10T07:24:19",
+     "triton": "3.5.1",
+     "iter": 4,
+     "meta_fix": "meta_fix 2026-12-10 (task25l/29537): fp32_precision corrected 'highest'->'high'. The original value was stamped by build_table AFTER cleanup/_rollback restored process globals; the capture install ran under the fp32_precision='high' plan axis (allow_tf32=True, see report.fp32_precision in every 25b-25k run and the base envelope A=0.029388). AutotunePin now snapshots meta at capture-install time.",
+     "workload": "B=1",
+     "policy": "latency_winners"
+    },
+    "workload": "B=1",
+    "policy": "latency_winners",
+    "gate": null,
+    "n_gemm_slots": 13,
+    "n_pointwise": 26,
+    "n_pad": 19
+   },
+   "results/autotune_pin_denoise_t25pB2H1.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "high",
+     "captured_at": "2026-12-10T10:51:47",
+     "triton": "3.5.1",
+     "hybrid": "H1_top4",
+     "from": "/cluster/data/users/yjy/FlowSpec/artifacts/task25m/table_iter5.json",
+     "meta_fix": "meta_fix 2026-12-10 (task25q): fp32_precision corrected 'highest'->'high'. The capture ran via a MANUAL wrapper installed BEFORE execute_plan applied the fp32_precision='high' plan axis, so the install-time _capture_meta snapshot predates the axis (same family as the 29537 post-rollback stamping). All recorded GEMM slot keys are 'high' and the capture install's report shows allow_tf32=True; pin replay of job 29542 loaded this exact table with strict_meta=False. AutotunePin now snapshots _capture_meta at first recorded lookup (decision time).",
+     "workload": "B=2",
+     "policy": "fidelity_hybrid_top4"
+    },
+    "workload": "B=2",
+    "policy": "fidelity_hybrid_top4",
+    "gate": null,
+    "n_gemm_slots": 13,
+    "n_pointwise": 55,
+    "n_pad": 15
+   },
+   "results/task25z6_table_pass.json": {
+    "meta": {
+     "torch": "2.9.1+cu128",
+     "gpu": "NVIDIA GeForce RTX 5090",
+     "fp32_precision": "high",
+     "captured_at": "2026-12-10T10:51:47",
+     "triton": "3.5.1",
+     "hybrid": "H1_top4",
+     "from": "/cluster/data/users/yjy/FlowSpec/artifacts/task25m/table_iter5.json",
+     "meta_fix": "meta_fix 2026-12-10 (task25q): fp32_precision corrected 'highest'->'high'. The capture ran via a MANUAL wrapper installed BEFORE execute_plan applied the fp32_precision='high' plan axis, so the install-time _capture_meta snapshot predates the axis (same family as the 29537 post-rollback stamping). All recorded GEMM slot keys are 'high' and the capture install's report shows allow_tf32=True; pin replay of job 29542 loaded this exact table with strict_meta=False. AutotunePin now snapshots _capture_meta at first recorded lookup (decision time).",
+     "workload": "B=2",
+     "policy": "fidelity_hybrid_top4",
+     "extended_by": "task25z6 t25z6 draw D1: PASSING draw (15 freeze slots)",
+     "gate_verified": {
+      "max_abs_A": 0.021984,
+      "max_abs_all": {
+       "A": 0.021984,
+       "B": 0.038197,
+       "C": 0.020102,
+       "D": 0.021748,
+       "E": 0.021642,
+       "F": 0.024619
+      },
+      "gate": "obs-A max_abs < 0.03 absolute; others < max(0.03, base_env_25z4+0.005) \u2014 NEVER relaxed",
+      "validated_by": "task25z7 (job 29667): two independent fresh runs V1==V2 bit-identical == D1 draw hashes, 70/70 pw table-served, 0 freeze draws, gate reproduced",
+      "validated_at": "2026-12-10",
+      "protocol": "check_autotune_cache bypass (commit 57d3fbc) required for replay determinism",
+      "draw_origin": "task25z6 D1 first-draw freeze census (golden table + 15 freeze slots)"
+     }
+    },
+    "workload": "B=2",
+    "policy": "fidelity_hybrid_top4",
+    "gate": {
+     "max_abs_A": 0.021984,
+     "validated_by": "task25z7 (job 29667): two independent fresh runs V1==V2 bit-identical == D1 draw hashes, 70/70 pw table-served, 0 freeze draws, gate reproduced"
+    },
+    "n_gemm_slots": 13,
+    "n_pointwise": 70,
+    "n_pad": 15
+   }
+  },
+  "a4_listed": true
+ },
+ "phase_E": {
+  "install_s": 23.0,
+  "obs_bit_hashes": {
+   "A": "908a38308db11753",
+   "B": "1613c52dbd5555c4",
+   "C": "6991428f496c3a13",
+   "D": "4b7a1de03cf2157f",
+   "E": "7d2ba2156faa5c95",
+   "F": "5497871f1508b7b1"
+  },
+  "obs_max_abs": {
+   "A": 0.027948,
+   "B": 0.059552,
+   "C": 0.036456,
+   "D": 0.035359,
+   "E": 0.024124,
+   "F": 0.020845
+  },
+  "finite": true,
+  "gate_pass": false,
+  "gate_reason": "obsC=0.036456 >= max(0.03, env 0.030014+0.005)",
+  "hashes_match_a4": false,
+  "report_present": true,
+  "final_stats": {
+   "lookups": 400,
+   "hits": 400,
+   "misses": 0,
+   "rebmk": 0,
+   "pw_lookups": 4624,
+   "pw_hits": 4622,
+   "pw_freeze": 2,
+   "pw_native": 2,
+   "pad_hits": 344
+  },
+  "zero_misses": false
+ },
+ "verdict": {
+  "phase_S_ok": true,
+  "E2E_ok": false,
+  "PLAN_AXIS_E2E": false
+ }
+}

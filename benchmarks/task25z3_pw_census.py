@@ -40,8 +40,22 @@ Readout:
   FR2 freezes with name_in_table empty and key differs from FR
       => freeze keys not stable across fresh dirs; census shows it.
 
-Results -> results/task25z3_pw_census_{tag}.json + extended table
-results/task25z3_table_ext.json. Env: TORCHINDUCTOR_FX_GRAPH_CACHE=0.
+Results -> results/{results_prefix}_{tag}.json + extended table
+(results/table_ext). Env: TORCHINDUCTOR_FX_GRAPH_CACHE=0.
+
+WORKLOAD REPLAY (task25z16): the protocol is workload-parameterized
+(--batch/--golden/--ext-out/--ref-hash/--results-prefix; defaults
+preserve the original B=2 run). B=1 replay: the 25l re-verification
+(job 29772, tag t25l3) FAILED on current code — the post-25l library
+fixes (check_autotune_cache bypass 57d3fbc + .kernel_perf bypass
+1fd9463) force fresh fusion benchmarks in pin mode, and the A4 golden
+table (26 pw slots) no longer covers the pw side: pw_lookups 51->4624,
+pw_freeze=2 => runtime-frozen pw winners => numeric drift => obsC
+gate FAIL + hashes != A4 refs. Same disease the 25z3 protocol cured
+for B=2: the golden table predates the freeze census. B=1 remedy =
+identical protocol: FR freeze census (fresh cache + A4 golden) ->
+extended table (A4 + FR freezes) -> FR2/FR3 two independent fresh runs
+(bit-identity <=> deterministic pinning) -> SH shared-cache comparison.
 """
 from __future__ import annotations
 
@@ -83,7 +97,8 @@ def _plan_dict(table_path: Path):
             "autotune_pin": str(table_path.relative_to(ROOT))}
 
 
-def child(json_out: Path, role: str, table_path: str):
+def child(json_out: Path, role: str, table_path: str, batch: int,
+          ref_hashes: dict):
     assert os.environ.get("TORCHINDUCTOR_FX_GRAPH_CACHE") == "0"
     import torch
     assert torch.cuda.is_available(), "GPU node required"
@@ -103,7 +118,7 @@ def child(json_out: Path, role: str, table_path: str):
     obs = {}
     for nm in OBS_NAMES:
         g = torch.Generator().manual_seed(t25c.OBS_SEEDS[nm])
-        obs[nm] = build_batch(policy, "cuda", g, B=BATCH)
+        obs[nm] = build_batch(policy, "cuda", g, B=batch)
 
     with torch.inference_mode():  # eager preamble: warm clocks (REF protocol)
         for nm in sorted(obs):
@@ -140,7 +155,7 @@ def child(json_out: Path, role: str, table_path: str):
                 bits[nm] = t25c._bit_hash(o)
             cleanup()
         rec["obs_bit_hashes"] = bits
-        rec["canary_match_29542"] = bits == REF_B2H1
+        rec["canary_match_ref"] = bits == ref_hashes if ref_hashes else None
         fs = rep.get("autotune_pin", {}).get("final_stats", {})
         rec["pin_stats"] = {k: fs.get(k) for k in
                             ("lookups", "hits", "misses", "pw_lookups",
@@ -196,7 +211,7 @@ def _fresh_dirs(data: Path, tag: str):
     return root
 
 
-def _spawn(tag, role, root, table_path, res_path, out):
+def _spawn(tag, role, root, table_path, res_path, out, batch, ref_hashes):
     env = os.environ.copy()
     if root is not None:
         env["TRITON_CACHE_DIR"] = str(root / "triton")
@@ -208,7 +223,10 @@ def _spawn(tag, role, root, table_path, res_path, out):
     t0 = time.time()
     rc = subprocess.call([sys.executable, __file__, "--child",
                           "--role", role, "--table", str(table_path),
-                          "--json-out", str(cj)], env=env)
+                          "--json-out", str(cj),
+                          "--batch", str(batch),
+                          "--ref-hash", json.dumps(ref_hashes or {})],
+                         env=env)
     dt = time.time() - t0
     rec = {"rc": rc, "seconds": round(dt, 1),
            "cache_root": str(root) if root else "SHARED"}
@@ -227,34 +245,49 @@ def main():
     ap.add_argument("--json-out", default=None)
     ap.add_argument("--role", default="FR")
     ap.add_argument("--table", default=str(GOLDEN))
+    # workload-replay parameters (task25z16); defaults = original B=2 run
+    ap.add_argument("--batch", type=int, default=BATCH)
+    ap.add_argument("--golden", default=str(GOLDEN))
+    ap.add_argument("--ext-out", default=str(EXT))
+    ap.add_argument("--ref-hash", default=json.dumps(REF_B2H1))
+    ap.add_argument("--results-prefix", default="task25z3_pw_census")
     args = ap.parse_args()
     sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(ROOT / "benchmarks"))
     if args.child:
-        return child(Path(args.json_out), args.role, args.table)
+        return child(Path(args.json_out), args.role, args.table,
+                     args.batch, json.loads(args.ref_hash))
 
     import torch  # noqa: F401
     assert torch.cuda.is_available(), "GPU node required"
     assert os.environ.get("TORCHINDUCTOR_FX_GRAPH_CACHE") == "0"
     print(f"[parent] hostname={os.uname().nodename}", flush=True)
 
+    golden_path = Path(args.golden)
+    ext_path = Path(args.ext_out)
+    ref_hashes = json.loads(args.ref_hash)
     data = Path(os.environ.get(
         "FLOWSPEC_DATA", "/cluster/data/users/yjy/FlowSpec"))
-    res_path = ROOT / "results" / f"task25z3_pw_census_{args.tag}.json"
-    out = {"protocol": {"phase": "task25z3_pw_census", "batch": BATCH,
-                        "golden": str(GOLDEN), "ref_b2h1": REF_B2H1},
+    res_path = (ROOT / "results"
+                / f"{args.results_prefix}_{args.tag}.json")
+    out = {"protocol": {"phase": "task25z3_pw_census",
+                        "batch": args.batch,
+                        "golden": str(golden_path), "ref": ref_hashes,
+                        "ext_out": str(ext_path),
+                        "results_prefix": args.results_prefix},
            "children": {}}
     res_path.write_text(json.dumps(out, indent=1))
 
     # ---- 1) FR: golden table, freeze census -----------------------------
     fr = _fresh_dirs(data, "FR")
-    r_fr = _spawn(args.tag, "FR", fr, GOLDEN, res_path, out)
+    r_fr = _spawn(args.tag, "FR", fr, golden_path, res_path, out,
+                  args.batch, ref_hashes)
     fz = ((r_fr.get("canary") or {}).get("census") or {}) \
         .get("pw_freeze_distinct") or []
     print(f"[parent] FR freezes: {len(fz)}", flush=True)
 
     # ---- 2) build extended table: golden + FR freeze slots --------------
-    golden = json.loads(GOLDEN.read_text())
+    golden = json.loads(golden_path.read_text())
     ext = json.loads(json.dumps(golden))  # deep copy
     added = {}
     for f in fz:
@@ -262,18 +295,21 @@ def main():
     ext["pointwise"].update(added)
     ext.setdefault("meta", {})["extended_by"] = \
         f"task25z3 {args.tag}: +{len(added)} freeze slots from FR census"
-    EXT.write_text(json.dumps(ext, indent=1))
+    ext_path.write_text(json.dumps(ext, indent=1))
     print(f"[parent] extended table: {len(ext['pointwise'])} pw entries "
           f"(+{len(added)})", flush=True)
 
     # ---- 3) FR2 / FR3: extended table, determinism check ----------------
     fr2 = _fresh_dirs(data, "FR2")
-    r_fr2 = _spawn(args.tag, "FR2", fr2, EXT, res_path, out)
+    r_fr2 = _spawn(args.tag, "FR2", fr2, ext_path, res_path, out,
+                   args.batch, ref_hashes)
     fr3 = _fresh_dirs(data, "FR3")
-    r_fr3 = _spawn(args.tag, "FR3", fr3, EXT, res_path, out)
+    r_fr3 = _spawn(args.tag, "FR3", fr3, ext_path, res_path, out,
+                   args.batch, ref_hashes)
 
     # ---- 4) SH: shared cache + extended table + bypass ------------------
-    r_sh = _spawn(args.tag, "SH", None, EXT, res_path, out)
+    r_sh = _spawn(args.tag, "SH", None, ext_path, res_path, out,
+                  args.batch, ref_hashes)
 
     def h(r):
         return ((r.get("canary") or {}).get("obs_bit_hashes") or {}).get("A")
@@ -287,7 +323,7 @@ def main():
         "hash_FR3": h(r_fr3), "hash_SH": h(r_sh),
         "freezes_FR": nfrz(r_fr), "freezes_FR2": nfrz(r_fr2),
         "freezes_FR3": nfrz(r_fr3), "freezes_SH": nfrz(r_sh),
-        "ext_table": str(EXT), "n_ext_added": len(added),
+        "ext_table": str(ext_path), "n_ext_added": len(added),
         "fr_freeze_kernels": sorted({f["kn"][:70] for f in fz}),
         "fr_freeze_name_in_table": [f.get("name_in_table") for f in fz][:20],
     }
