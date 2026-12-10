@@ -1,0 +1,571 @@
+{
+ "protocol": {
+  "phase": "task25k_pin_adopt",
+  "table": "/cluster/home/yjy/FlowSpec/results/autotune_pin_denoise_t25jA4.json",
+  "gate": "task25c.gate_check (revised)",
+  "win_rule": "median (pin-base) p50A <= -0.3ms AND all pin arms bit-match REF_A4_PIN_HASHES + gate",
+  "ref_a4_pin_hashes": {
+   "A": "2da344061a2ff1b1",
+   "B": "32bb98352f9dfe4a",
+   "C": "e1df933d3c941244",
+   "D": "ce74fc9813e08b8f",
+   "E": "ed5e8b0b283026a4",
+   "F": "e17efca27f583c1c"
+  },
+  "fx_graph_cache": "0 (forced)"
+ },
+ "phase_V": [
+  {
+   "label": "V_pin1",
+   "mode": "max-autotune",
+   "install_s": 23.1,
+   "p50A": 18.284,
+   "p95A": 18.41,
+   "obs_bit_hashes": {
+    "A": "2da344061a2ff1b1",
+    "B": "32bb98352f9dfe4a",
+    "C": "e1df933d3c941244",
+    "D": "ce74fc9813e08b8f",
+    "E": "ed5e8b0b283026a4",
+    "F": "e17efca27f583c1c"
+   },
+   "obs_max_abs": {
+    "A": 0.028455,
+    "B": 0.054442,
+    "C": 0.034502,
+    "D": 0.036238,
+    "E": 0.022975,
+    "F": 0.022048
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "hashes_match_a4": true,
+   "pin_stats": {
+    "lookups": 400,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 344,
+    "pad_hits": 344,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 51,
+    "pw_hits": 51,
+    "pw_freeze": 0,
+    "pw_native": 0
+   },
+   "pwfp": "36e75bdeecd97c65",
+   "gemm_fp": "e52a664b394fdb35"
+  },
+  {
+   "label": "V_pin2",
+   "mode": "max-autotune",
+   "install_s": 21.7,
+   "p50A": 18.311,
+   "p95A": 18.392,
+   "obs_bit_hashes": {
+    "A": "2da344061a2ff1b1",
+    "B": "32bb98352f9dfe4a",
+    "C": "e1df933d3c941244",
+    "D": "ce74fc9813e08b8f",
+    "E": "ed5e8b0b283026a4",
+    "F": "e17efca27f583c1c"
+   },
+   "obs_max_abs": {
+    "A": 0.028455,
+    "B": 0.054442,
+    "C": 0.034502,
+    "D": 0.036238,
+    "E": 0.022975,
+    "F": 0.022048
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "hashes_match_a4": true,
+   "pin_stats": {
+    "lookups": 400,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 344,
+    "pad_hits": 344,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 51,
+    "pw_hits": 51,
+    "pw_freeze": 0,
+    "pw_native": 0
+   },
+   "pwfp": "36e75bdeecd97c65",
+   "gemm_fp": "e52a664b394fdb35"
+  }
+ ],
+ "phase_P": [
+  {
+   "round": 1,
+   "order": [
+    "base",
+    "pin"
+   ],
+   "arms": {
+    "base": {
+     "label": "P1_base",
+     "mode": "reduce-overhead",
+     "install_s": 22.0,
+     "p50A": 19.037,
+     "p95A": 19.155,
+     "obs_bit_hashes": {
+      "A": "e7e61706ead5e069",
+      "B": "4fa152b81fa830a3",
+      "C": "cad29c1f18716daf",
+      "D": "0bb55198a9afce73",
+      "E": "0201a60b158ff908",
+      "F": "86d2474e53652577"
+     },
+     "obs_max_abs": {
+      "A": 0.029388,
+      "B": 0.059985,
+      "C": 0.030014,
+      "D": 0.032124,
+      "E": 0.020528,
+      "F": 0.015674
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hashes_match_a4": false
+    },
+    "pin": {
+     "label": "P1_pin",
+     "mode": "max-autotune",
+     "install_s": 21.7,
+     "p50A": 18.34,
+     "p95A": 18.446,
+     "obs_bit_hashes": {
+      "A": "2da344061a2ff1b1",
+      "B": "32bb98352f9dfe4a",
+      "C": "e1df933d3c941244",
+      "D": "ce74fc9813e08b8f",
+      "E": "ed5e8b0b283026a4",
+      "F": "e17efca27f583c1c"
+     },
+     "obs_max_abs": {
+      "A": 0.028455,
+      "B": 0.054442,
+      "C": 0.034502,
+      "D": 0.036238,
+      "E": 0.022975,
+      "F": 0.022048
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hashes_match_a4": true,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0,
+      "pw_lookups": 51,
+      "pw_hits": 51,
+      "pw_freeze": 0,
+      "pw_native": 0
+     },
+     "pwfp": "36e75bdeecd97c65",
+     "gemm_fp": "e52a664b394fdb35"
+    }
+   },
+   "diff_ms": -0.697
+  },
+  {
+   "round": 2,
+   "order": [
+    "pin",
+    "base"
+   ],
+   "arms": {
+    "pin": {
+     "label": "P2_pin",
+     "mode": "max-autotune",
+     "install_s": 21.8,
+     "p50A": 18.252,
+     "p95A": 18.418,
+     "obs_bit_hashes": {
+      "A": "2da344061a2ff1b1",
+      "B": "32bb98352f9dfe4a",
+      "C": "e1df933d3c941244",
+      "D": "ce74fc9813e08b8f",
+      "E": "ed5e8b0b283026a4",
+      "F": "e17efca27f583c1c"
+     },
+     "obs_max_abs": {
+      "A": 0.028455,
+      "B": 0.054442,
+      "C": 0.034502,
+      "D": 0.036238,
+      "E": 0.022975,
+      "F": 0.022048
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hashes_match_a4": true,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0,
+      "pw_lookups": 51,
+      "pw_hits": 51,
+      "pw_freeze": 0,
+      "pw_native": 0
+     },
+     "pwfp": "36e75bdeecd97c65",
+     "gemm_fp": "e52a664b394fdb35"
+    },
+    "base": {
+     "label": "P2_base",
+     "mode": "reduce-overhead",
+     "install_s": 22.0,
+     "p50A": 19.281,
+     "p95A": 19.422,
+     "obs_bit_hashes": {
+      "A": "e7e61706ead5e069",
+      "B": "4fa152b81fa830a3",
+      "C": "cad29c1f18716daf",
+      "D": "0bb55198a9afce73",
+      "E": "0201a60b158ff908",
+      "F": "86d2474e53652577"
+     },
+     "obs_max_abs": {
+      "A": 0.029388,
+      "B": 0.059985,
+      "C": 0.030014,
+      "D": 0.032124,
+      "E": 0.020528,
+      "F": 0.015674
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hashes_match_a4": false
+    }
+   },
+   "diff_ms": -1.029
+  },
+  {
+   "round": 3,
+   "order": [
+    "base",
+    "pin"
+   ],
+   "arms": {
+    "base": {
+     "label": "P3_base",
+     "mode": "reduce-overhead",
+     "install_s": 22.1,
+     "p50A": 19.301,
+     "p95A": 19.425,
+     "obs_bit_hashes": {
+      "A": "e7e61706ead5e069",
+      "B": "4fa152b81fa830a3",
+      "C": "cad29c1f18716daf",
+      "D": "0bb55198a9afce73",
+      "E": "0201a60b158ff908",
+      "F": "86d2474e53652577"
+     },
+     "obs_max_abs": {
+      "A": 0.029388,
+      "B": 0.059985,
+      "C": 0.030014,
+      "D": 0.032124,
+      "E": 0.020528,
+      "F": 0.015674
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hashes_match_a4": false
+    },
+    "pin": {
+     "label": "P3_pin",
+     "mode": "max-autotune",
+     "install_s": 21.9,
+     "p50A": 18.379,
+     "p95A": 18.454,
+     "obs_bit_hashes": {
+      "A": "2da344061a2ff1b1",
+      "B": "32bb98352f9dfe4a",
+      "C": "e1df933d3c941244",
+      "D": "ce74fc9813e08b8f",
+      "E": "ed5e8b0b283026a4",
+      "F": "e17efca27f583c1c"
+     },
+     "obs_max_abs": {
+      "A": 0.028455,
+      "B": 0.054442,
+      "C": 0.034502,
+      "D": 0.036238,
+      "E": 0.022975,
+      "F": 0.022048
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hashes_match_a4": true,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0,
+      "pw_lookups": 51,
+      "pw_hits": 51,
+      "pw_freeze": 0,
+      "pw_native": 0
+     },
+     "pwfp": "36e75bdeecd97c65",
+     "gemm_fp": "e52a664b394fdb35"
+    }
+   },
+   "diff_ms": -0.922
+  },
+  {
+   "round": 4,
+   "order": [
+    "pin",
+    "base"
+   ],
+   "arms": {
+    "pin": {
+     "label": "P4_pin",
+     "mode": "max-autotune",
+     "install_s": 21.2,
+     "p50A": 18.373,
+     "p95A": 18.456,
+     "obs_bit_hashes": {
+      "A": "2da344061a2ff1b1",
+      "B": "32bb98352f9dfe4a",
+      "C": "e1df933d3c941244",
+      "D": "ce74fc9813e08b8f",
+      "E": "ed5e8b0b283026a4",
+      "F": "e17efca27f583c1c"
+     },
+     "obs_max_abs": {
+      "A": 0.028455,
+      "B": 0.054442,
+      "C": 0.034502,
+      "D": 0.036238,
+      "E": 0.022975,
+      "F": 0.022048
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hashes_match_a4": true,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0,
+      "pw_lookups": 51,
+      "pw_hits": 51,
+      "pw_freeze": 0,
+      "pw_native": 0
+     },
+     "pwfp": "36e75bdeecd97c65",
+     "gemm_fp": "e52a664b394fdb35"
+    },
+    "base": {
+     "label": "P4_base",
+     "mode": "reduce-overhead",
+     "install_s": 21.7,
+     "p50A": 19.256,
+     "p95A": 19.456,
+     "obs_bit_hashes": {
+      "A": "e7e61706ead5e069",
+      "B": "4fa152b81fa830a3",
+      "C": "cad29c1f18716daf",
+      "D": "0bb55198a9afce73",
+      "E": "0201a60b158ff908",
+      "F": "86d2474e53652577"
+     },
+     "obs_max_abs": {
+      "A": 0.029388,
+      "B": 0.059985,
+      "C": 0.030014,
+      "D": 0.032124,
+      "E": 0.020528,
+      "F": 0.015674
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hashes_match_a4": false
+    }
+   },
+   "diff_ms": -0.883
+  },
+  {
+   "round": 5,
+   "order": [
+    "base",
+    "pin"
+   ],
+   "arms": {
+    "base": {
+     "label": "P5_base",
+     "mode": "reduce-overhead",
+     "install_s": 21.5,
+     "p50A": 19.31,
+     "p95A": 19.426,
+     "obs_bit_hashes": {
+      "A": "e7e61706ead5e069",
+      "B": "4fa152b81fa830a3",
+      "C": "cad29c1f18716daf",
+      "D": "0bb55198a9afce73",
+      "E": "0201a60b158ff908",
+      "F": "86d2474e53652577"
+     },
+     "obs_max_abs": {
+      "A": 0.029388,
+      "B": 0.059985,
+      "C": 0.030014,
+      "D": 0.032124,
+      "E": 0.020528,
+      "F": 0.015674
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hashes_match_a4": false
+    },
+    "pin": {
+     "label": "P5_pin",
+     "mode": "max-autotune",
+     "install_s": 21.4,
+     "p50A": 18.4,
+     "p95A": 18.491,
+     "obs_bit_hashes": {
+      "A": "2da344061a2ff1b1",
+      "B": "32bb98352f9dfe4a",
+      "C": "e1df933d3c941244",
+      "D": "ce74fc9813e08b8f",
+      "E": "ed5e8b0b283026a4",
+      "F": "e17efca27f583c1c"
+     },
+     "obs_max_abs": {
+      "A": 0.028455,
+      "B": 0.054442,
+      "C": 0.034502,
+      "D": 0.036238,
+      "E": 0.022975,
+      "F": 0.022048
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hashes_match_a4": true,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0,
+      "pw_lookups": 51,
+      "pw_hits": 51,
+      "pw_freeze": 0,
+      "pw_native": 0
+     },
+     "pwfp": "36e75bdeecd97c65",
+     "gemm_fp": "e52a664b394fdb35"
+    }
+   },
+   "diff_ms": -0.91
+  }
+ ],
+ "arm_rec": {
+  "P1_base": true,
+  "P1_pin": true,
+  "P2_pin": true,
+  "P2_base": true,
+  "P3_base": true,
+  "P3_pin": true,
+  "P4_pin": true,
+  "P4_base": true,
+  "P5_base": true,
+  "P5_pin": true
+ },
+ "phase_V_ok": true,
+ "verdict": {
+  "phase_V_ok": true,
+  "n_rounds": 5,
+  "median_diff_ms": -0.91,
+  "all_pin_arms_bitmatch_and_gate": true,
+  "ADOPTED": true,
+  "reason": "median perf win + full determinism + gate"
+ },
+ "wall_s": 711.5
+}
