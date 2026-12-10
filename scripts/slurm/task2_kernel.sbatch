@@ -590,6 +590,19 @@ case "$PHASE" in
         # pivot to M=50 GEMM. Subset dirs prebuilt.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z11_family_bisect.py --tag "${TASK25Z11_TAG:-t25z11}" ;;
+    task25z12)
+        # Phase VI Task 25z12: M=50 denoise GEMM per-shape kernel
+        # microbenchmark. ncu unavailable => profiling foundation from
+        # torch.profiler kernel names + CUDA-event timing. For each M=50
+        # denoise GEMM shape (Task 25 v4 census) + an M=768 size-law
+        # control, paired eager cuBLAS vs torch.compile(max-autotune):
+        # latency/TFLOPS/winner/top-kernel-name/numerics-delta. Confirms
+        # the per-shape Triton-template win (adoptable deterministically)
+        # and which shapes are NOT worth replacing. Light job (no model).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_CACHE_DIR=/cluster/data/users/yjy/FlowSpec/artifacts/task25z12_ind_${TASK25Z12_TAG:-t25z12}_$$
+        mkdir -p "$TORCHINDUCTOR_CACHE_DIR"
+        python benchmarks/task25z12_m50_microbench.py --tag "${TASK25Z12_TAG:-t25z12}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
