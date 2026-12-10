@@ -619,6 +619,19 @@ case "$PHASE" in
         # timing, no gate. Light job (capture + fx, no inductor compile).
         python benchmarks/task25z13_m50_fusion_static.py \
             --batch "${TASK25Z13_BATCH:-1}" --tag "${TASK25Z13_TAG:-t25z13}" ;;
+    task25z14)
+        # Phase VI Task 25z14: M=50 denoise Inductor fusion-product census
+        # (base reduce-overhead vs max-autotune, B=1). 25z13 showed all M=50
+        # GEMM families carry fusible consumers but a STATIC census can't tell
+        # whether Inductor REALIZES them; 25b's runtime census kept only
+        # top-8 kernels + family aggregates. Inductor kernel NAMES encode the
+        # fusion product (triton_tem_fused_*=GEMM+epilogue template,
+        # triton_poi_fused_*=pointwise chain, cutlass_*wmma*=unfused cuBLASLt
+        # GEMM). Paired full kernel-name census + base-vs-ma diff => which
+        # 25z13 opportunities are realized vs missed. Read-only structural
+        # diagnostic: no timing gate, no numerics gate.
+        python benchmarks/task25z14_fusion_products.py \
+            --batch "${TASK25Z14_BATCH:-1}" --tag "${TASK25Z14_TAG:-t25z14}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
