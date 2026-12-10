@@ -1,0 +1,116 @@
+{
+ "protocol": {
+  "phase": "task25s_pw_attrib",
+  "batch": 2,
+  "iter5": "/cluster/data/users/yjy/FlowSpec/artifacts/task25r/table_iter5.json",
+  "derived": "/cluster/data/users/yjy/FlowSpec/artifacts/task25r/table_derived.json",
+  "envelope": {
+   "A": 0.035972,
+   "B": 0.044868,
+   "C": 0.023845,
+   "D": 0.017313,
+   "E": 0.025017,
+   "F": 0.024952
+  },
+  "n_forced": 13
+ },
+ "arms": [
+  {
+   "label": "A0_base_iter5",
+   "obs_max_abs": {
+    "A": 0.039515,
+    "B": 0.053243,
+    "C": 0.02431,
+    "D": 0.02609,
+    "E": 0.021707,
+    "F": 0.030299
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.039515>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 54,
+    "pw_hits": 54,
+    "pw_freeze": 0,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   }
+  },
+  {
+   "label": "A1_ff_lpw_r1",
+   "obs_max_abs": {
+    "A": 0.035345,
+    "B": 0.045449,
+    "C": 0.024669,
+    "D": 0.018245,
+    "E": 0.02469,
+    "F": 0.021631
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.035345>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 58,
+    "pw_hits": 29,
+    "pw_freeze": 29,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   }
+  },
+  {
+   "label": "A1_ff_lpw_r2",
+   "obs_max_abs": {
+    "A": 0.035345,
+    "B": 0.045449,
+    "C": 0.024669,
+    "D": 0.018245,
+    "E": 0.02469,
+    "F": 0.021631
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.035345>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 58,
+    "pw_hits": 58,
+    "pw_freeze": 0,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   }
+  },
+  {
+   "label": "A2_derived",
+   "obs_max_abs": {
+    "A": 0.03606,
+    "B": 0.04583,
+    "C": 0.023935,
+    "D": 0.019716,
+    "E": 0.023906,
+    "F": 0.027778
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.03606>= 0.03",
+   "pin_stats": {
+    "pw_lookups": 58,
+    "pw_hits": 58,
+    "pw_freeze": 0,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0
+   }
+  }
+ ],
+ "verdict": {
+  "A0_obsA": 0.039515,
+  "A1_obsA": [
+   0.035345,
+   0.035345
+  ],
+  "A2_obsA": 0.03606,
+  "note": "A1~0.027&A2~0.036 => re-captured pw carries the residual; A1~0.036 => pw innocent, GEMM candidate sets of this draw do"
+ }
+}

@@ -381,6 +381,16 @@ case "$PHASE" in
         # innocent, the draw's GEMM candidate sets do.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25s_pw_attrib.py --tag "${TASK25S_TAG:-t25s}" ;;
+    task25t)
+        # Phase VI Task 25t: cross-run numerics REGIME probe. 25m/29550
+        # base B=2 bit-identical; 29557/29579 a SECOND stable regime
+        # (base itself above the gate cap). Flip window 05:21-05:32 had
+        # no model-path code change. This job: 2 fresh child processes
+        # fingerprint checkpoint/HF files, params, inputs, eager outputs,
+        # device; plus the cross-regime canary = pin-replay the committed
+        # 25p golden table vs its 29542 REF hashes.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25t_regime.py --tag "${TASK25T_TAG:-t25t}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
