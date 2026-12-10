@@ -1,0 +1,64 @@
+{
+ "protocol": {
+  "phase": "task25v_freshcache",
+  "batch": 2,
+  "ref_b2h1": {
+   "A": "4e39c86cbd815505",
+   "B": "b99dbaed2f303580",
+   "C": "9d5fc5c972687cd6",
+   "D": "720c51f953c54514",
+   "E": "3a86ed8a95878ed9",
+   "F": "6ca46f4a3a8e0253"
+  },
+  "newreg_canary_a": "27898158acb040d0"
+ },
+ "fresh_cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25v_cache_1796888755",
+ "orig_cache_env": {
+  "TRITON_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/cache/triton",
+  "TORCHINDUCTOR_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/cache/inductor",
+  "XDG_CACHE_HOME": "/cluster/data/users/yjy/FlowSpec/cache"
+ },
+ "child": {
+  "pid": 336022,
+  "cache_env": {
+   "TRITON_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25v_cache_1796888755/triton",
+   "TORCHINDUCTOR_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25v_cache_1796888755/inductor",
+   "XDG_CACHE_HOME": "/cluster/data/users/yjy/FlowSpec/artifacts/task25v_cache_1796888755/xdg",
+   "TORCHINDUCTOR_FX_GRAPH_CACHE": "0",
+   "CUDA_VISIBLE_DEVICES": "0"
+  },
+  "eager_hashes": {
+   "A": "941eda2cf54f1c5c",
+   "B": "8e46ef2c8246bc57",
+   "C": "942fc3c165f908ad",
+   "D": "38d1b938132b3722",
+   "E": "a81d38042a988cef",
+   "F": "e3ebb2caccf519ae"
+  },
+  "canary": {
+   "error": "AttributeError: 'NoneType' object has no attribute '__code__'"
+  }
+ },
+ "fresh_cache_stats": {
+  "triton": {
+   "entries": 1034,
+   "bytes": 22897906
+  },
+  "inductor": {
+   "entries": 287,
+   "bytes": 2059373
+  },
+  "xdg": {
+   "entries": 0,
+   "bytes": 0
+  }
+ },
+ "verdict": {
+  "child_rc": 0,
+  "canary_ok_29542": false,
+  "canary_newregime": false,
+  "zero_misses": false,
+  "eager_matches_25u": true,
+  "readout": "NEITHER => third regime; cache content matters but not simple stale-binary story"
+ }
+}

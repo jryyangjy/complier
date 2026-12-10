@@ -145,6 +145,25 @@ def _pw_pick_launcher(autotuner, cfg):
     return None
 
 
+def _ensure_kernel_fn(autotuner):
+    """Restore the raw JIT fn before any in-process _precompile_config.
+
+    After the compile worker finishes, the parent's CachingAutotuner.fn
+    (a JITFunction) has its raw .fn DROPPED by prepare_for_pickle();
+    vanilla coordinate_descent_tuning restores it via _reload_kernel()
+    before compiling tweaked configs in-process. Without this, a cold
+    triton cache sends triton.compile into get_jit_fn_file_line and
+    dies on base_fn.fn=None ('NoneType' has no '__code__'; jobs
+    29598/29601). Warm caches mask it (file-cache hit skips make_ir)."""
+    fn = getattr(autotuner, "fn", None)
+    if fn is not None and getattr(fn, "fn", None) is None:
+        rk = getattr(autotuner, "_reload_kernel", None)
+        assert callable(rk), ("autotuner.fn dropped in parent and no "
+                              "_reload_kernel — cannot recompile a pinned "
+                              "config in-process")
+        autotuner.fn = rk().fn
+
+
 def _stack_meta() -> dict:
     """Environment fingerprint embedded in every table (and checked on load)."""
     import torch
@@ -379,6 +398,7 @@ class AutotunePin:
                     self_.launchers = [l]
                     return
                 pin.stats["pw_recompile"] += 1
+                _ensure_kernel_fn(self_)
                 self_.launchers = [
                     self_._precompile_config(cfg).make_launcher()]
                 return
@@ -401,6 +421,7 @@ class AutotunePin:
                     pin.stats["pw_reuse"] += 1
                     return l
                 pin.stats["pw_recompile"] += 1
+                _ensure_kernel_fn(self_)
                 return self_._precompile_config(cfg).make_launcher()
             res = orig_cdt(self_, launcher, *args, **kwargs)
             cfg = getattr(res, "config", None)
