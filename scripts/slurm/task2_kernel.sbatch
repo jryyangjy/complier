@@ -309,6 +309,20 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25m_b2.py \
             --attempts "${TASK25M_ATTEMPTS:-6}" --tag "${TASK25M_TAG:-t25m}" ;;
+    task25n)
+        # Phase VI Task 25n: B=2 MA-bias attribution (25m: pin protocol
+        # transfers but the MA winning family has a systematic obs-A
+        # bias, 12/12 installs > 0.03). The pin serves recorded TIMINGS
+        # (argmin wins) and every slot holds ALL candidates — so a
+        # fidelity-aware selection policy is a pure table transform.
+        # Arms (B=2, C5 table, envelope from 25m A0): full (expect
+        # obsA~0.034) / cublas_gemm (triton_* penalized -> selector
+        # picks cuBLAS family) / triton_gemm (sanity ~full). pw+pad+bmt
+        # identical across arms. Readout: cublas_gemm obsA ~= base =>
+        # triton mm/bmm templates are the bias source => fidelity-aware
+        # pin candidate; ~= full => bias is on the pointwise side.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25n_attrib.py --tag "${TASK25N_TAG:-t25n}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
