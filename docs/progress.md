@@ -3250,3 +3250,39 @@ cudagraph=False——29522/29523/29525 三次崩溃的根源；w0 已证二者
   要求 bit-identity + 零 miss/freeze/rebmk + 门限；
 - 判据：B2_PINNED_DETERMINISTIC = 采纳 ∧ D 全过。结果 →
   results/task25m_b2_t25m.json；表 → artifacts/task25m/。
+
+**29539 判决：B=2 未采纳（0/6）—— 系统性 MA 偏差，非抽取性**：
+- B=2 base 包络：A=0.027004 B=0.023455 C=0.028893 D=0.016007
+  E=0.027573 F=0.032088（base 确定）；
+- 12/12 install（6 capture + 6 pin）全部挂 obs-A：capture
+  0.0318-0.0379、pin 0.0340-0.0385 vs 0.03 —— **一致超界**，与 B=1
+  （pin obsA 0.0271-0.0285 全过）形成对照；obs-B 也多次贴线（阈
+  0.03）；C/D/E/F 均在 parity 阈内；
+- 协议本身在 B=2 完好迁移：pwfp_eq + gemmfp_eq 6/6、pw 55/55 +
+  GEMM 400/400 + 零 miss —— 钉扎机制无罪，**MA 获胜家族携带
+  ~+0.005-0.011 的系统 obs-A 偏差**（M=100 GEMM 流）；
+- 按用户指令不关闭方向 → 机理归因（25n）。
+
+**29540 判决：SOURCE = TRITON_GEMM_TEMPLATES —— 单探针归因闭合**：
+- 机理杠杆：pin 向 selector 提供的是**录制 timing**（argmin 获胜），
+  每个槽含全部候选的 timing —— 保真感知选择 = 纯表变换（惩罚某
+  家族 timing 即切换选择）；
+- 三臂（B=2、C5 表、仅 GEMM 家族变化，pw/pad/bmt 全同）：
+  full obsA=0.034009（**精确复现** 25m C5 pin——臂级确定性完美）
+  挂；cublas_gemm obsA=**0.026581**（低于 base 0.027004）**过门限**；
+  triton_gemm 0.034980（sanity≈full）挂；
+- ⇒ B=2 偏差来源 = **triton mm/bmm 模板在 M=100 的数值**；
+  pointwise 侧无罪。全强制 cuBLAS 消除偏差但放弃模板性能收益 →
+  采纳候选 = **混合表**（有害槽强制 cuBLAS、无害槽保留快速模板）；
+- 副发现：cublas_gemm 臂 pw=45/74 —— 切换 GEMM 家族改变 pointwise
+  **融合内核集合**（29 个表外 pw 内核现场基准+冻结）→ 混合表必须在
+  混合 GEMM 选择下**重录 pw**（以变换后 timing 为 base 的 capture +
+  pw 原生录制）。
+
+**Task 25o（job 29541，运行中）：逐槽归因**：
+- 13 个单槽强制臂（只惩罚该槽 triton_* timing；延迟获胜者本已是
+  cuBLAS 家族的槽为 no-op）→ delta_i = 0.034009 − obsA_i 排序每槽
+  偏差贡献；delta ≥ ~0.005 = 混合表的强制 cuBLAS 候选；
+- 注意：单臂 obsA 含 pw 冻结噪声 ~1e-3，排序有意义、绝对值暂定；
+- 结果 → results/task25o_perslot_t25o.json；下一步 = 混合表捕获 →
+  pin → 门限 + 确定性 + 配对性能。
