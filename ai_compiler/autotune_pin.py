@@ -119,6 +119,32 @@ def _pw_cfg_deser(d: dict):
                          maxnreg=d.get("maxnreg"))
 
 
+def _pw_pick_launcher(autotuner, cfg):
+    """Reuse an already-precompiled launcher matching a pinned config.
+
+    Vanilla CachingAutotuner.run() precompiles EVERY candidate config
+    (in a compile worker) before entering autotune_to_one_config /
+    coordinate_descent_tuning, so a pinned greedy winner is already
+    compiled by the time the hook runs. Recompile-in-process instead
+    hits a triton cold-cache bug (job 29598: with an empty triton file
+    cache, _precompile_config's in-process triton.compile dies in
+    get_jit_fn_file_line — 'NoneType' has no '__code__' — while the
+    worker's compile of the SAME config had succeeded moments before).
+    Launcher reuse also makes pinning strictly more faithful: the
+    launched binary is byte-identical to what precompile produced.
+    Returns None when the pinned config is not among the precompiled
+    candidates (possible for coordesc-tweaked winners)."""
+    def _match(l):
+        c = l.config
+        return (c.num_warps == cfg.num_warps
+                and c.num_stages == cfg.num_stages
+                and dict(c.kwargs) == dict(cfg.kwargs))
+    for l in autotuner.launchers:
+        if _match(l):
+            return l
+    return None
+
+
 def _stack_meta() -> dict:
     """Environment fingerprint embedded in every table (and checked on load)."""
     import torch
@@ -174,7 +200,7 @@ class AutotunePin:
                       "bmt_gets": 0, "bmt_hits": 0, "bmt_native": 0,
                       "bmt_sets": 0,
                       "pw_lookups": 0, "pw_hits": 0, "pw_freeze": 0,
-                      "pw_native": 0}
+                      "pw_native": 0, "pw_reuse": 0, "pw_recompile": 0}
         self.miss_detail: list[dict] = []
         self.events: list[dict] = []
         self._patches: list[tuple] = []
@@ -347,6 +373,12 @@ class AutotunePin:
                 # launcher's config carries this flag — without it EVERY
                 # launch would re-enter the (pinned) coordesc hook.
                 cfg.found_by_coordesc = True
+                l = _pw_pick_launcher(self_, cfg)
+                if l is not None:
+                    pin.stats["pw_reuse"] += 1
+                    self_.launchers = [l]
+                    return
+                pin.stats["pw_recompile"] += 1
                 self_.launchers = [
                     self_._precompile_config(cfg).make_launcher()]
                 return
@@ -364,6 +396,11 @@ class AutotunePin:
                 pin.stats["pw_hits"] += 1
                 cfg = _pw_cfg_deser(slot["config"])
                 cfg.found_by_coordesc = True  # see autotune_to_one_config
+                l = _pw_pick_launcher(self_, cfg)
+                if l is not None:
+                    pin.stats["pw_reuse"] += 1
+                    return l
+                pin.stats["pw_recompile"] += 1
                 return self_._precompile_config(cfg).make_launcher()
             res = orig_cdt(self_, launcher, *args, **kwargs)
             cfg = getattr(res, "config", None)
