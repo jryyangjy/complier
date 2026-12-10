@@ -71,7 +71,7 @@ def _plan_dict(table_path: Path):
             "fp32_precision": "high",
             "vision_batch_cameras": True,
             "attention_qk_dtype": "bf16",
-            "autotune_pin": str(table_path.relative_to(ROOT))}
+            "autotune_pin": str(Path(table_path).resolve().relative_to(ROOT))}
 
 
 def child(json_out: Path, role: str, table: Path):
@@ -249,7 +249,13 @@ def main():
          "hashes_V1": h1, "hashes_V2": h2,
          "max_abs_V1": v1.get("max_abs"), "max_abs_V2": v2.get("max_abs"),
          "n_freeze": {"V1": f1, "V2": f2}}
-    if det and repro and gate_ok and zero_fr:
+    rc1 = (out["children"].get("V1") or {}).get("rc")
+    rc2 = (out["children"].get("V2") or {}).get("rc")
+    if rc1 != 0 or rc2 != 0 or not h1 or not h2:
+        v["readout"] = (f"HARNESS_ERROR: child rc V1={rc1} V2={rc2} — "
+                        "see per-child records; verdict fields below are "
+                        "meaningless until children run")
+    elif det and repro and gate_ok and zero_fr:
         v["readout"] = ("PASS_DETERMINISTIC: two independent fresh runs "
                         "bit-identical (== D1 pass draw) AND gate-passing "
                         "(A<0.03) with zero freeze draws — the system is "
