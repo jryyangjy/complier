@@ -494,6 +494,32 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z4_gate.py --tag "${TASK25Z4_TAG:-t25z4}" \
             --table "${TASK25Z4_TABLE:-}" ;;
+    task25z5)
+        # Phase VI Task 25z5: shared-vs-fresh cache-layer bisection
+        # (25z3 residual). SH (shared+extended-table+bypass) still
+        # gives 27898158 although pw is 1722/1722 table-served and
+        # offline diffs show identical SASS (150/150) and identical
+        # inductor contents (269/269) — runtime bisection: X0
+        # shared+shared (control), X1 shared-ind+fresh-tri, X2
+        # fresh-ind+shared-tri. Which layer flips the hash = carrier.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z5_cache_bisect.py --tag "${TASK25Z5_TAG:-t25z5}" ;;
+    task25z6)
+        # Phase VI Task 25z6: freeze-draw search subject to the
+        # never-relaxed gate. 25z4: frozen system reproduces
+        # bit-identically (PIN==FR2==FR3) but obs-A=0.030842 > 0.03
+        # (bad-cluster band 0.0307-0.0332; gate sits INSIDE the
+        # compiled-vs-eager error distribution). The 15 freeze
+        # configs are timing draws — sample N fresh draws, each
+        # child's canary run already executes its in-memory frozen
+        # draw, so hash + per-obs max_abs come from the SAME run.
+        # First gate-passing draw => results/task25z6_table_pass.json
+        # (validate with 25z7: two independent fresh PIN runs).
+        # Flat-high A across draws => error is GEMM/table-borne, not
+        # freeze-borne => GEMM winner recapture is the next lever.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z6_draw_search.py --tag "${TASK25Z6_TAG:-t25z6}" \
+            --draws "${TASK25Z6_DRAWS:-8}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

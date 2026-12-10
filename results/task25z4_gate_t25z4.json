@@ -1,0 +1,169 @@
+{
+ "protocol": {
+  "phase": "task25z4_gate",
+  "batch": 2,
+  "table": "/cluster/home/yjy/FlowSpec/results/task25z3_table_ext.json",
+  "gate_a": 0.03,
+  "gate_slack": 0.005
+ },
+ "children": {
+  "BASE": {
+   "rc": 0,
+   "seconds": 80.7,
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z4_BASE_1796897656",
+   "role": "BASE",
+   "pid": 575609,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+   "preamble": true,
+   "denoise_mode": "reduce-overhead",
+   "table": null,
+   "clocks_start": "2542 MHz, P1, 7367 MiB",
+   "clocks_after_preamble": "2880 MHz, P1, 8999 MiB",
+   "clocks_after_compile": "2677 MHz, P1, 9517 MiB",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "f6bad7c06c54896f",
+     "B": "3dd68af3bc7190b4",
+     "C": "06425cc48096f76d",
+     "D": "6f88198ed34aaea5",
+     "E": "bafa7ba935ad1b78",
+     "F": "5953af34d01b3b09"
+    },
+    "max_abs": {
+     "A": 0.030301,
+     "B": 0.033575,
+     "C": 0.019395,
+     "D": 0.020428,
+     "E": 0.025386,
+     "F": 0.025074
+    },
+    "gate_obsA_pass": false
+   }
+  },
+  "PIN": {
+   "rc": 0,
+   "seconds": 89.0,
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z4_PIN_1796897656",
+   "role": "PIN",
+   "pid": 578091,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+   "preamble": true,
+   "denoise_mode": "max-autotune",
+   "table": "/cluster/home/yjy/FlowSpec/results/task25z3_table_ext.json",
+   "clocks_start": "2692 MHz, P1, 7367 MiB",
+   "clocks_after_preamble": "2887 MHz, P1, 8999 MiB",
+   "clocks_after_compile": "2722 MHz, P1, 9367 MiB",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "fce271f5d03c8931",
+     "B": "6575bf769f435c57",
+     "C": "354b8733f58ecb4b",
+     "D": "1125c49e6673d710",
+     "E": "860486682c094d71",
+     "F": "d08296ce64ad0e35"
+    },
+    "max_abs": {
+     "A": 0.030842,
+     "B": 0.031687,
+     "C": 0.019965,
+     "D": 0.022034,
+     "E": 0.025372,
+     "F": 0.025891
+    },
+    "gate_obsA_pass": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 1070,
+     "pw_hits": 1070,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 1028,
+     "pw_recompile": 42,
+     "pw_cache_bypass": 216
+    },
+    "pw_freeze_distinct": {}
+   }
+  }
+ },
+ "verdict": {
+  "base_envelope": {
+   "A": 0.030301,
+   "B": 0.033575,
+   "C": 0.019395,
+   "D": 0.020428,
+   "E": 0.025386,
+   "F": 0.025074
+  },
+  "pin_max_abs": {
+   "A": 0.030842,
+   "B": 0.031687,
+   "C": 0.019965,
+   "D": 0.022034,
+   "E": 0.025372,
+   "F": 0.025891
+  },
+  "pin_hashes": {
+   "A": "fce271f5d03c8931",
+   "B": "6575bf769f435c57",
+   "C": "354b8733f58ecb4b",
+   "D": "1125c49e6673d710",
+   "E": "860486682c094d71",
+   "F": "d08296ce64ad0e35"
+  },
+  "pin_freeze_n": 0,
+  "pin_stats": {
+   "lookups": 400,
+   "hits": 400,
+   "misses": 0,
+   "pw_lookups": 1070,
+   "pw_hits": 1070,
+   "pw_freeze": 0,
+   "rebmk": 0,
+   "pw_reuse": 1028,
+   "pw_recompile": 42,
+   "pw_cache_bypass": 216
+  },
+  "parity": {
+   "A": {
+    "err": 0.030842,
+    "limit": 0.035301,
+    "base_env": 0.030301,
+    "pass": false
+   },
+   "B": {
+    "err": 0.031687,
+    "limit": 0.038575,
+    "base_env": 0.033575,
+    "pass": true
+   },
+   "C": {
+    "err": 0.019965,
+    "limit": 0.03,
+    "base_env": 0.019395,
+    "pass": true
+   },
+   "D": {
+    "err": 0.022034,
+    "limit": 0.03,
+    "base_env": 0.020428,
+    "pass": true
+   },
+   "E": {
+    "err": 0.025372,
+    "limit": 0.030386,
+    "base_env": 0.025386,
+    "pass": true
+   },
+   "F": {
+    "err": 0.025891,
+    "limit": 0.030074,
+    "base_env": 0.025074,
+    "pass": true
+   }
+  },
+  "gate_pass": false,
+  "readout": "GATE_FAIL: {'A': {'err': 0.030842, 'limit': 0.035301, 'base_env': 0.030301, 'pass': False}} \u2014 frozen draw outside envelope; do NOT relax the gate; identify the carry kernel via freeze configs + per-kernel ablation"
+ }
+}
