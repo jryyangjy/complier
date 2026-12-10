@@ -296,6 +296,19 @@ case "$PHASE" in
         # enumerates real captured tables into the AI context).
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25l_plan_e2e.py --tag "${TASK25L_TAG:-t25l}" ;;
+    task25m)
+        # Phase VI Task 25m: deterministic-pinning protocol replayed on
+        # the B=2 workload (user directive: validate across different
+        # workloads). B=2 changes every GEMM shape (denoise M=50->100,
+        # vision B=1->2) so the A4 table cannot serve it — capture a
+        # fresh table. A0 = base system B=2 (derive the per-obs
+        # envelope; revised gate, NOT relaxed); C = adoption loop
+        # {native capture -> table -> pin replay} <=6 attempts, gate
+        # checked on the PIN replay (25j protocol); D = adopted table
+        # 2 more replays, bit-identity + zero misses + gates.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25m_b2.py \
+            --attempts "${TASK25M_ATTEMPTS:-6}" --tag "${TASK25M_TAG:-t25m}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
