@@ -464,6 +464,23 @@ case "$PHASE" in
         # run the golden canary with forensics on.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z_drift_forensics.py --tag "${TASK25Z_TAG:-t25z}" ;;
+    task25z3)
+        # Phase VI Task 25z3: pw FREEZE census + extended-table
+        # determinism validation. Root cause found offline: canary
+        # regime flips are carried by pw kernels NOT in the golden
+        # table — their greedy/coordesc winner is timing-sampled and
+        # persisted to .best_config (P1 vs w_cache1: identical SASS
+        # 150/150, identical keydir multisets, DIFFERENT winners e.g.
+        # XBLOCK 512/w8 vs 1024/w4 => reduction order => FP bits).
+        # Shared-cache era flip: check_autotune_cache short-circuits
+        # configs to [best] at codegen time, overriding the pin table.
+        # Fixes: (1) check_autotune_cache bypass in pin/capture mode;
+        # (2) pw census (hit/freeze kernel_name+config+name_in_table).
+        # Children: FR (golden, census) -> parent builds extended table
+        # -> FR2/FR3 (extended, two fresh runs: bit-identical <=>
+        # deterministic pinning) -> SH (shared+extended+bypass).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z3_pw_census.py --tag "${TASK25Z3_TAG:-t25z3}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

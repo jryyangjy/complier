@@ -219,7 +219,8 @@ class AutotunePin:
                       "bmt_gets": 0, "bmt_hits": 0, "bmt_native": 0,
                       "bmt_sets": 0,
                       "pw_lookups": 0, "pw_hits": 0, "pw_freeze": 0,
-                      "pw_native": 0, "pw_reuse": 0, "pw_recompile": 0}
+                      "pw_native": 0, "pw_reuse": 0, "pw_recompile": 0,
+                      "pw_cache_bypass": 0}
         self.miss_detail: list[dict] = []
         self.events: list[dict] = []
         # Optional forensic sink (Task 25z): when not None, every table
@@ -397,6 +398,24 @@ class AutotunePin:
         orig_atoc = _th.CachingAutotuner.autotune_to_one_config
         orig_cdt = _th.CachingAutotuner._coordinate_descent_tuning
 
+        def _pw_census(kind, self_, cfg, via, extra=None):
+            """Task 25z3: pw-side census sink (active when the probe set
+            pin.forensics = []). Records WHICH kernel got WHICH config —
+            the freeze winners are the bit-level carriers of the canary
+            drift (XBLOCK/num_warps change reduction order => FP bits)."""
+            if pin.forensics is None:
+                return
+            try:
+                e = {"pw": kind, "key": _pw_key(self_),
+                     "kn": str(self_.inductor_meta.get("kernel_name", "?")),
+                     "via": via, "cfg": _pw_cfg_ser(cfg)}
+                if extra:
+                    e.update(extra)
+                pin.forensics.append(e)
+            except Exception as _e:
+                # never silent (25z v1 lesson): a broken probe must show
+                pin.forensics.append({"error": repr(_e)[:200]})
+
         def _pw_after(self_, res_cfg, src):
             key = _pw_key(self_)
             kn = str(self_.inductor_meta.get("kernel_name", "?"))
@@ -405,6 +424,12 @@ class AutotunePin:
                     {"kind": "pw", "key": key, "kernel_name": kn,
                      "config": _pw_cfg_ser(res_cfg), "src": src})
             elif pin.mode == "pin":
+                # census BEFORE the table mutation: name_in_table must
+                # answer "was this kernel absent, or just key-mismatched?"
+                nit = sorted(k for k, v in pin.table["pointwise"].items()
+                             if v.get("kernel_name") == kn)
+                _pw_census("freeze", self_, res_cfg, src,
+                           {"name_in_table": nit})
                 pin.table["pointwise"].setdefault(
                     key, {"kernel_name": kn, "config": _pw_cfg_ser(res_cfg)})
                 pin.stats["pw_freeze"] += 1
@@ -425,11 +450,14 @@ class AutotunePin:
                 if l is not None:
                     pin.stats["pw_reuse"] += 1
                     self_.launchers = [l]
+                    _pw_census("hit", self_, cfg, "atoc", {"serve": "reuse"})
                     return
                 pin.stats["pw_recompile"] += 1
                 _ensure_kernel_fn(self_)
                 self_.launchers = [
                     self_._precompile_config(cfg).make_launcher()]
+                _pw_census("hit", self_, cfg, "atoc",
+                           {"serve": "recompile"})
                 return
             res = orig_atoc(self_, *args, **kwargs)
             if self_.launchers:
@@ -448,10 +476,13 @@ class AutotunePin:
                 l = _pw_pick_launcher(self_, cfg)
                 if l is not None:
                     pin.stats["pw_reuse"] += 1
+                    _pw_census("hit", self_, cfg, "cdt", {"serve": "reuse"})
                     return l
                 pin.stats["pw_recompile"] += 1
                 _ensure_kernel_fn(self_)
-                return self_._precompile_config(cfg).make_launcher()
+                res = self_._precompile_config(cfg).make_launcher()
+                _pw_census("hit", self_, cfg, "cdt", {"serve": "recompile"})
+                return res
             res = orig_cdt(self_, launcher, *args, **kwargs)
             cfg = getattr(res, "config", None)
             if cfg is not None:
@@ -459,6 +490,27 @@ class AutotunePin:
                     pin.stats["pw_native"] += 1
                 _pw_after(self_, cfg, "coordesc")
             return res
+
+        # ---- .best_config bypass (Task 25z3 root cause) --------------------
+        # The on-disk autotune cache is read at CODEGEN time
+        # (cached_autotune -> check_autotune_cache): a hit shrinks the
+        # candidate list to [best] BEFORE any hook fires. Consequences
+        # observed in the field: (1) pin mode — a frozen best_config
+        # winner silently overrides the pin table (the shared-cache era
+        # flip: 27898158 vs 4e39c86c at identical table state);
+        # (2) capture mode — short-circuited kernels never reach the
+        # hooks, so they never enter the table (the 15-freeze coverage
+        # gap). Force a miss so every pw kernel flows through the
+        # AutotunePin hooks; pin mode also drops the save side so the
+        # on-disk cache is never mutated by a pinned run.
+        orig_check_atc = _th.check_autotune_cache
+
+        def check_autotune_cache_pin(configs, filename, inductor_meta):
+            if pin.mode in ("pin", "capture"):
+                pin.stats["pw_cache_bypass"] += 1
+                return configs, None, {"autotune_cache_state": "pin-bypass",
+                                       "num_configs": len(configs)}
+            return orig_check_atc(configs, filename, inductor_meta)
 
         codecache.PersistentCache.lookup = lookup
         _sa.AlgorithmSelectorCache.prescreen_choices = staticmethod(prescreen)
@@ -469,6 +521,7 @@ class AutotunePin:
         _th.CachingAutotuner.autotune_to_one_config = autotune_to_one_config
         _th.CachingAutotuner._coordinate_descent_tuning = \
             _coordinate_descent_tuning
+        _th.check_autotune_cache = check_autotune_cache_pin
         self._patches = [
             (codecache.PersistentCache, "lookup", orig_lookup),
             (_sa.AlgorithmSelectorCache, "prescreen_choices", orig_prescreen),
@@ -478,6 +531,7 @@ class AutotunePin:
             (_padmm, "set_cached_base_mm_benchmark_time", orig_set_bmt),
             (_th.CachingAutotuner, "autotune_to_one_config", orig_atoc),
             (_th.CachingAutotuner, "_coordinate_descent_tuning", orig_cdt),
+            (_th, "check_autotune_cache", orig_check_atc),
         ]
         self._installed = True
         return self

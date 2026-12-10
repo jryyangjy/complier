@@ -3480,10 +3480,67 @@ hit、零 miss、零 freeze、零 rebmk、pw 全表供**——所有选择都表
 集合**上可能选出与记录不同的赢家（超集才会 partial-slot miss →
 rebmk>0；全程 rebmk=0 → 只可能是子集方向）。
 
-**Task 25z（29646，运行中）：子集漂移取证**：AutotunePin 新增
-`forensics` 探针（每次 hit 比较 argmin-over-today vs argmin-over-
-full-recorded-slot，记录 winner_drift/subset）；SH（共享缓存）+
-FR（全新+前导）两子进程跑金表金丝雀。判决：SH 有 drift => 子集
-漂移坐实 = era 翻转机制 => 修复 = 计时变换强制记录赢家（非赢家
-罚时）；无 drift => GEMM 选择与记录一致，差异在别处（pw/非选择
-因素）=> 转生成代码/二进制比对。
+**Task 25z（29646 → 29647 v2）：子集漂移取证——判决：GEMM 侧无漂移**：
+AutotunePin 新增 `forensics` 探针（每次 hit 比较 argmin-over-today
+vs argmin-over-full-recorded-slot，记录 winner_drift/subset）；SH
+（共享缓存）+ FR（全新+前导）两子进程跑金表金丝雀。v1（29646）是
+假阴性：探针用 `timings[c.hash_key()]` 索引，但 `timings` 以 choice
+**对象**为键 => KeyError 被 `except:pass` 吞掉 => 400 hit 却 0 取证
+条目。修复（b89fa0c）：`timings[c]` 索引 + 异常改为 append
+`{"error":...}`（探针失败必须可见，不许静默）。v2（29647）判决：
+**SH 与 FR 均 subset=0、winner_drift=0**——候选集与记录集**完全相
+等**，argmin 一致。**子集漂移假设被证伪**；GEMM 选择两侧 identical。
+哈希仍异（SH=27898158 vs FR=eec48f00）=> 差异在 **pw 侧 / 非选择
+因素** => 转生成代码/二进制比对。
+
+### 10.37 regime 根因坐实（25z2 离线取证）：pw FREEZE 计时采样 = 位级载体；`.best_config` codegen 短路 = 表被旁路
+
+**离线缓存比对（task25x_P1=4e39c86c 态 vs task25w_cache1=656f1c9a
+态，新增 `scripts/scratch_diff_caches.py` + `scratch_sass_diff.py`）**：
+- triton 缓存 66=66 内核、**150/150 条目 SASS 逐位相同**（cuobjdump
+  -sass，0 差异）；`.source`/`.ttgir` 剥 `#loc`（嵌缓存目录绝对路径）
+  后 0 漂移；**keydir 多重集 0 失配**（keydir 由 config 派生 => 候
+  选配置集合两侧一致）。=> 编译产物本身无差异，排除编译器级非确定。
+- **inductor 缓存 18 处内容漂移，其中 7 个 `.best_config`**：4 个是
+  **实质获胜者差异**（2z/bb/e7：XBLOCK 512/num_warps 8 vs 1024/4；
+  eg：XBLOCK 1 vs 2），3 个仅 time_taken_ms/triton_cache_hash（计时
+  抖动）。同一 `configs_hash`（候选集相同）下**基准采样选出的赢家
+  不同** —— greedy 基准会编译所有候选（故 triton 缓存两侧都含各候
+  选、SASS 全同），只有赢家进运行时。
+- **三态对照（按完整图哈希文件名精确匹配）**：
+  | 图 | P1(4e39c86c) | w_cache1(656f1c9a) | 共享(27898158) |
+  |---|---|---|---|
+  | 2z/bb | 512/8 | 1024/4 | 1024/4 |
+  | 5m | 1024/4 | 1024/4 | **128/8 coordesc** |
+  | e7 | 512/8 | 1024/4 | 512/8 coordesc |
+  | eg | 1/16 | 2/16 | 1/16 |
+- **机制链闭合**：pw FREEZE 内核（金表未覆盖）在全新缓存上由
+  greedy/coordesc **计时采样**选赢家并持久化到 `.best_config`；不同
+  抽签 => 不同 XBLOCK/num_warps => **归约顺序变 => 浮点舍入变 =>
+  金丝雀哈希变**。同一协议出三个哈希（F1=eec48f00、F2/F3=656f1c9a、
+  P1=4e39c86c）即三次不同抽签。共享态（27898158）是 `.best_config`
+  冻结抽签经 codegen 短路供应——`check_autotune_cache` 命中即把候选
+  表缩成 `[best]`，**在任何钩子触发前**，故 pin 表根本看不到这些内核
+  （S1 零 freeze 却数值不同）；era 翻转 = 共享缓存 `.best_config` 在
+  05:21-05:32 窗口被重新填充为另一冻结抽签。**旧 REF 4e39c86c = 旧
+  era 自己的一次 fresh 抽签，P1 复现它是抽签撞车（幸运签），非协议
+  保证**（与 25y-P2/P3 结论一致）。
+
+**两个库级修复（autotune_pin.py，pin/capture 模式）**：
+1. **`.best_config` 旁路**：patch `check_autotune_cache`，pin/capture
+   下强制 miss（保留完整候选表、pin 模式同时去掉 save 侧 => 钉扎
+   运行绝不改动盘上缓存）=> 磁盘 autotune 缓存不再短路/覆盖 pin 表
+   （堵共享态 era 翻转漏洞；同时修 capture 覆盖缺口——被短路的内核
+   从不进表，正是 15-freeze 缺口来源）。
+2. **pw 普查插桩**：`pin.forensics` 非 None 时，每次 pw hit/freeze 记
+   `kernel_name + config + name_in_table`（该内核是**表中缺席**还是
+   **仅键失配**？）。mock 已验证两逻辑。
+
+**Task 25z3（提交中）：pw 普查 + 扩表确定性验证**：FR（金表，普查
+freeze）→ 父进程把 FR 的 freeze 槽并入金表得**扩表**
+`task25z3_table_ext.json` → FR2/FR3（扩表，两次全新独立运行：
+bit-identical <=> 确定性钉扎达成）→ SH（共享+扩表+旁路，量化旁路
+对 27898158 时代的影响）。判决分支：FR2/FR3 零 freeze 且同哈希 =>
+pw 侧全表供、regime 钉死 => 下一步对冻结系统做门限验证（B2 协议）；
+FR2 仍 freeze 且 name_in_table 非空 => pw 键状态依赖（fn.src 含路
+径）=> 键归一 + 重录。
