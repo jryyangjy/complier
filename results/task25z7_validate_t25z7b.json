@@ -1,0 +1,213 @@
+{
+ "protocol": {
+  "phase": "task25z7_validate",
+  "batch": 2,
+  "table": "/cluster/home/yjy/FlowSpec/results/task25z6_table_pass.json",
+  "d1_hashes": {
+   "A": "e9a206123d692ab8",
+   "B": "e28cec90477893da",
+   "C": "546206510aabfd7e",
+   "D": "b6a6be2a270726b2",
+   "E": "4dda0d07dfaf3a2a",
+   "F": "c016b2d6567fc724"
+  },
+  "base_env_25z4": {
+   "A": 0.030301,
+   "B": 0.033575,
+   "C": 0.019395,
+   "D": 0.020428,
+   "E": 0.025386,
+   "F": 0.025074
+  }
+ },
+ "children": {
+  "V1": {
+   "rc": 0,
+   "seconds": 85.6,
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z7_V1_1796900638",
+   "role": "V1",
+   "pid": 649875,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "e9a206123d692ab8",
+     "B": "e28cec90477893da",
+     "C": "546206510aabfd7e",
+     "D": "b6a6be2a270726b2",
+     "E": "4dda0d07dfaf3a2a",
+     "F": "c016b2d6567fc724"
+    },
+    "max_abs": {
+     "A": 0.021984,
+     "B": 0.038197,
+     "C": 0.020102,
+     "D": 0.021748,
+     "E": 0.021642,
+     "F": 0.024619
+    },
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "pw_lookups": 1165,
+     "pw_hits": 1165,
+     "pw_freeze": 0,
+     "pw_reuse": 1123,
+     "pw_recompile": 42,
+     "pw_cache_bypass": 215
+    },
+    "freeze_slots": {}
+   },
+   "gate": {
+    "pass": true,
+    "per_obs": {
+     "A": {
+      "err": 0.021984,
+      "limit": 0.03,
+      "pass": true
+     },
+     "B": {
+      "err": 0.038197,
+      "limit": 0.038575,
+      "pass": true
+     },
+     "C": {
+      "err": 0.020102,
+      "limit": 0.03,
+      "pass": true
+     },
+     "D": {
+      "err": 0.021748,
+      "limit": 0.03,
+      "pass": true
+     },
+     "E": {
+      "err": 0.021642,
+      "limit": 0.030386,
+      "pass": true
+     },
+     "F": {
+      "err": 0.024619,
+      "limit": 0.030074,
+      "pass": true
+     }
+    }
+   }
+  },
+  "V2": {
+   "rc": 0,
+   "seconds": 85.7,
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z7_V2_1796900724",
+   "role": "V2",
+   "pid": 653274,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "e9a206123d692ab8",
+     "B": "e28cec90477893da",
+     "C": "546206510aabfd7e",
+     "D": "b6a6be2a270726b2",
+     "E": "4dda0d07dfaf3a2a",
+     "F": "c016b2d6567fc724"
+    },
+    "max_abs": {
+     "A": 0.021984,
+     "B": 0.038197,
+     "C": 0.020102,
+     "D": 0.021748,
+     "E": 0.021642,
+     "F": 0.024619
+    },
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "pw_lookups": 1164,
+     "pw_hits": 1164,
+     "pw_freeze": 0,
+     "pw_reuse": 1122,
+     "pw_recompile": 42,
+     "pw_cache_bypass": 215
+    },
+    "freeze_slots": {}
+   },
+   "gate": {
+    "pass": true,
+    "per_obs": {
+     "A": {
+      "err": 0.021984,
+      "limit": 0.03,
+      "pass": true
+     },
+     "B": {
+      "err": 0.038197,
+      "limit": 0.038575,
+      "pass": true
+     },
+     "C": {
+      "err": 0.020102,
+      "limit": 0.03,
+      "pass": true
+     },
+     "D": {
+      "err": 0.021748,
+      "limit": 0.03,
+      "pass": true
+     },
+     "E": {
+      "err": 0.021642,
+      "limit": 0.030386,
+      "pass": true
+     },
+     "F": {
+      "err": 0.024619,
+      "limit": 0.030074,
+      "pass": true
+     }
+    }
+   }
+  }
+ },
+ "verdict": {
+  "determinism_V1_eq_V2": true,
+  "reproduction_eq_D1": true,
+  "gate_pass_V1": true,
+  "gate_pass_V2": true,
+  "zero_freeze": true,
+  "hashes_V1": {
+   "A": "e9a206123d692ab8",
+   "B": "e28cec90477893da",
+   "C": "546206510aabfd7e",
+   "D": "b6a6be2a270726b2",
+   "E": "4dda0d07dfaf3a2a",
+   "F": "c016b2d6567fc724"
+  },
+  "hashes_V2": {
+   "A": "e9a206123d692ab8",
+   "B": "e28cec90477893da",
+   "C": "546206510aabfd7e",
+   "D": "b6a6be2a270726b2",
+   "E": "4dda0d07dfaf3a2a",
+   "F": "c016b2d6567fc724"
+  },
+  "max_abs_V1": {
+   "A": 0.021984,
+   "B": 0.038197,
+   "C": 0.020102,
+   "D": 0.021748,
+   "E": 0.021642,
+   "F": 0.024619
+  },
+  "max_abs_V2": {
+   "A": 0.021984,
+   "B": 0.038197,
+   "C": 0.020102,
+   "D": 0.021748,
+   "E": 0.021642,
+   "F": 0.024619
+  },
+  "n_freeze": {
+   "V1": 0,
+   "V2": 0
+  },
+  "readout": "PASS_DETERMINISTIC: two independent fresh runs bit-identical (== D1 pass draw) AND gate-passing (A<0.03) with zero freeze draws \u2014 the system is fully frozen and gate-valid; unblocks pin_pipeline B=2 validation + CompilePlan folding"
+ }
+}
