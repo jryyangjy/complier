@@ -222,6 +222,13 @@ class AutotunePin:
                       "pw_native": 0, "pw_reuse": 0, "pw_recompile": 0}
         self.miss_detail: list[dict] = []
         self.events: list[dict] = []
+        # Optional forensic sink (Task 25z): when not None, every table
+        # HIT appends a served-vs-recorded winner comparison — detects
+        # the SILENT subset-drift failure mode (today's candidate set
+        # is a subset of the recorded slot: the lookup still counts as
+        # a hit, but argmin over the smaller set can pick a different
+        # winner than the recorded one).
+        self.forensics: list[dict] | None = None
         self._patches: list[tuple] = []
         self._installed = False
         self._capture_meta: dict | None = None
@@ -259,6 +266,23 @@ class AutotunePin:
                     timings = None
                 if timings is not None:
                     pin.stats["hits"] += 1
+                    if pin.forensics is not None:
+                        try:
+                            cur_keys = {c.hash_key() for c in choices}
+                            served = min(choices,
+                                         key=lambda c: timings[c.hash_key()])
+                            full = min(slot, key=lambda k: slot[k])
+                            pin.forensics.append({
+                                "op": op, "key": cache_key[:120],
+                                "n_cur": len(choices),
+                                "n_slot": len(slot),
+                                "subset": len(choices) < len(slot),
+                                "served_winner": served.hash_key(),
+                                "recorded_winner": full,
+                                "winner_drift": full not in cur_keys,
+                            })
+                        except Exception:
+                            pass
                     if pin.record:
                         pin._record(op, cache_key, precision, choices,
                                     timings, src="table")

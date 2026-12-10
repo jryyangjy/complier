@@ -452,6 +452,18 @@ case "$PHASE" in
         # (today's deploy standing). Clock sampling per child.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25y_protocol.py --tag "${TASK25Y_TAG:-t25y}" ;;
+    task25z)
+        # Phase VI Task 25z: silent subset-drift forensics. 25x/25y
+        # paradox: shared-cache canary (S1) runs zero-miss/zero-
+        # freeze/zero-rebmk yet != old-era REF. Silent mode: a table
+        # HIT only requires today's candidates ⊆ recorded slot — a
+        # SUBSET still hits, but inductor's argmin over the smaller
+        # set can pick a different winner. New AutotunePin.forensics
+        # instrumentation compares served-vs-recorded winners on
+        # every hit; children SH (shared cache) + FR (fresh+preamble)
+        # run the golden canary with forensics on.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z_drift_forensics.py --tag "${TASK25Z_TAG:-t25z}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
