@@ -1,0 +1,412 @@
+{
+ "protocol": {
+  "phase": "task25z15_pinned_capstone",
+  "batch": 1,
+  "question": "does the PINNED A4 system (production plan path) materialize the 7 tem_fused kernels and keep the ~-0.9ms-class win vs base?",
+  "table": "/cluster/home/yjy/FlowSpec/results/autotune_pin_denoise_t25jA4.json",
+  "latency": "10 warmup + 60 iters CUDA events",
+  "fx_graph_cache": "0 (forced)"
+ },
+ "arms": {
+  "base": {
+   "mode": "reduce-overhead",
+   "autotune_pin": false,
+   "install_s": 23.4,
+   "obsA_max_abs": 0.029388,
+   "finite": true,
+   "latency": {
+    "warmup": 10,
+    "iters": 60,
+    "p50_ms": 22.598,
+    "p95_ms": 32.043,
+    "mean_ms": 23.845,
+    "std_ms": 4.865,
+    "min_ms": 18.417,
+    "peak_alloc_mb": 1058.2,
+    "peak_reserved_mb": 1264.0
+   },
+   "census": {
+    "kernel_launches_per_predict": 3314.0,
+    "kernel_gpu_ms_per_predict": 14.541,
+    "patterns": {
+     "other": {
+      "launches": 371.0,
+      "ms": 0.64,
+      "distinct_names": 45
+     },
+     "cutlass_tc": {
+      "launches": 1246.0,
+      "ms": 11.42,
+      "distinct_names": 12
+     },
+     "triton_other": {
+      "launches": 666.0,
+      "ms": 0.929,
+      "distinct_names": 33
+     },
+     "poi_fused": {
+      "launches": 1031.0,
+      "ms": 1.552,
+      "distinct_names": 21
+     }
+    },
+    "tem_fused_kernels": [],
+    "poi_fused_kernels": [
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_clone_expand_transpose_unsqueeze_18",
+      "count": 160.0,
+      "ms": 0.171
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_mul_silu_split_with_sizes_14",
+      "count": 160.0,
+      "ms": 0.136
+     },
+     {
+      "name": "triton_poi_fused_clone_permute_view_12",
+      "count": 160.0,
+      "ms": 0.115
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_",
+      "count": 80.0,
+      "ms": 0.226
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_",
+      "count": 80.0,
+      "ms": 0.21
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_17",
+      "count": 80.0,
+      "ms": 0.227
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_clone_expand_transpose_unsqueeze_8",
+      "count": 80.0,
+      "ms": 0.072
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_cat_clone_expand_split_with_sizes_transpose_unsqueeze_view_11",
+      "count": 80.0,
+      "ms": 0.068
+     },
+     {
+      "name": "triton_poi_fused__to_copy_clone_expand_transpose_unsqueeze_3",
+      "count": 32.0,
+      "ms": 0.025
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_1",
+      "count": 16.0,
+      "ms": 0.031
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_2",
+      "count": 16.0,
+      "ms": 0.025
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_mul_silu_7",
+      "count": 16.0,
+      "ms": 0.021
+     },
+     {
+      "name": "triton_poi_fused_clone_permute_view_5",
+      "count": 16.0,
+      "ms": 0.013
+     },
+     {
+      "name": "triton_poi_fused_addmm_gelu_view_6",
+      "count": 12.0,
+      "ms": 0.096
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_expand_linspace_mul_pow_reciprocal_sin_unsqueeze_view_1",
+      "count": 10.0,
+      "ms": 0.007
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_expand_linspace_mul_pow_reciprocal_sin_unsqueeze_view_2",
+      "count": 10.0,
+      "ms": 0.008
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_linspace_mul_pow_reciprocal_sin_unsqueeze_0",
+      "count": 10.0,
+      "ms": 0.079
+     },
+     {
+      "name": "triton_poi_fused_addmm_silu_view_3",
+      "count": 10.0,
+      "ms": 0.009
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_clone_native_layer_norm_permute_view_11",
+      "count": 1.0,
+      "ms": 0.007
+     },
+     {
+      "name": "triton_poi_fused_add_addmm_native_layer_norm_view_5",
+      "count": 1.0,
+      "ms": 0.004
+     },
+     {
+      "name": "triton_poi_fused_native_layer_norm_2",
+      "count": 1.0,
+      "ms": 0.003
+     }
+    ]
+   }
+  },
+  "pin": {
+   "mode": "max-autotune",
+   "autotune_pin": true,
+   "install_s": 22.1,
+   "pin_final_stats": {
+    "lookups": 0,
+    "hits": 0,
+    "misses": 0,
+    "rebmk": 0,
+    "pw_lookups": 1,
+    "pw_hits": 1,
+    "pw_freeze": 0
+   },
+   "obsA_max_abs": 0.029407,
+   "finite": true,
+   "latency": {
+    "warmup": 10,
+    "iters": 60,
+    "p50_ms": 17.709,
+    "p95_ms": 27.429,
+    "mean_ms": 20.242,
+    "std_ms": 3.959,
+    "min_ms": 17.588,
+    "peak_alloc_mb": 1058.2,
+    "peak_reserved_mb": 1166.0
+   },
+   "census": {
+    "kernel_launches_per_predict": 3112.0,
+    "kernel_gpu_ms_per_predict": 13.534,
+    "patterns": {
+     "other": {
+      "launches": 339.0,
+      "ms": 0.571,
+      "distinct_names": 44
+     },
+     "cutlass_tc": {
+      "launches": 736.0,
+      "ms": 8.854,
+      "distinct_names": 11
+     },
+     "triton_other": {
+      "launches": 666.0,
+      "ms": 0.975,
+      "distinct_names": 33
+     },
+     "poi_fused": {
+      "launches": 861.0,
+      "ms": 1.281,
+      "distinct_names": 19
+     },
+     "tem_fused": {
+      "launches": 510.0,
+      "ms": 1.853,
+      "distinct_names": 8
+     }
+    },
+    "tem_fused_kernels": [
+     {
+      "name": "triton_tem_fused__unsafe_view_clone_mm_permute_t_view_15",
+      "count": 160.0,
+      "ms": 1.042
+     },
+     {
+      "name": "triton_tem_fused__softmax__to_copy__unsafe_view_bitwise_and_bmm_cat_clone_exp_expand_le_mul_scalar_tensor_slice_sub_transpose_unsqueeze_view",
+      "count": 80.0,
+      "ms": 0.168
+     },
+     {
+      "name": "triton_tem_fused__softmax__to_copy__unsafe_view_bitwise_and_bmm_cat_clone_exp_expand_le_mul_scalar_tensor_split_with_sizes_sub_transpose_uns",
+      "count": 80.0,
+      "ms": 0.213
+     },
+     {
+      "name": "triton_tem_fused__to_copy__unsafe_view_bmm_cat_clone_expand_transpose_unsqueeze_view_10",
+      "count": 80.0,
+      "ms": 0.124
+     },
+     {
+      "name": "triton_tem_fused__to_copy__unsafe_view_bmm_clone_expand_transpose_unsqueeze_view_22",
+      "count": 80.0,
+      "ms": 0.114
+     },
+     {
+      "name": "triton_tem_fused__to_copy__unsafe_view_add_addmm_mean_mul_pow_rsqrt_slice_t_view_31",
+      "count": 10.0,
+      "ms": 0.052
+     },
+     {
+      "name": "triton_tem_fused_addmm_silu_t_view_4",
+      "count": 10.0,
+      "ms": 0.122
+     },
+     {
+      "name": "triton_tem_fused_addmm_t_view_0",
+      "count": 10.0,
+      "ms": 0.017
+     }
+    ],
+    "poi_fused_kernels": [
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_clone_expand_transpose_unsqueeze_21",
+      "count": 160.0,
+      "ms": 0.189
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_mul_silu_split_with_sizes_17",
+      "count": 160.0,
+      "ms": 0.138
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_",
+      "count": 80.0,
+      "ms": 0.148
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_",
+      "count": 80.0,
+      "ms": 0.192
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_20",
+      "count": 80.0,
+      "ms": 0.172
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_clone_expand_transpose_unsqueeze_9",
+      "count": 80.0,
+      "ms": 0.071
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_cat_clone_expand_split_with_sizes_transpose_unsqueeze_view_13",
+      "count": 80.0,
+      "ms": 0.065
+     },
+     {
+      "name": "triton_poi_fused__to_copy_clone_expand_transpose_unsqueeze_3",
+      "count": 32.0,
+      "ms": 0.024
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_1",
+      "count": 16.0,
+      "ms": 0.031
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_2",
+      "count": 16.0,
+      "ms": 0.025
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_mul_silu_7",
+      "count": 16.0,
+      "ms": 0.021
+     },
+     {
+      "name": "triton_poi_fused_clone_permute_view_5",
+      "count": 16.0,
+      "ms": 0.013
+     },
+     {
+      "name": "triton_poi_fused_addmm_gelu_view_6",
+      "count": 12.0,
+      "ms": 0.096
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_expand_linspace_mul_pow_reciprocal_sin_unsqueeze_view_2",
+      "count": 10.0,
+      "ms": 0.008
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_expand_linspace_mul_pow_reciprocal_sin_unsqueeze_view_3",
+      "count": 10.0,
+      "ms": 0.008
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_linspace_mul_pow_reciprocal_sin_unsqueeze_1",
+      "count": 10.0,
+      "ms": 0.068
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_clone_native_layer_norm_permute_view_11",
+      "count": 1.0,
+      "ms": 0.007
+     },
+     {
+      "name": "triton_poi_fused_add_addmm_native_layer_norm_view_5",
+      "count": 1.0,
+      "ms": 0.004
+     },
+     {
+      "name": "triton_poi_fused_native_layer_norm_2",
+      "count": 1.0,
+      "ms": 0.003
+     }
+    ]
+   }
+  }
+ },
+ "readout": {
+  "tem_fused_pin": {
+   "distinct": 8,
+   "launches": 510.0,
+   "kernels": [
+    {
+     "name": "triton_tem_fused__unsafe_view_clone_mm_permute_t_view_15",
+     "count": 160.0,
+     "ms": 1.042
+    },
+    {
+     "name": "triton_tem_fused__softmax__to_copy__unsafe_view_bitwise_and_bmm_cat_clone_exp_expand_le_mul_scalar_tensor_slice_sub_transpose_unsqueeze_view",
+     "count": 80.0,
+     "ms": 0.168
+    },
+    {
+     "name": "triton_tem_fused__softmax__to_copy__unsafe_view_bitwise_and_bmm_cat_clone_exp_expand_le_mul_scalar_tensor_split_with_sizes_sub_transpose_uns",
+     "count": 80.0,
+     "ms": 0.213
+    },
+    {
+     "name": "triton_tem_fused__to_copy__unsafe_view_bmm_cat_clone_expand_transpose_unsqueeze_view_10",
+     "count": 80.0,
+     "ms": 0.124
+    },
+    {
+     "name": "triton_tem_fused__to_copy__unsafe_view_bmm_clone_expand_transpose_unsqueeze_view_22",
+     "count": 80.0,
+     "ms": 0.114
+    },
+    {
+     "name": "triton_tem_fused__to_copy__unsafe_view_add_addmm_mean_mul_pow_rsqrt_slice_t_view_31",
+     "count": 10.0,
+     "ms": 0.052
+    },
+    {
+     "name": "triton_tem_fused_addmm_silu_t_view_4",
+     "count": 10.0,
+     "ms": 0.122
+    },
+    {
+     "name": "triton_tem_fused_addmm_t_view_0",
+     "count": 10.0,
+     "ms": 0.017
+    }
+   ]
+  },
+  "latency_delta_p50_ms": -4.889,
+  "gpu_ms_delta": -1.007,
+  "pin_zero_misses": true
+ }
+}

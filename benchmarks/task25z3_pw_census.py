@@ -94,7 +94,7 @@ def _plan_dict(table_path: Path):
             "fp32_precision": "high",
             "vision_batch_cameras": True,
             "attention_qk_dtype": "bf16",
-            "autotune_pin": str(table_path.relative_to(ROOT))}
+            "autotune_pin": str(Path(table_path).resolve().relative_to(ROOT))}
 
 
 def child(json_out: Path, role: str, table_path: str, batch: int,
