@@ -723,6 +723,24 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z19_separation.py \
             --tag "${TASK25Z19_TAG:-t25z19}" ;;
+    task25z20)
+        # Phase VI Task 25z20: FUSION-TIMING PIN — make the fusion
+        # STRUCTURE deterministic. 25z19 located the residual
+        # nondeterminism at the call level: the multi-template epilogue
+        # fusion benchmark (TritonScheduling.benchmark_codegened_module,
+        # 71-78 calls/run on 5 kernel sources = the M=50 denoise GEMM
+        # epilogue fusions) is driven by LIVE GPU timings (25z8
+        # .kernel_perf bypass -> fresh benchmark every compile; ms drifts
+        # run-to-run, spread up to 2x; bcm call count tracks the draw).
+        # autotune_pin.py now pins the benchmark TIMING per
+        # source-content hash: CAP (ext table, empty fusion section)
+        # freezes {hash: ms}; PIN1/PIN2 serve it (0 freezes expected) ->
+        # fusion structure = f(table). Verdict: deterministic (PIN1==PIN2,
+        # 0 freezes) + gate PASS => deliverable; deterministic + gate FAIL
+        # => the 5-key timing space is the draw-search dimension.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z20_fusion_pin.py \
+            --tag "${TASK25Z20_TAG:-t25z20}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

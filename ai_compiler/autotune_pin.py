@@ -210,6 +210,10 @@ class AutotunePin:
             "pad": t.get("pad", {}),
             "base_mm_time": t.get("base_mm_time", {}),
             "pointwise": t.get("pointwise", {}),
+            # Task 25z20: fusion-benchmark TIMINGS keyed by generated-kernel
+            # source-content hash (the .kernel_perf cache key). Pins the
+            # multi-template epilogue-fusion STRUCTURE (see install()).
+            "fusion_timings": t.get("fusion_timings", {}),
         }
         self.meta = t.get("meta", {})
         self.stats = {"lookups": 0, "hits": 0, "misses": 0, "rebmk": 0,
@@ -220,7 +224,9 @@ class AutotunePin:
                       "bmt_sets": 0,
                       "pw_lookups": 0, "pw_hits": 0, "pw_freeze": 0,
                       "pw_native": 0, "pw_reuse": 0, "pw_recompile": 0,
-                      "pw_cache_bypass": 0, "kernel_perf_bypass": 0}
+                      "pw_cache_bypass": 0, "kernel_perf_bypass": 0,
+                      "fusion_lookups": 0, "fusion_hits": 0,
+                      "fusion_freeze": 0}
         self.miss_detail: list[dict] = []
         self.events: list[dict] = []
         # Optional forensic sink (Task 25z): when not None, every table
@@ -563,6 +569,75 @@ class AutotunePin:
 
         _osp.exists = _exists_pin
         _triton_codegen.write_atomic = _write_atomic_pin
+
+        # ---- fusion-benchmark TIMING pin (Task 25z20) -------------------
+        # The multi-template epilogue-fusion decision (scheduler
+        # speedup_by_fusion -> TritonScheduling.benchmark_codegened_module;
+        # active even with benchmark_fusion=False for is_multi_template
+        # nodes — 25z19 forensics: 71-78 bcm calls/run on just 5 distinct
+        # kernel sources) is driven by LIVE GPU timings: the 25z8
+        # .kernel_perf bypass forces a FRESH benchmark of the same kernel
+        # source every compile, and the ms drifts run-to-run (identical
+        # source key measured 0.0016-0.0027 ms across children, one 0.0
+        # failure; per-key spread up to 2x within a run). The near-tie
+        # fuse-iff-ms_fused<ms_unfused decisions therefore flip -> the
+        # fusion STRUCTURE (which epilogue ops fuse into the M=50 denoise
+        # GEMM templates) flips -> bit-level canary drift that no
+        # per-kernel pin table can catch (the table pins winners per
+        # kernel, NOT the fusion key-set itself).
+        # Fix: pin the benchmark TIMING per generated-kernel source-content
+        # hash — the same key the .kernel_perf cache uses (PyCodeCache
+        # names the module <content-hash>.py, cache-root-stable). Hit ->
+        # serve the recorded ms and skip the benchmark entirely (the
+        # decision input becomes a deterministic function of the table,
+        # exactly like a warm .kernel_perf cache hit). Miss -> fresh
+        # benchmark frozen into the in-memory table (first-query-wins,
+        # same semantics as the pw freeze). benchmark_fused_nodes funnels
+        # through benchmark_codegened_module, so this single hook covers
+        # both the fused and the unfused side of every comparison.
+        _TritonScheduling = _triton_codegen.TritonScheduling
+        orig_bcm = _TritonScheduling.benchmark_codegened_module
+
+        def _fusion_key(mod):
+            try:
+                mf = str(getattr(mod, "__file__", "") or "")
+                base = mf.rsplit("/", 1)[-1]
+                return base[:-3] if base.endswith(".py") else (base or None)
+            except Exception:
+                return None
+
+        def benchmark_codegened_module_pin(self_, mod, *args, **kwargs):
+            key = _fusion_key(mod)
+            if key is None or pin.mode not in ("pin", "capture"):
+                return orig_bcm(self_, mod, *args, **kwargs)
+            pin.stats["fusion_lookups"] += 1
+            slot = pin.table["fusion_timings"].get(key)
+            if (slot is not None and slot.get("ms") is not None
+                    and pin.mode == "pin"):
+                pin.stats["fusion_hits"] += 1
+                # cache-hit semantics: return (ms, module file) with NO
+                # benchmark and NO compile side effect (matches the
+                # original load_cache-hit return path).
+                return (float(slot["ms"]),
+                        getattr(mod, "__file__", None))
+            res = orig_bcm(self_, mod, *args, **kwargs)
+            try:
+                ms = float(res[0] if isinstance(res, tuple) else res)
+            except Exception:
+                ms = None
+            if pin.mode == "capture":
+                pin.events.append({"kind": "fusion", "key": key, "ms": ms})
+            elif slot is None and ms is not None and ms > 0:
+                # freeze: first VALID benchmarked timing wins (in-memory
+                # only); a failed (ms<=0) benchmark is not pinned so the
+                # key re-benchmarks and may capture a valid value later.
+                pin.table["fusion_timings"].setdefault(
+                    key, {"ms": ms, "src": "fresh-freeze"})
+                pin.stats["fusion_freeze"] += 1
+            return res
+
+        _TritonScheduling.benchmark_codegened_module = \
+            benchmark_codegened_module_pin
         self._patches = [
             (codecache.PersistentCache, "lookup", orig_lookup),
             (_sa.AlgorithmSelectorCache, "prescreen_choices", orig_prescreen),
@@ -575,6 +650,7 @@ class AutotunePin:
             (_th, "check_autotune_cache", orig_check_atc),
             (_osp, "exists", orig_exists),
             (_triton_codegen, "write_atomic", orig_write_atomic),
+            (_TritonScheduling, "benchmark_codegened_module", orig_bcm),
         ]
         self._installed = True
         return self

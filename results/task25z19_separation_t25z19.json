@@ -1,0 +1,3506 @@
+{
+ "protocol": {
+  "phase": "task25z19_separation",
+  "table": "results/autotune_pin_denoise_t25z16_ext.json",
+  "reseed_pattern": [
+   0,
+   1,
+   0,
+   1
+  ],
+  "refs": {
+   "REF_A4": {
+    "A": "2da344061a2ff1b1",
+    "B": "32bb98352f9dfe4a",
+    "C": "e1df933d3c941244",
+    "D": "ce74fc9813e08b8f",
+    "E": "ed5e8b0b283026a4",
+    "F": "e17efca27f583c1c"
+   },
+   "FR23": {
+    "A": "02ca280b52f1242f",
+    "B": "3fc442d3d6bdd5f9",
+    "C": "6a6f23c3c0226537",
+    "D": "06277d00decbe8d6",
+    "E": "fbcfca52e88ad306",
+    "F": "f15b7ff66635b333"
+   },
+   "D89": {
+    "A": "89f96c08f05d7536",
+    "B": "5557a64d82565c99",
+    "C": "ffde967da56f6da8",
+    "D": "d832a5aba049ebcc",
+    "E": "c8709b6246dfb846",
+    "F": "917d7c99c9bde3f8"
+   }
+  }
+ },
+ "arms": {
+  "pos1": {
+   "rc": 0,
+   "seconds": 81.6,
+   "position": "pos1",
+   "role": "pos1",
+   "pid": 2203986,
+   "reseed": 0,
+   "table": "results/autotune_pin_denoise_t25z16_ext.json",
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z19_t25z19_pos1_1796943691/inductor",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+   "fusion_bench_log": [
+    {
+     "fn": "config",
+     "benchmark_fusion": false,
+     "combo_kernels": false,
+     "max_autotune": false,
+     "combo_kernels_autotune": 1
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.002368
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.002368
+    },
+    {
+     "fn": "bcm",
+     "key": "c6rnyfxfwyxrk7w5iofqsuzfwfxkdin3ps5pomvnw6beigap5qjc",
+     "nodes": null,
+     "ms": 0.014336
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.002016
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.002016
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op27'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op27')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op50'])"
+     ],
+     "ms": 0.0032
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op50')"
+     ],
+     "ms": 0.0032
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op75'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op75')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op98'])"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op98')"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op123'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op123')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op146'])"
+     ],
+     "ms": 0.003264
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op146')"
+     ],
+     "ms": 0.003264
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op171'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op171')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op194'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op194')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op219'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op219')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op242'])"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op242')"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op267'])"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op267')"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op290'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op290')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op315'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op315')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op338'])"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op338')"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op363'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op363')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op386'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op386')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5",
+     "nodes": null,
+     "ms": 0.018464
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.010208
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009216
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009632
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009952
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009632
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009696
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.00848
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.010208
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008736
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.0096
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.00848
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.001664
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.001664
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.002592
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.002592
+    },
+    {
+     "fn": "bcm",
+     "key": "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5",
+     "nodes": null,
+     "ms": 0.02048
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bcm",
+     "key": "c6rnyfxfwyxrk7w5iofqsuzfwfxkdin3ps5pomvnw6beigap5qjc",
+     "nodes": null,
+     "ms": 0.014336
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.001984
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.001984
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op27'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op27')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op50'])"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op50')"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op75'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op75')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op98'])"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op98')"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op123'])"
+     ],
+     "ms": 0.003616
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op123')"
+     ],
+     "ms": 0.003616
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op146'])"
+     ],
+     "ms": 0.003584
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op146')"
+     ],
+     "ms": 0.003584
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op171'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op171')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op194'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op194')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op219'])"
+     ],
+     "ms": 0.003584
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op219')"
+     ],
+     "ms": 0.003584
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op242'])"
+     ],
+     "ms": 0.00336
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op242')"
+     ],
+     "ms": 0.00336
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op267'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op267')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op290'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op290')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op315'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op315')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op338'])"
+     ],
+     "ms": 0.003552
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op338')"
+     ],
+     "ms": 0.003552
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op363'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op363')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op386'])"
+     ],
+     "ms": 0.003552
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op386')"
+     ],
+     "ms": 0.003552
+    },
+    {
+     "fn": "bcm",
+     "key": "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5",
+     "nodes": null,
+     "ms": 0.019456
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009952
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.00848
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009696
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009952
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.00848
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.0096
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009632
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.0
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.0
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.002688
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.002688
+    },
+    {
+     "fn": "bcm",
+     "key": "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5",
+     "nodes": null,
+     "ms": 0.018432
+    }
+   ],
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "2da344061a2ff1b1",
+     "B": "32bb98352f9dfe4a",
+     "C": "e1df933d3c941244",
+     "D": "ce74fc9813e08b8f",
+     "E": "ed5e8b0b283026a4",
+     "F": "e17efca27f583c1c"
+    },
+    "obs_max_abs": {
+     "A": 0.028455,
+     "B": 0.054442,
+     "C": 0.034502,
+     "D": 0.036238,
+     "E": 0.022975,
+     "F": 0.022048
+    },
+    "finite": true,
+    "gate_pass": true,
+    "gate_reason": "ok",
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 4522,
+     "pw_hits": 4522,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 4476,
+     "pw_recompile": 46,
+     "kernel_perf_bypass": 78
+    },
+    "match": {
+     "REF_A4": true,
+     "FR23": false,
+     "D89": false
+    },
+    "census": {
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct_n": 0,
+     "pw_hit_distinct_n": 39,
+     "n_probe_errors": 0
+    }
+   }
+  },
+  "pos2": {
+   "rc": 0,
+   "seconds": 81.6,
+   "position": "pos2",
+   "role": "pos2",
+   "pid": 2206602,
+   "reseed": 1,
+   "table": "results/autotune_pin_denoise_t25z16_ext.json",
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z19_t25z19_pos2_1796943772/inductor",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+   "fusion_bench_log": [
+    {
+     "fn": "config",
+     "benchmark_fusion": false,
+     "combo_kernels": false,
+     "max_autotune": false,
+     "combo_kernels_autotune": 1
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.00176
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.00176
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.00176
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.00176
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op27'])"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op27')"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op50'])"
+     ],
+     "ms": 0.003168
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op50')"
+     ],
+     "ms": 0.003168
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op75'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op75')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op98'])"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op98')"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op123'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op123')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op146'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op146')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op171'])"
+     ],
+     "ms": 0.003552
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op171')"
+     ],
+     "ms": 0.003552
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op194'])"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op194')"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op219'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op219')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op242'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op242')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op267'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op267')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op290'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op290')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op315'])"
+     ],
+     "ms": 0.003808
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op315')"
+     ],
+     "ms": 0.003808
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op338'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op338')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op363'])"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op363')"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op386'])"
+     ],
+     "ms": 0.00368
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op386')"
+     ],
+     "ms": 0.00368
+    },
+    {
+     "fn": "bcm",
+     "key": "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5",
+     "nodes": null,
+     "ms": 0.018432
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009216
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.010208
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.0096
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.00848
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009248
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008512
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.0096
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009632
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008608
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009632
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.001728
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.001728
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.001664
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.001664
+    },
+    {
+     "fn": "bcm",
+     "key": "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5",
+     "nodes": null,
+     "ms": 0.020448
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.002112
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.002112
+    },
+    {
+     "fn": "bcm",
+     "key": "c6rnyfxfwyxrk7w5iofqsuzfwfxkdin3ps5pomvnw6beigap5qjc",
+     "nodes": null,
+     "ms": 0.013856
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op27'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op27')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op50'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op50')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op75'])"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op75')"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op98'])"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op98')"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op123'])"
+     ],
+     "ms": 0.002368
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op123')"
+     ],
+     "ms": 0.002368
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op146'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op146')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op171'])"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op171')"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op194'])"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op194')"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op219'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op219')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op242'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op242')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op267'])"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op267')"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op290'])"
+     ],
+     "ms": 0.00304
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op290')"
+     ],
+     "ms": 0.00304
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op315'])"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op315')"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op338'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op338')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op363'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op363')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op386'])"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op386')"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009632
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009728
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009536
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009632
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009216
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008512
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009632
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009664
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.00848
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009888
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009216
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008576
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008576
+    }
+   ],
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "89f96c08f05d7536",
+     "B": "5557a64d82565c99",
+     "C": "ffde967da56f6da8",
+     "D": "d832a5aba049ebcc",
+     "E": "c8709b6246dfb846",
+     "F": "917d7c99c9bde3f8"
+    },
+    "obs_max_abs": {
+     "A": 0.026497,
+     "B": 0.058876,
+     "C": 0.039026,
+     "D": 0.036037,
+     "E": 0.021749,
+     "F": 0.022954
+    },
+    "finite": true,
+    "gate_pass": false,
+    "gate_reason": "obsC=0.039026 >= max(0.03, env 0.030014+0.005)",
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 4200,
+     "pw_hits": 4200,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 4155,
+     "pw_recompile": 45,
+     "kernel_perf_bypass": 72
+    },
+    "match": {
+     "REF_A4": false,
+     "FR23": false,
+     "D89": true
+    },
+    "census": {
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct_n": 0,
+     "pw_hit_distinct_n": 39,
+     "n_probe_errors": 0
+    }
+   }
+  },
+  "pos3": {
+   "rc": 0,
+   "seconds": 81.5,
+   "position": "pos3",
+   "role": "pos3",
+   "pid": 2209250,
+   "reseed": 0,
+   "table": "results/autotune_pin_denoise_t25z16_ext.json",
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z19_t25z19_pos3_1796943854/inductor",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+   "fusion_bench_log": [
+    {
+     "fn": "config",
+     "benchmark_fusion": false,
+     "combo_kernels": false,
+     "max_autotune": false,
+     "combo_kernels_autotune": 1
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.002304
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.002304
+    },
+    {
+     "fn": "bcm",
+     "key": "c6rnyfxfwyxrk7w5iofqsuzfwfxkdin3ps5pomvnw6beigap5qjc",
+     "nodes": null,
+     "ms": 0.014336
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.0016
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.0016
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op27'])"
+     ],
+     "ms": 0.003328
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op27')"
+     ],
+     "ms": 0.003328
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op50'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op50')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op75'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op75')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op98'])"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op98')"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op123'])"
+     ],
+     "ms": 0.003616
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op123')"
+     ],
+     "ms": 0.003616
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op146'])"
+     ],
+     "ms": 0.0024
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op146')"
+     ],
+     "ms": 0.0024
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op171'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op171')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op194'])"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op194')"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op219'])"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op219')"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op242'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op242')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op267'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op267')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op290'])"
+     ],
+     "ms": 0.003584
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op290')"
+     ],
+     "ms": 0.003584
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op315'])"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op315')"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op338'])"
+     ],
+     "ms": 0.002368
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op338')"
+     ],
+     "ms": 0.002368
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op363'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op363')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op386'])"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op386')"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bcm",
+     "key": "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5",
+     "nodes": null,
+     "ms": 0.019936
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009664
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009664
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009632
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008544
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.00976
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.0096
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009792
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009696
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008512
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.010176
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.002016
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.002016
+    },
+    {
+     "fn": "bcm",
+     "key": "c6rnyfxfwyxrk7w5iofqsuzfwfxkdin3ps5pomvnw6beigap5qjc",
+     "nodes": null,
+     "ms": 0.014336
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.001536
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.001536
+    },
+    {
+     "fn": "bcm",
+     "key": "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5",
+     "nodes": null,
+     "ms": 0.018112
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.001728
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.001728
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.001728
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.001728
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op27'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op27')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op50'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op50')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op75'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op75')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op98'])"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op98')"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op123'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op123')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op146'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op146')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op171'])"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op171')"
+     ],
+     "ms": 0.003456
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op194'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op194')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op219'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op219')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op242'])"
+     ],
+     "ms": 0.003808
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op242')"
+     ],
+     "ms": 0.003808
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op267'])"
+     ],
+     "ms": 0.00368
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op267')"
+     ],
+     "ms": 0.00368
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op290'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op290')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op315'])"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op315')"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op338'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op338')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op363'])"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op363')"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op386'])"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op386')"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bcm",
+     "key": "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5",
+     "nodes": null,
+     "ms": 0.018784
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009664
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009696
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008224
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008576
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008512
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009888
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009728
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.00976
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.00976
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.010208
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009664
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.001632
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.001632
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bcm",
+     "key": "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5",
+     "nodes": null,
+     "ms": 0.018432
+    }
+   ],
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "2da344061a2ff1b1",
+     "B": "32bb98352f9dfe4a",
+     "C": "e1df933d3c941244",
+     "D": "ce74fc9813e08b8f",
+     "E": "ed5e8b0b283026a4",
+     "F": "e17efca27f583c1c"
+    },
+    "obs_max_abs": {
+     "A": 0.028455,
+     "B": 0.054442,
+     "C": 0.034502,
+     "D": 0.036238,
+     "E": 0.022975,
+     "F": 0.022048
+    },
+    "finite": true,
+    "gate_pass": true,
+    "gate_reason": "ok",
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 4522,
+     "pw_hits": 4522,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 4476,
+     "pw_recompile": 46,
+     "kernel_perf_bypass": 78
+    },
+    "match": {
+     "REF_A4": true,
+     "FR23": false,
+     "D89": false
+    },
+    "census": {
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct_n": 0,
+     "pw_hit_distinct_n": 39,
+     "n_probe_errors": 0
+    }
+   }
+  },
+  "pos4": {
+   "rc": 0,
+   "seconds": 81.2,
+   "position": "pos4",
+   "role": "pos4",
+   "pid": 2211871,
+   "reseed": 1,
+   "table": "results/autotune_pin_denoise_t25z16_ext.json",
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z19_t25z19_pos4_1796943935/inductor",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+   "fusion_bench_log": [
+    {
+     "fn": "config",
+     "benchmark_fusion": false,
+     "combo_kernels": false,
+     "max_autotune": false,
+     "combo_kernels_autotune": 1
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.002272
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.002272
+    },
+    {
+     "fn": "bcm",
+     "key": "c6rnyfxfwyxrk7w5iofqsuzfwfxkdin3ps5pomvnw6beigap5qjc",
+     "nodes": null,
+     "ms": 0.013984
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op27'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op27')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op50'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op50')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op75'])"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op75')"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op98'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op98')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op123'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op123')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op146'])"
+     ],
+     "ms": 0.00256
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op146')"
+     ],
+     "ms": 0.00256
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op171'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op171')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op194'])"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op194')"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op219'])"
+     ],
+     "ms": 0.00368
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op219')"
+     ],
+     "ms": 0.00368
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op242'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op242')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op267'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op267')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op290'])"
+     ],
+     "ms": 0.00368
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op290')"
+     ],
+     "ms": 0.00368
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op315'])"
+     ],
+     "ms": 0.003616
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op315')"
+     ],
+     "ms": 0.003616
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op338'])"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op338')"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op363'])"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op363')"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op386'])"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op386')"
+     ],
+     "ms": 0.00208
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.01024
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008544
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.00816
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009216
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.0088
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008512
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009216
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008544
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.0096
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 3.2e-05
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 3.2e-05
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.003744
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.003744
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op27'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op27')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op50'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op50')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op75'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op75')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op98'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op98')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op123'])"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op123')"
+     ],
+     "ms": 0.003648
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op146'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op146')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op171'])"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op171')"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op194'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op194')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op219'])"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op219')"
+     ],
+     "ms": 0.004096
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op242'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op242')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op267'])"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op267')"
+     ],
+     "ms": 0.003488
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op290'])"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op290')"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op315'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op315')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op338'])"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op338')"
+     ],
+     "ms": 0.004064
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op363'])"
+     ],
+     "ms": 0.002432
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op363')"
+     ],
+     "ms": 0.002432
+    },
+    {
+     "fn": "bcm",
+     "key": "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e",
+     "nodes": [
+      "OrderedSet(['op386'])"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op386')"
+     ],
+     "ms": 0.00352
+    },
+    {
+     "fn": "bcm",
+     "key": "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5",
+     "nodes": null,
+     "ms": 0.02048
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.0096
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008544
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008512
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008576
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.0088
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009632
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009216
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009888
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008704
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.009632
+    },
+    {
+     "fn": "bcm",
+     "key": "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha",
+     "nodes": null,
+     "ms": 0.008192
+    },
+    {
+     "fn": "bcm",
+     "key": "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6",
+     "nodes": [
+      "OrderedSet(['op6'])"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bfn",
+     "nodes": [
+      "SchedulerNode(name='op6')"
+     ],
+     "ms": 0.002048
+    },
+    {
+     "fn": "bcm",
+     "key": "c6rnyfxfwyxrk7w5iofqsuzfwfxkdin3ps5pomvnw6beigap5qjc",
+     "nodes": null,
+     "ms": 0.01392
+    }
+   ],
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "02ca280b52f1242f",
+     "B": "3fc442d3d6bdd5f9",
+     "C": "6a6f23c3c0226537",
+     "D": "06277d00decbe8d6",
+     "E": "fbcfca52e88ad306",
+     "F": "f15b7ff66635b333"
+    },
+    "obs_max_abs": {
+     "A": 0.029407,
+     "B": 0.057707,
+     "C": 0.037351,
+     "D": 0.036434,
+     "E": 0.021938,
+     "F": 0.021569
+    },
+    "finite": true,
+    "gate_pass": false,
+    "gate_reason": "obsC=0.037351 >= max(0.03, env 0.030014+0.005)",
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 4092,
+     "pw_hits": 4092,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 4048,
+     "pw_recompile": 44,
+     "kernel_perf_bypass": 71
+    },
+    "match": {
+     "REF_A4": false,
+     "FR23": true,
+     "D89": false
+    },
+    "census": {
+     "n_pw_freeze_lookups": 0,
+     "pw_freeze_distinct_n": 0,
+     "pw_hit_distinct_n": 38,
+     "n_probe_errors": 0
+    }
+   }
+  }
+ },
+ "verdict": {
+  "pattern": [
+   "REF_A4",
+   "D89",
+   "REF_A4",
+   "FR23"
+  ],
+  "reseed": [
+   0,
+   1,
+   0,
+   1
+  ],
+  "hashA": [
+   "2da344061a2ff1b1",
+   "89f96c08f05d7536",
+   "2da344061a2ff1b1",
+   "02ca280b52f1242f"
+  ],
+  "gate": [
+   true,
+   false,
+   true,
+   false
+  ],
+  "obsC": [
+   0.034502,
+   0.039026,
+   0.034502,
+   0.037351
+  ],
+  "pos2_vs_pos3_same": false,
+  "pos1_vs_pos3_same": true,
+  "r0_pair_same": true,
+  "r1_pair_same": false,
+  "H_reseed": false,
+  "H_pos": false,
+  "verdict": "INCONCLUSIVE/interaction: pattern=['REF_A4', 'D89', 'REF_A4', 'FR23'] (pos2vs3=False, pos1vs3=True, r1pair=False) \u2014 inspect forensics diff"
+ }
+}
