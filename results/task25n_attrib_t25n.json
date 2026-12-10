@@ -1,0 +1,162 @@
+{
+ "protocol": {
+  "phase": "task25n_attrib",
+  "batch": 2,
+  "table": "/cluster/data/users/yjy/FlowSpec/artifacts/task25m/table_iter5.json",
+  "envelope": {
+   "A": 0.027004,
+   "B": 0.023455,
+   "C": 0.028893,
+   "D": 0.016007,
+   "E": 0.027573,
+   "F": 0.032088
+  },
+  "ref_full_obsA": 0.034009,
+  "arms": {
+   "full": 0,
+   "cublas_gemm": 13,
+   "triton_gemm": 13
+  }
+ },
+ "installs": [
+  {
+   "label": "full",
+   "install_s": 24.1,
+   "obs_bit_hashes": {
+    "A": "8ecd73c90784e68d",
+    "B": "83672ac4a4e69200",
+    "C": "ea0bd41a72ac7afd",
+    "D": "4e63ebe78b98c147",
+    "E": "1346b8e6297219b4",
+    "F": "7169a9e200d48773"
+   },
+   "obs_max_abs": {
+    "A": 0.034009,
+    "B": 0.032592,
+    "C": 0.026783,
+    "D": 0.02074,
+    "E": 0.02638,
+    "F": 0.030973
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.034009>= 0.03",
+   "pin_stats": {
+    "lookups": 400,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 336,
+    "pad_hits": 336,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 55,
+    "pw_hits": 55,
+    "pw_freeze": 0,
+    "pw_native": 0
+   },
+   "gemm_fp": "db7692ba9f3cea0d"
+  },
+  {
+   "label": "cublas_gemm",
+   "install_s": 22.6,
+   "obs_bit_hashes": {
+    "A": "1e731ec0526f7cb3",
+    "B": "2838a80ab752a73f",
+    "C": "4e0301cd151c0847",
+    "D": "2a16609eb1938214",
+    "E": "271267322db08e37",
+    "F": "057400e1d044540f"
+   },
+   "obs_max_abs": {
+    "A": 0.026581,
+    "B": 0.024873,
+    "C": 0.02766,
+    "D": 0.017968,
+    "E": 0.027316,
+    "F": 0.035286
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "pin_stats": {
+    "lookups": 400,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 336,
+    "pad_hits": 336,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 74,
+    "pw_hits": 45,
+    "pw_freeze": 29,
+    "pw_native": 29
+   },
+   "gemm_fp": "0c2a6572de3f0a17"
+  },
+  {
+   "label": "triton_gemm",
+   "install_s": 22.8,
+   "obs_bit_hashes": {
+    "A": "5557e920755fa9dc",
+    "B": "ce806708e557946c",
+    "C": "96cb58c519754389",
+    "D": "fd99b3c73826e520",
+    "E": "f4c387304a778f31",
+    "F": "9b76600d0bffb12b"
+   },
+   "obs_max_abs": {
+    "A": 0.03498,
+    "B": 0.027964,
+    "C": 0.028638,
+    "D": 0.023126,
+    "E": 0.025699,
+    "F": 0.032994
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.03498>= 0.03",
+   "pin_stats": {
+    "lookups": 400,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 336,
+    "pad_hits": 336,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 53,
+    "pw_hits": 53,
+    "pw_freeze": 0,
+    "pw_native": 0
+   },
+   "gemm_fp": "f5337e146260bb35"
+  }
+ ],
+ "verdict": {
+  "obsA_full": 0.034009,
+  "obsA_cublas_gemm": 0.026581,
+  "obsA_base": 0.027004,
+  "SOURCE": "TRITON_GEMM_TEMPLATES"
+ },
+ "wall_s": 215.4
+}
