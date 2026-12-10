@@ -403,6 +403,18 @@ case "$PHASE" in
         # state.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25u_probe.py --tag "${TASK25U_TAG:-t25u}" ;;
+    task25v)
+        # Phase VI Task 25v: FRESH-CACHE canary (shared-cache poisoning
+        # hypothesis). 25t/25u ruled out weights/inputs/params/board/
+        # driver/reboot/libs/selection; leading suspect = shared-disk
+        # triton/inductor caches (writes in the 05:21-05:32 flip
+        # window). Parent makes fresh EMPTY cache dirs under
+        # artifacts/ and re-execs the child with them; child reruns
+        # the 25u measurement (eager hashes + golden-table canary vs
+        # 29542 REF). OLD hashes => poisoning confirmed; NEW hashes
+        # => caches innocent; neither => third regime.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25v_freshcache.py --tag "${TASK25V_TAG:-t25v}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
