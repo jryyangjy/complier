@@ -4037,3 +4037,51 @@ autotune_pin/execute_plan 均在位）。结果 → results/task25l_plan_e2e_t25
    不是基准噪声产物。
 4. 平局槽即使模板翻转，性能差 <2%（~0.0001ms/launch 级），对总延迟影响
    可忽略；无需"强制模板"选择策略。
+
+### 10.47 B=1 重验失败诊断（25l t25l3，job 29772）—— 库修复改变 pw pin 语义，A4 表 pw 覆盖不足
+
+**结果**（job 29772，COMPLETED，code 8346592）：
+- phase S 全过（legal_plan_ok / coupling_rejected / scope_rejected /
+  a4_listed 均 true）——策略作用域集成完好。
+- phase E **失败**：`gate=False`（gate_reason: obsC=0.036456 >=
+  max(0.03, env 0.030014+0.005)=0.035014），`hashes_match_a4=false`，
+  `zero_misses=false`。install_s=23.0，无异常，finite=true。
+- obs_max_abs：A=0.027948（<0.03 过）B=0.059552 C=0.036456（**败因**）
+  D=0.035359 E=0.024124 F=0.020845。
+
+**关键信号**（pin final_stats 对比 t25l2）：
+
+| 指标 | t25l2（旧代码，过门限） | t25l3（当前代码，失败） |
+|---|---|---|
+| GEMM lookups/hits | 400/400 | **400/400（misses=0，完好）** |
+| pw_lookups | 51 | **4624（×90）** |
+| pw_hits | 51 | 4622 |
+| pw_freeze | 0 | **2（pw_native=2）** |
+| obsA max_abs | 0.028455 | 0.027948 |
+
+**根因链**：t25l2（12-10 00:49）之后 autotune_pin.py 落地两个库修复——
+(1) 57d3fbc：check_autotune_cache bypass（pin 模式强制 miss，表成为唯一
+控制器；pw census instrumentation：hit/freeze 记录 kernel_name+config+
+name_in_table）；(2) 1fd9463（25z8）：`.kernel_perf` 融合基准计时缓存
+bypass（pin/capture 模式跳过读+写 => **每次 pin 运行做新鲜融合基准**）。
+旧语义下大部分 pw 决策在 codegen 期被 on-disk 缓存短路（pin 钩子不触发，
+故 t25l2 只有 51 次 pw lookup）；新语义下每个 pw 决策都到达 pin 钩子
+（4624 次），而 A4 表只有 26 个 pw 槽——2 个 pw 决策无槽可配 → **freeze**
+（运行时计时采样获胜者）→ 与 A4 验证时的内核选择不同 → 数值漂移 →
+obsC 超门限 + 哈希全变。
+
+**定性**：这不是 A4 GEMM 侧失效（GEMM pin 400/400 完好），而是 **pw 侧
+覆盖缺口**——与 B=2 线 25x/25y/25z 的 regime-flip 同病（golden 表先于
+freeze 普查存在）。B=2 已有成熟治愈协议（25z3：FR freeze 普查 → 扩展表
+→ FR2/FR3 双独立 fresh 运行位一致 → 25z6/25z7 门限验证）。
+
+** remedy：task25z16**（job 29774 排队）——25z3 协议参数化
+（--batch/--golden/--ext-out/--ref-hash/--results-prefix，默认值保持
+B=2 原行为）后做 B=1 重放：FR（fresh 缓存 + A4 golden + eager preamble）
+freeze 普查 → 扩展表 results/autotune_pin_denoise_t25z16_ext.json →
+FR2/FR3 位一致性 ⟺ 确定性 → SH 共享缓存对照。ref-hash 传 t25l3 哈希
+（信息性：fresh 缓存 FR 抽样是否复现共享缓存 t25l3 抽样）。
+扩展表确定后，下一步 = 25l 式门限验证（--table 参数化）+ 最终 capstone。
+
+**纪律**：不放宽门限；不因 t25l3 失败关闭 B=1 方向——GEMM 侧证据完好，
+缺口在 pw 覆盖，有已验证的治愈协议。
