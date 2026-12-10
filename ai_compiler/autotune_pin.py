@@ -269,8 +269,10 @@ class AutotunePin:
                     if pin.forensics is not None:
                         try:
                             cur_keys = {c.hash_key() for c in choices}
-                            served = min(choices,
-                                         key=lambda c: timings[c.hash_key()])
+                            # NOTE: timings is keyed by the choice
+                            # OBJECTS ({c: slot[c.hash_key()]}), not by
+                            # hash strings — index with c, not c.hash_key()
+                            served = min(choices, key=lambda c: timings[c])
                             full = min(slot, key=lambda k: slot[k])
                             pin.forensics.append({
                                 "op": op, "key": cache_key[:120],
@@ -281,8 +283,11 @@ class AutotunePin:
                                 "recorded_winner": full,
                                 "winner_drift": full not in cur_keys,
                             })
-                        except Exception:
-                            pass
+                        except Exception as _e:
+                            # never silent: a broken probe must show up
+                            # in the dump, not vanish (25z v1 lesson)
+                            pin.forensics.append(
+                                {"error": repr(_e)[:200]})
                     if pin.record:
                         pin._record(op, cache_key, precision, choices,
                                     timings, src="table")
