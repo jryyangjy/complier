@@ -3544,3 +3544,61 @@ bit-identical <=> 确定性钉扎达成）→ SH（共享+扩表+旁路，量化
 pw 侧全表供、regime 钉死 => 下一步对冻结系统做门限验证（B2 协议）；
 FR2 仍 freeze 且 name_in_table 非空 => pw 键状态依赖（fn.src 含路
 径）=> 键归一 + 重录。
+
+### 10.38 确定性钉扎达成（25z3）+ 门限首验挂 obs-A（25z4）+ 共享态载体二分 = inductor 缓存（25z5）
+
+**Task 25z3（29660）：PINNED_DETERMINISTIC —— regime 根因修复落地**：
+- FR 普查（金表）：**15 个 pw FREEZE 内核，全部 name_in_table=[]**
+  —— 金表**真缺席**（capture 时代 best_config 短路造成的覆盖缺口，
+  非键失配；3 个内核 kernel_name=Placeholder.DESCRIPTIVE_NAME）。
+- **扩表**（金表 + 15 freeze 槽，pw 55→70，其余节不变）=> FR2/FR3：
+  **pw_freeze=0、1165/1165 全表供、两次独立全新运行 6 obs 逐位一致**
+  （A=fce271f5 B=6575bf76 C=354b8733 D=1125c49e E=86048668
+  F=d08296ce）——**确定性钉扎达成**；扩表冻结的正是 FR 自己的抽签
+  （FR==FR2==FR3）。`pw_cache_bypass`=215 触发（旁路补丁生效）。
+- 残余：SH（共享+扩表+旁路）仍 = 27898158，尽管 pw 1722/1722 全表
+  供、0 freeze、GEMM 已证清白（25z2 subset=0/drift=0）=> 共享 vs
+  全新之差**不再是 pw 选择**。
+
+**Task 25z4（29661）：门限首验 GATE_FAIL（仅 obs-A）+ 跨作业确定性
+确认**：
+- PIN 子进程**逐位复现冻结系统**（哈希==FR2/FR3，0 freeze，
+  1070/1070 表供，bypass=216）——确定性钉扎真实且跨作业成立。
+- 门限：**obs-A max_abs=0.030842 > 0.03 绝对门限**（B-F 全过 parity）。
+  误差落在 Task-25b「坏簇」带（0.0307-0.0332）：**门限位于
+  compiled-vs-eager 误差分布之内**，跑哪套配置决定过/不过。
+- **BASE envelope 同协议漂移**（25y-B2 0.023127 → 25z4-BASE
+  0.030301）——base（无钉扎）自带原生计时采样决策（pad_mm 基准
+  等）=> 参考 envelope era-不稳定；**绝对 obs-A<0.03 是稳定约束**。
+
+**Task 25z5（29663）：共享态载体二分 = INDUCTOR_CARRIER**：
+- X0（共享+共享）=27898158；**X1（共享 inductor + 全新 triton）
+  =27898158**；**X2（全新 inductor + 共享 triton）=fce271f5** =>
+  **共享 inductor 缓存目录是载体，triton 侧干净**（150/150 SASS
+  全同，269/269 内容同）。结构 hints：X0/X1 pw_hits=1722/bypass=204，
+  X2 pw_hits=1165/bypass=215 —— 共享 inductor 改变**编译/实例化
+  结构本身**。
+- 静态定位嫌疑：共享目录独有 **`aotautograd/`（225 条，最老
+  Dec-8，26 条 Dec-9 写入，今日 0 写入 = 命中而非未命中）** +
+  `fxgraph/`（112 条，FX_GRAPH_CACHE=0 下惰性，全新运行从不建此
+  目录）。`aotautograd/` = torch._functorch AOT autograd 缓存
+  （AOTAutogradCacheEntry pickle，含 compiled_fw），由
+  `torch._functorch.config.enable_autograd_cache` 门控 —— env 旋钮
+  **`TORCHINDUCTOR_AUTOGRAD_CACHE`，默认 True，env.sh 从未设置**；
+  `TORCHINDUCTOR_FX_GRAPH_CACHE=0` **管不到它**。
+- 假设：今日共享态运行**命中陈旧 AOT 条目**（加载旧时代编译图），
+  加载的 AOT 图与全新 trace 结构不同（节点序/AOT ID —— 已知
+  AOT-ID 卫生缺陷）=> codegen 缓存键/图结构不同 => 数值翻转，而同
+  时所有选择仍表供（1722/1722 pw、400/400 GEMM、0 drift）。
+
+**在途（29664/29665）**：
+- **25z5b**：A0（X1 复刻，对照）vs **A1（A0 +
+  TORCHINDUCTOR_AUTOGRAD_CACHE=0）**。A1==fce271f5 => AOT 缓存坐实
+  载体，修复 = env.sh 加 `TORCHINDUCTOR_AUTOGRAD_CACHE=0`（或逐实验
+  缓存目录）——**钉扎系统从未坏，是部署路径在加载旧时代编译图**。
+- **25z6**：freeze 抽签搜索（门限为验收，绝不放宽）。15 个 freeze
+  配置是计时抽签；每个全新子进程的 canary 运行已执行其内存冻结抽签
+  => 哈希 + 逐 obs max_abs 同run 得出。首个过门限抽签 =>
+  `task25z6_table_pass.json`（25z7 用两次独立全新 PIN 运行验证：
+  逐位一致 + 门限复现）。各抽签 A 平坦偏高 => 误差 GEMM/表 borne =>
+  下一杠杆 = GEMM 赢家重录（Task-25b 轴）。
