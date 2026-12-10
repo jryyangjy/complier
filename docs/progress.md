@@ -3649,3 +3649,25 @@ FR2 仍 freeze 且 name_in_table 非空 => pw 键状态依赖（fn.src 含路
   门限有效。**门限从未放宽**。
 - 解锁：pin_pipeline B=2 验证（task25r，job 29668 在途）+
   机制折叠进 CompilePlan 搜索空间。
+
+**机制折叠（已落地，d184143）**：
+- `pin_table_info()`（AI 搜索上下文）现在暴露每张 pin 表的
+  **数值门限地位**（meta.gate_verified => gate.max_abs_A + 验证
+  出处），并识别 `autotune_pin_denoise_*` 命名之外的 gate 验证表
+  （task25z6_table_pass.json：B=2、70 pw、maxA=0.021984、25z7
+  验证）。pass 表 meta 已写入 gate_verified 记录。
+- 提示词 autotune_pin 作用域说明更新：**表的 freeze 抽签决定
+  compiled-vs-eager 误差在门限带内的位置**（实测 0.022-0.048 跨
+  抽签），workload 匹配时优先选 gate 验证表；无 gate 记录的表
+  确定性成立但**未经门限验证**。
+- 25s 佐证（§10.36）：pipeline 派生侧 A1（all-forced + latency
+  pw）= 0.0353 ≈ A2（derived）= 0.036 => **pipeline 抽签的 GEMM
+  候选集携带残差，pw 重录无罪** —— 与 25z6（金表 GEMM 集上 pw
+  抽签摆动 0.022-0.033）不矛盾：误差载体随 GEMM 选择集变化。
+
+**在途（29668，task25r2）**：capture1-4 连续坏签
+（0.0433/0.0392/0.0432/0.0415，max_attempts=6）——与 29557 同
+模式；后续走 outcome-B 强制阶梯（每 rung = 强制 GEMM 槽 + pw
+重录 + pin 门验）。本轮与 29557 的关键差异：**check_autotune_
+cache 旁路修复（57d3fbc）已在库内**，回放路径不再被 codegen
+短路，阶梯门验结果待读。
