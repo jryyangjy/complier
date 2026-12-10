@@ -3864,3 +3864,72 @@ elementwise / gemm（硬边界）/ other。
 Inductor 融合产物对比（base reduce-overhead vs max-autotune 的融合结构差异），
 或对候选漏融 family 做融合实验。**结果文件**：
 results/task25z13_m50_fusion_static_t25z13.json。
+
+### 10.43 M=50 融合产物运行时普查（25z14，job 29694）—— Inductor 实际融合
+结构解码：ma 产生 **7 个 base 完全没有的模板内核（500 launches）**，远超
+o_proj 一个；q/k/v/gate/up/down denoise linear **未被模板融合**（仍 cutlass_tc）
+
+**动机**：§10.42 的静态普查判定"所有 M=50 GEMM family 均带融合 consumer，
+无 family 处于硬 GEMM 边界"，但不能判定 Inductor 是否已实现这些融合。
+Task 25b 运行时普查只保留 top-8 内核 + family 聚合，丢失融合结构细节。
+Inductor 内核名本身编码融合产物：`triton_tem_fused_*` = GEMM+epilogue 模板
+融合（max-autotune 机制），`triton_poi_fused_*` = pointwise 链融合，
+`cutlass_*wmma*` = 未融合 cuBLASLt GEMM。
+
+**方法**（benchmarks/task25z14_fusion_products.py，job 29694，B=1）：配对
+base(reduce-overhead) vs max-autotune 于完整 best system，捕获**完整内核名
+普查**（非 top-8），diff 两者融合结构。
+
+**结果**（results/task25z14_fusion_products_t25z14.json）：
+
+| 指标 | base | ma | diff |
+|---|---|---|---|
+| 总 launches/predict | 3314.0 | 3133.5 | -180.5 |
+| 总 GPU ms/predict | 20.441 | 19.538 | **-0.903** |
+| cutlass_tc launches | 1246 | 746 | **-500** |
+| cutlass_tc ms | 17.014 | 14.395 | -2.619 |
+| tem_fused launches | **0** | **500** | **+500** |
+| tem_fused ms | 0 | 1.721 | +1.721 |
+| poi_fused launches | 1031 | 871 | -160 |
+| triton_other launches | 666 | 666 | 0 |
+
+**ma 独有的 7 个模板内核**（base 全为 0）：
+
+| 模板名 | launches | ms | 归属 |
+|---|---|---|---|
+| `mm_permute_t_view_15` | 160 | 1.034 | **o_proj**（denoise linear） |
+| `softmax…bmm…slice_sub…` | 80 | 0.168 | **attention** QK^T |
+| `softmax…bmm…split_with_sizes…` | 80 | 0.211 | **attention** QK^T |
+| `bmm…transpose_unsqueeze_view_10` | 80 | 0.125 | **attention** PV |
+| `bmm…transpose_unsqueeze_view_22` | 80 | 0.114 | **attention** PV |
+| `add_addmm_mean_mul_pow_rsqrt…` | 10 | 0.053 | addmm+layernorm |
+| `addmm_t_view_0` | 10 | 0.017 | addmm |
+
+**关键结论**：
+1. **max-autotune 的融合远不止 o_proj**：还融合了 attention bmm matmuls
+   （4 个模板，320 launches）和 addmm+layernorm（20 launches）。Task 25b
+   只识别了 o_proj，低估了融合范围。
+2. **q/k/v/gate/up/down denoise linear 未被模板融合**：它们仍为 cutlass_tc
+   （未融合 cuBLASLt），其 consumer（head-split view / silu-mul / residual
+   add_）落入独立 pointwise 内核（如 `mul_silu_split_with_sizes`，160
+   launches，0.138ms under ma）。
+3. **25z13 的"融合机会"判定需修正**：q/k/v/gate/up/down 的 consumer 已被
+   Inductor pointwise 融合吸收（独立内核），但 GEMM 本身未与 epilogue 模板
+   融合。max-autotune 已 benchmark 这些 shapes 的模板并选择 cuBLASLt（即模板
+   未获胜），非"漏融"。
+4. **净 GPU 赢面 -0.903ms** 来自 500 cutlass_tc launches（2.619ms）被 500
+   tem_fused launches（1.721ms）替换。o_proj 模板（1.034ms/160 launches）是
+   最大单一贡献，attention bmm（0.618ms/320 launches）次之。
+
+**对 M=50 主线的意义**：
+- o_proj 融合赢面已确认（-0.84ms wall，Task 25b），但 numerics stochastic
+  → BLOCKED。
+- attention bmm 融合是**新发现的赢面来源**，Task 25b/25z13 未单独识别。
+- q/k/v/gate/up/down 的模板未获胜（cuBLASLt 更快），在当前 Inductor 模板
+  搜索空间内已是最优。进一步优化需自定义模板或不同 backend（Task 2/25z12
+  已关闭 hand-Triton 路径）。
+
+**下一步**：(a)  investigate 为何 q/k/v/gate/up/down 模板未获胜（Inductor
+autotune 决策日志）；(b) 或 pivot 到 B=1 确定性系统（需 B=1 golden table，
+成本高）；(c) 或 investigate attention bmm 融合的 determinism（是否也受
+autotune stochasticity 影响）。
