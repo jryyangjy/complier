@@ -358,6 +358,19 @@ case "$PHASE" in
         # 'highest'->'high' meta fix for the manually-captured table).
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25q_hybrid_e2e.py --tag "${TASK25Q_TAG:-t25q}" ;;
+    task25r)
+        # Phase VI Task 25r: pin_pipeline end-to-end validation at B=2.
+        # ai_compiler/pin_pipeline.py encodes the 25m->25p hand chain
+        # (envelope -> capture loop -> per-slot attribution -> hybrid
+        # transform -> pw re-capture -> pin validation -> perf) as ONE
+        # deterministic offline procedure. Run unattended: expected
+        # outcome B (latency winners biased at B=2), pipeline derives
+        # its own hybrid table. Pre-registered: PIPELINE_VALIDATED =
+        # validation ok AND perf median <= -2.0ms (25p hand: -3.752).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25r_pipeline.py \
+            --rounds "${TASK25R_ROUNDS:-3}" --iters "${TASK25R_ITERS:-30}" \
+            --warmup "${TASK25R_WARMUP:-5}" --tag "${TASK25R_TAG:-t25r}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
