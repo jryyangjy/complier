@@ -1,0 +1,291 @@
+{
+ "protocol": {
+  "phase": "task25w_fresh2x",
+  "batch": 2,
+  "ref_b2h1": {
+   "A": "4e39c86cbd815505",
+   "B": "b99dbaed2f303580",
+   "C": "9d5fc5c972687cd6",
+   "D": "720c51f953c54514",
+   "E": "3a86ed8a95878ed9",
+   "F": "6ca46f4a3a8e0253"
+  },
+  "newreg_canary_a": "27898158acb040d0",
+  "fresh1_canary_a_29602": "eec48f00d0cdf3ab"
+ },
+ "cache_roots": {
+  "A": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache1_1796890154",
+  "B": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache2_1796890154",
+  "C": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache1_1796890154"
+ },
+ "children": {
+  "A": {
+   "rc": 0,
+   "seconds": 88.4,
+   "role": "A",
+   "pid": 374252,
+   "cache_env": {
+    "TRITON_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache1_1796890154/triton",
+    "TORCHINDUCTOR_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache1_1796890154/inductor",
+    "XDG_CACHE_HOME": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache1_1796890154/xdg"
+   },
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "656f1c9a5cea61f2",
+     "B": "01bc4cc8a0d2380e",
+     "C": "11363e69e3e44116",
+     "D": "19f117ac660d3dac",
+     "E": "c95b31d644649f0c",
+     "F": "20877e723854feb6"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 1165,
+     "pw_hits": 1150,
+     "pw_freeze": 15,
+     "rebmk": 0,
+     "pw_reuse": 1108,
+     "pw_recompile": 42
+    },
+    "pw_freeze_detail": [
+     {
+      "kind": "pw",
+      "key": "d31b49347674c371",
+      "kernel_name": "triton_poi_fused_native_layer_norm_2"
+     },
+     {
+      "kind": "pw",
+      "key": "cdae32222db67951",
+      "kernel_name": "triton_red_fused_add_addmm_native_layer_norm_view_3"
+     },
+     {
+      "kind": "pw",
+      "key": "aa863ace0488d601",
+      "kernel_name": "triton_per_fused_add_addmm_native_layer_norm_view_4"
+     },
+     {
+      "kind": "pw",
+      "key": "cb14e1438397dee4",
+      "kernel_name": "triton_poi_fused_add_addmm_native_layer_norm_view_5"
+     },
+     {
+      "kind": "pw",
+      "key": "b251c063842fe364",
+      "kernel_name": "triton_poi_fused_addmm_gelu_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "d32473d0aece213b",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_native_layer_norm_permute_view_11"
+     },
+     {
+      "kind": "pw",
+      "key": "cca0c3246325576a",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "5a66daf3291ed4c7",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "a03191d64da53ac8",
+      "kernel_name": "triton_poi_fused__to_copy_clone_transpose_3"
+     },
+     {
+      "kind": "pw",
+      "key": "62fa70742aba1543",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "c385a6badfb27b27",
+      "kernel_name": "triton_poi_fused_clone_permute_view_7"
+     },
+     {
+      "kind": "pw",
+      "key": "04cc52c93d7c1e27",
+      "kernel_name": "triton_poi_fused__unsafe_view_mul_silu_9"
+     },
+     {
+      "kind": "pw",
+      "key": "403c6079a6ee5fa0",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "56624d8624163c94",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "c7040905ce76af10",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     }
+    ]
+   }
+  },
+  "B": {
+   "rc": 0,
+   "seconds": 87.4,
+   "role": "B",
+   "pid": 377340,
+   "cache_env": {
+    "TRITON_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache2_1796890154/triton",
+    "TORCHINDUCTOR_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache2_1796890154/inductor",
+    "XDG_CACHE_HOME": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache2_1796890154/xdg"
+   },
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "656f1c9a5cea61f2",
+     "B": "01bc4cc8a0d2380e",
+     "C": "11363e69e3e44116",
+     "D": "19f117ac660d3dac",
+     "E": "c95b31d644649f0c",
+     "F": "20877e723854feb6"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 1165,
+     "pw_hits": 1150,
+     "pw_freeze": 15,
+     "rebmk": 0,
+     "pw_reuse": 1108,
+     "pw_recompile": 42
+    },
+    "pw_freeze_detail": [
+     {
+      "kind": "pw",
+      "key": "d31b49347674c371",
+      "kernel_name": "triton_poi_fused_native_layer_norm_2"
+     },
+     {
+      "kind": "pw",
+      "key": "cdae32222db67951",
+      "kernel_name": "triton_red_fused_add_addmm_native_layer_norm_view_3"
+     },
+     {
+      "kind": "pw",
+      "key": "aa863ace0488d601",
+      "kernel_name": "triton_per_fused_add_addmm_native_layer_norm_view_4"
+     },
+     {
+      "kind": "pw",
+      "key": "cb14e1438397dee4",
+      "kernel_name": "triton_poi_fused_add_addmm_native_layer_norm_view_5"
+     },
+     {
+      "kind": "pw",
+      "key": "b251c063842fe364",
+      "kernel_name": "triton_poi_fused_addmm_gelu_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "d32473d0aece213b",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_native_layer_norm_permute_view_11"
+     },
+     {
+      "kind": "pw",
+      "key": "cca0c3246325576a",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "5a66daf3291ed4c7",
+      "kernel_name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_po"
+     },
+     {
+      "kind": "pw",
+      "key": "a03191d64da53ac8",
+      "kernel_name": "triton_poi_fused__to_copy_clone_transpose_3"
+     },
+     {
+      "kind": "pw",
+      "key": "62fa70742aba1543",
+      "kernel_name": "triton_poi_fused__unsafe_view_clone_expand_transpose_unsqueeze_view_6"
+     },
+     {
+      "kind": "pw",
+      "key": "c385a6badfb27b27",
+      "kernel_name": "triton_poi_fused_clone_permute_view_7"
+     },
+     {
+      "kind": "pw",
+      "key": "04cc52c93d7c1e27",
+      "kernel_name": "triton_poi_fused__unsafe_view_mul_silu_9"
+     },
+     {
+      "kind": "pw",
+      "key": "403c6079a6ee5fa0",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "56624d8624163c94",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     },
+     {
+      "kind": "pw",
+      "key": "c7040905ce76af10",
+      "kernel_name": "Placeholder.DESCRIPTIVE_NAME"
+     }
+    ]
+   }
+  },
+  "C": {
+   "rc": 0,
+   "seconds": 80.5,
+   "role": "C",
+   "pid": 380363,
+   "cache_env": {
+    "TRITON_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache1_1796890154/triton",
+    "TORCHINDUCTOR_CACHE_DIR": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache1_1796890154/inductor",
+    "XDG_CACHE_HOME": "/cluster/data/users/yjy/FlowSpec/artifacts/task25w_cache1_1796890154/xdg"
+   },
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "656f1c9a5cea61f2",
+     "B": "01bc4cc8a0d2380e",
+     "C": "11363e69e3e44116",
+     "D": "19f117ac660d3dac",
+     "E": "c95b31d644649f0c",
+     "F": "20877e723854feb6"
+    },
+    "canary_match_29542": false,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 829,
+     "pw_hits": 829,
+     "pw_freeze": 0,
+     "rebmk": 0,
+     "pw_reuse": 787,
+     "pw_recompile": 42
+    },
+    "pw_freeze_detail": []
+   }
+  }
+ },
+ "verdict": {
+  "A_eq_B": true,
+  "A_eq_C": true,
+  "B_eq_C": true,
+  "A_eq_29602_fresh": false,
+  "A_eq_29542_ref": false,
+  "A_eq_newreg": false,
+  "pw_freeze_counts": {
+   "A": 15,
+   "B": 15,
+   "C": 0
+  },
+  "readout": "FRESH_DETERMINISTIC => cache STATE decides numerics; regimes are stable cache-content states => cache-entry forensics next"
+ }
+}

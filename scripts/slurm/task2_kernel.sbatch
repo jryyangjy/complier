@@ -427,6 +427,18 @@ case "$PHASE" in
         # Children also dump pw-freeze detail from the live pin object.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25w_fresh2x.py --tag "${TASK25W_TAG:-t25w}" ;;
+    task25x)
+        # Phase VI Task 25x: regime sampling + fresh-regime BASE
+        # envelope. 25w: fresh==fresh==warm (656f1c9a) but 29602
+        # (fresh, same code, eager preamble before canary) gave
+        # eec48f00. Children: F1/F2/F3 fresh dirs (25w protocol),
+        # P1 fresh dir WITH eager preamble (25v protocol — H2 test),
+        # S1 shared cache (does 27898158 still reproduce?), BASE
+        # fresh dir with NO pin = per-obs max_abs vs pre-install
+        # eager (the gate number that unblocks pin_pipeline B=2).
+        # Board UUIDs recorded per child.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25x_regime_sample.py --tag "${TASK25X_TAG:-t25x}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
