@@ -56,26 +56,29 @@ ROOT = Path(__file__).resolve().parents[1]
 _VIEW_LIKE = {"view", "permute", "reshape", "transpose", "t", "slice",
               "split", "chunk", "unsqueeze", "squeeze", "expand", "alias",
               "detach", "contiguous", "as_strided"}
-_ELEMENTWISE = {"silu", "gelu", "mul", "add", "sub", "div", "sigmoid",
-                "tanh", "relu", "neg", "exp", "clamp", "where",
+# add_ = in-place residual add (o_proj/down_proj output -> residual stream);
+# it is an epilogue-fusible elementwise op, so it must count (v1 missed it
+# because only the non-in-place "add" was listed => o_proj/down_proj looked
+# consumer-free). clone/to/_assert_tensor_metadata are memory/metadata ops,
+# not arithmetic fusion targets, and stay in "other".
+_ELEMENTWISE = {"silu", "gelu", "mul", "add", "add_", "sub", "div",
+                "sigmoid", "tanh", "relu", "neg", "exp", "clamp", "where",
                 "masked_fill", "rsub", "reciprocal", "sqrt", "abs"}
 _GEMM = {"mm", "addmm", "bmm", "matmul", "linear"}
-# aten/operator-prefixed target names reduce to these basenames
-_BASE_OVERRIDE = {"aten::silu": "silu", "aten::mul": "mul",
-                  "aten::add": "add", "aten::mm": "mm",
-                  "aten::addmm": "addmm", "aten::bmm": "bmm",
-                  "aten::matmul": "matmul", "aten::linear": "linear",
-                  "aten::permute": "permute", "aten::view": "view",
-                  "aten::reshape": "reshape", "aten::t": "t",
-                  "aten::transpose": "transpose", "aten::split": "split",
-                  "aten::chunk": "chunk", "aten::slice": "slice",
-                  "aten::unsqueeze": "unsqueeze", "aten::squeeze": "squeeze"}
+# Captured-graph targets are torch.ops.<ns>.<op>[.<overload>] (e.g.
+# torch.ops.aten.view.default) or aten.<op>[.<overload>]; the op NAME is
+# the segment before the overload, NOT the last segment. (Task 25z13 v1
+# bug: parts[-1] returned the "default" overload => EVERY consumer was
+# misclassified as other:default, masking the real fusion opportunities.)
+_ATEN_OP_RE = re.compile(
+    r"^(?:torch\.ops\.)?(?:aten|prims)\.([A-Za-z_][A-Za-z0-9_]*)")
 
 
 def _base_op(target):
     s = str(target)
-    if s in _BASE_OVERRIDE:
-        return _BASE_OVERRIDE[s]
+    m = _ATEN_OP_RE.match(s)
+    if m:
+        return m.group(1)
     parts = s.split(".")
     return parts[-1] if parts else s
 
