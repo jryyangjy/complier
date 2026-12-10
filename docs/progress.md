@@ -4130,3 +4130,49 @@ base 臂方差大（std 4.865，P95 32.0），pin 臂更稳（std 3.959）——
 + 边际分析（§10.46）+ 失败诊断（§10.47）+ **pin 系统延迟/结构 capstone
 （本节）**。剩余：25z16 扩展表确定性（job 29775 排队）→ 25z17 门限验证
 → 最终 B=1 确定性系统宣告。
+
+### 10.49 25z16b（job 29775）—— B=1 扩展表 PINNED_DETERMINISTIC + 双确定性 regime 发现
+
+**首次提交失败（job 29774，52s）**：`_plan_dict` 的 `relative_to(ROOT)`
+对相对路径 `--golden` 抛 ValueError（原 B=2 传绝对路径故未暴露）。修复：
+`Path(table_path).resolve().relative_to(ROOT)`。重提交 tag t25z16b。
+
+**结果（results/task25z16_b1_pw_census_t25z16b.json，verdict
+PINNED_DETERMINISTIC）**：
+
+| 子运行 | 缓存 | 表 | pw freeze | pw hits/lookups | GEMM | hash A |
+|---|---|---|---|---|---|---|
+| FR | fresh | A4 golden | **13** | 4401/4414 | 400/400 drift=0 | 89f96c08 |
+| FR2 | fresh | **扩展表** | **0** | 4065/4065 | 400/400 drift=0 | **02ca280b** |
+| FR3 | fresh | 扩展表 | **0** | 4092/4092 | 400/400 drift=0 | **02ca280b** |
+| SH | shared | 扩展表 | **0** | 4946/4946 | 400/400 drift=0 | **2da34406 = REF_A4** |
+
+**FR freeze 普查**：13 个 freeze 槽（11 个 distinct 内核：layer_norm×3、
+silu、gelu、permute、add_addmm、red_fused 等 pointwise/reduction +
+1 个 Placeholder.DESCRIPTIVE_NAME + 1 个 key-mismatch
+（name_in_table=['8f90fadbaef584e6']））→ 扩展表 = A4(26 pw) + 13 =
+results/autotune_pin_denoise_t25z16_ext.json（39 pw 槽）。
+
+**FR2 == FR3 位一致**（6 obs 全哈希：A=02ca280b52f1242f B=3fc442d3d6bdd5f9
+C=6a6f23c3c0226537 D=06277d00decbe8d6 E=fbcfca52e88ad306 F=f15b7ff66635b333）
+⟺ **B=1 确定性 pinning 达成**（fresh 缓存自含 regime；与 B=2 25z7 验证
+同构）。FR2/FR3 pw lookup 计数不同（4065 vs 4092）但选择全表服务、哈希
+一致——计数是 lookup 路径噪声，选择是确定的。
+
+**SH 重大发现**：共享缓存 + 扩展表 → 哈希 **精确等于 REF_A4_PIN_HASHES**
+（2da34406/32bb9835/e1df933d/ce74fc98/ed5e8b0b/e17efca2，即 25k/25l2
+验证过门限的 A4 时代抽样）。即：
+1. t25l3 失败的唯一原因是 2 个 pw freeze（扩展表治愈后共享缓存回到
+   A4 时代 regime）；
+2. **存在两个确定性 regime**：SH regime（共享缓存确定性提供 A4 时代
+   过门限抽样，但依赖盘上缓存状态——部署脆弱性）与 FR regime（fresh
+   缓存自含，表存在即可复现，门限未验证）。与 25y-B4（B=2 共享缓存
+   确定性提供 29557 时代数值）同规律。
+
+**下一步（25z17，jobs 29776/29777 排队）**：扩展表经生产 plan 路径
+（25l 参数化 --table/--ref-hashes）双 regime 门限验证——
+t25z17f（fresh，ref=FR2/FR3 哈希）+ t25z17s（shared，ref=REF_A4 哈希）。
+期望：t25z17s 复现 t25l2 门限通过（obsC 0.034502 < 0.035014，边际
+0.0005 极薄）；t25z17f 给出 FR regime 的门限首验。两者任一过门限即
+B=1 确定性系统交付；FR regime 为部署首选（自含），SH regime 为 A4 时代
+连续性证据。
