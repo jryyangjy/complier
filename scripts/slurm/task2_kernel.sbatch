@@ -708,6 +708,21 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z18_protocol_grid.py \
             --tag "${TASK25Z18_TAG:-t25z18}" ;;
+    task25z19)
+        # Phase VI Task 25z19: separate the two confounded flip factors —
+        # reseed vs job position (GPU warm-up). 25z18 left reseed and
+        # position perfectly confounded (every pos>=2 run reseeded). Four
+        # sequential children, each its OWN fresh cache dir (cache held
+        # constant), reseed pattern [0,1,0,1] across positions 1..4.
+        # H_pos: pos1=89f96c08 & pos>=2=02ca280b (warm-up drives it);
+        # H_reseed: r0 children=89f96c08 & r1 children=02ca280b. Plus
+        # observational fusion-benchmark forensics (TritonScheduling
+        # benchmark_codegened_module/fused_nodes/combo_kernel) to diff the
+        # fusion-decision call sets/ms across positions -> informs the
+        # fusion-timing pin (.kernel_perf values keyed by source hash).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z19_separation.py \
+            --tag "${TASK25Z19_TAG:-t25z19}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
