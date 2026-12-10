@@ -138,7 +138,7 @@ def child(json_out: Path, role: str, table: Path):
         rec["pin_stats"] = {k: fs.get(k) for k in
                             ("lookups", "hits", "pw_lookups", "pw_hits",
                              "pw_freeze", "pw_reuse", "pw_recompile",
-                             "pw_cache_bypass")}
+                             "pw_cache_bypass", "kernel_perf_bypass")}
     except Exception as e:
         import traceback; traceback.print_exc()
         rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"

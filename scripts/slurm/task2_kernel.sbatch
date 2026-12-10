@@ -558,6 +558,17 @@ case "$PHASE" in
         export AUDIT_DIR=/cluster/data/users/yjy/FlowSpec/cache/inductor
         python benchmarks/task25z8_cache_audit.py \
             --json-out "results/task25z8_cache_audit_${TASK25Z8_TAG:-t25z8}.json" ;;
+    task25z9)
+        # Phase VI Task 25z9: validate the .kernel_perf carrier fix.
+        # 25z8 audit: shared inductor dir feeds 215 stale .kernel_perf
+        # fusion-benchmark timings => ComboKernel can_fuse flips =>
+        # regime flip. Library fix (pin/capture bypasses .kernel_perf
+        # read+write) mock-tested. K0 shared+EXT (expect fce271f5 =
+        # carrier proven + fix works), K1 fresh+EXT (regression,
+        # expect fce271f5), K2 shared+PASS table (expect e9a20612 +
+        # gate reproduced = deploy-robust).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z9_kperf_fix.py --tag "${TASK25Z9_TAG:-t25z9}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

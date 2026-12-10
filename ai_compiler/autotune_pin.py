@@ -220,7 +220,7 @@ class AutotunePin:
                       "bmt_sets": 0,
                       "pw_lookups": 0, "pw_hits": 0, "pw_freeze": 0,
                       "pw_native": 0, "pw_reuse": 0, "pw_recompile": 0,
-                      "pw_cache_bypass": 0}
+                      "pw_cache_bypass": 0, "kernel_perf_bypass": 0}
         self.miss_detail: list[dict] = []
         self.events: list[dict] = []
         # Optional forensic sink (Task 25z): when not None, every table
@@ -522,6 +522,47 @@ class AutotunePin:
         _th.CachingAutotuner._coordinate_descent_tuning = \
             _coordinate_descent_tuning
         _th.check_autotune_cache = check_autotune_cache_pin
+
+        # 25z8: the .kernel_perf FUSION-benchmark timing cache. The
+        # ComboKernel fusion decision (scheduler can_fuse: fuse iff
+        # ms2-clone < ms1) is benchmark-driven, and
+        # benchmark_codegened_module / benchmark_combo_kernel load
+        # cached timings from <module>.kernel_perf next to the
+        # generated code. That cache is NOT gated by
+        # TORCHINDUCTOR_FX_GRAPH_CACHE and NOT covered by the
+        # check_autotune_cache bypass — a shared cache dir feeds
+        # stale timings against freshly measured counterparts =>
+        # fusion-structure flips => reduction-order changes => the
+        # regime flip (25z8 audit: 215 .kernel_perf files read in one
+        # run; shared-era 27898158 vs fresh fce271f5). In pin/capture
+        # mode force FRESH fusion benchmarks both sides of every
+        # comparison: read side via os.path.exists (the closures
+        # resolve it at call time), write side by skipping
+        # .kernel_perf writes (a pinned run never mutates the
+        # on-disk cache). Extension-scoped, restored on uninstall.
+        import os.path as _osp
+        orig_exists = _osp.exists
+        _KP_SUFFIX = ".kernel_perf"
+
+        def _exists_pin(path):
+            try:
+                if isinstance(path, str) and path.endswith(_KP_SUFFIX):
+                    pin.stats["kernel_perf_bypass"] += 1
+                    return False
+            except Exception:
+                pass
+            return orig_exists(path)
+
+        from torch._inductor.codegen import triton as _triton_codegen
+        orig_write_atomic = _triton_codegen.write_atomic
+
+        def _write_atomic_pin(path, data, *a, **k):
+            if isinstance(path, str) and path.endswith(_KP_SUFFIX):
+                return  # pinned runs never mutate the on-disk cache
+            return orig_write_atomic(path, data, *a, **k)
+
+        _osp.exists = _exists_pin
+        _triton_codegen.write_atomic = _write_atomic_pin
         self._patches = [
             (codecache.PersistentCache, "lookup", orig_lookup),
             (_sa.AlgorithmSelectorCache, "prescreen_choices", orig_prescreen),
@@ -532,6 +573,8 @@ class AutotunePin:
             (_th.CachingAutotuner, "autotune_to_one_config", orig_atoc),
             (_th.CachingAutotuner, "_coordinate_descent_tuning", orig_cdt),
             (_th, "check_autotune_cache", orig_check_atc),
+            (_osp, "exists", orig_exists),
+            (_triton_codegen, "write_atomic", orig_write_atomic),
         ]
         self._installed = True
         return self

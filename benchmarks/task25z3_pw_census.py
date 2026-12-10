@@ -146,7 +146,7 @@ def child(json_out: Path, role: str, table_path: str):
                             ("lookups", "hits", "misses", "pw_lookups",
                              "pw_hits", "pw_freeze", "rebmk",
                              "pw_reuse", "pw_recompile",
-                             "pw_cache_bypass")}
+                             "pw_cache_bypass", "kernel_perf_bypass")}
     except Exception as e:
         import traceback; traceback.print_exc()
         rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"

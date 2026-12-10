@@ -1,0 +1,384 @@
+{
+ "canary": {
+  "obs_bit_hashes": {
+   "A": "27898158acb040d0",
+   "B": "7ff49d75c95f7548",
+   "C": "3a656481e663cbee",
+   "D": "29fb44cb211076a7",
+   "E": "c31b383a150b7366",
+   "F": "436943d07fe09640"
+  },
+  "max_abs": {
+   "A": 0.030907,
+   "B": 0.047666,
+   "C": 0.023934,
+   "D": 0.017096,
+   "E": 0.026064,
+   "F": 0.027298
+  },
+  "pin_stats": {
+   "lookups": 400,
+   "hits": 400,
+   "pw_lookups": 1722,
+   "pw_hits": 1722,
+   "pw_freeze": 0,
+   "pw_reuse": 1700,
+   "pw_recompile": 22,
+   "pw_cache_bypass": 204
+  }
+ },
+ "audit": {
+  "n_events": 616,
+  "n_distinct_reads": 215,
+  "top_reads": [
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/lw/clw7iyidy2diidaezcqjjhrb2m3f4if4na4gbzvbixd4izki2aev.kernel_perf",
+    "n": 64
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/5m/c5miegovleahu5phwqd6i42bnhvgjhbmr7w6tjbcr67hvhpordlg.kernel_perf",
+    "n": 32
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/my/cmyw2wkhairdri2mvf26zximzm2i7gieud5quki5haojello4sx5.kernel_perf",
+    "n": 32
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/lb/clbgp4hsnfbyunxdxza6hdvdeip5zeq2gbdb4rcjgns5ydqzblnw.kernel_perf",
+    "n": 32
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/mb/cmbncvxb6gbqpeqjdk4kybloniqlig3ysp26hp7dpz3net65yweh.kernel_perf",
+    "n": 16
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/aa/caabnizdg6wbkbdvqvjzubbe5gte73k6kvnxakwxryxv2c74odzj.kernel_perf",
+    "n": 16
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/e7/ce7qzwjfqbdffl2jt5sf2wpwd73jt2qaxnuxs7wypg6vakjubkb3.kernel_perf",
+    "n": 8
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/tb/ctb5aruoymjo2ej5tppvrexltlroaju7objx4bzwdcisaaatb6pa.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/ep/cep6cxtkmcp6efktpjv7vkpwd6a3wmh2nxakkyctky43yexdr6yp.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/dm/cdmymojuurqfxvr5tjwscbrsfbbagz5m6bjou6prd3g2scg5rrsh.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/4b/c4bvfd5xwu47v43346cf67js6ekpxizhodsecnhpnr7jo6dvwl2y.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/dj/cdjvxybegilgvjndkukn536avgrgmx2vfvwsb7qqzpyedwn3o6ah.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/3p/c3p5hytaunzeuxldczbeq5wijvthzqsm7r4wgxoeahi546nvveun.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/np/cnpfgcan5vjbgjy4g3cfj2jviiq3uldsgvlxlvyjhqqi7m7bamuk.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/7u/c7uml4vyhh2mud2v2g26ug2crojnvdmsk4ri5grubtesj2rdfemv.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/ll/cllvud42gqg655eim6zc5zivfdgw5fwykx3az3z2rwf3hyii7xev.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/44/c44v7isoeuif7ls5yhje5wjtelambby2pdutjiic3bxxzv3abuce.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/iv/civ4uxn73s6inuckui5fefue75gvas5hhacgg2jfsikpp5fapojr.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/z4/cz4wuu3xorvopexknxbp7qmuo3u72j2zv7fzutwwtu3p2zrmvhmf.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/vi/cviuurjr6nupt45l5nsosyyq6t5vhqxe6ger6eecxhwqikpe3xod.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/jv/cjvrjr2rkq2mux5fhwlwjcscbge4gkmzshosrvsp3gkfqtmucpck.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/om/comvjab57gfdwsipcdzcalk7wdexavlzjsf52dxajybgwghid7yw.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/x5/cx54545ykkxborjll2q5dwn2j3lw63724rzursstp3vda6wlvidl.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/th/cthj5zpqdpfpp5mbpkemy4iqdill37voa6konixu2br5gjlvx5as.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/6v/c6viox24awumajtwsvx7seti3e4kcgqvyellfrwlye5oqki4o64j.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/kc/ckccnmtqtntuzzvutr7qprvuh63ccy5wqukrodyouoote74brtxw.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/ji/cjiymrhm4fasf6pady5seiivbfwbivgsvuvke2c4puuyrc5eln3g.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/kj/ckjozkyoklpru72comas62nul2lmylf4felspjye5hllv3e3ex6a.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/wp/cwp2bx3hlswdnrbmfj6genmklash5horugjxuurxx3pwh5s44nis.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/kj/ckjpykuqhke4okkozxv5hfyv53aboyizkgetyytlrip2oz2jnza7.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/jq/cjqenz6t62x63gnlzd4gc5qpkrr7lk5ose3mfhkq6tf6qviwoimn.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/dc/cdcbe6mnp37x7duvbu3vt5wggdphycmyerznfopmv2evvpgiaocn.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/yr/cyrr76gbrent3vq3zuuykrjco3jwzbznwgoipcvkke63n3lsps2f.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/cj/ccjpm4sxa65j2yvkibwiudycxuiddefyiqzhyp75s2lhg37wi6q7.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/2c/c2cce2roosebgvjavylcjvi3dyupjn46uppyazcle4khoxfskpoe.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/6b/c6bcndnplptviqzytlwtwhq4zqmyvqf2e43chcroj7mdiwekhy2s.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/pc/cpcfpa6jyo5nraiggfcg62q2zcqxnfmdk7w64joestuobyydmpl2.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/jd/cjdln733vuegendjgyyxukqzvpy6zrcvwhm7znn6e63k2jo3lurz.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/ur/curuy2ganrlzfkth5tajfbcfdsdp6tuogk2r4kpurpqvpmmeutbg.py",
+    "n": 2
+   },
+   {
+    "path": "/cluster/data/users/yjy/FlowSpec/cache/inductor/er/cer2aua5jfzqk2mdfijekaie6vjao47b6g4mnzdaruzgyjp7vkoh.py",
+    "n": 2
+   }
+  ],
+  "read_families": {
+   "tb/": 2,
+   "ep/": 2,
+   "dm/": 2,
+   "4b/": 2,
+   "dj/": 2,
+   "3p/": 2,
+   "np/": 2,
+   "7u/": 2,
+   "ll/": 2,
+   "44/": 2,
+   "iv/": 2,
+   "z4/": 4,
+   "vi/": 2,
+   "jv/": 4,
+   "om/": 4,
+   "x5/": 4,
+   "th/": 2,
+   "6v/": 2,
+   "kc/": 2,
+   "ji/": 2,
+   "kj/": 4,
+   "wp/": 2,
+   "jq/": 2,
+   "dc/": 2,
+   "yr/": 2,
+   "cj/": 4,
+   "2c/": 2,
+   "6b/": 2,
+   "pc/": 4,
+   "jd/": 4,
+   "ur/": 2,
+   "er/": 2,
+   "al/": 2,
+   "4r/": 2,
+   "ei/": 2,
+   "oq/": 4,
+   "u3/": 2,
+   "li/": 2,
+   "db/": 2,
+   "cy/": 2,
+   "fq/": 2,
+   "3q/": 4,
+   "oa/": 6,
+   "fo/": 4,
+   "cm/": 2,
+   "zz/": 2,
+   "qs/": 4,
+   "ob/": 2,
+   "gf/": 2,
+   "mb/": 20,
+   "4i/": 2,
+   "2a/": 2,
+   "u2/": 2,
+   "mq/": 2,
+   "gr/": 4,
+   "mg/": 2,
+   "ut/": 2,
+   "v4/": 2,
+   "ne/": 4,
+   "pi/": 2,
+   "ca/": 2,
+   "qm/": 2,
+   "xl/": 2,
+   "6m/": 2,
+   "ry/": 2,
+   "og/": 2,
+   "cd/": 4,
+   "sp/": 2,
+   "aj/": 2,
+   "3c/": 2,
+   "6g/": 4,
+   "pf/": 2,
+   "hj/": 2,
+   "zx/": 2,
+   "b4/": 6,
+   "2o/": 2,
+   "nb/": 2,
+   "zj/": 2,
+   "6l/": 2,
+   "lt/": 2,
+   "zh/": 2,
+   "ig/": 2,
+   "dq/": 2,
+   "da/": 2,
+   "3v/": 4,
+   "65/": 2,
+   "xn/": 2,
+   "hp/": 2,
+   "yc/": 2,
+   "z3/": 2,
+   "lx/": 2,
+   "jz/": 2,
+   "v6/": 2,
+   "gj/": 2,
+   "yg/": 2,
+   "cf/": 2,
+   "w2/": 2,
+   "ff/": 2,
+   "k6/": 2,
+   "l4/": 4,
+   "bn/": 2,
+   "43/": 2,
+   "4w/": 4,
+   "64/": 2,
+   "vn/": 2,
+   "lu/": 2,
+   "xa/": 2,
+   "r2/": 2,
+   "7m/": 4,
+   "2m/": 2,
+   "kv/": 2,
+   "66/": 2,
+   "rp/": 2,
+   "do/": 2,
+   "gv/": 2,
+   "ho/": 2,
+   "ai/": 2,
+   "wr/": 2,
+   "6k/": 2,
+   "pn/": 2,
+   "nz/": 2,
+   "sm/": 2,
+   "hu/": 2,
+   "d6/": 2,
+   "54/": 2,
+   "wl/": 2,
+   "d2/": 2,
+   "ia/": 4,
+   "7j/": 2,
+   "la/": 2,
+   "pv/": 2,
+   "dn/": 2,
+   "rt/": 2,
+   "bg/": 2,
+   "ls/": 2,
+   "xm/": 2,
+   "ru/": 2,
+   "yz/": 2,
+   "ka/": 2,
+   "in/": 2,
+   "uk/": 2,
+   "ks/": 2,
+   "ln/": 2,
+   "2h/": 2,
+   "tr/": 2,
+   "xs/": 4,
+   "um/": 2,
+   "5n/": 2,
+   "a4/": 2,
+   "ih/": 2,
+   "qx/": 2,
+   "e3/": 2,
+   "ua/": 2,
+   "fx/": 2,
+   "ed/": 2,
+   "ma/": 2,
+   "mr/": 2,
+   "mi/": 2,
+   "6w/": 2,
+   "c2/": 2,
+   "f4/": 2,
+   "i2/": 2,
+   "4t/": 2,
+   "us/": 2,
+   "mx/": 2,
+   "75/": 2,
+   "e7/": 10,
+   "5m/": 34,
+   "my/": 34,
+   "lw/": 66,
+   "lb/": 34,
+   "aa/": 18,
+   "kh/": 2,
+   "yf/": 2,
+   "7y/": 2,
+   "a5/": 2,
+   "ow/": 2,
+   "tp/": 2,
+   "up/": 2,
+   "ek/": 2,
+   "kx/": 2
+  },
+  "write_families": {},
+  "n_distinct_writes": 0
+ },
+ "verdict": {
+  "reproduces_shared": true
+ }
+}
