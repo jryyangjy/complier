@@ -3421,3 +3421,69 @@ autotune_pin_policy 类 plan 字段）。
 - **下一步 25v**：全新空 TRITON_CACHE_DIR/TORCHINDUCTOR_CACHE_DIR
   跑同一金丝雀。复现旧哈希 => 缓存中毒坐实（转缓存条目取证）；
   复现新哈希 => 缓存无罪（转节点态深挖）。
+
+### 10.36 regime 深挖（25v-25z）：冷缓存崩溃修复 + 四状态图谱 + 子集漂移假设
+
+**Task 25v（29598/29601/29602）：冷缓存崩溃两连修**：
+- 29598/29601：全新缓存下金丝雀崩溃——`triton.compile →
+  get_jit_fn_file_line: 'NoneType' has no '__code__'`。根因一：
+  vanilla `run()` 先在编译 worker 里 precompile 全部候选，我们的
+  pin-hit 路径却进程内 `_precompile_config` 重复编译；暖缓存下
+  文件缓存命中掩盖，冷缓存必崩。修复一（0cb006a）：pin 命中优先
+  **复用预编译 launcher**（`_pw_pick_launcher`，二进制逐位同一）；
+- 29601 仍崩在回退路径：崩溃核的金表条目是 **coordesc 调优赢家**
+  （不在候选列表）→ 复用落空 → 进程内重编译；根因二：worker 编译
+  后父进程 `CachingAutotuner.fn` 的原始 `.fn` 被
+  `prepare_for_pickle` **丢弃置 None**，vanilla coordesc 用
+  `_reload_kernel()` 恢复而我们的回退没有。修复二（b0793cd）：
+  `_ensure_kernel_fn` 镜像 vanilla 恢复。29602 验证：1108 reuse +
+  42 recompile、零 miss、零崩溃、116s。
+- **29602 判决：第三数值状态**——全新缓存金丝雀 A=eec48f00（既非
+  29542 REF 也非共享缓存 27898158），且结构异常：pw hook 1165 次
+  （暖 54）+ **15 次 pw freeze**（表中不存在的核 → 基准测试决定）。
+
+**Task 25w（29611）：作业内冷缓存确定性**：A(全新目录1)==B(全新
+目录2)==C(复用目录1) 逐位相同 656f1c9a；C 零 freeze（暖复用后核
+population 回到 54）但哈希与 A（15 freeze）相同 → freeze 赢家常
+不动输出。freeze 取证：12 实名核（含 `triton_red_`/`triton_per_`
+**归约核**——layer_norm/addmm 族，归约配置的 split 改变**归约顺序**
+= 位级差异载体）+ 3 个 `Placeholder.DESCRIPTIVE_NAME`。
+
+**Task 25x（29631）：四状态图谱 + P1 意外复现 REF**：
+- 同板（40c915e4）六子进程：F1=eec48f00（复现 29602）、
+  F2=F3=656f1c9a、**P1（全新+eager 前导）=4e39c86c = 29542 REF
+  逐位一致！**、S1（共享缓存）=27898158；
+- 机制模型成形：未钉扎核的 max-autotune 基准判定取决于**判定时刻
+  的 GPU 时钟/热状态**且判定被缓存；eager 前导提升时钟 → 热态判定
+  == 旧 era 判定（旧 era 作业全部先跑 eager 参考）；翻转窗口 =
+  共享缓存被冷态判定重填。
+- 25x-BASE（MA-denoise 无钉扎+前导）envelope A=0.0323（与 25r
+  plan_base 不同协议，不可直接比）。
+
+**Task 25y（29636）：协议非保证 + 门限数落地**：
+- P2==P3=eec48f00（806baa89 板，全新+前导 ×2 确定性）≠ REF →
+  **25x-P1 的 REF 复现是板/时刻的幸运签，不是协议保证**；
+- **B2（25r 精确 plan_base=reduce-overhead denoise + 前导 + 全新
+  目录）envelope A=0.023127 —— 门限过**（旧 era 0.027004、29557
+  era 0.035972）；
+- **B4（共享缓存 + 前导）envelope = 0.035972/0.044868/… 与 29557
+  六 obs 逐位相同**——共享缓存确定性地供应 29557-era base 数值，
+  门限挂；
+- B3 无效（脚本 bug：无前导的 base 没有 eager 参照——而 envelope
+  定义上必须先跑 eager，故"冷 envelope"概念本身不成立，弃）；
+- 时钟采样：起始即 2542MHz P1（非空闲低频），前导后 2887MHz。
+
+**核心悖论（25z 的靶）**：S1（共享缓存）金丝雀 **400/400 GEMM
+hit、零 miss、零 freeze、零 rebmk、pw 全表供**——所有选择都表供
+了，为何仍 ≠ 旧 REF？`lookup` 的静默失败模式：**hit 只要求今日
+候选 ⊆ 记录槽**——子集仍算 hit，但 inductor 的 argmin 在**更小的
+集合**上可能选出与记录不同的赢家（超集才会 partial-slot miss →
+rebmk>0；全程 rebmk=0 → 只可能是子集方向）。
+
+**Task 25z（29646，运行中）：子集漂移取证**：AutotunePin 新增
+`forensics` 探针（每次 hit 比较 argmin-over-today vs argmin-over-
+full-recorded-slot，记录 winner_drift/subset）；SH（共享缓存）+
+FR（全新+前导）两子进程跑金表金丝雀。判决：SH 有 drift => 子集
+漂移坐实 = era 翻转机制 => 修复 = 计时变换强制记录赢家（非赢家
+罚时）；无 drift => GEMM 选择与记录一致，差异在别处（pw/非选择
+因素）=> 转生成代码/二进制比对。
