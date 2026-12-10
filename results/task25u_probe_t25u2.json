@@ -1,0 +1,53 @@
+{
+ "protocol": {
+  "phase": "task25u_probe",
+  "batch": 2,
+  "ref_b2h1": {
+   "A": "4e39c86cbd815505",
+   "B": "b99dbaed2f303580",
+   "C": "9d5fc5c972687cd6",
+   "D": "720c51f953c54514",
+   "E": "3a86ed8a95878ed9",
+   "F": "6ca46f4a3a8e0253"
+  }
+ },
+ "node": {
+  "hostname": "gpu5090",
+  "uptime": "11917552.57 1370330593.23",
+  "driver": "NVRM version: NVIDIA UNIX Open Kernel Module for x86_64  580.173.02  Release Build  (dvs-builder@U22-I3-AK02-24-4)  Tue Jun 23 08:17:01 UTC 2026\nGCC version:  gcc version 12.3.0 (Ubuntu 12.3.0-1ubuntu1~22.04.3)",
+  "nvidia_smi_L": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+  "cuda_visible": "0"
+ },
+ "eager_hashes": {
+  "A": "941eda2cf54f1c5c",
+  "B": "8e46ef2c8246bc57",
+  "C": "942fc3c165f908ad",
+  "D": "38d1b938132b3722",
+  "E": "a81d38042a988cef",
+  "F": "e3ebb2caccf519ae"
+ },
+ "canary": {
+  "obs_bit_hashes": {
+   "A": "27898158acb040d0",
+   "B": "7ff49d75c95f7548",
+   "C": "3a656481e663cbee",
+   "D": "29fb44cb211076a7",
+   "E": "c31b383a150b7366",
+   "F": "436943d07fe09640"
+  },
+  "canary_match_29542": false,
+  "pin_stats": {
+   "lookups": 400,
+   "hits": 400,
+   "misses": 0,
+   "pw_lookups": 54,
+   "pw_hits": 54,
+   "pw_freeze": 0,
+   "rebmk": 0
+  }
+ },
+ "verdict": {
+  "canary_ok": false,
+  "zero_misses": true
+ }
+}

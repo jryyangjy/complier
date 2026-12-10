@@ -3398,11 +3398,26 @@ autotune_pin_policy 类 plan 字段）。
   修订门限）；翻转窗口 05:21-05:32（29550 结束→29557 开始），
   其间无模型/编译路径代码变更。
 
-**Task 25t（job 29586，运行中）：regime 判别探针**：
-- 同作业内 2 个全新子进程各指纹：checkpoint 文件哈希、HF 缓存
-  VLM 文件哈希、load_policy 后全参数 checksum、build_batch 输入
-  checksum、eager 输出 6-obs 哈希、GPU uuid/nvidia-smi、库版本；
-  父进程比对 child1 vs child2；
-- 跨 regime 金丝雀：25p 金表 pin replay vs 已提交 29542 REF 哈希；
-- 判读矩阵：child 互异 => 节点内不稳定；child 同 + 金丝雀挂 +
-  参数同 => 计算侧漂移（缓存/驱动级）；参数异 => 权重侧漂移。
+**Task 25t 判决（job 29586）：children_stable=True, canary_ok=False**：
+- 两全新子进程互比全同（checkpoint 文件哈希、HF VLM 文件哈希、
+  全参数 checksum 371ccb0b10206ac1、输入 checksum 98113c57abc9a00e、
+  eager 6-obs 哈希、设备）=> 排除权重侧/输入侧/作业内不稳定；
+- 金丝雀挂（金表 replay A=27898158acb040d0 ≠ 29542 REF
+  4e39c86cbd815505）=> **计算侧漂移**：同权重+同输入下编译核
+  输出已异于旧 regime。eager 首录基线 A=941eda2cf54f1c5c。
+
+**Task 25u 判决（jobs 29594/29595，双板并发）：板卡身份排除**：
+- 两作业落在**不同物理板**（GPU-806baa89… vs GPU-40c915e4…），
+  canary A 哈希逐位相同（27898158acb040d0，均 ≠ 29542 REF），
+  eager A 哈希也逐位相同 => 非板间数值差异；
+- 驱动同（580.173.02）、uptime ~138 天无重启、torch/triton 版本
+  同、选择恒等式两 era 均成立（400/400 gemm hit、54/54 pw hit、
+  零 miss、零 rebmk）=> 排除驱动/重启/库版本/选择波动。
+- 已排除清单：权重、输入、参数、板卡、驱动、重启、库版本、
+  选择波动、作业内不稳定。**最大剩余嫌疑：共享盘
+  Triton/Inductor 缓存中毒**（cache/triton 1.5G + cache/inductor
+  1.5G 共享于全部作业，翻转窗口 05:21-05:32 内有写入；env.sh
+  自 11-29 未变）。
+- **下一步 25v**：全新空 TRITON_CACHE_DIR/TORCHINDUCTOR_CACHE_DIR
+  跑同一金丝雀。复现旧哈希 => 缓存中毒坐实（转缓存条目取证）；
+  复现新哈希 => 缓存无罪（转节点态深挖）。
