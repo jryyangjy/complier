@@ -3965,3 +3965,41 @@ attention bmm 融合赢面。
 **下一步**：(a) 以当前代码重验 B=1 确定性系统（25l 协议）；(b) 评估 A4 表
 是否已含 25z14 赢面，若无需重捕获 B=1 max-autotune 表；(c) investigate
 attention bmm 融合的 determinism。
+
+### 10.45 A4 表融合覆盖度离线核查（§10.44b 已答）+ B=1 重验作业 29772
+
+**问题**：A4 表（t25jA4，25l 验证的 B=1 golden）是否已含 25z14 揭示的
+o_proj + attention bmm 融合赢面？（A4 捕获早于 25z14 普查）
+
+**方法**（离线，登录节点，纯 JSON 分析）：pin 表 `choices[op][shape]["high"]`
+为全部候选 → 基准计时，获胜者 = argmin。逐槽位计算获胜者并分类
+（`triton_*` = Triton 模板 vs `mm-*`/`bias_addmm-*`/`bmm-*` = aten/cuBLASLt）。
+
+**结果**：13 个 GEMM 槽位 = **7 Triton 模板获胜 + 6 aten 获胜**，与 25z14
+的 7 个 tem_fused 内核一一对应：
+
+| A4 获胜槽位 | shape（截断） | 获胜者/计时 | 25z14 对应模板 |
+|---|---|---|---|
+| TRI mm bf16 | M=50 K=960 N=720（**o_proj**） | triton_mm 0.0082（aten 0.0097） | `tem_fused_..._mm_permute_t_view`（160 launches） |
+| TRI addmm fp32 ×2 | (50,720)→(50,32) / (50,32)→(50,720) | triton_mm 0.0034/0.0076 | `add_addmm_mean_mul_pow_rsqrt` + `addmm_t_view`（各 10） |
+| TRI bmm ×4 | (15,50,64)/(15,50,291)/(15,50,241) attention | triton_bmm 0.0037–0.0061 | 4 个 attention bmm softmax 模板（各 80） |
+| ATT mm ×6 | q/k/v(720→1600/960)、gate_up(720→4096)、down(2048→720)、fp32 1440/720 | aten cuBLASLt | （25z14：cuBLASLt 在 autotune 中获胜，非模板） |
+
+**结论（§10.44b）**：**A4 表已含 25z14 融合赢面**——7 个 Triton 模板获胜槽
+与 25z14 ma 臂的 7 个 tem_fused 内核精确对应（o_proj + 4 attention bmm +
+2 addmm）；6 个 aten 获胜槽与 25z14 中 q/k/v/gate/up/down 保持 cutlass_tc
+的结论一致。**无需重捕获 B=1 max-autotune 表**。pin 重放命中全部槽位时
+（25l t25l2：hits 400/400，misses=0），A4 确定性系统即复现 max-autotune
+的融合结构。
+
+**(c) attention bmm 融合 determinism**：4 个 bmm 模板获胜者已被表钉住；
+25l 协议的 hash-match 检查（bit hashes == REF_A4_PIN_HASHES）若通过，即
+证明 bmm 融合路径在 pin 下确定性复现——该检查正在重验作业中执行。
+
+**重验作业（§10.44a）**：job **29772**（TASK2_PHASE=task25l，
+TASK25L_TAG=t25l3），以当前代码重跑 25l plan_e2e 协议：phase S（策略作用
+域：ai-region 可设 autotune_pin、coupling 强制 denoise.mode=max-autotune、
+ai-graph 拒设、pin_table_info 枚举）+ phase E（E2E：6-obs bit hashes ==
+REF_A4_PIN_HASHES、修订门限、zero misses/freezes/rebmks）。依赖符号已核
+（gate_check/_bit_hash/OBS_SEEDS/parse_plan/pin_table_info/CompilePlan.
+autotune_pin/execute_plan 均在位）。结果 → results/task25l_plan_e2e_t25l3.json。
