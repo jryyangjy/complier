@@ -84,7 +84,9 @@ class PinPipeline:
         self.bit_hash = bit_hash
         self.workdir = Path(workdir)
         self.workdir.mkdir(parents=True, exist_ok=True)
-        self.log = log
+        # flush: sbatch logs are block-buffered without a TTY and the
+        # capture/attribution loop prints must stream for live polling
+        self.log = (lambda *a, **k: log(*a, flush=True)) if log else log
         self.sleep_s = sleep_s
         self.max_attempts = max_attempts
         self.delta_min = delta_min
