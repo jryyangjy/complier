@@ -286,6 +286,16 @@ case "$PHASE" in
         python benchmarks/task25k_pin_adopt.py \
             --rounds "${TASK25K_ROUNDS:-5}" --iters "${TASK25K_ITERS:-30}" \
             --warmup "${TASK25K_WARMUP:-5}" --tag "${TASK25K_TAG:-t25k}" ;;
+    task25l)
+        # Phase VI Task 25l: autotune_pin plan-axis E2E acceptance.
+        # 25k ADOPTED via manual wrapper installs; this validates the
+        # PRODUCTION path (CompilePlan.autotune_pin -> execute_plan
+        # installs the pin before region compile) + the AI-strategy
+        # scope integration (ai-region/ai-full may set autotune_pin;
+        # coupling to denoise.mode=max-autotune enforced; pin_table_info
+        # enumerates real captured tables into the AI context).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25l_plan_e2e.py --tag "${TASK25L_TAG:-t25l}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

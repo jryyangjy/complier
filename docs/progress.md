@@ -3180,3 +3180,34 @@ cudagraph=False——29522/29523/29525 三次崩溃的根源；w0 已证二者
   pin arm 哈希逐位匹配 + 门限全过；**BLOCKED** = 性能赢但某 pin
   arm 失败；**PERF-NEG** = 不赢。对照锚：25b 原生 MA 赢 median
   −0.879ms——钉扎 pointwise 可能移动该值，这是验收测量。
+
+**29536 判决：ADOPTED = True —— 钉扎计划轴完整验收（commit 92f085e）**：
+- Phase V（新进程）：A4 表两次 install 全部 bit-match 25j A4 pin
+  replay 哈希 + 过修订门限 + 零 miss/freeze/rebmk + 51/51 pw +
+  400/400 GEMM —— 表跨进程可复现，V 通过；
+- Phase P（配对轮转 5 轮，CUDA-event p50，iters=30/warmup=5）：
+  轮间 diff（pin−base）= −0.697 / −1.029 / −0.922 / −0.883 /
+  −0.910 ms，**median −0.910ms，5/5 赢**（阈值 −0.3ms；25b 原生 MA
+  −0.879 —— 钉扎保持甚至略优）；pin p50 18.25-18.40 vs base
+  19.04-19.31，p95 pin 18.42-18.49 vs base 19.16-19.46；
+- 数值：全部 7 个 pin install bit-match REF_A4 且过门限
+  （obsA=0.028455 恒定）；base 5/5 确定性（obsA=0.029388 = 包络值）；
+- **确定性 autotune 钉扎计划轴至此全链验证**：in-process 确定性
+  （29534/29535）+ 跨进程确定性（29535 B0、29536 V）+ pin replay
+  过门限（A4）+ 性能赢（−0.91ms median）。
+
+**CompilePlan 搜索空间整合 + Task 25l（运行中）：plan 轴 E2E 验收**：
+- `ai_strategy.py`：`autotune_pin` 进入 ai-region / ai-full 轴作用域；
+  `parse_plan` 接受该键（模式耦合由 plan.validate 把关）；
+  `pin_table_info()` 把 results/ 下真实捕获表（meta + GEMM 槽/
+  pointwise/pad 计数）注入 AI 上下文——AI 只能引用真实存在的表；
+  提示词含实测验收数据（−0.91ms、门限、跨进程复现）；
+- 差距：25k 用的是**手动 wrapper** 安装；生产路径是
+  `CompilePlan.autotune_pin → execute_plan` 在区域编译前安装
+  （Task 25c 代码）——task25l 验证生产路径：
+  S = 策略作用域 smoke（合法 plan / 耦合拒绝 / 作用域拒绝 / 表枚举，
+  纯 CPU）；E = E2E（完整 best 系统 plan + autotune_pin=A4 表走
+  execute_plan → 6-obs bit-match REF_A4 + 门限 + report
+  final_stats 零 miss）；
+- 判据：PLAN_AXIS_E2E = S 全过 ∧ E 全过。结果 →
+  results/task25l_plan_e2e_t25l.json。

@@ -48,6 +48,29 @@ def p1_3_kernel_verdicts():
         return {}
 
 
+def pin_table_info():
+    """REAL captured autotune pin tables (flowspec-autotune-pin-v1) under
+    results/, with their capture meta — so the AI reasons over tables that
+    actually exist on this stack instead of inventing paths. Returns
+    {path: {meta, n_gemm_slots, n_pointwise, n_pad}}; {} when absent."""
+    import json
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "results"
+    out = {}
+    for p in sorted(root.glob("autotune_pin_denoise_*.json")):
+        try:
+            t = json.loads(p.read_text())
+            out[str(p.relative_to(root.parent))] = {
+                "meta": t.get("meta", {}),
+                "n_gemm_slots": sum(len(v) for v in t.get("choices", {}).values()),
+                "n_pointwise": len(t.get("pointwise", {})),
+                "n_pad": len(t.get("pad", {})),
+            }
+        except Exception:
+            continue
+    return out
+
+
 def build_context(ir_summary, shapes, region_times_ms, hw, historical_perf):
     """Assemble the structured context the LLM reasons over. All inputs are REAL."""
     return {
@@ -58,14 +81,16 @@ def build_context(ir_summary, shapes, region_times_ms, hw, historical_perf):
         "historical_perf": historical_perf,     # {candidate_name: {p50_ms, diff, ...}}
         "legal_passes": legal_pass_info(),
         "kernel_verdicts": p1_3_kernel_verdicts(),   # REAL P1.3 Triton-vs-cuBLAS data
+        "pin_tables": pin_table_info(),         # REAL captured autotune pin tables
     }
 
 
 _ARM_SCOPE = {
     "ai-graph":  ["graph_passes"],
-    "ai-region": ["prefill", "denoise"],
+    "ai-region": ["prefill", "denoise", "autotune_pin"],
     "ai-kernel": ["kernel_schedule", "kernel_tier"],
-    "ai-full":   ["graph_passes", "prefill", "denoise", "kernel_schedule", "kernel_tier"],
+    "ai-full":   ["graph_passes", "prefill", "denoise", "kernel_schedule",
+                  "kernel_tier", "autotune_pin"],
 }
 
 
@@ -89,6 +114,17 @@ def render_prompt(ctx, arm, baseline):
                         "'default' (stock cuBLAS/addmm) or 'triton_vision' "
                         "(P1.3-tuned Triton GEMM; measured per-shape verdicts are in "
                         "the context's kernel_verdicts when available)"),
+        "autotune_pin": ("path (repo-relative) to a captured autotune pin table "
+                         "(context: pin_tables), or \"\" for native stochastic "
+                         "autotune. Setting it REQUIRES denoise.mode = "
+                         "max-autotune and freezes the whole kernel selection "
+                         "(GEMM templates + pointwise/reduction configs + pad "
+                         "decisions) => bit-reproducible inference on this "
+                         "stack. Measured (task25k): median -0.91ms vs "
+                         "reduce-overhead baseline, 5/5 rounds, gate pass, "
+                         "cross-process bit-identical replays. Only pick a "
+                         "table whose meta (torch/gpu/fp32_precision) matches "
+                         "the current stack — load() raises on mismatch."),
     }
     lines = [
         "You are the strategy generator for an application-specific VLA inference compiler.",
@@ -142,6 +178,8 @@ def parse_plan(raw, arm, baseline: CompilePlan) -> CompilePlan:
             plan.kernel_schedule = KernelSchedule.from_dict(merged)
         elif k == "kernel_tier":
             plan.kernel_tier = str(v)      # membership checked by plan.validate()
+        elif k == "autotune_pin":
+            plan.autotune_pin = str(v)     # mode coupling checked by plan.validate()
         elif k == "graph_passes":
             plan.graph_passes = list(v)
         elif k in ("prefill", "denoise"):
