@@ -3671,3 +3671,48 @@ FR2 仍 freeze 且 name_in_table 非空 => pw 键状态依赖（fn.src 含路
 重录 + pin 门验）。本轮与 29557 的关键差异：**check_autotune_
 cache 旁路修复（57d3fbc）已在库内**，回放路径不再被 codegen
 短路，阶梯门验结果待读。
+
+### 10.40 共享缓存载体坐实 = `.kernel_perf` 融合基准计时缓存
+（25z8 审计）；pin_pipeline 二跑 PIPELINE_OK=false（25r2）；
+库级修复 + 25z9 验证在途
+
+**Task 25r2（29668）：PIPELINE_OK=false —— 第二次全链自动推导
+仍未过门限**：
+- 6 次 capture 全部坏签（0.039-0.044，与 29557 同模式）；归因
+  delta 全负（S06-S12：-0.001~-0.005）；强制阶梯 rung0-5 升级
+  到全 13 槽强制，仍 pin 在 0.037119 > 0.03。
+- 两次运行合计 12+ 全新抽签，无一过门限；**手工链 + 25z6 抽签
+  搜索仍是唯一过门限的推导路径**（maxA=0.021984，25z7 验证）。
+- 方向**不关闭**（用户规则）：下一步 = 门限约束抽签搜索折叠进
+  pipeline + gate-验证表 seeding（机制已入搜索空间，d184143）。
+
+**Task 25z8（29669）：共享缓存载体坐实 —— `.kernel_perf`**：
+- 审计钩子（sys.addaudithook，记录共享 inductor 目录下全部
+  open/os.open）跑 X1 复刻（**复现 27898158**，配置有效）：
+  **215 个不同 `.kernel_perf` 文件被读**（lw/ 64 次、5m/ 34、
+  my/ 34、lb/ 34、mb/ 20、aa/ 18、e7/ 8…）+ 内容寻址 2-char
+  `.py` 条目（各读 2 次，良性——同键=同内容）。
+- 机制闭环（torch 2.9 源码）：ComboKernel 融合决策
+  `can_fuse: ms2 - ms2_clone < ms1`（scheduler.py:5509-5553）
+  两侧都靠基准计时驱动；`benchmark_codegened_module` /
+  `benchmark_combo_kernel`（codegen/triton.py:4784/4961）从
+  `<module>.kernel_perf` **加载缓存计时**（存在即直接返回，不
+  重新基准）。共享目录里的 `.kernel_perf` 是 **Dec-9 15:00 的
+  陈旧值**（如 0.003616 ms），对照侧是新鲜基准 => **不对称比较
+  翻转融合决策** => 融合结构变化（pw_lookups 1722 vs 1165，
+  结构性差异的真相）=> 归约顺序变化 => regime 翻转。
+- **该缓存不受 TORCHINDUCTOR_FX_GRAPH_CACHE 门控**（compile_fx
+  use_cache 只管 FxGraphCache），**也不在 check_autotune_cache
+  旁路覆盖内**（那是 autotune CONFIG 缓存，这是融合 BENCHMARK
+  计时缓存——两个不同机制）。25z5b 排除 AOT 缓存、本轮排除
+  fxgraph/2-char/.best_config，只剩它。
+- **库级修复（autotune_pin.py，1fd9463）**：pin/capture 模式
+  旁路 `.kernel_perf` 读（os.path.exists 扩展名限定）+ 跳过
+  `.kernel_perf` 写（triton codegen write_atomic）=> 融合基准
+  两侧全新鲜，pinned 运行永不改动盘上缓存。Mock 测试通过
+  （读/写/卸载恢复）。
+
+**在途（29670，25z9）**：三臂验证——K0（共享+EXT+修复，预期
+fce271f5 = 载体坐实 + 修复生效）、K1（全新+EXT，预期 fce271f5
+= 无回归）、K2（共享+PASS 表，预期 e9a20612 + 门限复现 =
+**确定性过门限系统对任意缓存目录状态可部署**）。
