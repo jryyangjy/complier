@@ -1,0 +1,3001 @@
+{
+ "protocol": {
+  "phase": "task25z13_m50_fusion_static",
+  "batch": 1,
+  "system": "best-system denoise IR path (static_cache + tf32 high + bf16 QK^T + per_request_licm)",
+  "note": "read-only static consumer-chain census of M=50 bf16 GEMM fusion opportunities; B=1 = M=50 protocol"
+ },
+ "licm": {
+  "legal": true,
+  "reason": "16 hoist chains validated by dependency analysis"
+ },
+ "shape_prop": {
+  "method": "interpreter-real-run",
+  "n_nodes_with_meta": 2153
+ },
+ "n_gemm_post_licm": 132,
+ "n_m50_bf16_gemm": 96,
+ "m50_shape_mix": {
+  "N=960,K=720": 16,
+  "N=320,K=720": 16,
+  "N=720,K=960": 16,
+  "N=2048,K=720": 32,
+  "N=720,K=2048": 16
+ },
+ "m50_gemm_consumer_census": [
+  {
+   "node": "linear_3",
+   "module": "vlm_with_expert.lm_expert.layers.0.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_4",
+   "module": "vlm_with_expert.lm_expert.layers.0.self_attn.k_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_5",
+   "module": "vlm_with_expert.lm_expert.layers.0.self_attn.v_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_6",
+   "module": "vlm_with_expert.lm_expert.layers.0.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_7",
+   "module": "vlm_with_expert.lm_expert.layers.0.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_8",
+   "module": "vlm_with_expert.lm_expert.layers.0.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_9",
+   "module": "vlm_with_expert.lm_expert.layers.0.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_10",
+   "module": "vlm_with_expert.lm_expert.layers.1.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_13",
+   "module": "vlm_with_expert.lm_expert.layers.1.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_14",
+   "module": "vlm_with_expert.lm_expert.layers.1.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_15",
+   "module": "vlm_with_expert.lm_expert.layers.1.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_16",
+   "module": "vlm_with_expert.lm_expert.layers.1.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_17",
+   "module": "vlm_with_expert.lm_expert.layers.2.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_18",
+   "module": "vlm_with_expert.lm_expert.layers.2.self_attn.k_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_19",
+   "module": "vlm_with_expert.lm_expert.layers.2.self_attn.v_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_20",
+   "module": "vlm_with_expert.lm_expert.layers.2.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_21",
+   "module": "vlm_with_expert.lm_expert.layers.2.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_22",
+   "module": "vlm_with_expert.lm_expert.layers.2.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_23",
+   "module": "vlm_with_expert.lm_expert.layers.2.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_24",
+   "module": "vlm_with_expert.lm_expert.layers.3.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_27",
+   "module": "vlm_with_expert.lm_expert.layers.3.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_28",
+   "module": "vlm_with_expert.lm_expert.layers.3.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_29",
+   "module": "vlm_with_expert.lm_expert.layers.3.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_30",
+   "module": "vlm_with_expert.lm_expert.layers.3.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_31",
+   "module": "vlm_with_expert.lm_expert.layers.4.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_32",
+   "module": "vlm_with_expert.lm_expert.layers.4.self_attn.k_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_33",
+   "module": "vlm_with_expert.lm_expert.layers.4.self_attn.v_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_34",
+   "module": "vlm_with_expert.lm_expert.layers.4.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_35",
+   "module": "vlm_with_expert.lm_expert.layers.4.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_36",
+   "module": "vlm_with_expert.lm_expert.layers.4.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_37",
+   "module": "vlm_with_expert.lm_expert.layers.4.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_38",
+   "module": "vlm_with_expert.lm_expert.layers.5.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_41",
+   "module": "vlm_with_expert.lm_expert.layers.5.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_42",
+   "module": "vlm_with_expert.lm_expert.layers.5.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_43",
+   "module": "vlm_with_expert.lm_expert.layers.5.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_44",
+   "module": "vlm_with_expert.lm_expert.layers.5.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_45",
+   "module": "vlm_with_expert.lm_expert.layers.6.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_46",
+   "module": "vlm_with_expert.lm_expert.layers.6.self_attn.k_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_47",
+   "module": "vlm_with_expert.lm_expert.layers.6.self_attn.v_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_48",
+   "module": "vlm_with_expert.lm_expert.layers.6.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_49",
+   "module": "vlm_with_expert.lm_expert.layers.6.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_50",
+   "module": "vlm_with_expert.lm_expert.layers.6.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_51",
+   "module": "vlm_with_expert.lm_expert.layers.6.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_52",
+   "module": "vlm_with_expert.lm_expert.layers.7.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_55",
+   "module": "vlm_with_expert.lm_expert.layers.7.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_56",
+   "module": "vlm_with_expert.lm_expert.layers.7.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_57",
+   "module": "vlm_with_expert.lm_expert.layers.7.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_58",
+   "module": "vlm_with_expert.lm_expert.layers.7.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_59",
+   "module": "vlm_with_expert.lm_expert.layers.8.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_60",
+   "module": "vlm_with_expert.lm_expert.layers.8.self_attn.k_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_61",
+   "module": "vlm_with_expert.lm_expert.layers.8.self_attn.v_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_62",
+   "module": "vlm_with_expert.lm_expert.layers.8.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_63",
+   "module": "vlm_with_expert.lm_expert.layers.8.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_64",
+   "module": "vlm_with_expert.lm_expert.layers.8.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_65",
+   "module": "vlm_with_expert.lm_expert.layers.8.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_66",
+   "module": "vlm_with_expert.lm_expert.layers.9.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_69",
+   "module": "vlm_with_expert.lm_expert.layers.9.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_70",
+   "module": "vlm_with_expert.lm_expert.layers.9.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_71",
+   "module": "vlm_with_expert.lm_expert.layers.9.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_72",
+   "module": "vlm_with_expert.lm_expert.layers.9.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_73",
+   "module": "vlm_with_expert.lm_expert.layers.10.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_74",
+   "module": "vlm_with_expert.lm_expert.layers.10.self_attn.k_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_75",
+   "module": "vlm_with_expert.lm_expert.layers.10.self_attn.v_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_76",
+   "module": "vlm_with_expert.lm_expert.layers.10.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_77",
+   "module": "vlm_with_expert.lm_expert.layers.10.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_78",
+   "module": "vlm_with_expert.lm_expert.layers.10.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_79",
+   "module": "vlm_with_expert.lm_expert.layers.10.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_80",
+   "module": "vlm_with_expert.lm_expert.layers.11.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_83",
+   "module": "vlm_with_expert.lm_expert.layers.11.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_84",
+   "module": "vlm_with_expert.lm_expert.layers.11.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_85",
+   "module": "vlm_with_expert.lm_expert.layers.11.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_86",
+   "module": "vlm_with_expert.lm_expert.layers.11.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_87",
+   "module": "vlm_with_expert.lm_expert.layers.12.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_88",
+   "module": "vlm_with_expert.lm_expert.layers.12.self_attn.k_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_89",
+   "module": "vlm_with_expert.lm_expert.layers.12.self_attn.v_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_90",
+   "module": "vlm_with_expert.lm_expert.layers.12.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_91",
+   "module": "vlm_with_expert.lm_expert.layers.12.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_92",
+   "module": "vlm_with_expert.lm_expert.layers.12.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_93",
+   "module": "vlm_with_expert.lm_expert.layers.12.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_94",
+   "module": "vlm_with_expert.lm_expert.layers.13.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_97",
+   "module": "vlm_with_expert.lm_expert.layers.13.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_98",
+   "module": "vlm_with_expert.lm_expert.layers.13.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_99",
+   "module": "vlm_with_expert.lm_expert.layers.13.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_100",
+   "module": "vlm_with_expert.lm_expert.layers.13.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_101",
+   "module": "vlm_with_expert.lm_expert.layers.14.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_102",
+   "module": "vlm_with_expert.lm_expert.layers.14.self_attn.k_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_103",
+   "module": "vlm_with_expert.lm_expert.layers.14.self_attn.v_proj",
+   "N": 320,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:cat": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:cat",
+     "op": "cat"
+    }
+   ]
+  },
+  {
+   "node": "linear_104",
+   "module": "vlm_with_expert.lm_expert.layers.14.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_105",
+   "module": "vlm_with_expert.lm_expert.layers.14.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_106",
+   "module": "vlm_with_expert.lm_expert.layers.14.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_107",
+   "module": "vlm_with_expert.lm_expert.layers.14.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "add_"
+    }
+   ]
+  },
+  {
+   "node": "linear_108",
+   "module": "vlm_with_expert.lm_expert.layers.15.self_attn.q_proj",
+   "N": 960,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "view": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "view": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "view",
+     "op": "view"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_111",
+   "module": "vlm_with_expert.lm_expert.layers.15.self_attn.o_proj",
+   "N": 720,
+   "K": 960,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:clone": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:clone",
+     "op": "clone"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  },
+  {
+   "node": "linear_112",
+   "module": "vlm_with_expert.lm_expert.layers.15.mlp.gate_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 2
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "silu"
+    },
+    {
+     "d": 2,
+     "cls": "elem",
+     "op": "mul"
+    }
+   ]
+  },
+  {
+   "node": "linear_113",
+   "module": "vlm_with_expert.lm_expert.layers.15.mlp.up_proj",
+   "N": 2048,
+   "K": 720,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "gemm": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "mul"
+    },
+    {
+     "d": 2,
+     "cls": "gemm",
+     "op": "linear"
+    }
+   ]
+  },
+  {
+   "node": "linear_114",
+   "module": "vlm_with_expert.lm_expert.layers.15.mlp.down_proj",
+   "N": 720,
+   "K": 2048,
+   "op": "linear",
+   "consumer_classes_all": {
+    "elem": 1,
+    "other:_assert_tensor_metadata": 1,
+    "other:to": 1
+   },
+   "consumer_classes_direct": {
+    "elem": 1
+   },
+   "consumers": [
+    {
+     "d": 1,
+     "cls": "elem",
+     "op": "add_"
+    },
+    {
+     "d": 2,
+     "cls": "other:_assert_tensor_metadata",
+     "op": "_assert_tensor_metadata"
+    },
+    {
+     "d": 2,
+     "cls": "other:to",
+     "op": "to"
+    }
+   ]
+  }
+ ],
+ "family_fusion_readout": {
+  "vlm_with_expert.lm_expert.layers.*.mlp.down_proj": {
+   "view": 0,
+   "elem": 31,
+   "gemm": 0,
+   "getitem": 0,
+   "other": 32,
+   "has_view_opp": false,
+   "has_elem_opp": true,
+   "at_gemm_boundary": false
+  },
+  "vlm_with_expert.lm_expert.layers.*.mlp.gate_proj": {
+   "view": 0,
+   "elem": 32,
+   "gemm": 0,
+   "getitem": 0,
+   "other": 0,
+   "has_view_opp": false,
+   "has_elem_opp": true,
+   "at_gemm_boundary": false
+  },
+  "vlm_with_expert.lm_expert.layers.*.mlp.up_proj": {
+   "view": 0,
+   "elem": 16,
+   "gemm": 16,
+   "getitem": 0,
+   "other": 0,
+   "has_view_opp": false,
+   "has_elem_opp": true,
+   "at_gemm_boundary": true
+  },
+  "vlm_with_expert.lm_expert.layers.*.self_attn.k_proj": {
+   "view": 8,
+   "elem": 0,
+   "gemm": 0,
+   "getitem": 0,
+   "other": 8,
+   "has_view_opp": true,
+   "has_elem_opp": false,
+   "at_gemm_boundary": false
+  },
+  "vlm_with_expert.lm_expert.layers.*.self_attn.o_proj": {
+   "view": 0,
+   "elem": 16,
+   "gemm": 0,
+   "getitem": 0,
+   "other": 48,
+   "has_view_opp": false,
+   "has_elem_opp": true,
+   "at_gemm_boundary": false
+  },
+  "vlm_with_expert.lm_expert.layers.*.self_attn.q_proj": {
+   "view": 16,
+   "elem": 0,
+   "gemm": 0,
+   "getitem": 0,
+   "other": 24,
+   "has_view_opp": true,
+   "has_elem_opp": false,
+   "at_gemm_boundary": false
+  },
+  "vlm_with_expert.lm_expert.layers.*.self_attn.v_proj": {
+   "view": 8,
+   "elem": 0,
+   "gemm": 0,
+   "getitem": 0,
+   "other": 8,
+   "has_view_opp": true,
+   "has_elem_opp": false,
+   "at_gemm_boundary": false
+  }
+ },
+ "summary": {
+  "families_with_view_opportunity": [
+   "vlm_with_expert.lm_expert.layers.*.self_attn.k_proj",
+   "vlm_with_expert.lm_expert.layers.*.self_attn.q_proj",
+   "vlm_with_expert.lm_expert.layers.*.self_attn.v_proj"
+  ],
+  "families_at_gemm_boundary": [
+   "vlm_with_expert.lm_expert.layers.*.mlp.up_proj"
+  ],
+  "readout": "ACTIONABLE: the listed families carry view-like consumers => potential fusion Inductor may have missed"
+ }
+}

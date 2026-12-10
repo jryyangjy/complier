@@ -3819,3 +3819,48 @@ down_proj [50,2048]×[2048,720]、gate_up [50,720]×[720,4096]、q_proj
   (b) 把已验证机制（max-autotune + 门约束抽签 + 门验证 pin 表）折入
   AI CompilePlan 搜索空间做联合优化。**结果文件**：
   results/task25z12_m50_microbench_t25z12.json。
+
+### 10.42 M=50 融合机会静态普查（25z13，job 29693）—— 所有 M=50 GEMM
+family 均带下游融合 consumer（残差加 / silu-mul / head-split view），
+**无 family 处于硬 GEMM 边界** => 剩余 544 wmma 非"无处可融"
+
+**动机**：25z12 判定隔离纯 GEMM 微基准是错误工具（无融合可吃 + dispatch
+开销污染）；Task 19/25 已证 CUDA graphs 下 External-id 内核归因结构性失效
+（0.6%），无法运行时把内核映射回源 GEMM。故沿用 Task-25 静态普查先例回答
+§10.41 选项 (a)：**为何 704 个 M=50 wmma 仅 o_proj（160）被
+triton_tem_fused 替换、剩余 544（down/QKV/q/gateup）有无融合机会**。
+
+**方法（只读、无计时、无门限）**：精确复现 best-system denoise IR 路径
+（static_cache → tf32 high → bf16 QK^T → `_capture_ir` → per_request_licm，
+**post-LICM / pre-fuse**），interpreter 实跑 shape-prop（2153 节点有 meta），
+对 **96 个 M=50 bf16 GEMM 节点**遍历 consumer 链（≤2 层）并分类：view-like /
+elementwise / gemm（硬边界）/ other。
+
+**两个工具 bug（均修复并提交 b7c0680）**：
+- **bug 1（op 名提取）**：captured-graph target 为
+  `torch.ops.aten.<op>.<overload>`（如 `torch.ops.aten.view.default`），v1
+  取 `parts[-1]` = overload 名 `"default"` => **全部 consumer 误判为
+  other:default**（o_proj 也显示 0 consumer，与 Task 25b 矛盾从而暴露 bug）。
+  修复：正则提取 aten/prims 命名空间后、overload 前的 op 名。
+- **bug 2（残差加分类）**：o_proj/down_proj 输出 → **in-place 残差加 `add_`**
+  （+ clone/to），是真实 epilogue 可融 consumer，但 v1 elementwise 集只列非
+  inplace 的 `add` => o/down 被误判"无 consumer"。修复：`add_` 计入 elementwise。
+
+**普查结果（B=1 = M=50 协议）**：
+- **q/k/v_proj → view consumer**（attention head-split reshape；GQA：
+  q N=960 vs k/v N=320）。
+- **gate/up_proj → elementwise**（gate→silu→mul，SwiGLU；up→mul→down）。
+- **o_proj/down_proj → elementwise `add_` 残差加**（+ clone/to）。Task 25b
+  的 o_proj template 名 `triton_tem_fused__unsafe_view_clone_mm_permute_t_
+  view` 中的 `clone` 正对应此处 clone consumer。
+- **结论**：**没有任何 M=50 GEMM family 处于硬 GEMM 边界**——全部带下游可融
+  consumer。剩余 544 wmma 的"未被 max-autotune 替换"**不是**无融合机会，而是
+  max-autotune 只对 o_proj 生成了 triton 模板（吸收下方 view/permute/clone +
+  残差）；其余 family 的 silu/mul/add_/view 要么已被 Inductor pointwise 融合
+  吸收进独立内核、要么是候选漏融点。
+
+**局限与下一步**：静态 consumer 普查只看图结构，**不能判定** Inductor 是否已
+把这些 consumer 融合（需对比 Inductor 生成代码/融合产物）。下一步：图内
+Inductor 融合产物对比（base reduce-overhead vs max-autotune 的融合结构差异），
+或对候选漏融 family 做融合实验。**结果文件**：
+results/task25z13_m50_fusion_static_t25z13.json。
