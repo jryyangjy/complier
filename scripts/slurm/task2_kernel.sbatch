@@ -694,6 +694,20 @@ case "$PHASE" in
             --tag "${TASK25Z17_TAG:-t25z17}" \
             --table results/autotune_pin_denoise_t25z16_ext.json \
             --ref-hashes "$_REF" ;;
+    task25z18)
+        # Phase VI Task 25z18: protocol x cache grid on the B=1 extended
+        # table — what flips the draw and which draw passes the gate.
+        # 25z16b/25z17 left 4 draws: REF_A4 (child-proc+shared, gate PASS
+        # per t25l2), 02ca280b (child-proc+fresh, UNVALIDATED), 89f96c08
+        # (25l-proc, fresh==shared, gate FAIL obsC 0.039026), 908a3830
+        # (25l-proc+golden, FAIL). Grid: A2 reseed=0 shared (control,
+        # expect 89f96c08) / B reseed=1 shared (expect REF_A4 if reseed is
+        # the flip factor) / C reseed=1 fresh (expect 02ca280b; GATE FIRST
+        # VALIDATION — candidate self-contained deliverable). Each arm =
+        # fresh subprocess + gate_check + forensics census.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z18_protocol_grid.py \
+            --tag "${TASK25Z18_TAG:-t25z18}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
