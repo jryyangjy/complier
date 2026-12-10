@@ -415,6 +415,18 @@ case "$PHASE" in
         # => caches innocent; neither => third regime.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25v_freshcache.py --tag "${TASK25V_TAG:-t25v}" ;;
+    task25w)
+        # Phase VI Task 25w: fresh-cache run-to-run determinism. 25v
+        # (29602): fresh cache => THIRD numerics state (A=eec48f00) +
+        # structural delta (1165 pw lookups vs 54 warm, 15 pw freezes
+        # = table-miss kernels with benchmark-decided winners). 3
+        # children: A=fresh cache1, B=fresh cache2 (independent cold
+        # compiles), C=reuses cache1 (warm-after-fresh). A==B =>
+        # cache state decides => entry forensics; A!=B => nondeterminism
+        # survives pinning => regimes are samples, fix = pw coverage.
+        # Children also dump pw-freeze detail from the live pin object.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25w_fresh2x.py --tag "${TASK25W_TAG:-t25w}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
