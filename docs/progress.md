@@ -3602,3 +3602,42 @@ FR2 仍 freeze 且 name_in_table 非空 => pw 键状态依赖（fn.src 含路
   `task25z6_table_pass.json`（25z7 用两次独立全新 PIN 运行验证：
   逐位一致 + 门限复现）。各抽签 A 平坦偏高 => 误差 GEMM/表 borne =>
   下一杠杆 = GEMM 赢家重录（Task-25b 轴）。
+
+### 10.39 过门限冻结系统达成（25z6 D1 首签即过）+ AOT 缓存证伪
+（25z5b）；25z7 验证在途
+
+**Task 25z5b（29664）：AOT_CACHE_NOT_THE_CARRIER —— 假设证伪**：
+- A0（X1 复刻：共享 inductor + 全新 triton）= **27898158**；
+  A1（A0 + `TORCHINDUCTOR_AUTOGRAD_CACHE=0`）= **27898158** ——
+  **禁用 AOT autograd 缓存不改变数值**，`aotautograd/` 不是载体。
+- 载体在共享 inductor 目录的别处。已排除：AOT autograd 缓存、
+  fxgraph（惰性）、triton 侧（150/150 SASS 全同）。未决线索：
+  X1 vs FR2 triton 对比 38 个 keydir 多重集失配 —— **同一内核源码
+  （source 哈希同）但 ttgir/cubin 不同** => 共享 inductor 缓存状态
+  影响 Triton 编译产物本身（嫌疑：2 字符 code-cache 目录陈旧条目
+  影响 codegen 路由）。**部署路径用全新缓存目录，此研究线程不阻塞
+  主线**（低优先级）。
+
+**Task 25z6（29665）：GATE_PASSING_DRAW —— 首个抽签 D1 即过门限**：
+- D1（金表 + 全新缓存 + pin，15 freeze 内存冻结）：**maxA=
+  0.021984 < 0.03**（此前冻结系统 fce271f5 为 0.030842，坏簇带
+  0.0307-0.0332）；**六 obs 全过 parity**（最紧 B=0.038197 vs 限
+  0.038575）。误差分布跨度 ~0.022-0.038 => **pw freeze 抽签确实
+  能大幅摆动误差**，门限在分布内 => 抽签搜索是合法且有效的轴
+  （门限 = 验收标准，绝不放宽）。
+- D1 哈希：A=e9a20612 B=e28cec90 C=54620651 D=b6a6be2a
+  E=4dda0d07 F=c016b2d6。**过门限表已冻结**：
+  `results/task25z6_table_pass.json`（金表 55 + D1 的 15 freeze
+  槽 = 70 pw 条目）。
+- 关键机制点：D1 跑的是金表（55 条），15 槽为**内存抽签**
+  （first-query-wins）；过门限表把它们表供化 => 25z7 验证
+  「表回放 == 内存抽签」逐位一致。
+
+**在途（29666）**：
+- **25z7**：两次独立全新运行（独立进程 + 独立缓存目录）加载
+  过门限表，四判据全绿才判 PASS_DETERMINISTIC：
+  ① V1==V2 逐位一致（回放确定性）；② == D1 哈希（表回放复现
+  内存抽签）；③ 门限复现（A<0.03）；④ pw_freeze=0（表全覆盖，
+  系统内不再有任何计时抽签）。
+- PASS_DETERMINISTIC => **确定性 + 过门限系统成立**，解锁
+  pin_pipeline B=2 验证 + 机制折叠进 CompilePlan 搜索空间。
