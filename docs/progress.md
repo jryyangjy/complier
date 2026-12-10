@@ -4279,3 +4279,62 @@ benchmark_combo_kernel / benchmark_fused_nodes 可包装。
 独立 fresh 缓存（缓存固定），reseed 模式 [0,1,0,1] 跨位置 1..4，加防御性
 fusion 基准 forensics（记录每次 benchmark 调用的源码hash+node names+ms）
 → 判别 H_pos（位置驱动）vs H_reseed（reseed 驱动）+ 位级 forensics diff。
+
+### 10.52 25z19 分离实验（job 29781）—— 翻转因子既非纯 reseed 也非纯位置；调用级锁定融合基准；fusion-timing pin 实现
+
+**设计**：4 个 child，各用独立 fresh 缓存（缓存固定），reseed 模式
+[0,1,0,1] 跨位置 1..4，加防御性融合基准 forensics（包装
+TritonScheduling.benchmark_codegened_module/fused_nodes/combo_kernel）。
+目的：分离 reseed 与作业内位置（GPU 热度）两个在全部历史数据中完美
+混淆的变量。
+
+**结果**（results/task25z19_separation_t25z19.json，全臂 GPU-806baa89）：
+
+| pos | reseed | 哈希 | obsC | gate |
+|---|---|---|---|---|
+| 1 | 0 | **REF_A4 2da34406** | **0.034502** | **PASS** |
+| 2 | 1 | D89 89f96c08 | 0.039026 | FAIL |
+| 3 | 0 | **REF_A4 2da34406** | **0.034502** | **PASS** |
+| 4 | 1 | FR23 02ca280b | 0.037351 | FAIL |
+
+- **H_pos 与 H_reseed 均被否决**：reseed=0 两 child（pos1/pos3）可复现
+  REF_A4（pin_stats/forensics 逐项相同：pw_lookups=4522、bcm=78、
+  pw_reuse=4476）——但 reseed=1 两 child 不一致（D89≠FR23）。且
+  25z18-A2（r0, shared）/29778（r0, fresh, 25l 脚本）都抽 D89——
+  r0→REF_A4 不可跨作业/协议复现。
+- **重大发现**：REF_A4（唯一过门限抽样，obsC=0.034502，与 t25l2 逐位
+  一致）在 25z19 的 r0/fresh 协议下作业内 2/2 可复现。
+
+**调用级 forensics（根因锁定）**：
+- config：benchmark_fusion=False、combo_kernels=False、max_autotune=False
+  （快照于 execute_plan 前）——但 **benchmark_codegened_module 仍被调用
+  71-78 次/run**（benchmark_fused_nodes 37-40，combo=0）→ 活跃路径 =
+  **multi-template epilogue 融合基准**（scheduler.py:3199
+  is_multi_template 即使 benchmark_fusion=False 也基准）。
+- **仅 5 个唯一源码 key**（bcm 键集 pos1==pos2 完全相同），但被基准
+  71-78 次（cvzygb22/ccap2m4e 各 32 次）——这是 **M=50 denoise GEMM
+  template 的 epilogue 融合**（正中用户"重点优化 M=50 denoise GEMM"）。
+- **同一 key 的 ms 噪声达 2x**：c2af3bfh（op6）pos1=8 次 0.0-0.002688
+  （含一次 0.0=失败基准）、pos2=5 次 0.001664-0.002112；cvzygb22 32 次
+  0.002048-0.004096。**同一内核源码在运行间/运行内时序漂移**。
+- **bcm 调用次数追踪抽样**：78↔REF_A4、72↔D89、71↔FR23——结构指纹。
+- 结论：融合判据 "fuse iff ms_fused < ms_unfused" 由高噪声实时时序驱动
+  → 近平局决策翻转 → 融合结构（pw key-set）翻转 → 位漂移。**任何
+  per-kernel pin 表都抓不住它（表钉每内核获胜配置，不钉融合 key-set）。**
+
+**根治修复 = fusion-timing pin（已实现，autotune_pin.py +77 行）**：
+`.kernel_perf` 缓存键 = 生成内核源码的 sha256 内容哈希（PyCodeCache
+命名 <content-hash>.py，跨缓存目录稳定）。新钩子包装
+TritonScheduling.benchmark_codegened_module（benchmark_fused_nodes 内部
+调用它——单一漏斗点覆盖融合/非融合两侧）：
+- **hit**（表有该 key）→ 服务记录的 ms、跳过基准（cache-hit 语义，决策
+  输入 = f(表) 的确定性函数）；
+- **miss** → 新鲜基准 + 冻结入内存表（first-valid-wins，ms>0 才冻结，
+  0.0/None 失败基准不钉）；
+- 新表段 `fusion_timings` + stats `fusion_lookups/hits/freeze`。
+- 与 25z8 bypass 共存：miss 路径仍走 bypass（阻陈旧盘读）。
+
+**25z20 验证（job 29792）**：CAP（ext 表、空 fusion 段）冻结时序 →
+构建 fusion 表（ext + 冻结时序）→ PIN1/PIN2 服务（期望 0 freeze）→
+判定确定性（PIN1==PIN2）+ 门限。若冻结抽样过不了门限，**5 个 key 的
+时序空间即 draw-search 维度**（翻转近平局时序 → 新确定性抽样）。
