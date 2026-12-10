@@ -569,6 +569,15 @@ case "$PHASE" in
         # gate reproduced = deploy-robust).
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z9_kperf_fix.py --tag "${TASK25Z9_TAG:-t25z9}" ;;
+    task25z10)
+        # Phase VI Task 25z10: decisive carrier subset bisection.
+        # 25z9 K0: .kernel_perf bypass did NOT flip the regime =>
+        # not the carrier. Audit shows only .kernel_perf + .py read.
+        # KA = subset with only shared *.kernel_perf (expect fresh),
+        # KB = subset with only shared *.py (3121; if 27898158 =>
+        # stale .py wrappers are the carrier). Subset dirs prebuilt.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z10_subset_bisect.py --tag "${TASK25Z10_TAG:-t25z10}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
