@@ -293,7 +293,9 @@ def main():
             else:
                 row["class"] = "NEW"
                 new_slots.append(key)
-            v["per_slot"][f"{key[0]}|{str(key[1])[:60]}|{key[2]}"] = row
+            # full cache_key (NOT truncated): [:60] collided slots whose
+            # shape reprs share a prefix (25z24 job 29820 hid 3/13 slots).
+            v["per_slot"][f"{key[0]}|{key[1]}|{key[2]}"] = row
         v["flips"] = len(flips)
         v["marginals"] = len(marginals)
         v["keeps"] = len(keeps)

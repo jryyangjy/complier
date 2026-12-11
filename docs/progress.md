@@ -4558,3 +4558,69 @@ M=50 残余优化的剩余杠杆 = **25z24 EXHAUSTIVE GEMM 搜索空间**（job
 exhaustive argmin 比 base winner 快 >10%。FLIPS_FOUND → stage 2 全量
 EXHAUSTIVE 重建（capture → fusion freeze → gate → robustness →
 capstone）；NO_FLIPS → cuBLAS winner 在 M=50 保持，轴以数据关闭。
+
+### 10.58 25z24 EXHAUSTIVE GEMM 搜索空间探针（job 29820，板 GPU-806baa89）—— ★ FLIPS_FOUND：8 槽 EXHAUSTIVE 快 >10%，5 槽 cuBLAS→Triton 命中 M=50 残余
+
+**问题**：§10.56 定位的 M=50 残余——pin 臂仍跑 592 launches/predict 的
+32x32 wmma cuBLASLt 家族（5.18ms/predict），6/7 mm 槽在 DEFAULT 搜索
+空间下由 cuBLAS 获胜。杠杆：`max_autotune_gemm_search_space=EXHAUSTIVE`
+（更宽 triton 模板配置集 + splitK 上限解除，torch 2.9
+template_heuristics/triton.py:662/1446 + utils.py:1971）。假设：EXHAUSTIVE
+能在残余 mm 槽找到快过 cuBLAS winner 的 Triton 模板。
+
+**协议**（`benchmarks/task25z24_exhaustive_probe.py`，预注册）：单 job
+双子进程捕获（25c run_install 模式，fresh 缓存，best-system 计划去
+autotune_pin 的原生捕获）：cap_def（DEFAULT 对照）+ cap_exh
+（EXHAUSTIVE，`TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE`
+在 child import torch 前注入）。首 predict 触发惰性 denoise max-autotune
+编译（25z22 教训）。逐槽（op+cache_key+precision）比较 argmin ms；
+FLIP iff EXHAUSTIVE argmin 快 >10%（5-10% = MARGINAL）。
+
+**结果**（全 13 GEMM 槽实测）：
+
+| 指标 | cap_def (DEFAULT) | cap_exh (EXHAUSTIVE) |
+|---|---|---|
+| 候选/槽 | 13-17 | **190-645**（bmm 387、addmm 190、mm 至 645）|
+| obsA（fresh 原生 draw）| 0.020561 | 0.023223 |
+| 捕获耗时 | 102s | **542s** |
+| GEMM 槽 / pw / fusion 事件 | 13 / 39 / 72 | 13 / 39 / 70 |
+
+**判定 FLIPS_FOUND：8 FLIP（>10%）+ 4 MARGINAL（5-10%）+ 1 KEEP，0 NEW。**
+噪声底：frozen vs cap_def winner 9/13 一致（4 槽漂移 = draw 噪声存在）。
+
+8 个 FLIP 槽（按降幅排序，全 cache_key 重算——harness per_slot 的
+`[:60]` 截断键碰撞隐藏了 3/13 槽，已修；verdict 计数本就从完整列表统计，
+8/4/1/0 权威无误）：
+
+| delta | op | def_ms | exh_ms | n_def→n_exh | frozen winner → exh winner |
+|---|---|---|---|---|---|
+| -30.6% | mm | 0.011712 | 0.008128 | 14→645 | **cuBLAS** mm-cqrjyn5jqdhj5 → triton_mm-cbihymqtsf |
+| -30.6% | mm | 0.008160 | 0.005664 | 14→645 | triton_mm-csta2te4 → triton_mm-ctxvjp6whl |
+| -24.6% | mm | 0.009760 | 0.007360 | 14→645 | **cuBLAS** mm-cqrjyn5jqdhj5 → triton_mm-cw4jipdy4j |
+| -21.2% | bmm | 0.005728 | 0.004512 | 13→387 | triton_bmm-ca4clt3p2 → triton_bmm-cwdb7um3b |
+| -21.1% | mm | 0.007744 | 0.006112 | 14→645 | **cuBLAS** mm-cqrjyn5jqdhj5 → triton_mm-cdypjghrq7 |
+| -20.7% | mm | 0.009600 | 0.007616 | 13→489 | **cuBLAS** mm-cqrjyn5jqdhj5 → triton_mm-c5ygi6pmdu |
+| -20.0% | addmm | 0.003520 | 0.002816 | 17→320 | triton_mm-cs3ay6iuxh → triton_mm-cbx66rst34 |
+| -18.0% | mm | 0.011936 | 0.009792 | 14→645 | **cuBLAS** mm-cqrjyn5jqdhj5 → triton_mm-cbycwpwqqm |
+
+**★ 核心命中**：8 FLIP 中 **5 槽的 frozen winner 是 cuBLAS
+`mm-cqrjyn5jqdhj5`（32x32 wmma 残余家族）→ 全部翻转为 triton_mm**，
+单次调用降幅 18-30.6%。这正是 §10.56 定位、指令要求重点优化的 M=50
+denoise GEMM 残余。EXHAUSTIVE 找到的获胜模板用 **BLOCK_M=16/BLOCK_N=16、
+num_warps=1** 的细粒度 tile（vs DEFAULT 的 32x32/64x64 wmma）——M=50 小
+M 场景下更契合，occupancy 更高。
+
+**KEEP 槽洞察**：唯一 KEEP（mm 50x1440x1440，-1.4%）的 frozen winner 是
+cuBLAS，EXHAUSTIVE 最佳 Triton 仅快 1.4%——大 N（1440）下 cuBLAS 仍接近
+最优，非所有 cuBLAS 槽都可翻转。
+
+**意义与下一步**：探针完成了它的筛选职责——EXHAUSTIVE 在 M=50 残余上
+有真实、方向一致的赢面（5 个 cuBLAS 槽翻转 + 3 个 Triton→Triton 更快
+tile）。**stage 2 = 全量 EXHAUSTIVE 重建**（EXHAUSTIVE 捕获 → fusion
+freeze → gate → robustness → capstone）。关键风险 = 数值门限：当前
+REF_A4 裕量极薄（obsC=0.034502，margin 0.000512），EXHAUSTIVE 系统是
+不同 draw（不同 GEMM 模板 → 不同数值），能否过 6-obs 门限未知（25z23
+教训：结构翻转可能 gate FAIL）。故 stage 2 应**早停于 gate**：先
+capture→freeze→gate（单 job），过门限再投 robustness+capstone；不过则
+考虑混合表（仅高 delta FLIP 槽用 EXHAUSTIVE，其余保 DEFAULT 以稳数值）
+或以数据关闭。注意 EXHAUSTIVE 捕获慢（542s/次），gate 失败重试成本高。
