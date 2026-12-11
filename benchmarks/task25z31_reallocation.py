@@ -197,7 +197,8 @@ def main():
         "combos": [{k: v for k, v in c.items()
                     if k not in ("hybrid", "flip_key", "funder_keys")}
                    for c in combos]},
-        "screen": {}, "verdict": {}}
+        # H26._spawn records child results under out["arms"][cfg][role].
+        "arms": {}, "screen": {}, "verdict": {}}
     res_path = ROOT / "results" / f"task25z31_reallocation_{args.tag}.json"
 
     if args.dry_run:
