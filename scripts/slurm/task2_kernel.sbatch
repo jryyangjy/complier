@@ -830,6 +830,22 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z26_hybrid_attrib.py \
             --tag "${TASK25Z26_TAG:-t25z26}" ;;
+    task25z27)
+        # Phase VI Task 25z27: Phase 2 per-slot GREEDY recovery of the
+        # M=50 cuBLAS->triton perf win (25z26 HYBRID_TRITON_PASS
+        # follow-up). H_triton7 (7 triton->triton EXHAUSTIVE, 6 cuBLAS->
+        # triton reverted) is the deterministic gate-PASS base; the 6
+        # cuBLAS->triton M=50 denoise flips are the obsF drift source but
+        # carry -33.5%..-16.0% per-slot wins. Greedy: sort the 6 cuBLAS
+        # slots by perf-gain desc, add each back ONE AT A TIME on top of
+        # the current revert set R (build hybrid(R-{S}) -> FRZ_h -> RP_h),
+        # keep iff clean + gate PASS, else skip. Result = largest
+        # perf-ordered gate-safe subset. Verdict GREEDY_RECOVERED_k /
+        # _NO_RECOVERY / _INCONCLUSIVE. Reuses 25z26 child/build_hybrid
+        # via import; EXHAUSTIVE env injected for every child.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z27_hybrid_greedy.py \
+            --tag "${TASK25Z27_TAG:-t25z27}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
