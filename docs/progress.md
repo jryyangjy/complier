@@ -5492,3 +5492,41 @@ EXHAUSTIVE_GATE_PASS → B=2 采纳表 → stage 2b robustness + capstone。
   显式传入，无默认值）。hybrid 可构造性已离线验证：13/13 DEF winner
   在 att1 EXH 候选集中，H_triton7（revert 3 cuBLAS-DEF）3/3 forced、
   H_M50（revert 10 triton-DEF）10/10 forced、0 mismatches。
+
+## 10.75 Task 25z36 最终 —— EXHAUSTIVE_VARYING_GATE_FAIL（3/3）→ 加抽 2 attempt（job 29903）
+
+**最终结果**（job 29902，board GPU-806baa89，3 attempt 全 gate=False，
+pin 机制三次全干净 400/400 + 2941/2941 + 0 freeze + 0 rebmk）：
+
+| att | A | B | C | D | E | F | viol（ceiling） |
+|-----|------|------|------|------|------|------|------|
+| 1 | 0.027562 | **0.031080** | 0.025283 | 0.022538 | 0.018271 | 0.023657 | B（+0.00108） |
+| 2 | **0.035972** | 0.029644 | 0.029050 | 0.021755 | 0.024464 | 0.027273 | A（+0.005972） |
+| 3 | 0.029989 | **0.040387** | 0.023703 | 0.018149 | 0.019980 | 0.022956 | B（+0.010387） |
+
+判词 **EXHAUSTIVE_VARYING_GATE_FAIL**（3 个不同 RP draw，无一 PASS）。
+
+**per-obs 统计（3 draws）**：C/D/E/F **全部通过且余量充足**（C 均值
+0.026 vs ceiling 0.033893 —— B=2 的 C 完全不是 binding，与 B=1 相反）；
+binding = **A 和 B**：A mean 0.0312（1/3 越限，range 0.0276–0.0360），
+B mean **0.0337（2/3 越限）**，range 0.0296–0.0404。**B 的均值高于
+ceiling 0.03** → EXHAUSTIVE 模板选择在 B=2 对 A/B 维度的数值退化是
+**系统性倾向**（3 张不同的表都把 A/B 推到 ceiling 附近或以上），而非
+单纯 draw 噪声；但方差大（att1 的 A 仅 0.0276），边界附近的 draw
+确实存在（att2 B=0.029644、att3 A=0.029989 都在 ceiling 内）。
+
+**§10.73 决策规则执行**：
+- "VARYING_FAIL 且 3 attempt obsC 全部 > 0.033893 → 直接 hybrid"
+  **不触发**（obsC 全部远低于 0.033893）。
+- "任一 obs margin < 0.001 → 加抽 2 attempt" **触发**（att2 B margin
+  +0.000356；att3 A margin +0.000011 —— 比 att2 更近）。
+- → 已提交 **job 29903**（tag t25z36b，TASK25Z36_ATTEMPTS=2，
+  `sbatch --export=ALL,TASK2_PHASE=task25z36,TASK25Z36_TAG=t25z36b,
+  TASK25Z36_ATTEMPTS=2 scripts/slurm/task2_kernel.sbatch`），~35min。
+- 后续分支（预登记）：29903 任一 PASS → B=2 采纳表 → stage 2b
+  robustness + capstone（vs B=2 reduce-overhead）；29903 全 FAIL（=
+  5 draws 0/5，A/B 系统性越限坐实）→ **stage 2 hybrid**（task25z37，
+  EXH 源 = att1 capture，H_triton7 先跑）或基于 5-draw 数据的关闭
+  决定。注意：hybrid 的 A/B 风险未知 —— 若越限源自模板互换（71%
+  收益所在），H_triton7 也救不了；H_M50（保留翻转、revert 互换）
+  保留的收益仅 ~5.8µs，价值有限但可完成归因。
