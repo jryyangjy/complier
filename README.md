@@ -20,8 +20,12 @@ Numerics gate PASS (obsC 0.034502 < 0.035014, never-relaxed rule). Steady-state
 GPU kernel time **-1.007ms** vs the reduce-overhead baseline (reproduced on two
 boards): the M=50 denoise GEMM family's low-occupancy cuBLASLt wmma kernels
 (1246 launches) are replaced by Triton epilogue-fused templates (746 + 500
-launches). Next: fusion-structure space search (task 25z23).
-See **[docs/progress.md](docs/progress.md)** (§10.53–10.56) for the exact,
+launches). Fusion-structure space search (task 25z23) is closed WITH DATA:
+9 gate-checked perturbations of the 4 pinned fusion timings find no draw
+beating REF_A4's margin (0.000512) — the table's structure is locally
+optimal. Next: EXHAUSTIVE GEMM search-space probe on the M=50 residual
+(task 25z24, job 29820).
+See **[docs/progress.md](docs/progress.md)** (§10.53–10.57) for the exact,
 current state and the next executable commands.
 
 ## Layout

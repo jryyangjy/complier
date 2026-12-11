@@ -4504,3 +4504,57 @@ FUSION_PIN_CAPSTONE_CONFIRMED 盖章。**
 **下一步**：25z23（job 29817 排队）fusion 结构空间搜索——扰动 4 个
 钉住时序探索替代结构（更优门限裕量或更低 gpu_ms）；候选则 stage 2
 census+latency 裁决采纳。REF_A4 在候选胜出前保持交付地位。
+
+### 10.57 25z23 fusion 结构空间搜索（job 29817，板 GPU-40c915e4）—— REF_A4_STANDS：扰动族内无更优结构，结构轴以数据关闭
+
+**问题**：§10.53-56 的交付依赖 4 个钉住的 fusion benchmark 时序
+（k0..k3 = 0.001792/0.004032/0.009792/0.018080 ms，按 ms 排序）。
+这些时序完全决定 REF_A4 的 fusion STRUCTURE。问：扰动某 key 的 served
+ms 能否翻转其 fuse/reject 决策 → 产生替代结构 → 得到更优门限裕量或
+更低 gpu_ms 的另一个确定性 draw？
+
+**协议**（`benchmarks/task25z23_fusion_space.py`，预注册）：9 变体 =
+BASE + k{i}\_{lo,hi}（i=0..3；lo=×0.001 强制 fuse / hi=×1000 强制
+reject）。每变体：独立子进程 draw → gate → 逐 obs 裕量（对照 REF_A4
+裕量 0.000512）→ 新 fusion key 检测（结构超出 4-key 表 = 需 stage-2
+CAP 扩展）→ pw/GEMM 覆盖。**候选** iff gate PASS ∧ full_table_coverage
+∧ min_margin > 0.000512；候选进 stage 2（census+latency）裁决采纳。
+
+**结果**（全 9 变体实测，板 GPU-40c915e4）：
+
+| 变体 | draw | gate | min_margin | full_cov | 新 fusion key |
+|---|---|---|---|---|---|
+| BASE | REF_A4 | PASS | +0.000512 | ✓ | — |
+| k0_lo | REF_A4 | PASS | +0.000512 | ✓ | —（吸收）|
+| k0_hi | FR23 | **FAIL** | -0.002337 | ✗ | c6rnyfxf…（第 5 key，freeze=1）|
+| k1_lo | UNKNOWN(35f4b9c1) | **FAIL** | -0.001791 | ✗ | — |
+| k1_hi | REF_A4 | PASS | +0.000512 | ✓ | —（吸收）|
+| k2_lo | REF_A4 | PASS | +0.000512 | ✓ | —（吸收）|
+| k2_hi | UNKNOWN(9620c3d4) | **FAIL** | -0.002327 | ✗ | — |
+| k3_lo | UNKNOWN(7a4e9dad) | **FAIL** | -0.004359 | ✓ | — |
+| k3_hi | REF_A4 | PASS | +0.000512 | ✓ | —（吸收）|
+
+**判定：REF_A4_STANDS** —— 无任何变体在 full coverage 下超过裕量
+0.000512。三个观察：
+1. **表稳健**：8 个扰动中 4 个被完全吸收（k0_lo/k1_hi/k2_lo/k3_hi →
+   draw 仍 REF_A4）——这些 key 的 served ms 远离 fuse/reject 阈值，
+   扰动不改决策。
+2. **翻转即恶化**：4 个改变结构的扰动（k0_hi/k1_lo/k2_hi/k3_lo）全部
+   落到 gate-FAIL 的 draw（k0_hi→FR23，obsC=0.037351 ≥ 0.035014；
+   k3_lo 裕量 -0.004359 最差）。REF_A4 在扰动族内**局部最优**。
+3. **结构扩展不救**：k0_hi 触发第 5 个 fusion key（结构超出 4-key 表，
+   live_fusion_keys=5、freeze=1），但扩展后的 draw 反而 gate FAIL——
+   无 stage-2 价值。
+
+**意义**：fusion 结构轴**以数据关闭**（非因单配置失败关闭，而是 9
+变体全空间探索证明 REF_A4 是扰动族内最优 draw）。交付表
+`results/autotune_pin_denoise_t25z20_fusion.json` 的结构选择无需改动。
+M=50 残余优化的剩余杠杆 = **25z24 EXHAUSTIVE GEMM 搜索空间**（job
+29820 已排队）：25z22 定位的 592 launches/predict cuBLASLt wmma 残余
+（6/7 mm 槽 cuBLAS 获胜）能否被更宽的 triton 模板搜索空间翻转。
+
+**下一步**：25z24（job 29820 PENDING）EXHAUSTIVE 探针——cap_def
+（DEFAULT 对照）+ cap_exh（EXHAUSTIVE 信号）双捕获；FLIP iff
+exhaustive argmin 比 base winner 快 >10%。FLIPS_FOUND → stage 2 全量
+EXHAUSTIVE 重建（capture → fusion freeze → gate → robustness →
+capstone）；NO_FLIPS → cuBLAS winner 在 M=50 保持，轴以数据关闭。
