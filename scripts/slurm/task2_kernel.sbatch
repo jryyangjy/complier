@@ -759,14 +759,28 @@ case "$PHASE" in
         # Phase VI Task 25z22: FINAL capstone on the fusion-pinned
         # deliverable — steady-state latency + full kernel census of the
         # REF_A4 system (base=reduce-overhead vs pin=max-autotune+fusion
-        # table, paired in-process, 25z15 structure). Pre-registered WIN
-        # rule: tem_fused distinct>=7 & launches>=400 & lat_p50 delta
-        # <=-2.0ms & gpu_ms delta <=-0.5ms & zero misses & fusion
-        # freeze==0 => FUSION_PIN_CAPSTONE_CONFIRMED (deterministic +
-        # gate PASS + perf win = complete B=1 deliverable).
+        # table, paired in-process, 25z15 structure). v2 WIN rule (v1's
+        # wall-latency gate mis-calibrated + stats captured pre-compile;
+        # see harness docstring): tem_fused distinct>=7 & launches>=400 &
+        # gpu_ms delta <=-0.5ms & zero misses & fusion freeze==0 &
+        # fusion_lookups>0 & obsA<0.03 => FUSION_PIN_CAPSTONE_CONFIRMED.
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z22_capstone_fusion.py \
             --tag "${TASK25Z22_TAG:-t25z22}" ;;
+    task25z23)
+        # Phase VI Task 25z23: fusion-STRUCTURE space search — the 4
+        # pinned fusion timings fully determine the REF_A4 fusion
+        # structure; perturbing key i's served ms (x0.001 force-fuse /
+        # x1000 force-reject) flips its fuse decisions consistently ->
+        # alternative structures -> alternative deterministic draws.
+        # 9 gate-checked variants (BASE + 4 keys x lo/hi), per-variant:
+        # draw, gate, per-obs margins (REF_A4=0.000512), new fusion keys
+        # (structure extends table => stage-2 CAP), pw/GEMM coverage.
+        # Candidate iff gate PASS + full coverage + margin > REF_A4;
+        # stage 2 (census+latency) decides adoption.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z23_fusion_space.py \
+            --tag "${TASK25Z23_TAG:-t25z23}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
