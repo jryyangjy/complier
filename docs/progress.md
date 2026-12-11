@@ -5339,3 +5339,49 @@ dry-run ALL_OK（forced 全对、mism=0）：
    broken；需精确匹配 cuBLAS 累加顺序，难度最高。
 4. **KV-projection hoisting**：已实现且实测 benefit_class=**negative**
    （ai_compiler/passes 注册表），非候选——此方向已以数据关闭。
+
+## 10.72 Task 25z35 结果 —— REALLOC_NO_GATE（g0 以 4 draw × 3 变体数据关闭）→ PIVOT B=2
+
+**29901（25z35，board GPU-806baa89，code cb876c3）**：g0 三变体 screening，
+全部 deterministic（FRZ==RP）但 gate FAIL → REALLOC_NO_GATE（再次）：
+- r0（g0+a5 **第二次 draw**，golden a493c235）：A 0.021641 / B 0.033438 /
+  C 0.033861（**安全**，margin +0.001153）/ D 0.036441 / E 0.025847 /
+  **F 0.031675 违 +0.001675**。
+- r1（g0+a6 首抽，golden 9abb791b）：A 0.026972 / B 0.055562 /
+  **C 0.035678 违 +0.000664（全部 6 draw 中最接近通过）** / D 0.035537 /
+  E 0.023953 / F 0.022040（安全）。
+- r2（g0+[a5,a6] 双资助者，golden 922d6871）：A 0.028491 / B 0.053678 /
+  **C 0.037383 违 +0.002369**（双资助者未压低 C，级联移动）/ D 0.036525 /
+  E 0.023953 / F 0.024070（安全）。
+
+**g0 完整数据集（4 draw × 3 结构变体，0/4 PASS）**：
+| draw | 结构 | C | F | 违 |
+|---|---|---|---|---|
+| 29900 r0 | g0+a5 #1 | 0.037868 | 0.020947 | C +0.002854 |
+| 29901 r0 | g0+a5 #2 | 0.033861 ✓ | 0.031675 | F +0.001675 |
+| 29901 r1 | g0+a6 | 0.035678 | 0.022040 ✓ | C +0.000664 |
+| 29901 r2 | g0+a5+a6 | 0.037383 | 0.024070 ✓ | C +0.002369 |
+
+**结构性结论（g0 关闭，非运气关闭）**：
+1. C 违 3/4（0.0357–0.0379 vs ceiling 0.035014），F 违 1/4（0.0317）；
+   **没有任何一个 draw 同时满足 C+F 双 ceiling**。g0+a5 同结构两 draw
+   呈 C/F 交替违反（#1 C 违 F 安、#2 C 安 F 违），F draw 摆动达 0.0107
+   （0.0209 ↔ 0.0317）——g0 flip 的误差在 C/F 两维上以不可预测的方式
+   重新分布，联合满足在观测摆动内基本不可达。
+2. 双资助者（r2）不缓解：revert 两槽的级联把 C 推到 0.0374（比单资助
+   r1 更高）——C 不是"释放不够"而是级联重分布的必然落点分散。
+3. 对照 a5+g4（已采纳）：该结构 2 draw 中 1 PASS（C margin +0.000403）
+   且 PASS draw 的 C/F 同时安全（0.034611/0.023374）——g4 flip 的误差
+   谱与 g0 不同（g4 主要吃 C，g0 吃 C+F 双维）。g0 是全部 6 个 flip
+   中误差谱最差的（ΔF+0.0113 且 combo 级联无法像 a5+g4 那样压制 F）。
+4. 可加模型第 8/9 次证伪（g0 combo 的 C/F 落点均与可加预测无关）。
+
+**判词执行（§10.70 预登记映射）**：REALLOC_NO_GATE 再次 →
+**M=50 denoise GEMM flip/funder 空间以完整数据链关闭**（25z25→25z35：
+直接 EXHAUSTIVE 3/3 FAIL → per-slot greedy 0/6 → 非 argmin 探针 0/6 →
+funded combo a5+g4 1/2 draw PASS（采纳 t25z33_realloc）→ g0 4 draw 0/4）。
+**B=1 denoise pin-table 优化到此收敛**：最终交付 = t25z33_realloc
+（−0.089ms vs H_triton7，12/13 wins，gate-verified，跨作业逐位可复现）。
+**PIVOT → B=2 workload 表族**（§10.71 侦察：envelope 已存在、gate 规则
+同 t25c、需 B 参数化 + EXHAUSTIVE capture；B=2 现状 fidelity_hybrid_top4
+−3.75ms vs reduce-overhead）。
