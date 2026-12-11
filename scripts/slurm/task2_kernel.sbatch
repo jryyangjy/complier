@@ -877,6 +877,7 @@ case "$PHASE" in
             --iters "${TASK25Z28_ITERS:-30}" \
             --warmup "${TASK25Z28_WARMUP:-5}" \
             --replays "${TASK25Z28_REPLAYS:-3}" \
+            --win-ms "${TASK25Z28_WIN_MS:--0.3}" \
             "${extra_args[@]}" \
             --tag "${TASK25Z28_TAG:-t25z28}" ;;
     task25z29)
