@@ -755,6 +755,18 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z21_robustness.py \
             --tag "${TASK25Z21_TAG:-t25z21}" ;;
+    task25z22)
+        # Phase VI Task 25z22: FINAL capstone on the fusion-pinned
+        # deliverable — steady-state latency + full kernel census of the
+        # REF_A4 system (base=reduce-overhead vs pin=max-autotune+fusion
+        # table, paired in-process, 25z15 structure). Pre-registered WIN
+        # rule: tem_fused distinct>=7 & launches>=400 & lat_p50 delta
+        # <=-2.0ms & gpu_ms delta <=-0.5ms & zero misses & fusion
+        # freeze==0 => FUSION_PIN_CAPSTONE_CONFIRMED (deterministic +
+        # gate PASS + perf win = complete B=1 deliverable).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z22_capstone_fusion.py \
+            --tag "${TASK25Z22_TAG:-t25z22}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
