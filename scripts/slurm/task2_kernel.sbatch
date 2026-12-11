@@ -741,6 +741,20 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z20_fusion_pin.py \
             --tag "${TASK25Z20_TAG:-t25z20}" ;;
+    task25z21)
+        # Phase VI Task 25z21: ROBUSTNESS grid for the fusion-timing-pin
+        # deliverable (25z20: PIN1==PIN2==CAP==REF_A4, gate PASS, zero
+        # benchmarks — but one job, one board, fresh caches, reseed=0
+        # only). Child grid: R0F/R1F (fresh) + R0S/R1S (SHARED) x
+        # reseed 0/1, all on the fusion table, each gate-checked with
+        # fusion-freeze==0 + live-table-key-count==4 (5th-key detector).
+        # Production arm: task25l_plan_e2e.py --table <fusion> (25l
+        # protocol: phase_S, no reseed, shared cache, no forensics).
+        # Verdict: ROBUST_DELIVERABLE iff grid + production both ok;
+        # any new fusion key / drift => extend table + re-verify.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z21_robustness.py \
+            --tag "${TASK25Z21_TAG:-t25z21}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
