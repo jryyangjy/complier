@@ -871,6 +871,29 @@ case "$PHASE" in
             --warmup "${TASK25Z28_WARMUP:-5}" \
             --replays "${TASK25Z28_REPLAYS:-3}" \
             --tag "${TASK25Z28_TAG:-t25z28}" ;;
+    task25z29)
+        # Phase VI Task 25z29: NON-ARGMIN gate-safe triton-template probe
+        # (25z27 GREEDY_NO_RECOVERY follow-up). 25z27 tested ONLY the
+        # EXHAUSTIVE argmin (fastest) triton template per cuBLAS-reverted
+        # M=50 slot: 0/6 gate-pass, but margins were razor-thin (g4 obsC
+        # +0.000055 over). The gate error is driven by the template's TILE
+        # SHAPE + accumulation order (rounding vs cuBLAS wmma), not
+        # monotonically by "Triton-ness" — a DIFFERENT (non-argmin) tile can
+        # round closer to cuBLAS. This probe tests tile-diverse NON-argmin
+        # EXHAUSTIVE templates on the 3 most-promising slots (g4 thinnest
+        # margin, g1 2nd, g0 largest gain) x 2 candidates each = 6 FRZ+RP
+        # runs. Candidate picked offline from att3 (faster than cuBLAS,
+        # dedup on BLOCK_M/N/K since num_warps/stages don't change rounding;
+        # no split-K candidates exist). Per candidate: build hybrid (revert
+        # the OTHER 5 cuBLAS slots, force THIS slot to the specific candidate)
+        # -> FRZ (re-freeze pw+fusion) -> RP (deterministic 6-obs -> gate).
+        # Verdict RECOVERY_FOUND_k / NO_RECOVERY_NONARGMIN / _INCONCLUSIVE.
+        # Reuses 25z26 build/FRZ/RP child via import; EXHAUSTIVE env per child
+        # (the forced candidate is an EXHAUSTIVE template; default space ->
+        # pin miss -> nondeterminism).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z29_nonargmin_probe.py \
+            --tag "${TASK25Z29_TAG:-t25z29}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
