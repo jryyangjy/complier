@@ -50,7 +50,9 @@ Pre-registered verdict:
 
 Results -> results/task25z28_capstone_{tag}.json (+ stamped --table).
 Env: TORCHINDUCTOR_FX_GRAPH_CACHE=0;
-     TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE.
+     TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE;
+     FLOWSPEC_BATCH (default 1 = recorded behavior; 2 = task25z39 with
+     the task25m envelope/key for the B=2 gate).
 """
 from __future__ import annotations
 
@@ -62,7 +64,17 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "benchmarks"))
 
 OBS_NAMES = ("A", "B", "C", "D", "E", "F")
-ENVELOPE_SRC = ROOT / "results" / "task25c_pin_probe_t25c.json"
+# B-parameterized (mirrors the 25z25/25z26/25z38 pattern): B=1 defaults
+# keep the recorded 25z28 behavior; B=2 (task25z39) uses the task25m
+# envelope/key for the gate.
+BATCH = int(os.environ.get("FLOWSPEC_BATCH", "1"))
+assert BATCH in (1, 2), BATCH
+if BATCH == 2:
+    ENVELOPE_SRC = ROOT / "results" / "task25m_b2_t25m.json"
+    ENVELOPE_KEY = "envelope"
+else:
+    ENVELOPE_SRC = ROOT / "results" / "task25c_pin_probe_t25c.json"
+    ENVELOPE_KEY = "obs_max_abs"
 PIN_FORMAT = "flowspec-autotune-pin-v1"
 
 
@@ -143,7 +155,7 @@ def main():
     t25c.torch = torch
     _bit_hash, OBS_SEEDS = t25c._bit_hash, t25c.OBS_SEEDS
     ENVELOPE = (json.loads(ENVELOPE_SRC.read_text())
-                ["phases"]["A0_base"]["obs_max_abs"])
+                ["phases"]["A0_base"][ENVELOPE_KEY])
 
     table_path = Path(args.table)
     assert table_path.exists(), f"table not found: {table_path}"
@@ -154,7 +166,7 @@ def main():
     obs = {}
     for nm in OBS_NAMES:
         g = torch.Generator().manual_seed(OBS_SEEDS[nm])
-        obs[nm] = build_batch(policy, "cuda", g, B=1)
+        obs[nm] = build_batch(policy, "cuda", g, B=BATCH)
     ref = {}
     with torch.inference_mode():
         for nm in sorted(obs):
@@ -163,6 +175,8 @@ def main():
 
     out = {"protocol": {
         "phase": "task25z28_capstone", "table": str(table_path),
+        "batch": BATCH, "envelope_src": str(ENVELOPE_SRC),
+        "envelope_key": ENVELOPE_KEY,
         "ref_hash_A": args.ref_hash, "policy_label": args.policy,
         "gate": "task25c.gate_check (never-relaxed)",
         "search_space": "EXHAUSTIVE (required for hybrid kept winners)",

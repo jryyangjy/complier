@@ -1039,6 +1039,34 @@ case "$PHASE" in
         python benchmarks/task25z38_exh_h1.py \
             --tag "${TASK25Z38_TAG:-t25z38}" \
             --variants "${TASK25Z38_VARIANTS:-att1,att2,att3}" ;;
+    task25z39)
+        # Phase VII Task 25z39: B=2 capstone of the EXH+H1 adopted table
+        # (25z38 EXH_H1_ADOPTED, §10.78). Reuses task25z28_capstone.py
+        # (B-parameterized via FLOWSPEC_BATCH): V = 3 fresh-process pin
+        # replays bit-identical + gate + clean + cross-job ref-hash
+        # (golden d83f056284da2262 from the 29904 RP draw); P = paired
+        # rotated rounds, EXH+H1 vs the H1_top4 table (current B=2
+        # deliverable, -3.75ms vs base). Pre-registered win-ms = -0.05:
+        # ROBUST_ADOPTED -> EXH+H1 = new B=2 deliverable (stamped);
+        # ROBUST_PERF_NEG -> deliverable stays H1_top4, EXH+H1 archived
+        # as gate-safe mechanism evidence. EXHAUSTIVE required (EXH
+        # kept-slot winners are EXHAUSTIVE-only candidates; H1_top4
+        # winners are default-space subset -> present under EXHAUSTIVE).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        export FLOWSPEC_BATCH=2
+        python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_b2_t25z38_exh_h1.json \
+            --base-table results/autotune_pin_denoise_t25pB2H1.json \
+            --ref-hash d83f056284da2262 \
+            --policy exh_h1_constraint \
+            --workload B=2 \
+            --tag "${TASK25Z39_TAG:-t25z39}" \
+            --rounds "${TASK25Z39_ROUNDS:-5}" \
+            --iters "${TASK25Z39_ITERS:-30}" \
+            --warmup "${TASK25Z39_WARMUP:-5}" \
+            --replays "${TASK25Z39_REPLAYS:-3}" \
+            --win-ms "${TASK25Z39_WIN_MS:--0.05}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
