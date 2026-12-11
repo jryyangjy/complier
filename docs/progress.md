@@ -5587,3 +5587,42 @@ DEF=table_iter5）的两端都在 gate-fail 族内 —— 价值仅剩归因，�
   scripts/slurm/task2_kernel.sbatch`，~12-36min，早停）；task25z37
   仅当需要 family 级归因时才用（其两端均在 gate-fail 族内，采纳
   前景黯淡）。
+
+## 10.77 Task 25z36b —— 加抽 2/2 FAIL（累计 5/5）→ task25z38 已提交（job 29904）
+
+**25z36b 结果**（job 29903，board GPU-806baa89，2 attempt 全
+gate=False，pin 机制两次全干净）：
+
+| draw | A | B | C | D | E | F | viol |
+|------|------|------|------|------|------|------|------|
+| 36b att1 | **0.034146** | **0.031007** | 0.026054 | 0.020859 | 0.026754 | 0.030522 | A+B 双越限 |
+| 36b att2 | **0.042490** | **0.033882** | 0.023226 | 0.015970 | 0.017372 | 0.031973 | A+B 双越限（最差） |
+
+**5-draw 累计（unconstrained EXHAUSTIVE @ B=2）**：
+
+| draw | A | B | viol |
+|------|------|------|------|
+| 36 att1 | 0.0276 ✓ | 0.0311 ✗ | B |
+| 36 att2 | 0.0360 ✗ | 0.0296 ✓ | A |
+| 36 att3 | 0.0300 ✓ | 0.0404 ✗ | B |
+| 36b att1 | 0.0341 ✗ | 0.0310 ✗ | A+B |
+| 36b att2 | 0.0425 ✗ | 0.0339 ✗ | A+B |
+
+- **A：3/5 越限（mean 0.0340）；B：4/5 越限（mean 0.0328）；
+  C/D/E/F：0/5，全部通过且余量充足**（C max 0.0291 vs ceiling
+  0.0339；F max 0.0320 vs 0.0371）。
+- 判词 EXHAUSTIVE_VARYING_GATE_FAIL ×2（共 5 个不同 draw 无一
+  PASS）。**unconstrained EXHAUSTIVE @ B=2 系统性越限坐实**：5 张
+  不同的表（9-11/13 槽漂移）全部把 A 和/或 B 推过 0.03；不存在
+  "再抽一次就过" 的迹象（后两个 draw 反而最差）。加抽规则已用尽
+  （2 次），不再加抽 unconstrained draws。
+
+**→ task25z38 已提交（job 29904，tag t25z38，variants
+att1,att2,att3，早停）**：§10.76 的 EXH+H1 偏置槽约束实验 ——
+约束 25o 归因的 4 个偏置槽为 cuBLAS、保留其余 9 槽 EXH 模板，
+检验 "A/B 越限由偏置槽驱动" 假设。预登记判词见 §10.76。
+若 EXH_H1_ADOPTED → robustness + capstone vs H1_top4（−3.75ms）；
+若 EXH_H1_ALL_FAIL → 开放后续 = 用 25z36b 的 2 张 capture 构建
+约束表加抽（cache dirs: task25z25_t25z36b_att1_1797022932 /
+att2_1797024253），或基于 8 次全败数据关闭 EXH-B2 表族方向
+（deliverable 维持 H1_top4）。
