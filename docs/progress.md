@@ -5321,3 +5321,21 @@ dry-run ALL_OK（forced 全对、mism=0）：
   prefill+vision region / 手写 reduction-order-matching kernel）。
 - g1 不再抽：F 违 +0.001045 虽可再抽，但 net est +0.020ms 永远够不到
   −0.05 win rule，无采纳路径（r1 的 F 墙数据点已到手）。
+
+## 10.71 Pivot 侦察（29901 运行期间的离线调查）
+
+若 25z35 三变体全部 gate-FAIL（§10.70 判词映射 → pivot），候选评估：
+1. **B=2 workload 表族**（最可行）：B=2 envelope 已存在
+   （results/task25m_b2_t25m.json → A0_base.envelope，25p 已用）；gate
+   规则同 t25c。但 25z25/25z26 硬编码 B=1（obs 构造 B=1、envelope
+   B=1），B=2 化需参数化 + 新 EXHAUSTIVE capture。注意 B=1 直接
+   EXHAUSTIVE capture 3/3 draw FAIL（obsC 0.0339/0.0365/0.0299，C
+   约束）→ B=2 大概率同样需要 hybrid 路径（revert cuBLAS→triton）。
+   B=2 现状：fidelity_hybrid_top4 −3.75ms vs reduce-overhead（gate
+   pass）。多 job 工程（capture → hybrid build → FRZ+RP → capstone）。
+2. **prefill+vision region**：pin 表只覆盖 denoise；vision/prefill
+   需独立 capture/验证路径，范围更大、更不确定。
+3. **手写 reduction-order-matching Triton kernel**：TileLang sm_120
+   broken；需精确匹配 cuBLAS 累加顺序，难度最高。
+4. **KV-projection hoisting**：已实现且实测 benefit_class=**negative**
+   （ai_compiler/passes 注册表），非候选——此方向已以数据关闭。
