@@ -5667,3 +5667,18 @@ vs H1_top4（B=2，交替轮次，CUDA-event p50，n≥5）：
   gate-safe 机制证据归档（预测收益仅 ~18µs GEMM 空间，e2e 可能
   淹没在噪声里 —— 不预期大胜）。
 - 数值门限不放宽；所有 GPU 实验同板（GPU-806baa89）。
+
+**Capstone 前预测分析**（EXH+H1 vs H1_top4 表逐槽对比，离线）：
+- **7/13 槽不同，predicted gain 16.70µs**（H1 0.1264ms → EXH+H1
+  0.1097ms，−13.2% GEMM 空间）。
+- 构成：2 个**非偏置槽 cuBLAS→triton 翻转**（bf16 mm 720×720，
+  +1.70/+2.05µs —— att1 capture 自带、H1_top4 未翻）+ 5 个模板互换
+  （mm 960×960 +3.49、mm 720×720 +1.54、bmm ×3 +0.10/+0.32/+1.44）。
+- **关键佐证**：这 2 个非偏置翻转在 unconstrained att1 中存在且
+  B 越限（0.0311），约束偏置槽后 gate PASS 且 obs 全面优于 H1_top4
+  —— 越限主驱动确为偏置槽（S01/S06/S07/S08），非偏置槽的
+  cuBLAS→triton 翻转在 B=2 是 gate-safe 的（至少 att1 draw 下；
+  表已 pin 固定，确定性不依赖 draw）。
+- capstone（job 29905，win-ms −0.05 预登记）将实测 e2e paired
+  median diff；predicted 16.70µs 是 per-slot-sum 口径，e2e 影响
+  取决于每 predict 的 kernel 调用次数（denoise 10 步）。
