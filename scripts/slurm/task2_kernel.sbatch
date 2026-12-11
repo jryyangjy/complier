@@ -894,6 +894,27 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z29_nonargmin_probe.py \
             --tag "${TASK25Z29_TAG:-t25z29}" ;;
+    task25z30)
+        # Phase VI Task 25z30: B=1 per-slot OBS error-budget attribution on
+        # H_triton7 (B=1 analog of Task 25o) + cross-slot error-budget
+        # REALLOCATION feasibility map. The never-relaxed gate is a shared
+        # budget: the 7 EXHAUSTIVE KEEP tiles consume +0.004855 obsC total,
+        # while the gate-blocked g4 cuBLAS->triton flip needs only +0.000200
+        # (over the 0.035014 ceiling by +0.000055, perf gain ~0.3ms). If a
+        # KEEP slot's EXHAUSTIVE tile contributes >= its shortfall over its
+        # DEFAULT tile, reverting that slot EXHAUSTIVE->DEFAULT frees budget
+        # and the reallocation can be NET POSITIVE without touching the
+        # gate. Arms: canary RP over the stamped FULL table (must reproduce
+        # obsA 0bbe4907db1c94c4) + 7 single-slot reverts (force each KEEP
+        # slot's DEFAULT winner; the other 6 KEEP stay EXHAUSTIVE) -> FRZ
+        # (re-freeze pw+fusion) -> RP (deterministic 6-obs). Delta map +
+        # per-flip-target funder list (strict/safe thresholds). Verdict
+        # BUDGET_MAP_COMPLETE / NO_BUDGET_HEADROOM / _INCONCLUSIVE.
+        # Reuses 25z26 build/FRZ/RP child + 25z29 build_hybrid_force via
+        # import; EXHAUSTIVE env injected per child (25z26 _spawn).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z30_budget_attrib.py \
+            --tag "${TASK25Z30_TAG:-t25z30}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

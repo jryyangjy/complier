@@ -4931,3 +4931,61 @@ reduction-preserving 机制）/ `INCONCLUSIVE`（child 错误）。
 对当前 H_triton7 系统做 in-graph denoise 时间线剖析（torch.profiler chrome
 trace），量化 M=50 GEMM 族时间占比 / GPU idle 间隙（overlap 头寸）/ launch
 开销，判定不换归约库的前提下可优化空间是否存在及其机制归属。
+
+### 10.64 25z30 B=1 逐槽观测误差预算归因 + 跨槽预算再分配可行性（job 29892，IN FLIGHT）—— 新机制：gate 是跨槽共享预算，回退 KEEP 槽可资助 M=50 flip
+
+**问题**：§10.63 以数据关闭了 M=50 cuBLAS→triton 模板替换方向，但 25z27/29 的
+数据里藏着一个**从未被探索的机制**——gate 门限是 13 个 denoise GEMM 槽**共享**
+的误差预算，而此前所有工作都只沿"每槽独立选优"一个方向移动：
+- 基线（7 KEEP 槽 DEFAULT tile）：obsC 0.030014、obsF 0.015674
+- H_triton7（7 KEEP 槽 EXHAUSTIVE tile）：obsC 0.034869、obsF 0.022304
+  → 7 个 EXHAUSTIVE KEEP tile **共消耗 +0.004855 obsC**（均值 ~0.0007/槽）
+- g4 flip（gate_up 50×720×4096，25z27 argmin）：obsC 仅 **+0.000200**，
+  超 0.035014 顶限仅 **+0.000055**，perf 收益 ~17.8%（~0.3ms/predict）
+
+即：M=50 flip 不是"无解"，而是**预算饥饿**——g4 只需某个 KEEP 槽的 EXHAUSTIVE
+tile 比其 DEFAULT tile 多贡献 ≥0.000055 obsC。若把这样的槽回退 EXHAUSTIVE→
+DEFAULT，释放的预算若大于 flip 消耗、且回退的延迟代价 < flip 的收益，则
+**再分配净赚**，全程不触碰门限。离线延迟边际（att3 vs DEF 表，per launch）：
+f32 glue 槽 ~0.0006-0.0021ms（回退最便宜，~0.02ms/predict）、attention bmm
+~0.0006-0.0016ms（~0.1-0.25ms）、o_proj bf16 ~0.0025ms（~0.4ms，最贵）。
+哪个槽实际释放多少 obsC/obsF 无法离线可知（fusion re-freeze 级联）——需实测。
+
+**设计**（复用 25z26 build/FRZ/RP child + 25z29 build_hybrid_force，~10.5min/
+FRZ+RP 对，总 ~85min 单个 2h 窗口）：
+1. **canary**：RP 直接跑 stamped H_triton7 FULL 表 → 必须复现
+   obsA hash `0bbe4907db1c94c4` + obsC 0.034869。hash 不符 = 板/数值域偏移
+   （25t/25u 已发现 per-board regimes）→ δ map 仍 job 内有效但 25z27 短阈值
+   需在本板重推（标记不判死）。
+2. **7 个归因臂**（每个 KEEP 槽 k 一臂）：build_hybrid_force(exh3, cls,
+   6 cuBLAS keys, force_map={k: k 的 DEFAULT winner}) → 臂 = 槽 k 服务
+   DEFAULT-triton、其余 6 KEEP 槽保持 EXHAUSTIVE（单槽偏移，干净归因；
+   FRZ 重冻 pw+fusion → RP 确定性 6-obs）。7 个 DEFAULT winner 全部在 att3
+   候选集中（离线验证 7/7 forced、0 mismatch）。
+3. **δ map**：δ_k(obs) = obs(arm_k) − obs(canary)。负 δ = 该槽 EXHAUSTIVE
+   tile 在该观测上消耗预算 = 回退它释放预算。
+
+**资助需求表**（25z27 实测消耗 vs H_triton7 → 资助槽需满足的严格阈值；
+safe = 3× 短阈值吸收 revert+flip 非可加性，25z27 已证 obsF 非可加）：
+| flip | 绑定 obs | 消耗 Δ | 超顶短阈值 | 严格资助阈值 |
+|---|---|---|---|---|
+| g4 gate_up | obsC | +0.000200 | 0.000055 | δ(C) ≤ −0.000055 |
+| g1 | obsF | +0.008454 | 0.000758 | δ(F) ≤ −0.000758 |
+| g5 time_mlp | obsC | +0.003675 | 0.003530 | δ(C) ≤ −0.003530 |
+| g3 | obsF | +0.010786 | 0.003090 | δ(F) ≤ −0.003090 |
+| g0 down_proj（最大收益 33.5%） | obsF | +0.011345 | 0.003649 | δ(F) ≤ −0.003649 |
+| g2 q_proj | obsF | +0.011625 | 0.003929 | δ(F) ≤ −0.003929 |
+
+**g4 是资助成本最低的靶**（7 槽合计 obsC 消耗 +0.004855，只要任一槽 δ(C) ≤
+−0.000055 即可资助；若资助槽是 f32/bmm 便宜槽，净赚 +0.09~+0.31ms）。
+
+**预注册判词**：
+- `BUDGET_MAP_COMPLETE`：canary 干净 + 7 臂 clean-pin → δ map 发布、逐 flip
+  靶列出资助槽；下一步 = 25z31 再分配 capstone（最优严格资助槽回退 DEFAULT +
+  强制 g4 EXHAUSTIVE argmin → FRZ+RP+gate；PASS 则 V+P perf）。
+- `NO_BUDGET_HEADROOM`：全干净但无槽满足 g4 严格阈值 → DEFAULT 回退无法资助；
+  下一步 = cuBLAS-回退归因臂（释放整槽误差、延迟代价更高）或转向。
+- `INCONCLUSIVE`：canary 或任一臂 error / 非 clean-pin。
+
+**代码**：benchmarks/task25z30_budget_attrib.py（新增）+ sbatch case task25z30。
+dry-run 已验证：7/7 臂表构建正确（forced=7/7、mismatches=0）。
