@@ -23,14 +23,21 @@ boards): the M=50 denoise GEMM family's low-occupancy cuBLASLt wmma kernels
 launches). Fusion-structure space search (task 25z23) is closed WITH DATA:
 9 gate-checked perturbations of the 4 pinned fusion timings find no draw
 beating REF_A4's margin (0.000512) — the table's structure is locally
-optimal. EXHAUSTIVE GEMM search-space probe (task 25z24) concluded
-**FLIPS_FOUND**: on the M=50 residual, 8/13 slots flip from cuBLAS to Triton
-templates at -18%..-30.6% per call (BLOCK_M=16/N=16 fine tiles) — a real
-perf win, but its numerics are un-gated. In flight: task 25z25 (job 29859),
-the stage-2 adoption loop that rebuilds B=1 under EXHAUSTIVE with
-capture→freeze-fusion→replay-pin per attempt, early-stops at the first
-clean gate-PASS draw, and reports draw stability across retries.
-See **[docs/progress.md](docs/progress.md)** (§10.53–10.58) for the exact,
+optimal. The EXHAUSTIVE GEMM search-space direction (tasks 25z24→25z27) is
+**resolved but not closed**: 25z25 (job 29859) **solved determinism** (every
+pin replay 400/400 GEMM + 2681/2681 pw + 68/68 fusion hits, 0 miss/rebmk/
+freeze) and **confirmed EXHAUSTIVE perf is real** (13/13 GEMM slots faster,
+-14%..-35%; 6 are cuBLAS→triton on the M=50 denoise residual) but the
+full-EXHAUSTIVE table **fails the never-relaxed obsF gate** (0.0326 > 0.03,
+thin headroom). 25z26 (job 29860) **attributed** the drift — the 7
+triton→triton flips are gate-safe, the 6 cuBLAS→triton M=50 flips are the
+obsF source — and delivered the **first deterministic gate-PASSING EXHAUSTIVE
+hybrid** (`H_triton7`: `results/autotune_pin_denoise_t25z26_hybrid.json`,
+hash_A 0bbe4907, obsF 0.0223). In flight: task 25z27 (job 29862), the
+Phase-2 **per-slot greedy** that adds the 6 cuBLAS→triton M=50 flips back one
+at a time in perf-gain order, keeping each iff it stays clean + gate PASS, to
+recover the largest gate-safe subset of the M=50 denoise-GEMM perf win.
+See **[docs/progress.md](docs/progress.md)** (§10.53–10.60) for the exact,
 current state and the next executable commands.
 
 ## Layout
