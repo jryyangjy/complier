@@ -952,6 +952,22 @@ case "$PHASE" in
         python benchmarks/task25z31_reallocation.py \
             --tag "${TASK25Z31_TAG:-t25z31}" \
             --realloc "$TASK25Z31_REALLOC" ;;
+    task25z32)
+        # Phase VI Task 25z32: surgical 2-slot table — PURE-delta
+        # attribution of the a5+g4 reallocation, no FRZ, no draw variance.
+        # H_triton7 FULL table base (pw/fusion freezes kept byte-identical)
+        # + ONLY the g4 (gate_up cuBLAS->triton) and a5 (time_mlp-in
+        # EXHAUSTIVE->DEFAULT) slot candidate dicts replaced with the
+        # 29894-draw orphan's. RP probe (~6min) answers: (a) does H_triton7's
+        # freeze stay clean under the slot change (fusion-cascade test),
+        # (b) pure 2-slot obs vs additive prediction (C 0.031818 pass /
+        # D 0.037031 razor / F 0.031876 violation). If clean+gate ->
+        # capstone V(3 replays+ref-hash)+P(5 paired rounds vs H_triton7,
+        # win rule median <= -0.05ms). Verdicts: SURGICAL_ADOPTED /
+        # _NO_WIN / _GATE_FAIL / _NOT_CLEAN / _V_FAIL / _INCONCLUSIVE.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z32_surgical.py \
+            --tag "${TASK25Z32_TAG:-t25z32}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
