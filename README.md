@@ -9,9 +9,20 @@ This is a *compiler* project, not a robot-model project: no training, no agentic
 Read **[AGENTS.md](AGENTS.md)** first.
 
 ## Status
-Phase 0–4 setup + source analysis complete; GPU baselines in progress.
-See **[docs/progress.md](docs/progress.md)** for the exact, current state and the
-next executable commands.
+**Phase VI — B=1 deliverable complete** (§10.53–10.56). A fusion-timing-pinned
+max-autotune system (`CompilePlan.autotune_pin` axis +
+`results/autotune_pin_denoise_t25z20_fusion.json`: 13 GEMM slots + 39 pointwise
+slots + 4 frozen epilogue-fusion benchmark timings) reproduces its gate-passing
+REF_A4 draw **bit-identically, 15+ times across 4 RTX 5090 boards × reseed ×
+cache mode × the production plan path, with ZERO runtime benchmarks** — the
+entire kernel+fusion selection is a deterministic function of the table.
+Numerics gate PASS (obsC 0.034502 < 0.035014, never-relaxed rule). Steady-state
+GPU kernel time **-1.007ms** vs the reduce-overhead baseline (reproduced on two
+boards): the M=50 denoise GEMM family's low-occupancy cuBLASLt wmma kernels
+(1246 launches) are replaced by Triton epilogue-fused templates (746 + 500
+launches). Next: fusion-structure space search (task 25z23).
+See **[docs/progress.md](docs/progress.md)** (§10.53–10.56) for the exact,
+current state and the next executable commands.
 
 ## Layout
 ```
