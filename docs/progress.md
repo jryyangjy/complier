@@ -4624,3 +4624,66 @@ REF_A4 裕量极薄（obsC=0.034502，margin 0.000512），EXHAUSTIVE 系统是
 capture→freeze→gate（单 job），过门限再投 robustness+capstone；不过则
 考虑混合表（仅高 delta FLIP 槽用 EXHAUSTIVE，其余保 DEFAULT 以稳数值）
 或以数据关闭。注意 EXHAUSTIVE 捕获慢（542s/次），gate 失败重试成本高。
+
+### 10.59 25z25 EXHAUSTIVE B=1 全量重建 stage 2a（job 29859，板 GPU-806baa89）—— EXHAUSTIVE_VARYING_GATE_FAIL：确定性已解决，门限是 bind 约束，下一步 hybrid 归因
+
+**设计**：adoption loop，每 attempt 三角色共享 per-attempt cache——
+CAP_EXH（EXHAUSTIVE capture → GEMM+pw 表 + 6-obs 信息屏）→ FRZ（pin
+GEMM+pw，freeze fusion_timings）→ RP（pin FULL 表，确定性 6-obs → gate）。
+EXHAUSTIVE env（`TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE`）
+注入每个 child。clean 判据 = 无 error ∧ gate ∧ misses==0 ∧ pw_freeze==0 ∧
+rebmk==0 ∧ hits==lookups ∧ pw_hits==pw_lookups ∧ fusion_freeze==0；首个
+clean gate-PASS 早停 adoption，最多 3 attempts。
+
+**Verdict：EXHAUSTIVE_VARYING_GATE_FAIL**——3 attempts 得 3 个不同 RP
+draw（hash_A = 320ba37d / b2894355 / 3c533cec），无一过门。obsC
+= [0.033892, 0.036532, 0.029888]。
+
+**★ 确定性已彻底解决**：三次 RP 全部 400/400 GEMM hits、2681/2681 pw
+hits、68/68 fusion hits、**0 misses / 0 rebmk / 0 pw_freeze / 0
+fusion_freeze**——钉扎后运行时零基准，整个 kernel+fusion 选择是表的确定
+函数。att3 的 FRZ draw == RP draw（均 3c533cec）进一步证明：同一表钉扎
+跨 child 可复现。autotune 选择波动问题（指令核心目标）已被表机制解决。
+
+**★ EXHAUSTIVE 性能收益真实且全局**：逐 slot argmin 对比 DEFAULT
+（t25z20_fusion 表）vs EXHAUSTIVE（att1 表）——**13/13 GEMM 槽全部
+flip，且 EXHAUSTIVE winner 一律更快**：mm(50x2048,2048) bf16 cuBLAS
+@0.0116→triton @0.0076（-35%）、mm(50x720,720) bf16 -27%、mm(50x720,720)
+fp32 -24%、bmm(15x50x241) -29% 等。其中 4 个槽 DEF winner 是 cuBLAS
+mm-cqrj（M=50 残余，指令重点），EXHAUSTIVE 换成 triton_mm 细 tile
+（BLOCK_M=16/N=16、num_warps=1）——正是 §10.58 定位的赢面。
+
+**★ draw 方差根源 = capture 期 argmin 漂移**：EXH1 vs EXH2 逐槽对比，
+**8/10 槽的 EXHAUSTIVE argmin winner 在两次 capture 间漂移**（EXHAUSTIVE
+autotune 计时噪声 → 不同 Triton 模板当选）。4 个 cuBLAS-DEF 槽中 3 个
+（mm 50x720 bf16、50x1440 fp32、50x720 fp32）不稳定——**perf 收益本身
+是 draw 依赖的**。确定性只在 pin 阶段成立；方差在 capture 阶段（每次
+capture 得不同表）。
+
+**★ 门限失败模式 = obsF 绑定 + 薄边界 + draw 特异**：
+- att1 挂 obsF=0.030879（超 0.000879），obsC=0.033892 反而过（余量
+  +0.001122 > REF_A4 的 0.000512）。
+- att2 挂 obsC=0.036532（超 0.001518），obsF=0.021815 过。
+- att3 挂 obsF=0.032772（超 0.002772），但 obsC=0.029888（余量
+  **+0.005126**，比 REF_A4 宽 10 倍）、obsD=0.032545（+0.004579）都极佳。
+- **obsF 是 EXHAUSTIVE 的 bind 约束**（2/3 draw）：obsF 阈值是硬性 0.03
+  （envelope_F=0.015674，+0.005=0.020674 < 0.03 → max 取 0.03），headroom
+  极小。EXHAUSTIVE 改 GEMM 归约顺序后把 obsF 系统性地推到 0.031–0.033。
+  这不是随机噪声，是 EXHAUSTIVE 数值与 obsF 严格门的系统性冲突。
+
+**Hybrid 可行性已验证**：13/13 槽的 DEFAULT winner 都在 EXHAUSTIVE 候选
+集内（489–645 candidates/slot，含 cuBLAS mm-cqrj）。pin 机制
+（autotune_pin.py:262-285）`timings={c:slot[c.hash_key()] for c in
+choices}` 全命中→返回计时→运行时取 argmin。故对"不安全"槽，把 DEFAULT
+winner 的存储计时设为最小即可强制 argmin 回退 DEFAULT，同时保留
+EXHAUSTIVE 候选集。**fusion 耦合**：换 GEMM winner 会改 fusion key-set
+（cuBLAS 与 triton_mm epilogue fusion 能力不同），故 hybrid 表需重新
+FRZ 冻结 fusion（25z25 的 capture→freeze→replay 模式天然处理）。
+
+**下一步（25z26）= hybrid per-slot attribution**：以 att3 表（obsC 最佳）
+为 EXHAUSTIVE winner 源，构建混合 GEMM 表（安全槽 EXHAUSTIVE、不安全槽
+强制回退 DEFAULT winner），对 hybrid 表 FRZ 重冻 fusion → RP 确定性 →
+gate 仲裁。Phase 1 先测组级假设定位漂移源：H_M50（仅 4 个 cuBLAS→triton
+槽用 EXHAUSTIVE，9 个 triton→triton 回退 DEFAULT——保 M=50 perf 赢面）
+vs H_triton9（反向）。若 H_M50 过门 → M=50 收益确定性交付；若都挂 →
+greedy 逐槽或 group 细化；门限绝不放宽，不因单失败关闭方向。
