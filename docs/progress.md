@@ -5452,6 +5452,24 @@ att1 capture gemm_pw_table.json vs DEFAULT 参照 table_iter5.json，按
   attempt 抽取是低成本高价值路径；若持续 fail，stage-2 hybrid（KEEP
   triton flips / REVERT cuBLAS flips）可保留大部分收益并绕开 A/B 约束。
 
+**收益按 flip 类型分解**（同一分析脚本逻辑，按 winner 家族分类）：
+| 类别 | n | gain | 占比 |
+|---|---|---|---|
+| cuBLAS→triton 翻转 | 2 | 3.74µs | 14.7% |
+| triton 模板互换（triton→triton 换 template） | 9 | 18.14µs | 71.4% |
+| same winner（纯 capture 计时噪声） | 2 | 3.52µs | 13.9% |
+| triton→cuBLAS 翻转 | 0 | 0 | — |
+
+**判读**：(1) 收益主体是 **triton 模板互换**而非家族翻转 —— stage-2
+hybrid（REVERT 2 个 cuBLAS→triton 翻转、KEEP 模板互换）可保留
+21.67µs（85%）的 predicted gain；(2) same-winner 槽显示 capture 噪声
+~1.5-2µs/槽，argmin-over-841 的 winner 计时本身有噪声（0.1-0.3µs 的
+"收益"在噪声水平内）；(3) **若 A/B 违例源自模板互换（而非 2 个翻转），
+hybrid 也救不了 gate** —— 违例归因需 GPU per-slot 实验
+（task25z26_hybrid_attrib.py 的角色），离线不可判。这使 "继续抽
+attempt"（att3 + 加抽 2）成为信息量最大的下一步：若某 draw 的表
+PASS，直接得 B=2 采纳表；若全 FAIL，归因实验才有意义。
+
 **决策规则状态**（§10.73）：加抽 2 attempt 条件**已触发**（att2 B margin
 +0.000356 < 0.001）→ att3 若 gate-FAIL，提交 2 个追加 attempt
 （fresh tag t25z36b，attempts 从 1 重新编号，cache dir 无碰撞）；
