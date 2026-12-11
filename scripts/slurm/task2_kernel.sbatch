@@ -781,6 +781,21 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z23_fusion_space.py \
             --tag "${TASK25Z23_TAG:-t25z23}" ;;
+    task25z24)
+        # Phase VI Task 25z24: EXHAUSTIVE GEMM search-space probe (M=50
+        # denoise residual). 25z22 per-kernel analysis: the pin arm still
+        # runs 592 launches/predict of the 32x32 wmma cuBLASLt family
+        # (5.18ms/predict); 6/7 mm slots were WON by cuBLAS under the
+        # DEFAULT search space. Lever:
+        # max_autotune_gemm_search_space=EXHAUSTIVE (wider triton template
+        # configs + splitK cap lifted). ONE job, TWO capture children with
+        # fresh caches: cap_def (DEFAULT, control/noise floor) + cap_exh
+        # (EXHAUSTIVE, signal). Per-slot argmin-ms comparison; FLIP iff
+        # exhaustive beats the base winner by >10% (5-10% marginal).
+        # Verdict FLIPS_FOUND -> stage 2 = full EXHAUSTIVE rebuild.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z24_exhaustive_probe.py \
+            --tag "${TASK25Z24_TAG:-t25z24}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
