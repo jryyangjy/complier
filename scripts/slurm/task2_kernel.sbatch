@@ -1017,6 +1017,28 @@ case "$PHASE" in
         python benchmarks/task25z26_hybrid_attrib.py \
             --tag "${TASK25Z37_TAG:-t25z37}" \
             --exh-table "${TASK25Z37_EXH_TABLE}" ;;
+    task25z38)
+        # Phase VII Task 25z38: B=2 EXHAUSTIVE + H1 bias-slot constraint
+        # (gate attempt after 25z36 EXHAUSTIVE_VARYING_GATE_FAIL, §10.75).
+        # 25o per-slot attribution: the B=2 obsA bias lives in 4 triton
+        # GEMM slots (S01/S06/S07/S08, delta_obsA >= 0.0015); the 25p H1
+        # policy (force cuBLAS there) PASSES the gate at -3.75ms.
+        # Hypothesis: the EXH A/B violations are driven by those slots —
+        # constraining them on top of each 25z36 capture while keeping
+        # the EXHAUSTIVE argmin templates in the other 9 slots should
+        # pass the never-relaxed gate AND keep the template perf win.
+        # Constrained tables pre-built + verified offline
+        # (scripts/b2_exh_h1_build.py -> artifacts/task25z38/exh_h1_att*.json);
+        # harness re-verifies, then FRZ->RP per variant (25z26 machinery,
+        # B=2), early-stop on first clean gate PASS ->
+        # results/autotune_pin_b2_t25z38_exh_h1.json (stamped).
+        # NOTE: --export splits on commas — pass variants via the script
+        # default or TASK25Z38_VARIANTS without commas in --export.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export FLOWSPEC_BATCH=2
+        python benchmarks/task25z38_exh_h1.py \
+            --tag "${TASK25Z38_TAG:-t25z38}" \
+            --variants "${TASK25Z38_VARIANTS:-att1,att2,att3}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

@@ -5530,3 +5530,54 @@ ceiling 0.03** → EXHAUSTIVE 模板选择在 B=2 对 A/B 维度的数值退化�
   决定。注意：hybrid 的 A/B 风险未知 —— 若越限源自模板互换（71%
   收益所在），H_triton7 也救不了；H_M50（保留翻转、revert 互换）
   保留的收益仅 ~5.8µs，价值有限但可完成归因。
+
+## 10.76 B=2 gate 全景重察 —— DEFAULT 族自身不过 gate；H1 偏置槽归因 → task25z38（EXH+H1 约束）
+
+等待 29903 期间的离线重察，**修正了 pivot 的一个隐含假设**：
+
+**B=2 gate 全景（所有已记录的 B=2 配置）**：
+| 配置 | gate | 备注 |
+|---|---|---|
+| A0_base（envelope 源，P_rounds base 臂） | **PASS** | obs A 0.0270 / B 0.0235 —— envelope 即此 |
+| 25p H1_top4 hybrid | **PASS** | obs A 0.0276 / B 0.0227，**−3.752ms**，D_reps 位一致 → **现行 B=2 deliverable** |
+| task25m C1–C6（max-autotune，6 attempts） | **全 FAIL** | verdict `B2_PINNED_DETERMINISTIC: False — no gate-passing pin replay in 6 attempts`；obsA 0.032–0.038 |
+| 25z36 att1–3（EXHAUSTIVE） | 全 FAIL | §10.75 |
+
+**关键修正**：pivot 计划中的 "B=2 DEFAULT 参照" table_iter5.json =
+**25m C5 capture（iter=5 meta），其本身来自不过 gate 的迭代**
+（C5_pinreplay obsA 0.0340 / B 0.0326）。"revert 到 DEFAULT" 不等于
+"回到 gate-safe"。family-based hybrid（task25z37 的 H_triton7/H_M50，
+DEF=table_iter5）的两端都在 gate-fail 族内 —— 价值仅剩归因，采纳
+前景黯淡。
+
+**H1 偏置槽归因（25o/25p 已记录的 B=2 知识）**：25o per-slot
+（delta_obsA = 该槽 triton→cuBLAS 时 obsA 变化）：
+- **H1 槽（delta ≥ 0.0015）**：S01 mm f32 720×720（+0.002861）、
+  S06 mm bf16 2048×2048（+0.001858）、S07 addmm f32 720（+0.003745）、
+  S08 addmm f32 32（+0.003590）—— f32 addmm/mm 是 A 偏差主力。
+- 无害槽：S00（f32 1440×1440，delta 0.0，EXH 三次 capture 全稳定
+  cuBLAS）、S02（bf16 960×960，0.0，全稳定）、S03–S05（bf16 720×720，
+  0.0）、S09–S12（bmm，delta ≤ 0 或 5.5e-05）。
+- 25p H1 = 对 4 个偏置槽 `_penalize(triton_)` 强制 cuBLAS → gate
+  PASS + −3.75ms（capture→build→pin 流程已验证）。
+
+**task25z38 预登记（EXHAUSTIVE + H1 约束）**：
+- **假设**：25z36 的 A/B 越限主要由 4 个偏置槽驱动（EXH 在全部
+  3 次 capture 的 12/12 偏置槽实例上都选了 triton —— 约束确实改变
+  行为）。在每次 capture 上约束偏置槽为 cuBLAS、其余 9 槽保留 EXH
+  argmin 模板 → 应过 gate 且保留模板收益（9 槽互换 predicted
+  ~18.14µs，§10.74）。
+- **实现**：`scripts/b2_exh_h1_build.py`（离线构建 + 验证 3 张约束表
+  → artifacts/task25z38/exh_h1_att{1,2,3}.json；偏置槽 argmin=最快
+  cuBLAS 候选，非偏置槽 argmin 逐位不变，已验证）；
+  `benchmarks/task25z38_exh_h1.py`（harness：重验证 → 每 variant
+  FRZ（pw/fusion 清空重冻 —— 约束改变 pw kernel 集，25n: 29 unseen）
+  → RP（pin FULL → 6-obs → gate）→ 首个 clean gate-PASS 早停采纳，
+  复用 25z26 child/_spawn 机制 B=2）；sbatch case task25z38。
+  离线验证：双模式 import、4 槽匹配、3 表 verify 0 problems。
+- **判词（预登记）**：EXH_H1_ADOPTED → stage 2b robustness +
+  paired capstone vs H1_top4（−3.75ms）→ 若赢 = 新 B=2 deliverable；
+  EXH_H1_ALL_FAIL → EXH-B2 表族以数据关闭（5 unconstrained draws +
+  3 constrained variants），deliverable 维持 H1_top4，开放后续 =
+  EXH 模板下的 per-slot 归因（25o 式）。
+- **数值门限**：不放宽（task25c 规则，B=2 envelope 原样）。
