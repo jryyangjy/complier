@@ -4869,3 +4869,35 @@ triton→triton / REVERT cuBLAS→triton）、实测 -1.497ms/5/5/3-replay-bit-i
   研究候选（需先 profiling 定位 M=50 的可优化空间是否在不换归约库的前提下存在）。
 - 门限绝不放宽；EXHAUSTIVE 方向不关闭（triton→triton 赢面已交付并验证 + 确定性
   已解决 + perf 真实且升级为 -1.497ms）。
+
+### 10.63 25z29 非 argmin gate-safe Triton 模板探针（job 29867，IN FLIGHT）
+
+**问题**：§10.61 的 25z27 只测了每个 cuBLAS-revert M=50 槽的 **EXHAUSTIVE argmin
+（最快）Triton 模板**，0/6 过门——但边际极薄且随槽变：g4 obsC=0.035069 仅超
+0.035014 达 **0.000055**，g1 obsF 超 0.000758。门限误差由模板的 **tile 形状 +
+累加顺序**（相对 cuBLAS wmma 的舍入）驱动，**非单调于 "Triton 程度"**——att3 里
+所有快候选都是 tf32/fa=False，差异只在 BLOCK_M/N/K + num_warps/stages。**不同
+（非 argmin）tile 可能比 argmin 更贴近 cuBLAS 的舍入**。25z27 从未测过任何一个。
+
+**假设**：存在某个非 argmin EXHAUSTIVE Triton 模板，在某个 cuBLAS-revert M=50 槽
+上既快于 cuBLAS 又过 never-relaxed 门限。
+
+**设计**（`benchmarks/task25z29_nonargmin_probe.py`，sbatch task25z29）：取最有
+的 3 槽 —— g4 bf16_50_720_4096（边际最薄）、g1 f32_50_720（次薄）、g0
+bf16_50_2048_720（增益最高 33.5%）—— 各选 **2 个 tile 多样性非 argmin 候选**
+（离线从 att3 选：快于 cuBLAS + 按 BLOCK_M/N/K 去重；num_warps/stages 不改舍入
+故不计入多样性；无 split-K 候选）= **6 次 FRZ+RP**（~80min，2h 限内）。每候选：
+`build_hybrid_force`（revert 其余 5 个 cuBLAS 槽 + 把本槽 forced 到指定候选）→
+verify → FRZ（重冻 pw+fusion）→ RP（确定性 6-obs → 门限）。复用 25z26 build/
+FRZ/RP child；EXHAUSTIVE env 注入每 child（forced 候选是 EXHAUSTIVE 模板，default
+空间 → pin miss → 非确定）。离线 dry-run 已验证：6 候选数值多样且全快于 cuBLAS，
+hybrid 构建/校验全 OK（forced=6/6，mismatches=0）。
+
+**预注册判定**：`RECOVERY_FOUND_k`（k>0 过门 → 非 argmin 模板 gate-safe，M=50
+方向未穷尽，下一步 combine + capstone）/ `NO_RECOVERY_NONARGMIN`（0/6 → 连同
+25z27 的 0/6 argmin，M=50 cuBLAS→triton Inductor 模板族在已测 tile 空间
+（argmin+多样）内 gate-blocking，**ceiling 以数据坐实**，深化需非模板的
+reduction-preserving 机制）/ `INCONCLUSIVE`（child 错误）。
+
+**状态**：job 29867 运行中（板 GPU-806baa89，与 25z28 同板）。结果 →
+`results/task25z29_nonargmin_probe_t25z29.json`。完成后据此判定推进。
