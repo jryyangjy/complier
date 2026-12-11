@@ -1,0 +1,509 @@
+{
+ "protocol": {
+  "phase": "task25z30_budget_attrib",
+  "base": "H_triton7 (stamped FULL table)",
+  "exh_source": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z25_t25z25_att3_1796963871/gemm_pw_table.json",
+  "def_table": "results/autotune_pin_denoise_t25z20_fusion.json",
+  "hypothesis": "the gate is a shared per-slot error budget; reverting a KEEP slot EXHAUSTIVE->DEFAULT frees its obsC/obsF contribution and can fund a gate-blocked M=50 flip net-positive (g4 needs only -0.000055 obsC)",
+  "gate": "never-relaxed (task25c rule); arms measured, none adopted by this job",
+  "expected_canary": {
+   "hash_A": "0bbe4907db1c94c4",
+   "obs_max_abs": {
+    "A": 0.029272,
+    "B": 0.059053,
+    "C": 0.034869,
+    "D": 0.03669,
+    "E": 0.024874,
+    "F": 0.022304
+   }
+  },
+  "flip_demand": {
+   "bf16_50_720_4096": {
+    "obs": "C",
+    "delta": 0.0002,
+    "shortfall": 5.5e-05,
+    "strict_threshold": -5.5e-05,
+    "safe_threshold": -0.000165
+   },
+   "f32_50_720": {
+    "obs": "F",
+    "delta": 0.008454,
+    "shortfall": 0.000758,
+    "strict_threshold": -0.000758,
+    "safe_threshold": -0.002274
+   },
+   "bf16_50_2048_720": {
+    "obs": "F",
+    "delta": 0.011345,
+    "shortfall": 0.003649,
+    "strict_threshold": -0.003649,
+    "safe_threshold": -0.010947
+   },
+   "bf16_50_720_1600": {
+    "obs": "F",
+    "delta": 0.010786,
+    "shortfall": 0.00309,
+    "strict_threshold": -0.00309,
+    "safe_threshold": -0.00927
+   },
+   "f32_50_1440_720": {
+    "obs": "C",
+    "delta": 0.003675,
+    "shortfall": 0.00353,
+    "strict_threshold": -0.00353,
+    "safe_threshold": -0.01059
+   },
+   "bf16_50_720_960": {
+    "obs": "F",
+    "delta": 0.011625,
+    "shortfall": 0.003929,
+    "strict_threshold": -0.003929,
+    "safe_threshold": -0.011787
+   }
+  },
+  "keep_slots": [
+   {
+    "shape": "bf16_15_50_241_12096",
+    "def_win": "triton_bmm-ca4clt3p2clxnuehkrtylsmo3hyo4jafyoaq3kceldvn4kijatva",
+    "def_t": 0.0057,
+    "exh_t": 0.00406,
+    "est_launches": 80,
+    "latency_cost_if_reverted_ms_est": 0.131
+   },
+   {
+    "shape": "bf16_15_50_291_14592",
+    "def_win": "triton_bmm-cgzikvifpidbzdc7ta3c2hmluabr2va5gvvjwvwim55pbiqma4ay",
+    "def_t": 0.00611,
+    "exh_t": 0.00512,
+    "est_launches": 80,
+    "latency_cost_if_reverted_ms_est": 0.079
+   },
+   {
+    "shape": "bf16_15_50_64_960",
+    "def_win": "triton_bmm-ccoxmz4oepxjjhef3wckk3reroxgvusmxex4mplope6pnukqansp",
+    "def_t": 0.00406,
+    "exh_t": 0.00314,
+    "est_launches": 80,
+    "latency_cost_if_reverted_ms_est": 0.074
+   },
+   {
+    "shape": "bf16_15_50_64_960",
+    "def_win": "triton_bmm-cmz6s2beii5eppkgvlrsvvx6pznxvejsumqmyhicx2xp4m55pum5",
+    "def_t": 0.00368,
+    "exh_t": 0.00307,
+    "est_launches": 80,
+    "latency_cost_if_reverted_ms_est": 0.049
+   },
+   {
+    "shape": "bf16_50_960_720",
+    "def_win": "triton_mm-csta2te4zmftddlck26iv2nwkusppuhlreodsijgstkr5xcfizvn",
+    "def_t": 0.00816,
+    "exh_t": 0.00566,
+    "est_launches": 160,
+    "latency_cost_if_reverted_ms_est": 0.399
+   },
+   {
+    "shape": "f32_50_32_720",
+    "def_win": "triton_mm-cbhge3c57jnsoenyet6lcboobi2zfzaxulb5pmhyfvjhqxkvt5qg",
+    "def_t": 0.00765,
+    "exh_t": 0.00557,
+    "est_launches": 10,
+    "latency_cost_if_reverted_ms_est": 0.021
+   },
+   {
+    "shape": "f32_50_720_32",
+    "def_win": "triton_mm-cs3ay6iuxhqnrl3sh2o2pfxy5u5p3vt3vgmnqzry7awf4zdvd3bx",
+    "def_t": 0.00342,
+    "exh_t": 0.00282,
+    "est_launches": 40,
+    "latency_cost_if_reverted_ms_est": 0.024
+   }
+  ]
+ },
+ "arms": {
+  "canary": {
+   "RP": {
+    "rc": 0,
+    "seconds": 303.6,
+    "role": "RP",
+    "cfg": "canary",
+    "pid": 3504381,
+    "search_space": "EXHAUSTIVE",
+    "search_space_env": "EXHAUSTIVE",
+    "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z30_canary_1796991212/inductor",
+    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+    "canary": {
+     "obs_bit_hashes": {
+      "A": "0bbe4907db1c94c4",
+      "B": "8b4dbbd54a92c4e2",
+      "C": "2a4645dbb0cff81a",
+      "D": "4cbaf43183ea9d5b",
+      "E": "92daf3f9781b4402",
+      "F": "e720ad7e42fbb4df"
+     },
+     "obs_max_abs": {
+      "A": 0.029272,
+      "B": 0.059053,
+      "C": 0.034869,
+      "D": 0.03669,
+      "E": 0.024874,
+      "F": 0.022304
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "match_REF_A4": false,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "pw_lookups": 2228,
+      "pw_hits": 2228,
+      "pw_freeze": 0,
+      "pw_reuse": 2214,
+      "pw_recompile": 14,
+      "kernel_perf_bypass": 0,
+      "fusion_lookups": 72,
+      "fusion_hits": 72,
+      "fusion_freeze": 0
+     },
+     "fusion_timings": {
+      "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6": {
+       "ms": 0.002335999975912273,
+       "src": "fresh-freeze"
+      },
+      "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e": {
+       "ms": 0.002047999994829297,
+       "src": "fresh-freeze"
+      },
+      "crb7nvzjc4v3ckq647s7xhlvvdwpu7usyue2oynz2hrwuagwoxmj": {
+       "ms": 0.005888000130653381,
+       "src": "fresh-freeze"
+      }
+     },
+     "n_pw_frozen": 39
+    }
+   }
+  },
+  "a0_bf16_15_50_241_12096_cudatorc": {
+   "shape": "bf16_15_50_241_12096",
+   "def_win": "triton_bmm-ca4clt3p2clxnuehkrtylsmo3hyo4jafyoaq3kceldvn4kijatva",
+   "clean_pin": true,
+   "gate": false,
+   "gate_reason": "obsF=0.035749 >= max(0.03, env 0.015674+0.005)",
+   "obs_max_abs": {
+    "A": 0.022605,
+    "B": 0.033108,
+    "C": 0.032822,
+    "D": 0.036154,
+    "E": 0.025988,
+    "F": 0.035749
+   },
+   "hash_A": "50ff62a3b6a12b7c",
+   "fusion_freeze": 0
+  },
+  "a1_bf16_15_50_291_14592_cudatorc": {
+   "shape": "bf16_15_50_291_14592",
+   "def_win": "triton_bmm-cgzikvifpidbzdc7ta3c2hmluabr2va5gvvjwvwim55pbiqma4ay",
+   "clean_pin": true,
+   "gate": false,
+   "gate_reason": "obsF=0.032122 >= max(0.03, env 0.015674+0.005)",
+   "obs_max_abs": {
+    "A": 0.02098,
+    "B": 0.029991,
+    "C": 0.034941,
+    "D": 0.035733,
+    "E": 0.025477,
+    "F": 0.032122
+   },
+   "hash_A": "bec5781e602d5c53",
+   "fusion_freeze": 0
+  },
+  "a2_bf16_15_50_64_960_cudatorc": {
+   "shape": "bf16_15_50_64_960",
+   "def_win": "triton_bmm-ccoxmz4oepxjjhef3wckk3reroxgvusmxex4mplope6pnukqansp",
+   "clean_pin": true,
+   "gate": false,
+   "gate_reason": "obsC=0.039809 >= max(0.03, env 0.030014+0.005)",
+   "obs_max_abs": {
+    "A": 0.028088,
+    "B": 0.055599,
+    "C": 0.039809,
+    "D": 0.036052,
+    "E": 0.024863,
+    "F": 0.021361
+   },
+   "hash_A": "c8fdca3b55c6f237",
+   "fusion_freeze": 0
+  },
+  "a3_bf16_15_50_64_960_cudatorc": {
+   "shape": "bf16_15_50_64_960",
+   "def_win": "triton_bmm-cmz6s2beii5eppkgvlrsvvx6pznxvejsumqmyhicx2xp4m55pum5",
+   "clean_pin": true,
+   "gate": false,
+   "gate_reason": "obsA=0.031232>= 0.03",
+   "obs_max_abs": {
+    "A": 0.031232,
+    "B": 0.054353,
+    "C": 0.035786,
+    "D": 0.037883,
+    "E": 0.022975,
+    "F": 0.021191
+   },
+   "hash_A": "cbe4fdff5b3fd561",
+   "fusion_freeze": 0
+  },
+  "a4_bf16_50_960_720_cudatorc": {
+   "shape": "bf16_50_960_720",
+   "def_win": "triton_mm-csta2te4zmftddlck26iv2nwkusppuhlreodsijgstkr5xcfizvn",
+   "clean_pin": true,
+   "gate": false,
+   "gate_reason": "obsF=0.032093 >= max(0.03, env 0.015674+0.005)",
+   "obs_max_abs": {
+    "A": 0.02118,
+    "B": 0.03445,
+    "C": 0.032531,
+    "D": 0.034853,
+    "E": 0.028556,
+    "F": 0.032093
+   },
+   "hash_A": "1b21f9a901642389",
+   "fusion_freeze": 0
+  },
+  "a5_f32_50_32_720_cudatorc": {
+   "shape": "f32_50_32_720",
+   "def_win": "triton_mm-cbhge3c57jnsoenyet6lcboobi2zfzaxulb5pmhyfvjhqxkvt5qg",
+   "clean_pin": true,
+   "gate": false,
+   "gate_reason": "obsF=0.032484 >= max(0.03, env 0.015674+0.005)",
+   "obs_max_abs": {
+    "A": 0.021671,
+    "B": 0.032048,
+    "C": 0.031618,
+    "D": 0.035191,
+    "E": 0.02766,
+    "F": 0.032484
+   },
+   "hash_A": "01cf308e5df0f08f",
+   "fusion_freeze": 0
+  },
+  "a6_f32_50_720_32_cudatorc": {
+   "shape": "f32_50_720_32",
+   "def_win": "triton_mm-cs3ay6iuxhqnrl3sh2o2pfxy5u5p3vt3vgmnqzry7awf4zdvd3bx",
+   "clean_pin": true,
+   "gate": false,
+   "gate_reason": "obsF=0.031953 >= max(0.03, env 0.015674+0.005)",
+   "obs_max_abs": {
+    "A": 0.019825,
+    "B": 0.035549,
+    "C": 0.031658,
+    "D": 0.0364,
+    "E": 0.025988,
+    "F": 0.031953
+   },
+   "hash_A": "26b30e7e6916802f",
+   "fusion_freeze": 0
+  }
+ },
+ "delta_map": {
+  "base": "canary (in-job RP of stamped H_triton7)",
+  "per_slot": {
+   "a0_bf16_15_50_241_12096_cudatorc": {
+    "shape": "bf16_15_50_241_12096",
+    "A": -0.006667,
+    "B": -0.025945,
+    "C": -0.002047,
+    "D": -0.000536,
+    "E": 0.001114,
+    "F": 0.013445
+   },
+   "a1_bf16_15_50_291_14592_cudatorc": {
+    "shape": "bf16_15_50_291_14592",
+    "A": -0.008292,
+    "B": -0.029062,
+    "C": 7.2e-05,
+    "D": -0.000957,
+    "E": 0.000603,
+    "F": 0.009818
+   },
+   "a2_bf16_15_50_64_960_cudatorc": {
+    "shape": "bf16_15_50_64_960",
+    "A": -0.001184,
+    "B": -0.003454,
+    "C": 0.00494,
+    "D": -0.000638,
+    "E": -1.1e-05,
+    "F": -0.000943
+   },
+   "a3_bf16_15_50_64_960_cudatorc": {
+    "shape": "bf16_15_50_64_960",
+    "A": 0.00196,
+    "B": -0.0047,
+    "C": 0.000917,
+    "D": 0.001193,
+    "E": -0.001899,
+    "F": -0.001113
+   },
+   "a4_bf16_50_960_720_cudatorc": {
+    "shape": "bf16_50_960_720",
+    "A": -0.008092,
+    "B": -0.024603,
+    "C": -0.002338,
+    "D": -0.001837,
+    "E": 0.003682,
+    "F": 0.009789
+   },
+   "a5_f32_50_32_720_cudatorc": {
+    "shape": "f32_50_32_720",
+    "A": -0.007601,
+    "B": -0.027005,
+    "C": -0.003251,
+    "D": -0.001499,
+    "E": 0.002786,
+    "F": 0.01018
+   },
+   "a6_f32_50_720_32_cudatorc": {
+    "shape": "f32_50_720_32",
+    "A": -0.009447,
+    "B": -0.023504,
+    "C": -0.003211,
+    "D": -0.00029,
+    "E": 0.001114,
+    "F": 0.009649
+   }
+  }
+ },
+ "canary": {
+  "clean_pin": true,
+  "gate": true,
+  "obs_max_abs": {
+   "A": 0.029272,
+   "B": 0.059053,
+   "C": 0.034869,
+   "D": 0.03669,
+   "E": 0.024874,
+   "F": 0.022304
+  },
+  "hash_A": "0bbe4907db1c94c4",
+  "matches_stamped": true
+ },
+ "funding": {
+  "bf16_50_720_4096": {
+   "binding_obs": "C",
+   "flip_delta": 0.0002,
+   "shortfall": 5.5e-05,
+   "strict_funders": [
+    {
+     "cid": "a5_f32_50_32_720_cudatorc",
+     "shape": "f32_50_32_720",
+     "delta_C": -0.003251,
+     "latency_cost_ms_est": 0.021,
+     "est_launches": 10
+    },
+    {
+     "cid": "a6_f32_50_720_32_cudatorc",
+     "shape": "f32_50_720_32",
+     "delta_C": -0.003211,
+     "latency_cost_ms_est": 0.024,
+     "est_launches": 40
+    },
+    {
+     "cid": "a4_bf16_50_960_720_cudatorc",
+     "shape": "bf16_50_960_720",
+     "delta_C": -0.002338,
+     "latency_cost_ms_est": 0.399,
+     "est_launches": 160
+    },
+    {
+     "cid": "a0_bf16_15_50_241_12096_cudatorc",
+     "shape": "bf16_15_50_241_12096",
+     "delta_C": -0.002047,
+     "latency_cost_ms_est": 0.131,
+     "est_launches": 80
+    }
+   ],
+   "safe_funders": [
+    {
+     "cid": "a5_f32_50_32_720_cudatorc",
+     "shape": "f32_50_32_720",
+     "delta_C": -0.003251,
+     "latency_cost_ms_est": 0.021,
+     "est_launches": 10
+    },
+    {
+     "cid": "a6_f32_50_720_32_cudatorc",
+     "shape": "f32_50_720_32",
+     "delta_C": -0.003211,
+     "latency_cost_ms_est": 0.024,
+     "est_launches": 40
+    },
+    {
+     "cid": "a4_bf16_50_960_720_cudatorc",
+     "shape": "bf16_50_960_720",
+     "delta_C": -0.002338,
+     "latency_cost_ms_est": 0.399,
+     "est_launches": 160
+    },
+    {
+     "cid": "a0_bf16_15_50_241_12096_cudatorc",
+     "shape": "bf16_15_50_241_12096",
+     "delta_C": -0.002047,
+     "latency_cost_ms_est": 0.131,
+     "est_launches": 80
+    }
+   ]
+  },
+  "f32_50_720": {
+   "binding_obs": "F",
+   "flip_delta": 0.008454,
+   "shortfall": 0.000758,
+   "strict_funders": [
+    {
+     "cid": "a3_bf16_15_50_64_960_cudatorc",
+     "shape": "bf16_15_50_64_960",
+     "delta_F": -0.001113,
+     "latency_cost_ms_est": 0.049,
+     "est_launches": 80
+    },
+    {
+     "cid": "a2_bf16_15_50_64_960_cudatorc",
+     "shape": "bf16_15_50_64_960",
+     "delta_F": -0.000943,
+     "latency_cost_ms_est": 0.074,
+     "est_launches": 80
+    }
+   ],
+   "safe_funders": []
+  },
+  "bf16_50_2048_720": {
+   "binding_obs": "F",
+   "flip_delta": 0.011345,
+   "shortfall": 0.003649,
+   "strict_funders": [],
+   "safe_funders": []
+  },
+  "bf16_50_720_1600": {
+   "binding_obs": "F",
+   "flip_delta": 0.010786,
+   "shortfall": 0.00309,
+   "strict_funders": [],
+   "safe_funders": []
+  },
+  "f32_50_1440_720": {
+   "binding_obs": "C",
+   "flip_delta": 0.003675,
+   "shortfall": 0.00353,
+   "strict_funders": [],
+   "safe_funders": []
+  },
+  "bf16_50_720_960": {
+   "binding_obs": "F",
+   "flip_delta": 0.011625,
+   "shortfall": 0.003929,
+   "strict_funders": [],
+   "safe_funders": []
+  }
+ },
+ "verdict": "BUDGET_MAP_COMPLETE: delta map done (canary MATCHES stamped). 4/7 slots can fund the g4 flip at the strict threshold (best: f32_50_32_720 delta_C=-0.003251, est revert cost 0.021ms vs g4 gain ~0.3ms). Next = 25z31 reallocation capstone: revert best strict funder to DEFAULT + force g4 EXHAUSTIVE argmin -> FRZ+RP+gate; if PASS, V+P perf. "
+}

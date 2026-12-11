@@ -915,6 +915,28 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z30_budget_attrib.py \
             --tag "${TASK25Z30_TAG:-t25z30}" ;;
+    task25z31)
+        # Phase VI Task 25z31: cross-slot error-budget REALLOCATION capstone
+        # (25z30 BUDGET_MAP_COMPLETE follow-up). Screen (flip, funder) combo
+        # tables — flip slot serves its att3 EXHAUSTIVE argmin (cuBLAS->
+        # triton), funder slot reverts EXHAUSTIVE->DEFAULT (freeing its obs
+        # budget contribution) — via FRZ+RP+never-relaxed gate; the best
+        # net-est PASSing combo goes to the 25z28 capstone (V: 3 fresh-process
+        # replays bit-identical + gate; P: paired rotated rounds vs the
+        # stamped H_triton7 table via --base-table, isolating the
+        # reallocation's net perf effect). 25z30 delta map + additive
+        # 6-obs combo scan selected: a5(f32_50_32_720)+g4 (only combo with
+        # feasible D under additive; net est +0.307ms), a6(f32_50_720_32)+g4
+        # (best-F C-funder; +0.303ms), a0(bmm_241_12096)+g4 (bmm family
+        # control; +0.197ms). All three flip g4: the only flip with a viable
+        # funding path (g0/g2/g3 need delta_F <= -0.0031..-0.0039; the best
+        # single-slot F freeing is -0.0011). Verdict REALLOC_ADOPTED /
+        # _NO_WIN / _NO_GATE / _V_FAIL / _INCONCLUSIVE.
+        # TASK25Z31_REALLOC overrides the pair list (JSON, inline or file).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z31_reallocation.py \
+            --tag "${TASK25Z31_TAG:-t25z31}" \
+            --realloc "${TASK25Z31_REALLOC:-[{\"flip\": \"bf16_50_720_4096\", \"funder\": \"f32_50_32_720\"}, {\"flip\": \"bf16_50_720_4096\", \"funder\": \"f32_50_720_32\"}, {\"flip\": \"bf16_50_720_4096\", \"funder\": \"bf16_15_50_241_12096\"}]}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

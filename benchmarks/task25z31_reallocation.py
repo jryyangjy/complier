@@ -80,7 +80,8 @@ def _parse_realloc(spec: str):
         pairs = [pairs]
     out = []
     for p in pairs:
-        out.append((p["flip"], p["funder"]))
+        f = p["funder"]
+        out.append((p["flip"], [f] if isinstance(f, str) else list(f)))
     return out
 
 
@@ -88,8 +89,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", default="t25z31")
     ap.add_argument("--realloc", required=True,
-                    help='JSON list of {"flip": <shape>, "funder": <shape>} '
-                         "pairs (from the 25z30 delta map), inline or file")
+                    help='JSON list of {"flip": <shape>, "funder": '
+                         "<shape|[shapes]>} pairs (from the 25z30 delta "
+                         "map), inline or file; multi-funder = joint "
+                         "budget funding")
     ap.add_argument("--screen", type=int, default=MAX_SCREEN,
                     help="max pairs to screen (FRZ+RP+gate)")
     ap.add_argument("--dry-run", action="store_true",
@@ -127,25 +130,29 @@ def main():
         return min(slots[k].items(), key=lambda kv: kv[1])
 
     # ---- resolve pairs + build/verify combo tables -----------------------
-    combos = []  # (cid, flip_key, funder_key, hybrid, verify_info, net_est)
-    for i, (flip_shape, funder_shape) in enumerate(pairs):
-        fk, uk = shape_to_key.get(flip_shape), shape_to_key.get(funder_shape)
-        if fk is None or uk is None:
+    # a pair = (flip_shape, [funder_shape, ...]): the flip slot serves its
+    # att3 EXHAUSTIVE argmin (cuBLAS->triton), each funder reverts
+    # EXHAUSTIVE->DEFAULT (freeing its obs budget contribution).
+    combos = []
+    for i, (flip_shape, funder_shapes) in enumerate(pairs):
+        fk = shape_to_key.get(flip_shape)
+        uks = [shape_to_key.get(u) for u in funder_shapes]
+        if fk is None or any(u is None for u in uks):
             print(f"[plan] pair{i} SKIP: unknown shape "
-                  f"flip={flip_shape} funder={funder_shape}", flush=True)
+                  f"flip={flip_shape} funders={funder_shapes}", flush=True)
             continue
         if fk not in set(cublas_keys):
             print(f"[plan] pair{i} SKIP: {flip_shape} is not a cuBLAS-revert "
                   f"slot (flip must revert cuBLAS->triton)", flush=True)
             continue
-        if uk in set(cublas_keys):
-            print(f"[plan] pair{i} SKIP: {funder_shape} is a cuBLAS slot "
-                  f"(funder must be a KEEP slot reverted EXHAUSTIVE->DEFAULT)",
+        if any(u in set(cublas_keys) for u in uks):
+            print(f"[plan] pair{i} SKIP: a funder is a cuBLAS slot (funders "
+                  f"must be KEEP slots reverted EXHAUSTIVE->DEFAULT)",
                   flush=True)
             continue
-        cid = f"r{i}_{flip_shape}_x_{funder_shape}"
+        cid = f"r{i}_{flip_shape}_x_{'_'.join(funder_shapes)}"
         revert_keys = [k for k in cublas_keys if k != fk]
-        force_map = {uk: cls[uk][0]}
+        force_map = {u: cls[u][0] for u in uks}
         hybrid, forced = H29.build_hybrid_force(exh3, cls, revert_keys,
                                                 force_map)
         mism = H29.verify_force(hybrid, cls, revert_keys, force_map)
@@ -159,15 +166,16 @@ def main():
                          "got": flip_win[:24], "want": exh_win[:24]})
         # offline estimated net gain (ranking only; capstone measures truth)
         fl = H30.EST_LAUNCHES.get(flip_shape, H30.EST_LAUNCHES_DEFAULT)
-        ul = H30.EST_LAUNCHES.get(funder_shape, H30.EST_LAUNCHES_DEFAULT)
+        cost_est = sum((_t(def_slots, u)[1] - _t(exh_slots, u)[1])
+                       * H30.EST_LAUNCHES.get(s, H30.EST_LAUNCHES_DEFAULT)
+                       for u, s in zip(uks, funder_shapes))
         gain_est = ((cublas_t - exh_t) * fl) if cublas_t else 0.0
-        cost_est = (_t(def_slots, uk)[1] - _t(exh_slots, uk)[1]) * ul
         combos.append({"cid": cid, "flip_shape": flip_shape,
-                       "funder_shape": funder_shape, "flip_key": fk,
-                       "funder_key": uk, "hybrid": hybrid, "mism": mism,
+                       "funder_shapes": funder_shapes, "flip_key": fk,
+                       "funder_keys": uks, "hybrid": hybrid, "mism": mism,
                        "n_forced": sum(1 for f in forced
                                        if f["status"] == "FORCED"),
-                       "n_expect": len(revert_keys) + 1,
+                       "n_expect": len(revert_keys) + len(uks),
                        "flip_gain_est_ms": round(gain_est, 3),
                        "funder_cost_est_ms": round(cost_est, 3),
                        "net_est_ms": round(gain_est - cost_est, 3),
@@ -187,7 +195,7 @@ def main():
         "gate": "never-relaxed (task25c rule)",
         "pairs_requested": [{"flip": f, "funder": u} for f, u in pairs],
         "combos": [{k: v for k, v in c.items()
-                    if k not in ("hybrid", "flip_key", "funder_key")}
+                    if k not in ("hybrid", "flip_key", "funder_keys")}
                    for c in combos]},
         "screen": {}, "verdict": {}}
     res_path = ROOT / "results" / f"task25z31_reallocation_{args.tag}.json"
@@ -212,7 +220,7 @@ def main():
         cache_root = H26._cfg_dirs(data, args.tag, cid)
         hg_path = cache_root / "hybrid_gemm.json"
         hg_path.write_text(json.dumps(c["hybrid"], indent=1))
-        srec = {"flip": c["flip_shape"], "funder": c["funder_shape"],
+        srec = {"flip": c["flip_shape"], "funder": c["funder_shapes"],
                 "net_est_ms": c["net_est_ms"]}
         out["screen"][cid] = srec
         res_path.write_text(json.dumps(out, indent=1))
@@ -264,7 +272,7 @@ def main():
     best = max(passed, key=lambda c: c["net_est_ms"])
     out["capstone_target"] = {"cid": best["cid"],
                               "flip": best["flip_shape"],
-                              "funder": best["funder_shape"],
+                              "funder": best["funder_shapes"],
                               "net_est_ms": best["net_est_ms"],
                               "n_passed": len(passed)}
     res_path.write_text(json.dumps(out, indent=1))
