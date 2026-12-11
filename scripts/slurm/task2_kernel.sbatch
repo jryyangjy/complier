@@ -976,6 +976,28 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z32_surgical.py \
             --tag "${TASK25Z32_TAG:-t25z32}" ;;
+    task25z36)
+        # Phase VII Task 25z36: B=2 EXHAUSTIVE adoption loop — FIRST STAGE
+        # of the B=2 workload-table pivot (§10.71/10.72: the B=1 M=50 flip
+        # space converged on t25z33_realloc and closed with data). Exact
+        # mirror of task25z25 with FLOWSPEC_BATCH=2 (the 25z25 harness is
+        # B-parameterized: obs construction B, envelope source/key, adopted
+        # table path; B=1 default behavior bit-identical). B=2 envelope =
+        # task25m_b2 A0_base.envelope (ceilings A<0.03, B<0.03,
+        # C<0.033893, D<0.03, E<0.032573, F<0.037088 — F LOOSER and C
+        # TIGHTER than B=1); adopted table ->
+        # results/autotune_pin_b2_t25z25_exh.json (workload=B=2 stamped).
+        # Per attempt CAP_EXH/FRZ/RP on a shared cache; adopt the first
+        # clean gate-PASS (early-stop); up to TASK25Z36_ATTEMPTS draws.
+        # All-fail verdicts: EXHAUSTIVE_STABLE_GATE_FAIL (deterministic
+        # miss -> hybrid needed) / EXHAUSTIVE_VARYING_GATE_FAIL (more
+        # attempts / hybrid / close). Stage 2 (if needed) = B=2 hybrid
+        # (25z26-style; needs B-parameterization + a B=2 DEFAULT table).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export FLOWSPEC_BATCH=2
+        python benchmarks/task25z25_exhaustive_rebuild.py \
+            --tag "${TASK25Z36_TAG:-t25z36}" \
+            --max-attempts "${TASK25Z36_ATTEMPTS:-3}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

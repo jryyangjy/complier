@@ -68,8 +68,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OBS_NAMES = ("A", "B", "C", "D", "E", "F")
-ENVELOPE_SRC = ROOT / "results" / "task25c_pin_probe_t25c.json"
-EXH_TABLE = "results/autotune_pin_denoise_t25z25_exh.json"
+# B-parameterization (task 25z36, the B=2 pivot): FLOWSPEC_BATCH=2 switches
+# obs construction (B), the envelope source/key, and the adopted-table path.
+# Default 1 keeps the recorded B=1 behavior bit-identical. B=2 envelope =
+# task25m_b2 A0_base.envelope (ceilings: A<0.03, C<0.033893, F<0.037088 —
+# F LOOSER and C TIGHTER than B=1); REF_A4 holds B=1 reference hashes and
+# is informational only (B=2 skips the comparison — no B=2 ref exists).
+BATCH = int(os.environ.get("FLOWSPEC_BATCH", "1"))
+assert BATCH in (1, 2), BATCH
+if BATCH == 2:
+    ENVELOPE_SRC = ROOT / "results" / "task25m_b2_t25m.json"
+    ENVELOPE_KEY = "envelope"
+    EXH_TABLE = "results/autotune_pin_b2_t25z25_exh.json"
+else:
+    ENVELOPE_SRC = ROOT / "results" / "task25c_pin_probe_t25c.json"
+    ENVELOPE_KEY = "obs_max_abs"
+    EXH_TABLE = "results/autotune_pin_denoise_t25z25_exh.json"
 REF_A4 = {"A": "2da344061a2ff1b1", "B": "32bb98352f9dfe4a",
           "C": "e1df933d3c941244", "D": "ce74fc9813e08b8f",
           "E": "ed5e8b0b283026a4", "F": "e17efca27f583c1c"}
@@ -129,7 +143,7 @@ def child(json_out: Path, role: str, mode: str, table: str):
     obs = {}
     for nm in OBS_NAMES:
         g = torch.Generator().manual_seed(t25c.OBS_SEEDS[nm])
-        obs[nm] = build_batch(policy, "cuda", g, B=1)
+        obs[nm] = build_batch(policy, "cuda", g, B=BATCH)
     ref = {}
     with torch.inference_mode():  # eager preamble: ref + clock warm
         for nm in sorted(obs):
@@ -148,7 +162,7 @@ def child(json_out: Path, role: str, mode: str, table: str):
 
     import ai_compiler.autotune_pin as ap
     envelope = (json.loads(ENVELOPE_SRC.read_text())
-                ["phases"]["A0_base"]["obs_max_abs"])
+                ["phases"]["A0_base"][ENVELOPE_KEY])
     rec = {}
     rep = None
     captured = []
@@ -182,7 +196,7 @@ def child(json_out: Path, role: str, mode: str, table: str):
         rec["obs_max_abs"] = om
         rec["finite"] = finite
         rec["gate_pass"], rec["gate_reason"] = t25c.gate_check(rec, envelope)
-        rec["match_REF_A4"] = bits == REF_A4
+        rec["match_REF_A4"] = (bits == REF_A4) if BATCH == 1 else None
     except Exception as e:
         import traceback; traceback.print_exc()
         rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"
@@ -199,7 +213,8 @@ def child(json_out: Path, role: str, mode: str, table: str):
         cap_wrapper.uninstall()
         try:
             rec["table"] = cap_wrapper.build_table(
-                extra_meta={"source": f"task25z25 {role} EXHAUSTIVE capture"})
+                extra_meta={"source": f"task25z25 {role} EXHAUSTIVE capture",
+                            "workload": f"B={BATCH}"})
             rec["n_gemm_slots"] = sum(
                 len(precs) for precs in
                 (rec["table"].get("choices") or {}).values())
@@ -295,9 +310,13 @@ def main():
     res_path = ROOT / "results" / f"task25z25_exhaustive_rebuild_{args.tag}.json"
     out = {"protocol": {"phase": "task25z25_exhaustive_rebuild",
                         "search_space": "EXHAUSTIVE",
+                        "batch": BATCH,
+                        "envelope_src": str(ENVELOPE_SRC),
+                        "envelope_key": ENVELOPE_KEY,
                         "max_attempts": args.max_attempts,
                         "gate": "never-relaxed (task25c rule)",
-                        "refs": {"REF_A4": REF_A4}},
+                        "refs": ({"REF_A4": REF_A4} if BATCH == 1
+                                 else {"note": "B=2: no REF_A4 comparison"})},
            "arms": {}, "attempts": []}
     res_path.write_text(json.dumps(out, indent=1))
 

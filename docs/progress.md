@@ -5385,3 +5385,36 @@ funded combo a5+g4 1/2 draw PASS（采纳 t25z33_realloc）→ g0 4 draw 0/4）�
 **PIVOT → B=2 workload 表族**（§10.71 侦察：envelope 已存在、gate 规则
 同 t25c、需 B 参数化 + EXHAUSTIVE capture；B=2 现状 fidelity_hybrid_top4
 −3.75ms vs reduce-overhead）。
+
+## 10.73 Task 25z36 预登记 —— B=2 EXHAUSTIVE adoption loop（pivot 第一阶段）
+
+**Pivot 执行**（§10.72 判词）：B=2 workload 表族，镜像 B=1  proven 流程。
+
+**实现（已离线验证）**：task25z25_exhaustive_rebuild.py B 参数化 ——
+`FLOWSPEC_BATCH` env（默认 1，B=1 行为逐位不变：envelope task25c/
+obs_max_abs、REF_A4、输出路径均原样）；B=2 时 obs 构造 B=2、envelope =
+task25m_b2 A0_base.**envelope**、REF_A4 比较跳过（无 B=2 参考哈希；
+REF_A4 本仅 informational，不参与 clean 判定）、采纳表路径
+`results/autotune_pin_b2_t25z25_exh.json`、表 meta 带 workload=B=2。
+验证：py_compile + 双模式 import（B=1 envelope 值与已知一致；B=2
+envelope 加载正确）。sbatch 新 case task25z36（export FLOWSPEC_BATCH=2，
+EXHAUSTIVE 由 _spawn 逐 child 注入不变）。
+
+**B=2 gate ceilings（envelope task25m_b2，规则同 t25c 不放宽）**：
+A<0.03（绝对）/ B<0.03 / **C<0.033893**（比 B=1 0.035014 更紧）/
+D<0.03 / E<0.032573 / **F<0.037088**（比 B=1 0.03 更松）。
+
+**实验**：CAP_EXH/FRZ/RP 三 child × 最多 3 attempt（每 attempt 新 draw），
+采纳首个 clean gate-PASS（早停）。~15-17min/attempt。
+- **EXHAUSTIVE_GATE_PASS** → B=2 直接 EXHAUSTIVE 确定性表；stage 2b =
+  robustness + capstone（vs B=2 reduce-overhead 基线；现有 B=2 最优 =
+  fidelity_hybrid_top4 −3.75ms）。
+- **EXHAUSTIVE_STABLE_GATE_FAIL**（draw 全同且 FAIL）→ EXHAUSTIVE
+  argmin 确定性 miss gate → stage 2 = B=2 hybrid（25z26 式：KEEP
+  triton→triton flips、REVERT cuBLAS→triton；需 B 参数化 + B=2 DEFAULT
+  表参照）。
+- **EXHAUSTIVE_VARYING_GATE_FAIL**（draw 各异无 PASS）→ 更多 attempt /
+  hybrid / 关闭决定。
+- 预登记决策规则：STABLE_FAIL 或 VARYING_FAIL 且 3 attempt 的 obsC 全部
+  > 0.033893 → 直接进 stage 2 hybrid（不再加 attempt）；若有 attempt 的
+  obs 已接近 ceilings（任一 obs margin < 0.001）→ 加抽 2 attempt。
