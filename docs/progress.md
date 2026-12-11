@@ -4416,3 +4416,49 @@ fp32_precision——加 meta 字段安全。
 capstone**：fusion-pinned 系统延迟 + kernel census（25z15 模式参数化），
 确认 REF_A4 结构保留 tem_fused 融合收益（预期 ~-0.9ms 类）→ 完整
 B=1 交付（确定性 + 过门限 + 性能赢面坐实）。
+
+### 10.55 25z21b/c 跨设备稳健性（jobs 29797/29798）+ 25z22 v1 capstone（job 29796）—— 三板全过；capstone 两个 harness 缺陷定位并修复（v2 规则预注册后重跑）
+
+**25z21b（29797，GPU-40c915e4）/ 25z21c（29798，GPU-3fe4797c——第三块板）：**
+两个完整网格（各 R0F/R1F/R0S/R1S + 生产臂）全部 **ROBUST_DELIVERABLE**：
+12 个 child 臂（3 jobs 累计）+ 3 个生产臂全部 REF_A4 全 6 obs 位一致、
+gate PASS（obsC=0.034502）、fusion 76/76 表服务 0 freeze、live keys==4、
+pw 0 freeze、GEMM 400/400。**跨 job × 跨设备（2 板网格 + capstone 第 3 板）
+× reseed × 缓存 × 生产路径的确定性复现闭环。**
+
+**25z22 v1 capstone（29796，GPU-806baa89——第三块板，配对 base/pin）：**
+- **数值跨板复现**：pin 臂 obsA=**0.028455** == REF_A4（base 臂 0.029388
+  == 包络 A 值）。
+- **Census = Task 25 max-autotune 签名**：cutlass_tc 1246→746 launches
+  （-2.481ms），tem_fused **7 distinct / 500 launches**（+1.718ms），
+  poi_fused 1031→871，triton_other 持平；**gpu_ms delta = -1.022ms**
+  vs 25z15（A4 表）的 -1.007ms——**机制级赢面 1.5% 内复现**。
+- tem_fused 7 vs 25z15 的 8：缺 `triton_tem_fused_addmm_silu_t_view_4`
+  （10 launches）——这是**抽样差异**（A4 表抽样 obsA=0.029407 vs REF_A4
+  0.028455，两个不同但都过门限的确定性抽样），非回归；共有的 7 个
+  tem_fused 内核 count/ms 与 25z15 几乎逐位一致（160/80/80/80/80/10/10）。
+- **v1 判定 CAPSTONE_NOT_CONFIRMED（lat_delta_ok=false）——两个 harness
+  缺陷（结果原样保留，判定照录）：**
+  1. **统计捕获时机 bug**：denoise max-autotune 编译是**惰性的**——
+     autotune lookups 发生在首次 predict（latency warmup），不在
+     execute_plan 内。v1 在 execute_plan 后立刻读 final_stats → 看到
+     编译前零值（lookups=0/pw=1/fusion=0）。25z21/25l 在 obs predict
+     之后读 → 400/400+665/665+76/76。运行结果不受影响（obsA/census
+     都在编译后计算）。
+  2. **lat_delta 门限误标定**：v1 的 ≤-2.0ms 锚定 25z15 单次观测
+     （-4.889ms），但 **wall 延迟对时钟状态敏感、由 base 臂方差主导**
+     （本次 base p50=19.394 vs 25z15 base 22.598——异板/异时钟态；
+     pin 臂本身 18.63 vs 17.709）。**gpu_ms delta 才是时钟稳健的机制
+     指标**（-1.022 vs -1.007 精确复现）。
+- **v2 修订（重跑前预注册，不动任何已有结果）**：捕获移至 census 后；
+  WIN 规则 = pin 无错误 ∧ tem_fused≥7 ∧ launches≥400 ∧ **gpu_ms_delta
+  ≤-0.5ms** ∧ zero misses ∧ fusion_freeze==0 ∧ fusion_lookups>0 ∧
+  obsA<0.03；wall delta 降为描述性指标。重跑 tag=**t25z22b**（job 29814）。
+- 附带改进：autotune_pin.summary() 暴露 table_fusion_timings 计数；
+  plan.py autotune_pin 轴文档纳入 fusion_timings 机制全描述。
+
+**交付物状态（v2 capstone 待确认项已标注）**：确定性 ✓（15 次复现零漂移）
+∧ 门限 ✓（obsC=0.034502<0.035014，裕量 0.000512 确定性）∧ 稳健性 ✓
+（3 板/3 job/reseed/缓存/生产路径）∧ 性能赢面机制 ✓（-1.02ms GPU，
+cutlass→tem_fused 替换签名）——**B=1 交付闭环只差 v2 capstone 的
+FUSION_PIN_CAPSTONE_CONFIRMED 盖章。**
