@@ -5053,3 +5053,12 @@ canary: A 0.029272 / B 0.059053 / C 0.034869 / D 0.03669 / E 0.024874 / F 0.0223
 流程：3 对 screening（FRZ+RP+gate，~32min）→ 最优 net PASS 对进 25z28
 capstone（V 3-replay + P 5 轮配对 vs stamped H_triton7，--base-table）。
 判词：REALLOC_ADOPTED / _NO_WIN / _NO_GATE / _V_FAIL / _INCONCLUSIVE。
+
+**25z31 首次提交失败与修复（job 29893 → 29894）**：29893 在 `_parse_realloc`
+1 秒失败（JSONDecodeError char 57）。根因 = bash 陷阱：双引号内
+`"${TASK25Z31_REALLOC:-[{\"flip\": ...}]}"` 的参数展开 word 解析器吞掉第一个
+`\"` 后紧跟的 `}`（最小复现：`v="${X:-[{\"a\": \"1\"}, {\"b\": \"2\"}]}"` →
+`[{"a": "1", {"b": "2"}]}`），产生非法 JSON。修复（commit 1e0d7a4）：改为守卫式
+单引号赋值（无需转义）。验证：echo 测试展开出合法 3-pair JSON、`bash -n` 通过、
+离线 dry-run ALL_OK（r0 a5+g4 net +0.307ms / r1 a6+g4 +0.303ms / r2 a0+g4
++0.197ms，forced=6/6 mism=0）。**29894 已于 gpu5090（GPU-806baa89）运行**。
