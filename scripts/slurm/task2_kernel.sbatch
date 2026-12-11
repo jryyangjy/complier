@@ -846,6 +846,30 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z27_hybrid_greedy.py \
             --tag "${TASK25Z27_TAG:-t25z27}" ;;
+    task25z28)
+        # Phase VI Task 25z28: Stage 2b capstone (25z27 greedy follow-up).
+        # Robustness + perf for the FINAL deterministic EXHAUSTIVE-hybrid
+        # pin table. V = N fresh-process pin replays bit-identical + zero
+        # benchmarks (misses/pw_freeze/rebmk/fusion_freeze==0) + gate PASS
+        # + obsA==ref (cross-job canary); P = paired rotated steady-state
+        # latency vs reduce-overhead. ROBUST_ADOPTED stamps the table's
+        # meta.gate_verified + policy (-> AI-searchable via
+        # ai_strategy.pin_table_info). EXHAUSTIVE search space REQUIRED
+        # (hybrid kept-slot triton winners are only runtime candidates
+        # under EXHAUSTIVE; default space -> pin miss -> nondeterminism).
+        # TASK25Z28_TABLE / TASK25Z28_REF_HASH set at submit from the 25z27
+        # adopted table + its RP golden hash.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        python benchmarks/task25z28_capstone.py \
+            --table "${TASK25Z28_TABLE:?set TASK25Z28_TABLE}" \
+            --ref-hash "${TASK25Z28_REF_HASH:-}" \
+            --policy "${TASK25Z28_POLICY:-exhaustive_hybrid}" \
+            --rounds "${TASK25Z28_ROUNDS:-5}" \
+            --iters "${TASK25Z28_ITERS:-30}" \
+            --warmup "${TASK25Z28_WARMUP:-5}" \
+            --replays "${TASK25Z28_REPLAYS:-3}" \
+            --tag "${TASK25Z28_TAG:-t25z28}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

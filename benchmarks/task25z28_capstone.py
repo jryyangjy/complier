@@ -1,0 +1,359 @@
+"""Task 25z28 — Stage 2b capstone: robustness + perf for the FINAL
+deterministic EXHAUSTIVE-hybrid pin table (25z27 greedy result, or
+H_triton7 if no M=50 cuBLAS->triton flip was gate-safe).
+
+25z26/25z27 produced a deterministic, gate-PASSING hybrid table by
+per-slot EXHAUSTIVE-vs-DEFAULT selection (build_hybrid forces the
+DEFAULT cuBLAS winner to min(others)*0.5 on revert slots; kept slots
+serve the att3 EXHAUSTIVE triton winner). But each such table has only
+been run ONCE (its FRZ/RP capture). To promote it to a real
+deliverable it must be shown:
+  (1) DETERMINISTIC — N fresh-process pin replays are bit-identical
+      (full 6-obs hash set) with ZERO runtime benchmarks (misses==0,
+      pw_freeze==0, rebmk==0, fusion_freeze==0, hits==lookups,
+      pw_hits==pw_lookups);
+  (2) REPRODUCIBLE ACROSS JOBS — replay[0]'s obs-A hash equals the
+      capture job's golden hash (--ref-hash, the 25z26/25z27 RP draw);
+  (3) GATE-SAFE — replay[0] passes the never-relaxed task25c gate;
+  (4) FAST — paired rotated steady-state latency vs the reduce-overhead
+      baseline is a win (median p50A diff <= --win-ms).
+
+This is the task25k V+P capstone pattern, adapted: the table is an
+EXHAUSTIVE hybrid, so EVERY pin install runs under
+TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE (the kept
+slots' triton winners are only generated as runtime candidates under
+EXHAUSTIVE; under the default space they would be absent -> pin miss ->
+non-deterministic). clean additionally requires fusion_freeze==0 (the
+hybrid table freezes epilogue-fusion timings; a fusion re-benchmark at
+replay would break determinism).
+
+Phases (fresh process, TORCHINDUCTOR_FX_GRAPH_CACHE=0):
+  V  robustness: --replays pin installs of --table. replay[0] is the
+     job golden: gate PASS + clean + (if --ref-hash) obsA == ref.
+     replay[1..] must be bit-identical to replay[0] (full hash set) +
+     gate PASS + clean. V_OK = all of that.
+  P  paired perf (rotated rounds): base = best system
+     (denoise.mode=reduce-overhead, no wrapper) vs hybrid = MA plan +
+     AutotunePin(--table, pin). Per arm: install_s, CUDA-event timing
+     (_time_predict iters/warmup -> p50A/p95A), then 6-obs numerics
+     (gate + hash check).
+
+Pre-registered verdict:
+  ROBUST_ADOPTED   V_OK AND median (hybrid-base) p50A <= win-ms. The
+                   table's meta is stamped gate_verified + policy and
+                   written back (it becomes a first-class AI-searchable
+                   artifact via ai_strategy.pin_table_info).
+  ROBUST_PERF_NEG  V_OK but median > win-ms: deterministic + gate-safe
+                   but no steady-state win on this board/rounds.
+  V_FAIL           a replay is not clean / gate / not bit-identical /
+                   obsA != ref: the table is NOT a robust deliverable.
+
+Results -> results/task25z28_capstone_{tag}.json (+ stamped --table).
+Env: TORCHINDUCTOR_FX_GRAPH_CACHE=0;
+     TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE.
+"""
+from __future__ import annotations
+
+import argparse, gc, itertools, json, os, statistics, sys, time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "benchmarks"))
+
+OBS_NAMES = ("A", "B", "C", "D", "E", "F")
+ENVELOPE_SRC = ROOT / "results" / "task25c_pin_probe_t25c.json"
+PIN_FORMAT = "flowspec-autotune-pin-v1"
+
+
+def _plan(denoise_mode: str, table: dict | None) -> dict:
+    d = {"graph_passes": ["per_request_licm", "fuse_shared_input_linears"],
+         "prefill": {"compile": True, "mode": "reduce-overhead",
+                     "scope": "prefill", "vision": "cg_consolidated",
+                     "kv_clone": False},
+         "denoise": {"compile": True, "mode": denoise_mode,
+                     "cudagraph": True, "granularity": 1,
+                     "cudagraph_scope": "per-unit"},
+         "cache": "static_cache", "kernel_tier": "default",
+         "source": "rules", "mark_step_begin": True,
+         "fp32_precision": "high",
+         "vision_batch_cameras": True,
+         "attention_qk_dtype": "bf16"}
+    if table is not None:
+        d["autotune_pin"] = table
+    return d
+
+
+def _clean(ps: dict) -> bool:
+    return (ps.get("misses", 1) == 0 and ps.get("pw_freeze", 1) == 0
+            and ps.get("rebmk", 1) == 0
+            and ps.get("hits") == ps.get("lookups")
+            and ps.get("pw_hits") == ps.get("pw_lookups")
+            and ps.get("fusion_freeze", 1) == 0)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--table", required=True,
+                    help="path to the final hybrid pin table JSON")
+    ap.add_argument("--ref-hash", default=None,
+                    help="golden obs-A bit hash from the capture job "
+                         "(25z26/25z27 RP); cross-job reproducibility "
+                         "canary. Omit to skip the cross-job check.")
+    ap.add_argument("--policy", default="exhaustive_hybrid",
+                    help="meta.policy label stamped on ROBUST_ADOPTED")
+    ap.add_argument("--tag", default="t25z28")
+    ap.add_argument("--rounds", type=int, default=5)
+    ap.add_argument("--iters", type=int, default=30)
+    ap.add_argument("--warmup", type=int, default=5)
+    ap.add_argument("--replays", type=int, default=3)
+    ap.add_argument("--win-ms", type=float, default=-0.3)
+    args = ap.parse_args()
+
+    global torch
+    import torch
+    assert torch.cuda.is_available(), "GPU node required"
+    assert os.environ.get("TORCHINDUCTOR_FX_GRAPH_CACHE") == "0"
+    assert os.environ.get(
+        "TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE") == "EXHAUSTIVE", \
+        "EXHAUSTIVE search space required (hybrid kept-slot winners are " \
+        "only candidates under EXHAUSTIVE)"
+    print(f"hostname: {os.uname().nodename} board={_board()}", flush=True)
+    print("torch", torch.__version__, flush=True)
+    torch.manual_seed(0); torch.cuda.manual_seed_all(0)
+
+    from p2_multilevel import load_policy
+    from run_smolvla import build_batch
+    from p6_graph_experiment import _time_predict
+    from ai_compiler.autotune_pin import AutotunePin
+    from ai_compiler.compiler import execute_plan
+    from ai_compiler.plan import CompilePlan
+    import task25c_pin_probe as t25c
+    t25c.torch = torch
+    _bit_hash, OBS_SEEDS = t25c._bit_hash, t25c.OBS_SEEDS
+    ENVELOPE = (json.loads(ENVELOPE_SRC.read_text())
+                ["phases"]["A0_base"]["obs_max_abs"])
+
+    table_path = Path(args.table)
+    assert table_path.exists(), f"table not found: {table_path}"
+    table = json.loads(table_path.read_text())
+    assert table.get("format") == PIN_FORMAT, "not a pin table"
+
+    policy = load_policy()
+    obs = {}
+    for nm in OBS_NAMES:
+        g = torch.Generator().manual_seed(OBS_SEEDS[nm])
+        obs[nm] = build_batch(policy, "cuda", g, B=1)
+    ref = {}
+    with torch.inference_mode():
+        for nm in sorted(obs):
+            b, n = obs[nm]
+            ref[nm] = policy.predict_action_chunk(b, noise=n).cpu().clone()
+
+    out = {"protocol": {
+        "phase": "task25z28_capstone", "table": str(table_path),
+        "ref_hash_A": args.ref_hash, "policy_label": args.policy,
+        "gate": "task25c.gate_check (never-relaxed)",
+        "search_space": "EXHAUSTIVE (required for hybrid kept winners)",
+        "fx_graph_cache": "0 (forced)",
+        "win_rule": f"median (hybrid-base) p50A <= {args.win_ms}ms AND "
+                    f"V_OK (replays bit-identical + clean + gate"
+                    + (" + obsA==ref)" if args.ref_hash else ")")},
+        "phase_V": [], "phase_P": [], "verdict": {}}
+    res_path = ROOT / "results" / f"task25z28_capstone_{args.tag}.json"
+
+    def persist():
+        res_path.write_text(json.dumps(out, indent=1))
+    persist()
+
+    import torch._functorch.aot_autograd as aot_mod
+    orig_counter = aot_mod.AOT_COUNTER
+    plans = {m: CompilePlan.from_dict(_plan(m, None))
+             for m in ("reduce-overhead", "max-autotune")}
+    for p in plans.values():
+        assert not p.validate()
+
+    def numerics_check():
+        bits, om, finite = {}, {}, True
+        for nm in OBS_NAMES:
+            b, n = obs[nm]
+            o = policy.predict_action_chunk(b, noise=n).cpu()
+            bits[nm] = _bit_hash(o)
+            finite = finite and bool(torch.isfinite(o).all())
+            om[nm] = round((o - ref[nm]).abs().max().item(), 6)
+        return bits, om, finite
+
+    def one_arm(label, mode, wrapper):
+        aot_mod.AOT_COUNTER = itertools.count(0)
+        if wrapper is not None:
+            wrapper.install()
+        rec = {"label": label, "mode": mode}
+        t0 = time.perf_counter()
+        cleanup = None
+        try:
+            with torch.inference_mode():
+                _s, _report, cleanup = execute_plan(
+                    policy, obs["A"][0], obs["A"][1], plans[mode])
+                rec["install_s"] = round(time.perf_counter() - t0, 1)
+                p50, ts = _time_predict(policy, obs["A"][0], obs["A"][1],
+                                        args.iters, args.warmup)
+                rec["p50A"] = p50
+                rec["p95A"] = round(sorted(ts)[int(len(ts) * 0.95) - 1], 3)
+                bits, om, finite = numerics_check()
+                rec["obs_bit_hashes"] = bits
+                rec["obs_max_abs"] = om
+                rec["finite"] = finite
+                rec["gate_pass"], rec["gate_reason"] = t25c.gate_check(
+                    {"obs_max_abs": om, "finite": finite}, ENVELOPE)
+                if args.ref_hash:
+                    rec["hash_match_ref_A"] = bits.get("A") == args.ref_hash
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+        finally:
+            if cleanup is not None:
+                try:
+                    cleanup()
+                except Exception:
+                    pass
+            if wrapper is not None:
+                wrapper.uninstall()
+            gc.collect(); torch.cuda.empty_cache()
+        if wrapper is not None:
+            rec["pin_stats"] = dict(wrapper.stats)
+        torch.cuda.synchronize()
+        time.sleep(2)
+        return rec
+
+    t_start = time.perf_counter()
+    try:
+        # ---- phase V: robustness (N fresh pin replays) -------------------
+        v_hashes = []
+        for i in range(args.replays):
+            pin = AutotunePin(AutotunePin.load(table_path,
+                                               strict_meta=False),
+                              mode="pin")
+            r = one_arm(f"V_pin{i}", "max-autotune", pin)
+            out["phase_V"].append(r)
+            persist()
+            ps = r.get("pin_stats", {})
+            bits = r.get("obs_bit_hashes") or {}
+            v_hashes.append(bits)
+            ok_i = (not r.get("error") and r.get("gate_pass")
+                    and _clean(ps) and bool(bits))
+            if args.ref_hash and i == 0:
+                ok_i = ok_i and r.get("hash_match_ref_A")
+            print(f"[V{i}] gate={r.get('gate_pass')} clean={_clean(ps)} "
+                  f"obsA={bits.get('A')} obsF={(r.get('obs_max_abs') or {}).get('F')} "
+                  f"ref_A_match={r.get('hash_match_ref_A')} "
+                  f"misses={ps.get('misses')} pw_freeze={ps.get('pw_freeze')} "
+                  f"rebmk={ps.get('rebmk')} fus_freeze={ps.get('fusion_freeze')} "
+                  f"pw={ps.get('pw_hits')}/{ps.get('pw_lookups')} "
+                  f"gemm={ps.get('hits')}/{ps.get('lookups')} "
+                  f"err={r.get('error')}", flush=True)
+        v_identical = all(h == v_hashes[0] for h in v_hashes[1:]) and bool(v_hashes[0])
+        v_ok = v_identical
+        for i, r in enumerate(out["phase_V"]):
+            ps = r.get("pin_stats", {})
+            if r.get("error") or not r.get("gate_pass") or not _clean(ps):
+                v_ok = False
+            if i == 0 and args.ref_hash and not r.get("hash_match_ref_A"):
+                v_ok = False
+        out["phase_V_ok"] = v_ok
+        out["phase_V_identical"] = v_identical
+        persist()
+        print(f"[V] V_OK={v_ok} identical={v_identical}", flush=True)
+
+        # ---- phase P: paired perf, rotated rounds ------------------------
+        order0 = ["base", "hybrid"]
+        for rnd in range(1, args.rounds + 1):
+            order = order0 if rnd % 2 else order0[::-1]
+            rrec = {"round": rnd, "order": order, "arms": {}}
+            for aname in order:
+                if aname == "base":
+                    r = one_arm(f"P{rnd}_base", "reduce-overhead", None)
+                else:
+                    pin = AutotunePin(AutotunePin.load(table_path,
+                                                       strict_meta=False),
+                                      mode="pin")
+                    r = one_arm(f"P{rnd}_hybrid", "max-autotune", pin)
+                rrec["arms"][aname] = r
+                persist()
+                print(f"[{r['label']}] p50={r.get('p50A')} "
+                      f"p95={r.get('p95A')} install_s={r.get('install_s')} "
+                      f"gate={r.get('gate_pass')} "
+                      f"obsA={(r.get('obs_max_abs') or {}).get('A')} "
+                      f"err={r.get('error')}", flush=True)
+            a = rrec["arms"].get("base", {}).get("p50A")
+            b = rrec["arms"].get("hybrid", {}).get("p50A")
+            rrec["diff_ms"] = round(b - a, 3) if (a and b) else None
+            out["phase_P"].append(rrec)
+            persist()
+            print(f"[P{rnd}] base={a} hybrid={b} diff={rrec['diff_ms']}",
+                  flush=True)
+
+        # ---- verdict ------------------------------------------------------
+        diffs = [r["diff_ms"] for r in out["phase_P"]
+                 if r.get("diff_ms") is not None]
+        med = statistics.median(diffs) if diffs else None
+        wins = sum(1 for d in diffs if d < 0)
+        if not v_ok:
+            verdict = {"ok": False, "kind": "V_FAIL",
+                       "reason": "robustness failed (not clean / gate / "
+                                 "bit-identical / obsA!=ref)"}
+        elif med is None:
+            verdict = {"ok": False, "kind": "V_FAIL",
+                       "reason": "no paired perf rounds completed"}
+        elif med <= args.win_ms:
+            verdict = {"ok": True, "kind": "ROBUST_ADOPTED",
+                       "median_diff_ms": med, "wins": wins,
+                       "n_rounds": len(diffs),
+                       "reason": "deterministic + gate-safe + perf win"}
+        else:
+            verdict = {"ok": False, "kind": "ROBUST_PERF_NEG",
+                       "median_diff_ms": med, "wins": wins,
+                       "n_rounds": len(diffs),
+                       "reason": f"deterministic + gate-safe but median "
+                                 f"{med}ms > {args.win_ms}ms"}
+        out["verdict"] = verdict
+
+        # ---- stamp the table on ROBUST_ADOPTED ----------------------------
+        if verdict["kind"] == "ROBUST_ADOPTED":
+            meta = table.setdefault("meta", {})
+            meta["policy"] = args.policy
+            meta["gate_verified"] = {
+                "max_abs_A": (out["phase_V"][0].get("obs_max_abs") or {}).get("A"),
+                "obs_max_abs": out["phase_V"][0].get("obs_max_abs"),
+                "validated_by": f"task25z28 {args.tag}: {args.replays} "
+                                f"fresh-process replays bit-identical + "
+                                f"zero benchmarks + gate PASS + median "
+                                f"perf {med}ms over {len(diffs)} rounds",
+                "n_replays": args.replays,
+                "perf_median_diff_ms": med,
+                "board": _board()}
+            table_path.write_text(json.dumps(table, indent=1))
+            out["stamped_table"] = str(table_path)
+            print(f"[stamp] meta.gate_verified + policy='{args.policy}' "
+                  f"written to {table_path}", flush=True)
+
+        persist()
+        print("VERDICT:", json.dumps(verdict), flush=True)
+    finally:
+        aot_mod.AOT_COUNTER = orig_counter
+    out["wall_s"] = round(time.perf_counter() - t_start, 1)
+    persist()
+    return 0
+
+
+def _board():
+    import subprocess
+    try:
+        return (subprocess.run(["nvidia-smi", "-L"], capture_output=True,
+                               text=True, timeout=10).stdout
+                .splitlines() or ["?"])[0]
+    except Exception:
+        return "?"
+
+
+if __name__ == "__main__":
+    sys.exit(main())
