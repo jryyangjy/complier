@@ -93,12 +93,23 @@ FLIP_DEMAND = {
 }
 SAFE_MULT = 3.0  # conservative threshold = SAFE_MULT x shortfall
 
-# estimated launches/predict per KEEP-slot shape (role-based; 10 denoise
-# steps). Used ONLY for the latency-cost column of the funding table — the
-# 25z31 capstone measures real E2E deltas, so estimates are not load-bearing.
-EST_LAUNCHES = {"bf16_50_960_720": 160, "f32_50_720_32": 40,
-                "f32_50_32_720": 10}
-EST_LAUNCHES_DEFAULT = 80  # bmm/attention family
+# estimated launches/predict per slot shape (10 denoise steps). Counts
+# derived from the task25_denoise_census same_shape_groups_post_fuse (16
+# expert layers: o_proj/down/gate_up x16/step, q_proj/qkv x8/step — even
+# layers fuse qkv, odd keep q/k/v separate; attention bmm x32/step across
+# the 4 KEEP bmm slots; f32 time/action glue ~1-4/step). Used ONLY for the
+# latency-cost/gain columns of the funding table — the 25z31 capstone
+# measures real E2E deltas, so estimates are not load-bearing.
+EST_LAUNCHES = {"bf16_50_960_720": 160,    # o_proj (KEEP)
+                "bf16_50_2048_720": 160,   # down_proj (g0 flip)
+                "bf16_50_720_4096": 160,   # gate_up fused (g4 flip)
+                "bf16_50_720_1600": 80,    # qkv fused, even layers (g3)
+                "bf16_50_720_960": 80,     # q_proj, odd layers (g2)
+                "f32_50_720": 40,          # f32 glue (g1)
+                "f32_50_1440_720": 40,     # time_mlp (g5)
+                "f32_50_720_32": 40,       # action_out (KEEP)
+                "f32_50_32_720": 10}       # time_mlp in (KEEP)
+EST_LAUNCHES_DEFAULT = 80  # bmm: 32/step x10 = 320/predict over 4 slots
 
 
 def _clean_pin(r_rp):

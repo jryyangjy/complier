@@ -112,6 +112,13 @@ def main():
     ap.add_argument("--warmup", type=int, default=5)
     ap.add_argument("--replays", type=int, default=3)
     ap.add_argument("--win-ms", type=float, default=-0.3)
+    ap.add_argument("--base-table", default=None,
+                    help="if set, the P base arm = MA + AutotunePin(this "
+                         "table) instead of the reduce-overhead baseline "
+                         "(paired A/B of two pin tables, e.g. a reallocated "
+                         "table vs H_triton7). Requires the EXHAUSTIVE env "
+                         "(already asserted). The stamp records which "
+                         "baseline the median diff is against.")
     args = ap.parse_args()
 
     global torch
@@ -160,6 +167,8 @@ def main():
         "gate": "task25c.gate_check (never-relaxed)",
         "search_space": "EXHAUSTIVE (required for hybrid kept winners)",
         "fx_graph_cache": "0 (forced)",
+        "perf_base": str(args.base_table) if args.base_table
+                     else "reduce-overhead",
         "win_rule": f"median (hybrid-base) p50A <= {args.win_ms}ms AND "
                     f"V_OK (replays bit-identical + clean + gate"
                     + (" + obsA==ref)" if args.ref_hash else ")")},
@@ -275,7 +284,12 @@ def main():
             rrec = {"round": rnd, "order": order, "arms": {}}
             for aname in order:
                 if aname == "base":
-                    r = one_arm(f"P{rnd}_base", "reduce-overhead", None)
+                    if args.base_table:
+                        bpin = AutotunePin(AutotunePin.load(
+                            args.base_table, strict_meta=False), mode="pin")
+                        r = one_arm(f"P{rnd}_base", "max-autotune", bpin)
+                    else:
+                        r = one_arm(f"P{rnd}_base", "reduce-overhead", None)
                 else:
                     pin = AutotunePin(AutotunePin.load(table_path,
                                                        strict_meta=False),
@@ -335,6 +349,9 @@ def main():
                                 f"perf {med}ms over {len(diffs)} rounds",
                 "n_replays": args.replays,
                 "perf_median_diff_ms": med,
+                "perf_baseline": (("pin table " + str(args.base_table))
+                                  if args.base_table
+                                  else "reduce-overhead baseline"),
                 "board": _board()}
             table_path.write_text(json.dumps(table, indent=1))
             out["stamped_table"] = str(table_path)

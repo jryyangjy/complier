@@ -4989,3 +4989,21 @@ safe = 3× 短阈值吸收 revert+flip 非可加性，25z27 已证 obsF 非可�
 
 **代码**：benchmarks/task25z30_budget_attrib.py（新增）+ sbatch case task25z30。
 dry-run 已验证：7/7 臂表构建正确（forced=7/7、mismatches=0）。
+
+**25z31 harness 已就绪（等 δ map）**：跨槽再分配 capstone 已建好并 dry-run
+验证——screening（组合表 FRZ+RP+gate，≤3 对）→ 最优 PASS 对进 25z28 capstone
+子进程（新增 `--base-table`：P 相配对基线 = stamped H_triton7 pin 表而非
+reduce-overhead，隔离再分配的净效应；stamp 记录 perf_baseline）。组合表构造 =
+build_hybrid_force(exh3, cls, cublas_keys−{flip}, {funder: DEFAULT winner})：
+flip 槽自动服务 att3 EXHAUSTIVE argmin，funder 槽回退 DEFAULT，其余 5 个
+cuBLAS 槽保持 revert。dry-run 经济估算（launch 数已按 task25_denoise_census
+的 same_shape_groups_post_fuse 修正：o_proj/down/gate_up ×160/predict、
+qkv/q ×80、attention bmm ×320/4 槽、f32 glue ×10-40）：
+| 组合 | flip gain | funder cost | net est |
+|---|---|---|---|
+| g4 gate_up × f32_50_720_32 | 0.328ms | 0.024ms | **+0.303ms** |
+| g0 down_proj × f32_50_32_720 | 0.379ms | 0.021ms | **+0.358ms** |
+| g4 × bmm funder | 0.328ms | 0.074ms | +0.253ms |
+| g4 × o_proj funder | 0.328ms | 0.399ms | −0.072ms（排除） |
+g0 的 δ(F) 需求（≤−0.003649）远大于 g4 的 δ(C) 需求（≤−0.000055）——
+最终配对以 δ map 为准；net est 仅用于排序，capstone P 相测真值。
