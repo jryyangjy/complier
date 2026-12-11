@@ -1,0 +1,374 @@
+{
+ "protocol": {
+  "phase": "task25z31_reallocation",
+  "base": "H_triton7 (stamped) + 25z30 delta-map funders",
+  "mechanism": "cross-slot error-budget reallocation: revert a KEEP slot EXHAUSTIVE->DEFAULT to free obs budget, fund a gate-blocked M=50 cuBLAS->triton flip; gate untouched",
+  "gate": "never-relaxed (task25c rule)",
+  "pairs_requested": [
+   {
+    "flip": "bf16_50_2048_720",
+    "funder": [
+     "f32_50_32_720"
+    ]
+   },
+   {
+    "flip": "f32_50_720",
+    "funder": [
+     "f32_50_32_720"
+    ]
+   }
+  ],
+  "combos": [
+   {
+    "cid": "r0_bf16_50_2048_720_x_f32_50_32_720",
+    "flip_shape": "bf16_50_2048_720",
+    "funder_shapes": [
+     "f32_50_32_720"
+    ],
+    "mism": [],
+    "n_forced": 6,
+    "n_expect": 6,
+    "flip_gain_est_ms": 0.379,
+    "funder_cost_est_ms": 0.021,
+    "net_est_ms": 0.358,
+    "cublas_t": 0.01011,
+    "exh_t": 0.00774
+   },
+   {
+    "cid": "r1_f32_50_720_x_f32_50_32_720",
+    "flip_shape": "f32_50_720",
+    "funder_shapes": [
+     "f32_50_32_720"
+    ],
+    "mism": [],
+    "n_forced": 6,
+    "n_expect": 6,
+    "flip_gain_est_ms": 0.041,
+    "funder_cost_est_ms": 0.021,
+    "net_est_ms": 0.02,
+    "cublas_t": 0.00819,
+    "exh_t": 0.00717
+   }
+  ]
+ },
+ "arms": {
+  "r0_bf16_50_2048_720_x_f32_50_32_720": {
+   "FRZ": {
+    "rc": 0,
+    "seconds": 317.2,
+    "role": "FRZ",
+    "cfg": "r0_bf16_50_2048_720_x_f32_50_32_720",
+    "pid": 4065123,
+    "search_space": "EXHAUSTIVE",
+    "search_space_env": "EXHAUSTIVE",
+    "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z34_r0_bf16_50_2048_720_x_f32_50_32_720_1797014734/inductor",
+    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+    "canary": {
+     "obs_bit_hashes": {
+      "A": "32dae09cdbb956d4",
+      "B": "a90c8f6b6d8b8b55",
+      "C": "0e610f635399b976",
+      "D": "b49e9f4102df6f3e",
+      "E": "7237d3c7d2269845",
+      "F": "5d5d44b1e565cf1e"
+     },
+     "obs_max_abs": {
+      "A": 0.02956,
+      "B": 0.055326,
+      "C": 0.037868,
+      "D": 0.035842,
+      "E": 0.023953,
+      "F": 0.020947
+     },
+     "finite": true,
+     "gate_pass": false,
+     "gate_reason": "obsC=0.037868 >= max(0.03, env 0.030014+0.005)",
+     "match_REF_A4": false,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "pw_lookups": 2832,
+      "pw_hits": 2793,
+      "pw_freeze": 39,
+      "pw_reuse": 2793,
+      "pw_recompile": 0,
+      "kernel_perf_bypass": 3,
+      "fusion_lookups": 72,
+      "fusion_hits": 69,
+      "fusion_freeze": 3
+     },
+     "fusion_timings": {
+      "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6": {
+       "ms": 0.002047999994829297,
+       "src": "fresh-freeze"
+      },
+      "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e": {
+       "ms": 0.0035520000383257866,
+       "src": "fresh-freeze"
+      },
+      "crb7nvzjc4v3ckq647s7xhlvvdwpu7usyue2oynz2hrwuagwoxmj": {
+       "ms": 0.006111999973654747,
+       "src": "fresh-freeze"
+      }
+     },
+     "n_pw_frozen": 39,
+     "full_table_path": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z34_r0_bf16_50_2048_720_x_f32_50_32_720_1797014734/full_table.json",
+     "full_n_pw": 39,
+     "full_n_fusion": 3
+    }
+   },
+   "RP": {
+    "rc": 0,
+    "seconds": 300.5,
+    "role": "RP",
+    "cfg": "r0_bf16_50_2048_720_x_f32_50_32_720",
+    "pid": 4075408,
+    "search_space": "EXHAUSTIVE",
+    "search_space_env": "EXHAUSTIVE",
+    "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z34_r0_bf16_50_2048_720_x_f32_50_32_720_1797014734/inductor",
+    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+    "canary": {
+     "obs_bit_hashes": {
+      "A": "32dae09cdbb956d4",
+      "B": "a90c8f6b6d8b8b55",
+      "C": "0e610f635399b976",
+      "D": "b49e9f4102df6f3e",
+      "E": "7237d3c7d2269845",
+      "F": "5d5d44b1e565cf1e"
+     },
+     "obs_max_abs": {
+      "A": 0.02956,
+      "B": 0.055326,
+      "C": 0.037868,
+      "D": 0.035842,
+      "E": 0.023953,
+      "F": 0.020947
+     },
+     "finite": true,
+     "gate_pass": false,
+     "gate_reason": "obsC=0.037868 >= max(0.03, env 0.030014+0.005)",
+     "match_REF_A4": false,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "pw_lookups": 2701,
+      "pw_hits": 2701,
+      "pw_freeze": 0,
+      "pw_reuse": 2701,
+      "pw_recompile": 0,
+      "kernel_perf_bypass": 0,
+      "fusion_lookups": 72,
+      "fusion_hits": 72,
+      "fusion_freeze": 0
+     },
+     "fusion_timings": {
+      "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6": {
+       "ms": 0.002047999994829297,
+       "src": "fresh-freeze"
+      },
+      "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e": {
+       "ms": 0.0035520000383257866,
+       "src": "fresh-freeze"
+      },
+      "crb7nvzjc4v3ckq647s7xhlvvdwpu7usyue2oynz2hrwuagwoxmj": {
+       "ms": 0.006111999973654747,
+       "src": "fresh-freeze"
+      }
+     },
+     "n_pw_frozen": 39
+    }
+   }
+  },
+  "r1_f32_50_720_x_f32_50_32_720": {
+   "FRZ": {
+    "rc": 0,
+    "seconds": 316.8,
+    "role": "FRZ",
+    "cfg": "r1_f32_50_720_x_f32_50_32_720",
+    "pid": 4084290,
+    "search_space": "EXHAUSTIVE",
+    "search_space_env": "EXHAUSTIVE",
+    "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z34_r1_f32_50_720_x_f32_50_32_720_1797015352/inductor",
+    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+    "canary": {
+     "obs_bit_hashes": {
+      "A": "e2e09e6e5e6017b1",
+      "B": "a00eb73b0e5f180b",
+      "C": "c3f796a70c5fa0d9",
+      "D": "367ffd073f29a117",
+      "E": "416691dc0cbdcf45",
+      "F": "a601583aa4b3c34f"
+     },
+     "obs_max_abs": {
+      "A": 0.02116,
+      "B": 0.030543,
+      "C": 0.032912,
+      "D": 0.035927,
+      "E": 0.024074,
+      "F": 0.031045
+     },
+     "finite": true,
+     "gate_pass": false,
+     "gate_reason": "obsF=0.031045 >= max(0.03, env 0.015674+0.005)",
+     "match_REF_A4": false,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "pw_lookups": 2834,
+      "pw_hits": 2795,
+      "pw_freeze": 39,
+      "pw_reuse": 2795,
+      "pw_recompile": 0,
+      "kernel_perf_bypass": 4,
+      "fusion_lookups": 76,
+      "fusion_hits": 72,
+      "fusion_freeze": 4
+     },
+     "fusion_timings": {
+      "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6": {
+       "ms": 0.002047999994829297,
+       "src": "fresh-freeze"
+      },
+      "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e": {
+       "ms": 0.002047999994829297,
+       "src": "fresh-freeze"
+      },
+      "ci3jg64yu53rgwpxt5m4iqvwls6ddhsttmdkhqqvr5mbjq76gyxv": {
+       "ms": 0.016383999958634377,
+       "src": "fresh-freeze"
+      },
+      "crb7nvzjc4v3ckq647s7xhlvvdwpu7usyue2oynz2hrwuagwoxmj": {
+       "ms": 0.0060800001956522465,
+       "src": "fresh-freeze"
+      }
+     },
+     "n_pw_frozen": 39,
+     "full_table_path": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z34_r1_f32_50_720_x_f32_50_32_720_1797015352/full_table.json",
+     "full_n_pw": 39,
+     "full_n_fusion": 4
+    }
+   },
+   "RP": {
+    "rc": 0,
+    "seconds": 289.4,
+    "role": "RP",
+    "cfg": "r1_f32_50_720_x_f32_50_32_720",
+    "pid": 4094217,
+    "search_space": "EXHAUSTIVE",
+    "search_space_env": "EXHAUSTIVE",
+    "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z34_r1_f32_50_720_x_f32_50_32_720_1797015352/inductor",
+    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+    "canary": {
+     "obs_bit_hashes": {
+      "A": "e2e09e6e5e6017b1",
+      "B": "a00eb73b0e5f180b",
+      "C": "c3f796a70c5fa0d9",
+      "D": "367ffd073f29a117",
+      "E": "416691dc0cbdcf45",
+      "F": "a601583aa4b3c34f"
+     },
+     "obs_max_abs": {
+      "A": 0.02116,
+      "B": 0.030543,
+      "C": 0.032912,
+      "D": 0.035927,
+      "E": 0.024074,
+      "F": 0.031045
+     },
+     "finite": true,
+     "gate_pass": false,
+     "gate_reason": "obsF=0.031045 >= max(0.03, env 0.015674+0.005)",
+     "match_REF_A4": false,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "pw_lookups": 2701,
+      "pw_hits": 2701,
+      "pw_freeze": 0,
+      "pw_reuse": 2701,
+      "pw_recompile": 0,
+      "kernel_perf_bypass": 0,
+      "fusion_lookups": 76,
+      "fusion_hits": 76,
+      "fusion_freeze": 0
+     },
+     "fusion_timings": {
+      "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6": {
+       "ms": 0.002047999994829297,
+       "src": "fresh-freeze"
+      },
+      "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e": {
+       "ms": 0.002047999994829297,
+       "src": "fresh-freeze"
+      },
+      "ci3jg64yu53rgwpxt5m4iqvwls6ddhsttmdkhqqvr5mbjq76gyxv": {
+       "ms": 0.016383999958634377,
+       "src": "fresh-freeze"
+      },
+      "crb7nvzjc4v3ckq647s7xhlvvdwpu7usyue2oynz2hrwuagwoxmj": {
+       "ms": 0.0060800001956522465,
+       "src": "fresh-freeze"
+      }
+     },
+     "n_pw_frozen": 39
+    }
+   }
+  }
+ },
+ "screen": {
+  "r0_bf16_50_2048_720_x_f32_50_32_720": {
+   "flip": "bf16_50_2048_720",
+   "funder": [
+    "f32_50_32_720"
+   ],
+   "net_est_ms": 0.358,
+   "status": "FAIL",
+   "gate": false,
+   "clean": false,
+   "obs_max_abs": {
+    "A": 0.02956,
+    "B": 0.055326,
+    "C": 0.037868,
+    "D": 0.035842,
+    "E": 0.023953,
+    "F": 0.020947
+   },
+   "gate_reason": "obsC=0.037868 >= max(0.03, env 0.030014+0.005)",
+   "golden_hash_A": "32dae09cdbb956d4",
+   "full_table": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z34_r0_bf16_50_2048_720_x_f32_50_32_720_1797014734/full_table.json"
+  },
+  "r1_f32_50_720_x_f32_50_32_720": {
+   "flip": "f32_50_720",
+   "funder": [
+    "f32_50_32_720"
+   ],
+   "net_est_ms": 0.02,
+   "status": "FAIL",
+   "gate": false,
+   "clean": false,
+   "obs_max_abs": {
+    "A": 0.02116,
+    "B": 0.030543,
+    "C": 0.032912,
+    "D": 0.035927,
+    "E": 0.024074,
+    "F": 0.031045
+   },
+   "gate_reason": "obsF=0.031045 >= max(0.03, env 0.015674+0.005)",
+   "golden_hash_A": "e2e09e6e5e6017b1",
+   "full_table": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z34_r1_f32_50_720_x_f32_50_32_720_1797015352/full_table.json"
+  }
+ },
+ "verdict": {
+  "kind": "REALLOC_NO_GATE",
+  "reason": "no screened combo is clean + gate PASS; the delta-map funding prediction did not survive the combo's fusion re-freeze (non-additivity), or the screen list had no feasible pair"
+ }
+}

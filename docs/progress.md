@@ -5275,3 +5275,49 @@ child_surg_RP.json）是权威数据：
   两 pair 均未过 draw（按 draw-依存结论，关闭前至少再抽一次）；
   REALLOC_V_FAIL/INCONCLUSIVE → 按错误记录。
 - 提交命令：`sbatch --export=ALL,TASK2_PHASE=task25z31,TASK25Z31_TAG=t25z34,TASK25Z31_REALLOC=/cluster/data/users/yjy/FlowSpec/artifacts/task25z34_realloc_pairs.json,TASK25Z31_ROUNDS=13,TASK25Z31_REPLAYS=3 scripts/slurm/task2_kernel.sbatch`
+
+## 10.70 Task 25z34 结果 —— REALLOC_NO_GATE（两 draw 均 FAIL 但信息量大）+ 25z35 预登记（g0 三变体）
+
+**29900（25z34，board GPU-806baa89，code 7c658b0）**：2 pair screening，
+均 deterministic（FRZ 与 RP 哈希逐位一致）但 gate FAIL → REALLOC_NO_GATE：
+- **r0（g0 down_proj flip + a5 funder，net est +0.358ms）**：
+  A 0.02956（余 +0.00044 临界）/ B 0.055326 / **C 0.037868 违 +0.002854** /
+  D 0.035842 / E 0.023953 / **F 0.020947（改善！基线 0.022304）**。
+  golden 32dae09cdbb956d4。
+- **r1（g1 f32_50_720 flip + a5 funder，net est +0.020ms）**：
+  A 0.02116（很安全）/ B 0.030543 / C 0.032912（安全）/ D 0.035927 /
+  E 0.024074 / **F 0.031045 违 +0.001045**。golden e2e09e6e5e6017b1。
+
+**分析**：
+1. **F 墙双面的首个对照数据**：r0 中 g0 的 ΔF+0.0113 负担被 combo 级联完全
+   压制（可加预测 F 0.0438，实测 0.0209，压制 −0.023，F 反而改善）；r1 中
+   g1 的 F 墙**真实出现**（可加预测 0.0410，实测 0.0310，压制仅 −0.010，
+   仍违 +0.001045）。级联对 F 的压制幅度（−0.010 ~ −0.023）不可预测 →
+   可加模型第 7 次证伪（迄今最强定量证据）。
+2. **C 仍是 r0 的约束**：违 +0.002854 落在已知 draw 摆动幅度内（a5+g4
+   同结构 C 0.034611 PASS / 0.038313 FAIL，摆动 0.0037）；g0 的可加 C
+   预测（改善 −0.006）方向都错（实测 combo C 比基线高 +0.003）。
+3. **确定性独立于 gate 安全性**：两个 FAIL 表 FRZ→RP 哈希均逐位一致
+   （32dae09c ×2、e2e09e6e ×2）——冻结 FULL 表仍是可移植确定性工件，
+   gate 安全是 draw-依存的另一属性（机制总结 #2/#3 再确认）。
+4. A 临界再现（r0 +0.00044；29895 r1 曾 0.030351）——A 是偶发约束。
+
+**25z35 预登记（按 §10.69 映射"NO_GATE → 关闭前至少再抽一次"）**：
+g0（最大收益 flip）三变体，pairs 文件
+`/cluster/data/users/yjy/FlowSpec/artifacts/task25z35_realloc_pairs.json`，
+dry-run ALL_OK（forced 全对、mism=0）：
+- r0：g0+a5 **第二次 draw**（a5 是唯一有 PASS 记录的 funder；r0 的 C 违
+  在 draw 摆动内，单 draw 不足判结构性 gate-blocked）；net est +0.358ms。
+- r1：g0+a6 首次 draw（f32_50_720_32，ΔC −0.003211 与 a5 相当的 C 释放
+  者，不同级联）；net est +0.355ms。
+- r2：g0+[a5,a6] **双资助者联合资助**（两 KEEP 槽同 revert，联合 C 释放
+  最大；funder cost 0.045ms 仍远小于 flip gain 0.379ms）；net est +0.334ms。
+- capstone 协议不变：n=13、replays=3、win-ms −0.05、vs stamped H_triton7、
+  ref-hash=screening golden（钩子 TASK25Z31_ROUNDS/_REPLAYS 已就位）。
+- 判词映射：REALLOC_ADOPTED → g0 = 第二个采纳表（拷入 results/、
+  policy=budget_reallocation、README/progress 更新）；REALLOC_NO_WIN →
+  g0 gate-safe 但非净更快；**REALLOC_NO_GATE（再次）→ g0 方向以
+  2-draw×3-变体数据关闭，pivot**（候选见 §10.68：B=2 表族 /
+  prefill+vision region / 手写 reduction-order-matching kernel）。
+- g1 不再抽：F 违 +0.001045 虽可再抽，但 net est +0.020ms 永远够不到
+  −0.05 win rule，无采纳路径（r1 的 F 墙数据点已到手）。
