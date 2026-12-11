@@ -4687,3 +4687,57 @@ gate 仲裁。Phase 1 先测组级假设定位漂移源：H_M50（仅 4 个 cuBL
 槽用 EXHAUSTIVE，9 个 triton→triton 回退 DEFAULT——保 M=50 perf 赢面）
 vs H_triton9（反向）。若 H_M50 过门 → M=50 收益确定性交付；若都挂 →
 greedy 逐槽或 group 细化；门限绝不放宽，不因单失败关闭方向。
+
+### 10.60 25z26 hybrid 逐槽归因（job 29860，板 GPU-806baa89）—— ★ HYBRID_TRITON_PASS：首个确定性+过门 EXHAUSTIVE hybrid；obsF 漂移源精确锁定为 6 个 cuBLAS→triton M=50 flips
+
+**设计**：以 att3 EXHAUSTIVE 表为 winner 源，逐 GEMM 槽选 EXHAUSTIVE（att3
+argmin）或 DEFAULT（强制 DEF winner 存储计时 = min(others)*0.5 → pin argmin
+回退）。13 槽 DEF winner 全在 att3 候选集（离线验证 H_M50 revert=7 forced=7
+mism=0 safe_kept=6；H_triton7 revert=6 forced=6 mism=0 safe_kept=7）。每配置
+FRZ_h（pin hybrid GEMM 表，pw/fusion 清空→live 冻结→dump 全表）→ RP_h
+（pin 全表→确定性 6-obs→gate）。Phase 1 两组级假设。
+
+**★ Verdict：HYBRID_TRITON_PASS**（精确归因，非运气）：
+
+| 配置 | 保留 EXHAUSTIVE | revert | gate | obsF | obsC | pin 清洁度 |
+|---|---|---|---|---|---|---|
+| H_M50 | 6 cuBLAS→triton | 7 triton→triton | ❌ | **0.03261** | 0.0328 | 400/400·3001/3001·132/132 全清 |
+| H_triton7 | 7 triton→triton | 6 cuBLAS→triton | ✅ **clean** | **0.022304** | 0.034869 | 400/400·2701/2701·72/72 全清 |
+
+**★ 归因结论（决定性）**：obsF 漂移**完全**来自 6 个 cuBLAS→triton M=50
+残余 flips。证据链：H_M50 把 7 个 triton→triton 全 revert（只留 6 个
+cuBLAS→triton）仍挂 obsF=0.03261；H_triton7 revert 那 6 个、只留 7 个
+triton→triton 就过门 obsF=0.022304。两配置 pin 机制都完全干净（0 miss /
+0 rebmk / 0 freeze），故差异纯由 GEMM winner 选择造成。**triton→triton 家族
+（-4%~-32%，含 mm 50x960、addmm 50x720/32、attention bmm 15x50x*）是
+gate-safe 的 EXHAUSTIVE 赢面；cuBLAS→triton 家族（M=50 残余，-14%~-35%）
+是 obsF 漂移源。**
+
+**★ 深刻权衡（fusion 耦合）**：H_M50 pw=3001/fusion=132 vs H_triton7
+pw=2701/fusion=72。cuBLAS→triton flips 同时带来 (a) triton epilogue fusion
+（更多 pw 融合进 GEMM 模板，perf 收益）和 (b) 数值漂移（cuBLAS→triton 改变
+归约库+累加顺序，obsF 敏感）。triton→triton 只换 tile（BLOCK_M/K），归约
+性质相近，故漂移小。**最大 M=50 perf 赢面与 obsF 严格门（硬 0.03，headroom
+极小）本质冲突**——这是 cuBLAS 低 occupancy wmma 换 Triton 细 tile 的数值
+代价。
+
+**★ 交付**：`results/autotune_pin_denoise_t25z26_hybrid.json`（H_triton7
+hybrid 表：13 GEMM 槽 argmin = 6 cuBLAS reverted + 7 triton EXHAUSTIVE，
+39 pw + 3 fusion，meta 已 curation：source/hybrid_config/gate_single_run/
+attribution；robustness=PENDING，gate_verified 未 stamp——仅单次 RP，需
+Stage 2b reseed/cross-board/re-run 验证后才 stamp）。hash_A=0bbe4907db1c94c4
+（≠ REF_A4，是新的确定性 draw）。
+
+**下一步**：
+- **Phase 2（25z27）= 逐槽 greedy 回收 M=50 残余**：从 H_triton7（obsF=
+  0.0223，gate PASS）出发，按 perf-gain 降序逐个加回 6 个 cuBLAS→triton
+  flips（每个 = FRZ_h+RP_h 一次 gate 测量），keep-if-pass。若 deltas 近可加
+  （obsF 0.0223→0.0326 跨 6 flips，~0.0017/flip），greedy 或可回收 2-4 个
+  flips 而不破 obsF<0.03。若全部 gate-blocked → cuBLAS→triton 家族对该门
+  本质封闭，H_triton7 即 ceiling。这直接服务指令"重点深入优化 M=50 denoise
+  GEMM"。
+- **Stage 2b robustness + capstone**：对最终 hybrid（H_triton7 或 Phase 2
+  结果）做 reseed/cross-board/re-run 确定性验证 + perf capstone，过则 stamp
+  meta.gate_verified。
+- 门限绝不放宽；EXHAUSTIVE 方向不因 M=50 残余 gate-blocked 而关闭（perf
+  真实 + 确定性已解决 + triton→triton 家族已 gate-safe 交付）。
