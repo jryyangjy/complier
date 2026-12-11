@@ -4870,7 +4870,7 @@ triton→triton / REVERT cuBLAS→triton）、实测 -1.497ms/5/5/3-replay-bit-i
 - 门限绝不放宽；EXHAUSTIVE 方向不关闭（triton→triton 赢面已交付并验证 + 确定性
   已解决 + perf 真实且升级为 -1.497ms）。
 
-### 10.63 25z29 非 argmin gate-safe Triton 模板探针（job 29867，IN FLIGHT）
+### 10.63 25z29 非 argmin gate-safe Triton 模板探针（job 29867，板 GPU-806baa89）—— NO_RECOVERY_NONARGMIN：0/6 多样 tile gate-blocked + BLOCK_K=16 快速候选不存在 → M=50 cuBLAS→triton 模板族以数据关闭
 
 **问题**：§10.61 的 25z27 只测了每个 cuBLAS-revert M=50 槽的 **EXHAUSTIVE argmin
 （最快）Triton 模板**，0/6 过门——但边际极薄且随槽变：g4 obsC=0.035069 仅超
@@ -4899,5 +4899,35 @@ hybrid 构建/校验全 OK（forced=6/6，mismatches=0）。
 （argmin+多样）内 gate-blocking，**ceiling 以数据坐实**，深化需非模板的
 reduction-preserving 机制）/ `INCONCLUSIVE`（child 错误）。
 
-**状态**：job 29867 运行中（板 GPU-806baa89，与 25z28 同板）。结果 →
-`results/task25z29_nonargmin_probe_t25z29.json`。完成后据此判定推进。
+**★ Verdict：NO_RECOVERY_NONARGMIN（0/6）**（job 29867，62min，板 GPU-806baa89）：
+
+| 候选 | 槽 | tile (B_M×B_N×B_K×w) | gain vs cuBLAS | gate | obsA | obsC | obsF | 绑定 |
+|---|---|---|---|---|---|---|---|---|
+| n0 | g4 bf16_50_720_4096 | 32×64×128×4 | 16.8% | FAIL | 0.028926 | **0.035283**(+0.000269) | 0.019711 | obsC |
+| n1 | g4 bf16_50_720_4096 | 64×64×128×4 | 13.6% | FAIL | 0.027751 | **0.037158**(+0.002144) | 0.022453 | obsC |
+| n2 | g1 f32_50_720 | 32×32×64×4 | 8.6% | FAIL | 0.019962 | 0.034137 | **0.032618**(+0.002618) | obsF |
+| n3 | g1 f32_50_720 | 16×64×32×4 | 5.5% | FAIL | 0.025936 | **0.036197**(+0.001183) | 0.023417 | obsC |
+| n4 | g0 bf16_50_2048_720 | 16×32×256×2 | 23.1% | FAIL | 0.027169 | **0.035519**(+0.000505) | 0.023788 | obsC |
+| n5 | g0 bf16_50_2048_720 | 32×32×256×4 | 20.3% | FAIL | 0.028396 | **0.035088**(+0.000074) | 0.023017 | obsC |
+
+**★ 三个决定性发现**：
+1. **flip 本身系统性加 ~+0.005 obsC 误差，与 tile 无关**：g4 槽累计 3 个模板
+   （25z27 argmin 32×32×128 + n0 + n1）obsC = 0.035069 / 0.035283 / 0.037158，
+   全部 > 0.035014（超出 0.000055~0.002144）。5/6 候选 obsC-binding、1/6
+   obsF-binding；越界幅度 0.000074~0.002618——不存在"某个 tile 恰好贴近
+   cuBLAS 舍入"的候选。基线 obsC=0.030014、H_triton7 已用掉 0.004855 预算，
+   M=50 flip 的 +0.005 增量恰好顶穿 +0.005 允许量。
+2. **wmma 匹配角度（BLOCK_K≤16）不存在快速候选**：离线核查 att3，6 个 revert 槽
+   各有 ~173-175 个 BLOCK_K≤16 候选，**0 个快于 cuBLAS**（最好的 f32_50_1440_720
+   B32x32x16 也要 0.0164 vs cuBLAS 0.0122，慢 34%）——即使数值贴近 cuBLAS 的
+   K-chunk 累加，也无 perf 价值。模板方向最后一条假设分支关闭。
+3. **证据链完整，模板替换方向以数据关闭**：25z25 全量 EXHAUSTIVE gate FAIL
+   （obsF 0.0326）→ 25z26 H_M50（6 flip 全 keep）FAIL → 25z27 argmin 0/6 →
+   25z29 多样 tile 0/6 → BLOCK_K=16 无快速候选。cuBLAS→triton 的库切换 +
+   累加顺序变化在 never-relaxed 门限下不可捕获，**H_triton7（-1.497ms, 5/5,
+   3-replay bit-identical）就是 B=1 gate-safe EXHAUSTIVE 的 ceiling**。
+
+**下一步**（reduction-preserving，非模板）：按 §10.62 预承诺先 profiling——
+对当前 H_triton7 系统做 in-graph denoise 时间线剖析（torch.profiler chrome
+trace），量化 M=50 GEMM 族时间占比 / GPU idle 间隙（overlap 头寸）/ launch
+开销，判定不换归约库的前提下可优化空间是否存在及其机制归属。
