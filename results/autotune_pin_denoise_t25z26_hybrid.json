@@ -37,8 +37,25 @@
    },
    "reason": "ok"
   },
-  "robustness": "PENDING (stage 2b: reseed/cross-board/re-run); gate_verified not yet stamped",
-  "attribution": "obsF drift source = the 6 cuBLAS->triton M=50 flips (H_M50 kept them -> obsF=0.03261 FAIL; H_triton7 reverted -> obsF=0.022304 PASS). triton->triton family (-4%..-32%) is gate-safe."
+  "robustness": "VERIFIED (task25z28 job 29864, board GPU-806baa89): 3 fresh-process pin replays bit-identical (obsA hash 0bbe4907db1c94c4 == 25z26 RP golden, cross-job reproducible; the wrapper.install() serve path == the 25z26/27 plan-axis path) + ZERO runtime benchmarks (gemm 400/400, pw 263/263, fusion_freeze=0, misses/rebmk/pw_freeze=0) + never-relaxed gate PASS (obsA 0.029272, obsC 0.034869, obsF 0.022304) + median perf -1.497ms over 5 paired rotated rounds (5/5 wins) vs reduce-overhead baseline. supersedes the earlier PENDING note; see meta.gate_verified.",
+  "attribution": "obsF drift source = the 6 cuBLAS->triton M=50 flips (H_M50 kept them -> obsF=0.03261 FAIL; H_triton7 reverted -> obsF=0.022304 PASS). triton->triton family (-4%..-32%) is gate-safe.",
+  "policy": "exhaustive_hybrid",
+  "gate_verified": {
+   "max_abs_A": 0.029272,
+   "obs_max_abs": {
+    "A": 0.029272,
+    "B": 0.059053,
+    "C": 0.034869,
+    "D": 0.03669,
+    "E": 0.024874,
+    "F": 0.022304
+   },
+   "validated_by": "task25z28 t25z28: 3 fresh-process replays bit-identical + zero benchmarks + gate PASS + median perf -1.497ms over 5 rounds",
+   "n_replays": 3,
+   "perf_median_diff_ms": -1.497,
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)"
+  },
+  "workload": "B=1"
  },
  "choices": {
   "mm": {

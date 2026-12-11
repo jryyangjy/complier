@@ -1,0 +1,645 @@
+{
+ "protocol": {
+  "phase": "task25z28_capstone",
+  "table": "/cluster/home/yjy/FlowSpec/results/autotune_pin_denoise_t25z26_hybrid.json",
+  "ref_hash_A": "0bbe4907db1c94c4",
+  "policy_label": "exhaustive_hybrid",
+  "gate": "task25c.gate_check (never-relaxed)",
+  "search_space": "EXHAUSTIVE (required for hybrid kept winners)",
+  "fx_graph_cache": "0 (forced)",
+  "win_rule": "median (hybrid-base) p50A <= -0.3ms AND V_OK (replays bit-identical + clean + gate + obsA==ref)"
+ },
+ "phase_V": [
+  {
+   "label": "V_pin0",
+   "mode": "max-autotune",
+   "install_s": 22.1,
+   "p50A": 19.335,
+   "p95A": 19.636,
+   "obs_bit_hashes": {
+    "A": "0bbe4907db1c94c4",
+    "B": "8b4dbbd54a92c4e2",
+    "C": "2a4645dbb0cff81a",
+    "D": "4cbaf43183ea9d5b",
+    "E": "92daf3f9781b4402",
+    "F": "e720ad7e42fbb4df"
+   },
+   "obs_max_abs": {
+    "A": 0.029272,
+    "B": 0.059053,
+    "C": 0.034869,
+    "D": 0.03669,
+    "E": 0.024874,
+    "F": 0.022304
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "hash_match_ref_A": true,
+   "pin_stats": {
+    "lookups": 400,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 344,
+    "pad_hits": 344,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 263,
+    "pw_hits": 263,
+    "pw_freeze": 0,
+    "pw_native": 0,
+    "pw_reuse": 221,
+    "pw_recompile": 42,
+    "pw_cache_bypass": 6485,
+    "kernel_perf_bypass": 0,
+    "fusion_lookups": 72,
+    "fusion_hits": 72,
+    "fusion_freeze": 0
+   }
+  },
+  {
+   "label": "V_pin1",
+   "mode": "max-autotune",
+   "install_s": 19.5,
+   "p50A": 19.245,
+   "p95A": 19.415,
+   "obs_bit_hashes": {
+    "A": "0bbe4907db1c94c4",
+    "B": "8b4dbbd54a92c4e2",
+    "C": "2a4645dbb0cff81a",
+    "D": "4cbaf43183ea9d5b",
+    "E": "92daf3f9781b4402",
+    "F": "e720ad7e42fbb4df"
+   },
+   "obs_max_abs": {
+    "A": 0.029272,
+    "B": 0.059053,
+    "C": 0.034869,
+    "D": 0.03669,
+    "E": 0.024874,
+    "F": 0.022304
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "hash_match_ref_A": true,
+   "pin_stats": {
+    "lookups": 400,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 344,
+    "pad_hits": 344,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 263,
+    "pw_hits": 263,
+    "pw_freeze": 0,
+    "pw_native": 0,
+    "pw_reuse": 221,
+    "pw_recompile": 42,
+    "pw_cache_bypass": 0,
+    "kernel_perf_bypass": 0,
+    "fusion_lookups": 72,
+    "fusion_hits": 72,
+    "fusion_freeze": 0
+   }
+  },
+  {
+   "label": "V_pin2",
+   "mode": "max-autotune",
+   "install_s": 19.5,
+   "p50A": 19.319,
+   "p95A": 19.782,
+   "obs_bit_hashes": {
+    "A": "0bbe4907db1c94c4",
+    "B": "8b4dbbd54a92c4e2",
+    "C": "2a4645dbb0cff81a",
+    "D": "4cbaf43183ea9d5b",
+    "E": "92daf3f9781b4402",
+    "F": "e720ad7e42fbb4df"
+   },
+   "obs_max_abs": {
+    "A": 0.029272,
+    "B": 0.059053,
+    "C": 0.034869,
+    "D": 0.03669,
+    "E": 0.024874,
+    "F": 0.022304
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "hash_match_ref_A": true,
+   "pin_stats": {
+    "lookups": 400,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 344,
+    "pad_hits": 344,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 263,
+    "pw_hits": 263,
+    "pw_freeze": 0,
+    "pw_native": 0,
+    "pw_reuse": 221,
+    "pw_recompile": 42,
+    "pw_cache_bypass": 0,
+    "kernel_perf_bypass": 0,
+    "fusion_lookups": 72,
+    "fusion_hits": 72,
+    "fusion_freeze": 0
+   }
+  }
+ ],
+ "phase_P": [
+  {
+   "round": 1,
+   "order": [
+    "base",
+    "hybrid"
+   ],
+   "arms": {
+    "base": {
+     "label": "P1_base",
+     "mode": "reduce-overhead",
+     "install_s": 20.1,
+     "p50A": 20.575,
+     "p95A": 20.646,
+     "obs_bit_hashes": {
+      "A": "e7e61706ead5e069",
+      "B": "4fa152b81fa830a3",
+      "C": "cad29c1f18716daf",
+      "D": "0bb55198a9afce73",
+      "E": "0201a60b158ff908",
+      "F": "86d2474e53652577"
+     },
+     "obs_max_abs": {
+      "A": 0.029388,
+      "B": 0.059985,
+      "C": 0.030014,
+      "D": 0.032124,
+      "E": 0.020528,
+      "F": 0.015674
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hash_match_ref_A": false
+    },
+    "hybrid": {
+     "label": "P1_hybrid",
+     "mode": "max-autotune",
+     "install_s": 20.8,
+     "p50A": 19.259,
+     "p95A": 19.449,
+     "obs_bit_hashes": {
+      "A": "0bbe4907db1c94c4",
+      "B": "8b4dbbd54a92c4e2",
+      "C": "2a4645dbb0cff81a",
+      "D": "4cbaf43183ea9d5b",
+      "E": "92daf3f9781b4402",
+      "F": "e720ad7e42fbb4df"
+     },
+     "obs_max_abs": {
+      "A": 0.029272,
+      "B": 0.059053,
+      "C": 0.034869,
+      "D": 0.03669,
+      "E": 0.024874,
+      "F": 0.022304
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hash_match_ref_A": true,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0,
+      "pw_lookups": 263,
+      "pw_hits": 263,
+      "pw_freeze": 0,
+      "pw_native": 0,
+      "pw_reuse": 221,
+      "pw_recompile": 42,
+      "pw_cache_bypass": 0,
+      "kernel_perf_bypass": 0,
+      "fusion_lookups": 72,
+      "fusion_hits": 72,
+      "fusion_freeze": 0
+     }
+    }
+   },
+   "diff_ms": -1.316
+  },
+  {
+   "round": 2,
+   "order": [
+    "hybrid",
+    "base"
+   ],
+   "arms": {
+    "hybrid": {
+     "label": "P2_hybrid",
+     "mode": "max-autotune",
+     "install_s": 19.6,
+     "p50A": 19.226,
+     "p95A": 19.489,
+     "obs_bit_hashes": {
+      "A": "0bbe4907db1c94c4",
+      "B": "8b4dbbd54a92c4e2",
+      "C": "2a4645dbb0cff81a",
+      "D": "4cbaf43183ea9d5b",
+      "E": "92daf3f9781b4402",
+      "F": "e720ad7e42fbb4df"
+     },
+     "obs_max_abs": {
+      "A": 0.029272,
+      "B": 0.059053,
+      "C": 0.034869,
+      "D": 0.03669,
+      "E": 0.024874,
+      "F": 0.022304
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hash_match_ref_A": true,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0,
+      "pw_lookups": 263,
+      "pw_hits": 263,
+      "pw_freeze": 0,
+      "pw_native": 0,
+      "pw_reuse": 221,
+      "pw_recompile": 42,
+      "pw_cache_bypass": 0,
+      "kernel_perf_bypass": 0,
+      "fusion_lookups": 72,
+      "fusion_hits": 72,
+      "fusion_freeze": 0
+     }
+    },
+    "base": {
+     "label": "P2_base",
+     "mode": "reduce-overhead",
+     "install_s": 20.2,
+     "p50A": 20.807,
+     "p95A": 21.002,
+     "obs_bit_hashes": {
+      "A": "e7e61706ead5e069",
+      "B": "4fa152b81fa830a3",
+      "C": "cad29c1f18716daf",
+      "D": "0bb55198a9afce73",
+      "E": "0201a60b158ff908",
+      "F": "86d2474e53652577"
+     },
+     "obs_max_abs": {
+      "A": 0.029388,
+      "B": 0.059985,
+      "C": 0.030014,
+      "D": 0.032124,
+      "E": 0.020528,
+      "F": 0.015674
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hash_match_ref_A": false
+    }
+   },
+   "diff_ms": -1.581
+  },
+  {
+   "round": 3,
+   "order": [
+    "base",
+    "hybrid"
+   ],
+   "arms": {
+    "base": {
+     "label": "P3_base",
+     "mode": "reduce-overhead",
+     "install_s": 20.8,
+     "p50A": 20.71,
+     "p95A": 20.842,
+     "obs_bit_hashes": {
+      "A": "e7e61706ead5e069",
+      "B": "4fa152b81fa830a3",
+      "C": "cad29c1f18716daf",
+      "D": "0bb55198a9afce73",
+      "E": "0201a60b158ff908",
+      "F": "86d2474e53652577"
+     },
+     "obs_max_abs": {
+      "A": 0.029388,
+      "B": 0.059985,
+      "C": 0.030014,
+      "D": 0.032124,
+      "E": 0.020528,
+      "F": 0.015674
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hash_match_ref_A": false
+    },
+    "hybrid": {
+     "label": "P3_hybrid",
+     "mode": "max-autotune",
+     "install_s": 21.3,
+     "p50A": 19.47,
+     "p95A": 21.413,
+     "obs_bit_hashes": {
+      "A": "0bbe4907db1c94c4",
+      "B": "8b4dbbd54a92c4e2",
+      "C": "2a4645dbb0cff81a",
+      "D": "4cbaf43183ea9d5b",
+      "E": "92daf3f9781b4402",
+      "F": "e720ad7e42fbb4df"
+     },
+     "obs_max_abs": {
+      "A": 0.029272,
+      "B": 0.059053,
+      "C": 0.034869,
+      "D": 0.03669,
+      "E": 0.024874,
+      "F": 0.022304
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hash_match_ref_A": true,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0,
+      "pw_lookups": 263,
+      "pw_hits": 263,
+      "pw_freeze": 0,
+      "pw_native": 0,
+      "pw_reuse": 221,
+      "pw_recompile": 42,
+      "pw_cache_bypass": 0,
+      "kernel_perf_bypass": 0,
+      "fusion_lookups": 72,
+      "fusion_hits": 72,
+      "fusion_freeze": 0
+     }
+    }
+   },
+   "diff_ms": -1.24
+  },
+  {
+   "round": 4,
+   "order": [
+    "hybrid",
+    "base"
+   ],
+   "arms": {
+    "hybrid": {
+     "label": "P4_hybrid",
+     "mode": "max-autotune",
+     "install_s": 22.4,
+     "p50A": 19.366,
+     "p95A": 19.505,
+     "obs_bit_hashes": {
+      "A": "0bbe4907db1c94c4",
+      "B": "8b4dbbd54a92c4e2",
+      "C": "2a4645dbb0cff81a",
+      "D": "4cbaf43183ea9d5b",
+      "E": "92daf3f9781b4402",
+      "F": "e720ad7e42fbb4df"
+     },
+     "obs_max_abs": {
+      "A": 0.029272,
+      "B": 0.059053,
+      "C": 0.034869,
+      "D": 0.03669,
+      "E": 0.024874,
+      "F": 0.022304
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hash_match_ref_A": true,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0,
+      "pw_lookups": 263,
+      "pw_hits": 263,
+      "pw_freeze": 0,
+      "pw_native": 0,
+      "pw_reuse": 221,
+      "pw_recompile": 42,
+      "pw_cache_bypass": 0,
+      "kernel_perf_bypass": 0,
+      "fusion_lookups": 72,
+      "fusion_hits": 72,
+      "fusion_freeze": 0
+     }
+    },
+    "base": {
+     "label": "P4_base",
+     "mode": "reduce-overhead",
+     "install_s": 19.8,
+     "p50A": 20.863,
+     "p95A": 21.143,
+     "obs_bit_hashes": {
+      "A": "e7e61706ead5e069",
+      "B": "4fa152b81fa830a3",
+      "C": "cad29c1f18716daf",
+      "D": "0bb55198a9afce73",
+      "E": "0201a60b158ff908",
+      "F": "86d2474e53652577"
+     },
+     "obs_max_abs": {
+      "A": 0.029388,
+      "B": 0.059985,
+      "C": 0.030014,
+      "D": 0.032124,
+      "E": 0.020528,
+      "F": 0.015674
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hash_match_ref_A": false
+    }
+   },
+   "diff_ms": -1.497
+  },
+  {
+   "round": 5,
+   "order": [
+    "base",
+    "hybrid"
+   ],
+   "arms": {
+    "base": {
+     "label": "P5_base",
+     "mode": "reduce-overhead",
+     "install_s": 22.0,
+     "p50A": 21.928,
+     "p95A": 22.466,
+     "obs_bit_hashes": {
+      "A": "e7e61706ead5e069",
+      "B": "4fa152b81fa830a3",
+      "C": "cad29c1f18716daf",
+      "D": "0bb55198a9afce73",
+      "E": "0201a60b158ff908",
+      "F": "86d2474e53652577"
+     },
+     "obs_max_abs": {
+      "A": 0.029388,
+      "B": 0.059985,
+      "C": 0.030014,
+      "D": 0.032124,
+      "E": 0.020528,
+      "F": 0.015674
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hash_match_ref_A": false
+    },
+    "hybrid": {
+     "label": "P5_hybrid",
+     "mode": "max-autotune",
+     "install_s": 22.5,
+     "p50A": 20.228,
+     "p95A": 46.038,
+     "obs_bit_hashes": {
+      "A": "0bbe4907db1c94c4",
+      "B": "8b4dbbd54a92c4e2",
+      "C": "2a4645dbb0cff81a",
+      "D": "4cbaf43183ea9d5b",
+      "E": "92daf3f9781b4402",
+      "F": "e720ad7e42fbb4df"
+     },
+     "obs_max_abs": {
+      "A": 0.029272,
+      "B": 0.059053,
+      "C": 0.034869,
+      "D": 0.03669,
+      "E": 0.024874,
+      "F": 0.022304
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "hash_match_ref_A": true,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "passthrough": 0,
+      "pad_gets": 344,
+      "pad_hits": 344,
+      "pad_native": 0,
+      "pad_sets": 0,
+      "pad_unknown": 0,
+      "bmt_gets": 0,
+      "bmt_hits": 0,
+      "bmt_native": 0,
+      "bmt_sets": 0,
+      "pw_lookups": 263,
+      "pw_hits": 263,
+      "pw_freeze": 0,
+      "pw_native": 0,
+      "pw_reuse": 221,
+      "pw_recompile": 42,
+      "pw_cache_bypass": 0,
+      "kernel_perf_bypass": 0,
+      "fusion_lookups": 72,
+      "fusion_hits": 72,
+      "fusion_freeze": 0
+     }
+    }
+   },
+   "diff_ms": -1.7
+  }
+ ],
+ "verdict": {
+  "ok": true,
+  "kind": "ROBUST_ADOPTED",
+  "median_diff_ms": -1.497,
+  "wins": 5,
+  "n_rounds": 5,
+  "reason": "deterministic + gate-safe + perf win"
+ },
+ "phase_V_ok": true,
+ "phase_V_identical": true,
+ "stamped_table": "/cluster/home/yjy/FlowSpec/results/autotune_pin_denoise_t25z26_hybrid.json",
+ "wall_s": 2514.8
+}

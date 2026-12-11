@@ -4811,3 +4811,61 @@ Inductor 模板替换。
   扩展 ai_strategy prompt 描述该 policy 类。
 - 门限绝不放宽；EXHAUSTIVE 方向不关闭（triton→triton 赢面已交付 + 确定性
   已解决 + perf 真实）。
+
+### 10.62 25z28 Stage 2b capstone（job 29864，板 GPU-806baa89）—— ★ ROBUST_ADOPTED：H_triton7 完整验证为 B=1 一等交付，median perf -1.497ms（5/5）快于 t25z20 的 -1.007ms
+
+**问题**：§10.61 定 H_triton7（7 triton→triton EXHAUSTIVE hybrid）为 gate-safe
+ceiling，但它只跑过单次 RP（25z26）。要成为一等交付需坐实：(1) 确定性
+（N 次 fresh-process replay bit-identical + 零 benchmark）；(2) 跨作业可复现
+（replay hash == 25z26 golden）；(3) 过门；(4) E2E perf 实测。25z28 = task25k
+V+P capstone 模式适配到 EXHAUSTIVE hybrid 表。
+
+**机制**：V = 3 次 fresh-process pin replay（`--replays 3`）必须 bit-identical
+（全 6-obs hash 集）+ clean（misses/pw_freeze/rebmk/**fusion_freeze**==0，
+hits==lookups，pw_hits==pw_lookups）+ gate PASS + obsA==ref（跨作业 canary，
+ref=25z26 RP golden 0bbe4907db1c94c4）；P = 配对轮换 5 轮稳态延迟
+（CUDA-event `_time_predict`）base(reduce-overhead) vs hybrid(max-autotune+pin)。
+**关键**：每次 pin 安装强制 `TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=
+EXHAUSTIVE`（hybrid kept-slot 的 triton winner 只在 EXHAUSTIVE 下是 runtime
+candidate；default 空间 → pin miss → 非确定）。安装路径 = `wrapper.install()`
+（25k 模式）+ 无-pin plan，等价于 25z26/27 的 plan 轴安装（两者都
+`AutotunePin.load(path)→pin-mode install` 于 region compile 前）——V0 obsA==ref
+证实等价。
+
+**★ Verdict：ROBUST_ADOPTED**（确定性 + 过门 + perf 赢）：
+
+| Phase | 结果 |
+|---|---|
+| **V（robustness）** | V0/V1/V2 **三次全 bit-identical**：obsA hash=**0bbe4907db1c94c4**（==ref，**跨作业可复现**），obsF=0.022304，gate=True，clean=True（misses=0·pw_freeze=0·rebmk=0·**fusion_freeze=0**），**pw=263/263·gemm=400/400 全命中·零 runtime benchmark**。V_OK=True·identical=True |
+| **P（perf）** | 5 轮配对：diff = -1.316 / -1.581 / -1.24 / **-1.497** / -1.7 ms，**median=-1.497ms·5/5 全胜**。base p50≈20.6-21.9ms，hybrid p50≈19.2-20.2ms |
+
+**★ 交付升级**：H_triton7 现是**完整验证的 B=1 一等交付**，且 **median -1.497ms
+快于 t25z20 latency_winners 的 -1.007ms ~0.49ms**——EXHAUSTIVE 搜索空间为 7 个
+triton→triton 槽找到更细 tile 的 Triton 模板（default 空间找不到），在 gate-safe
+前提下拿到更大 perf 赢面。表 meta 已 stamp：`policy=exhaustive_hybrid`、
+`workload=B=1`、`gate_verified={max_abs_A:0.029272, obs_max_abs:{A:0.029272,
+B:0.059053, C:0.034869, D:0.03669, E:0.024874, F:0.022304}, validated_by:
+"task25z28...3 replays bit-identical+zero benchmarks+gate PASS+median -1.497ms",
+n_replays:3, perf_median_diff_ms:-1.497, board:GPU-806baa89}`、robustness 字段
+更新为 VERIFIED（supersedes PENDING）。
+
+**★ 纳入 AI 搜索空间（指令要求）**：`ai_strategy.pin_table_info()` 现正确
+surfacing H_triton7（workload=B=1 / policy=exhaustive_hybrid / gate.max_abs_A=
+0.029272）——AI 经 `autotune_pin` plan 轴（ai-region/ai-full scope）可发现并
+选它。`render_prompt` 的 autotune_pin scope_desc 已扩展第三类 policy
+`'exhaustive_hybrid'`：描述 EXHAUSTIVE 捕获 + 逐槽 select 机制（KEEP
+triton→triton / REVERT cuBLAS→triton）、实测 -1.497ms/5/5/3-replay-bit-identical、
+**明确标注 M=50 cuBLAS→triton 赢面 GATE-BLOCKED（25z27 greedy 0/6，obsF/obsC
+绑定约束随槽变 + obsF 非可加）→ 此表是 B=1 gate-safe EXHAUSTIVE ceiling**。
+14 个 CPU-only 测试（test_ai_strategy + test_strategy）全过。
+
+**结论与下一步**：
+- B=1 交付闭环完成且升级：H_triton7（EXHAUSTIVE hybrid）取代 t25z20 成为更快
+  的 gate-verified B=1 pinned max-autotune 系统（-1.497ms vs -1.007ms）。
+- **M=50 GEMM 深化方向未关闭**（指令"重点"）：Inductor EXHAUSTIVE 模板替换
+  （cuBLAS→triton）已证 gate-blocked（§10.61）；未来 deeper M=50 需
+  **不改变归约性质**的机制——hand-tuned kernel 匹配 cuBLAS 累加顺序、或
+  fusion-only 优化、或 TileLang 自定义 schedule——而非模板替换。这是下一阶段
+  研究候选（需先 profiling 定位 M=50 的可优化空间是否在不换归约库的前提下存在）。
+- 门限绝不放宽；EXHAUSTIVE 方向不关闭（triton→triton 赢面已交付并验证 + 确定性
+  已解决 + perf 真实且升级为 -1.497ms）。
