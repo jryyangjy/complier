@@ -9,8 +9,9 @@ This is a *compiler* project, not a robot-model project: no training, no agentic
 Read **[AGENTS.md](AGENTS.md)** first.
 
 ## Status
-**Phase VII complete — cross-slot budget reallocation adopted; new B=1 best**
-(§10.53–10.68). The definitive deterministic system is now `t25z33_realloc`
+**Phase VII complete — cross-slot budget reallocation adopted; B=1 converged;
+B=2 pivot in progress** (§10.53–10.73). The definitive deterministic system
+for B=1 is `t25z33_realloc`
 (`results/autotune_pin_denoise_t25z33_realloc.json`, policy `budget_reallocation`,
 workload B=1): the EXHAUSTIVE-hybrid `H_triton7` base **plus one funded M=50
 cuBLAS→triton flip** — reverting slot a5 (time_mlp-in f32_50_32_720)
@@ -34,12 +35,21 @@ cleanliness); additive error models do **not** predict combo gates (the
 predicted obsF wall never materialized in 5 measurements — obsC/obsA bind).
 Earlier deliverables remain valid and gate-verified: `H_triton7`
 (`t25z26_hybrid.json`, -1.497ms) and the fusion-pinned `t25z20_fusion.json`
-(-1.007ms, 15+ bit-identical replays across 4 boards). **Next research phase**:
-g0 (down_proj, biggest-gain flip, additive net +0.358ms) funder-combo option
-draws; then pivot candidates = B=2 workload table family / prefill+vision
-regions / hand-written reduction-order-matching Triton kernels (TileLang still
-broken on sm_120). See **[docs/progress.md](docs/progress.md)** (§10.53–10.68)
-for the exact, current state and the next executable commands.
+(-1.007ms, 15+ bit-identical replays across 4 boards). **The B=1 M=50
+denoise GEMM flip/funder space then CLOSED with data** (§10.70–10.72): the
+g0 down_proj option draw failed 0/4 draws across 3 structural variants
+(C violated 3/4, F 1/4, no draw satisfied both ceilings — the flip's error
+redistributes across C/F dimensions in a draw-unpredictable way; dual
+funders do not help), completing the chain 25z25 direct-EXHAUSTIVE 3/3
+FAIL → 25z27 greedy 0/6 → 25z29 non-argmin 0/6 → funded a5+g4 adopted →
+g0 0/4. **Pivot in progress: B=2 workload table family** (§10.71–10.73) —
+task 25z36 runs the B=1-proven EXHAUSTIVE adoption loop at B=2 (the 25z25
+harness is now B-parameterized via `FLOWSPEC_BATCH`; B=2 envelope from
+task25m_b2: C ceiling 0.033893 tighter, F ceiling 0.037088 looser than
+B=1); the B=2 DEFAULT-space reference (13 slots, winner-only) exists for
+the hybrid fallback. See **[docs/progress.md](docs/progress.md)**
+(§10.53–10.73) for the exact, current state and the next executable
+commands.
 
 ## Layout
 ```
