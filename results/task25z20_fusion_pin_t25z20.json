@@ -1,0 +1,300 @@
+{
+ "protocol": {
+  "phase": "task25z20_fusion_pin",
+  "ext_table": "results/autotune_pin_denoise_t25z16_ext.json",
+  "fusion_table": "results/autotune_pin_denoise_t25z20_fusion.json",
+  "refs": {
+   "REF_A4": {
+    "A": "2da344061a2ff1b1",
+    "B": "32bb98352f9dfe4a",
+    "C": "e1df933d3c941244",
+    "D": "ce74fc9813e08b8f",
+    "E": "ed5e8b0b283026a4",
+    "F": "e17efca27f583c1c"
+   },
+   "FR23": {
+    "A": "02ca280b52f1242f",
+    "B": "3fc442d3d6bdd5f9",
+    "C": "6a6f23c3c0226537",
+    "D": "06277d00decbe8d6",
+    "E": "fbcfca52e88ad306",
+    "F": "f15b7ff66635b333"
+   },
+   "D89": {
+    "A": "89f96c08f05d7536",
+    "B": "5557a64d82565c99",
+    "C": "ffde967da56f6da8",
+    "D": "d832a5aba049ebcc",
+    "E": "c8709b6246dfb846",
+    "F": "917d7c99c9bde3f8"
+   }
+  }
+ },
+ "arms": {
+  "CAP": {
+   "rc": 0,
+   "seconds": 86.5,
+   "role": "CAP",
+   "pid": 2266259,
+   "reseed": 0,
+   "table": "results/autotune_pin_denoise_t25z16_ext.json",
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z20_t25z20_CAP_1796946811/inductor",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "2da344061a2ff1b1",
+     "B": "32bb98352f9dfe4a",
+     "C": "e1df933d3c941244",
+     "D": "ce74fc9813e08b8f",
+     "E": "ed5e8b0b283026a4",
+     "F": "e17efca27f583c1c"
+    },
+    "obs_max_abs": {
+     "A": 0.028455,
+     "B": 0.054442,
+     "C": 0.034502,
+     "D": 0.036238,
+     "E": 0.022975,
+     "F": 0.022048
+    },
+    "finite": true,
+    "gate_pass": true,
+    "gate_reason": "ok",
+    "match": {
+     "REF_A4": true,
+     "FR23": false,
+     "D89": false
+    },
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 434,
+     "pw_hits": 434,
+     "pw_freeze": 0,
+     "pw_reuse": 388,
+     "pw_recompile": 46,
+     "kernel_perf_bypass": 4,
+     "fusion_lookups": 76,
+     "fusion_hits": 72,
+     "fusion_freeze": 4
+    },
+    "fusion_timings": {
+     "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6": {
+      "ms": 0.0017919996753335,
+      "src": "fresh-freeze"
+     },
+     "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e": {
+      "ms": 0.004031999967992306,
+      "src": "fresh-freeze"
+     },
+     "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5": {
+      "ms": 0.018079999834299088,
+      "src": "fresh-freeze"
+     },
+     "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha": {
+      "ms": 0.00979200005531311,
+      "src": "fresh-freeze"
+     }
+    },
+    "fusion_stats_live": {
+     "fusion_lookups": 76,
+     "fusion_hits": 72,
+     "fusion_freeze": 4
+    },
+    "census": {
+     "n_pw_freeze": 0,
+     "pw_hit_distinct_n": 39
+    }
+   }
+  },
+  "PIN1": {
+   "rc": 0,
+   "seconds": 79.6,
+   "role": "PIN1",
+   "pid": 2268911,
+   "reseed": 0,
+   "table": "results/autotune_pin_denoise_t25z20_fusion.json",
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z20_t25z20_PIN1_1796946898/inductor",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "2da344061a2ff1b1",
+     "B": "32bb98352f9dfe4a",
+     "C": "e1df933d3c941244",
+     "D": "ce74fc9813e08b8f",
+     "E": "ed5e8b0b283026a4",
+     "F": "e17efca27f583c1c"
+    },
+    "obs_max_abs": {
+     "A": 0.028455,
+     "B": 0.054442,
+     "C": 0.034502,
+     "D": 0.036238,
+     "E": 0.022975,
+     "F": 0.022048
+    },
+    "finite": true,
+    "gate_pass": true,
+    "gate_reason": "ok",
+    "match": {
+     "REF_A4": true,
+     "FR23": false,
+     "D89": false
+    },
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 240,
+     "pw_hits": 240,
+     "pw_freeze": 0,
+     "pw_reuse": 194,
+     "pw_recompile": 46,
+     "kernel_perf_bypass": 0,
+     "fusion_lookups": 76,
+     "fusion_hits": 76,
+     "fusion_freeze": 0
+    },
+    "fusion_timings": {
+     "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6": {
+      "ms": 0.0017919996753335,
+      "src": "fresh-freeze"
+     },
+     "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e": {
+      "ms": 0.004031999967992306,
+      "src": "fresh-freeze"
+     },
+     "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5": {
+      "ms": 0.018079999834299088,
+      "src": "fresh-freeze"
+     },
+     "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha": {
+      "ms": 0.00979200005531311,
+      "src": "fresh-freeze"
+     }
+    },
+    "fusion_stats_live": {
+     "fusion_lookups": 76,
+     "fusion_hits": 76,
+     "fusion_freeze": 0
+    },
+    "census": {
+     "n_pw_freeze": 0,
+     "pw_hit_distinct_n": 37
+    }
+   }
+  },
+  "PIN2": {
+   "rc": 0,
+   "seconds": 79.5,
+   "role": "PIN2",
+   "pid": 2271498,
+   "reseed": 0,
+   "table": "results/autotune_pin_denoise_t25z20_fusion.json",
+   "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z20_t25z20_PIN2_1796946977/inductor",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-40c915e4-0889-49d5-d3f1-83e18304cf87)",
+   "canary": {
+    "obs_bit_hashes": {
+     "A": "2da344061a2ff1b1",
+     "B": "32bb98352f9dfe4a",
+     "C": "e1df933d3c941244",
+     "D": "ce74fc9813e08b8f",
+     "E": "ed5e8b0b283026a4",
+     "F": "e17efca27f583c1c"
+    },
+    "obs_max_abs": {
+     "A": 0.028455,
+     "B": 0.054442,
+     "C": 0.034502,
+     "D": 0.036238,
+     "E": 0.022975,
+     "F": 0.022048
+    },
+    "finite": true,
+    "gate_pass": true,
+    "gate_reason": "ok",
+    "match": {
+     "REF_A4": true,
+     "FR23": false,
+     "D89": false
+    },
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "pw_lookups": 240,
+     "pw_hits": 240,
+     "pw_freeze": 0,
+     "pw_reuse": 194,
+     "pw_recompile": 46,
+     "kernel_perf_bypass": 0,
+     "fusion_lookups": 76,
+     "fusion_hits": 76,
+     "fusion_freeze": 0
+    },
+    "fusion_timings": {
+     "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6": {
+      "ms": 0.0017919996753335,
+      "src": "fresh-freeze"
+     },
+     "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e": {
+      "ms": 0.004031999967992306,
+      "src": "fresh-freeze"
+     },
+     "ct4pnm6phdrtchzw2juqd5e5v6uhncz4byactpzt2vlxf4yi32o5": {
+      "ms": 0.018079999834299088,
+      "src": "fresh-freeze"
+     },
+     "ccap2m4equ53b7r36gq3w4iqrwj3gknlkyqttcngopz3r5nsxrha": {
+      "ms": 0.00979200005531311,
+      "src": "fresh-freeze"
+     }
+    },
+    "fusion_stats_live": {
+     "fusion_lookups": 76,
+     "fusion_hits": 76,
+     "fusion_freeze": 0
+    },
+    "census": {
+     "n_pw_freeze": 0,
+     "pw_hit_distinct_n": 37
+    }
+   }
+  }
+ },
+ "verdict": {
+  "draw_CAP": "REF_A4",
+  "draw_PIN1": "REF_A4",
+  "draw_PIN2": "REF_A4",
+  "gate_CAP": true,
+  "gate_PIN1": true,
+  "gate_PIN2": true,
+  "obsC": {
+   "CAP": 0.034502,
+   "PIN1": 0.034502,
+   "PIN2": 0.034502
+  },
+  "fusion_freeze": {
+   "CAP": 4,
+   "PIN1": 0,
+   "PIN2": 0
+  },
+  "fusion_stats": {
+   "PIN1": {
+    "fusion_lookups": 76,
+    "fusion_hits": 76,
+    "fusion_freeze": 0
+   },
+   "PIN2": {
+    "fusion_lookups": 76,
+    "fusion_hits": 76,
+    "fusion_freeze": 0
+   }
+  },
+  "n_frozen_fusion_keys": 4,
+  "fusion_pin_deterministic": true,
+  "CAP_vs_PIN1_same_draw": true,
+  "verdict": "FUSION_PIN_DELIVERABLE: deterministic (PIN1==PIN2=REF_A4, 0 freezes) AND gate PASS (obsC=0.034502). Fusion table = results/autotune_pin_denoise_t25z20_fusion.json."
+ }
+}
