@@ -4338,3 +4338,42 @@ TritonScheduling.benchmark_codegened_module（benchmark_fused_nodes 内部
 构建 fusion 表（ext + 冻结时序）→ PIN1/PIN2 服务（期望 0 freeze）→
 判定确定性（PIN1==PIN2）+ 门限。若冻结抽样过不了门限，**5 个 key 的
 时序空间即 draw-search 维度**（翻转近平局时序 → 新确定性抽样）。
+
+### 10.53 25z20 fusion-timing pin 验证（job 29792）—— ★ 首个确定性且过门限的 B=1 pinned max-autotune 系统（交付级）
+
+**三臂结果（全部 GPU-40c915e4——与 25z19 的 GPU-806baa89 不同板，跨板复现）：**
+
+| 臂 | 表 | 缓存 | reseed | 抽样 | gate | fusion | pw | GEMM |
+|---|---|---|---|---|---|---|---|---|
+| CAP | ext（空 fusion 段） | fresh | 0 | **REF_A4** | **PASS** | 76 lookups=4 freeze+72 hit | 39 distinct | 400/400 |
+| PIN1 | ext+4 fusion | fresh | 0 | **REF_A4** | **PASS** | **76/76 全表服务，0 freeze** | 37 distinct | 400/400 |
+| PIN2 | ext+4 fusion | fresh | 0 | **REF_A4** | **PASS** | **76/76 全表服务，0 freeze** | 37 distinct | 400/400 |
+
+- **位级一致**：三臂 6 obs 哈希全部 == REF_A4（2da34406…），max_abs 与
+  t25l2 逐位相同（A=0.028455 B=0.054442 **C=0.034502** D=0.036238
+  E=0.022975 F=0.022048）。gate PASS：obsC=0.034502 < 0.035014
+  （裕量 0.000512——**确定性裕量，非随机裕量**）。
+- **CAP 冻结了 4 个 fusion key**（c2af3bfh=0.001792ms、cvzygb22=0.004032、
+  ct4pnm6p=0.018080、ccap2m4e=0.009792，全 src=fresh-freeze）。25z19
+  pos1 的第 5 个 key（c6rnyfxf）在 CAP 中未出现（76=72+4 恰好，无第 5
+  key 的 lookup）——CAP 结构与 PIN1/PIN2 一致（各 76 lookups），25z19
+  pos1 的 78 次 bcm 含 forensics 包装差异，不影响输出。
+- **PIN1/PIN2 零基准**：fusion 0 freeze（全表服务）+ kernel_perf_bypass=0
+  （orig_bcm 从未被调）+ pw 0 freeze + GEMM 400/400 → **整个选择过程 =
+  f(表)**，无任何实时 GPU 时序参与。CAP_vs_PIN1_same_draw=true（每 key
+  冻结值复现了 CAP 的抽样）。
+- **交付物**：`results/autotune_pin_denoise_t25z20_fusion.json`
+  （13 GEMM + 39 pw + 4 fusion_timings）。机制已入
+  `ai_compiler/autotune_pin.py`（commit 25554de），经 CompilePlan
+  `autotune_pin` 轴自动携带（表含 fusion_timings 段即生效）。
+- **意义**：关闭 §10.51/52 定位的残余随机性根因（融合 STRUCTURE 由近平局
+  基准时序驱动）。此前任何 per-kernel 表都钉不住它；fusion-timing pin
+  把融合决策输入也变成表的确定性函数。**M=50 denoise GEMM 方向不再因
+  抽样波动阻塞验收。**
+
+**下一步（25z21 稳健性验证）**：25z20 三臂同 job 同板。须验证：
+(1) 跨 job/跨板（新 job 重跑 fusion 表）；(2) shared 缓存；(3) reseed=1
+（pin 应使抽样与 reseed 无关——零基准下无 RNG 消费路径）；(4) 生产路径
+（25l 脚本/execute_plan 全流程）。任何一臂出现第 5 fusion key miss
+（freeze>0）或抽样漂移 → 调查 + 扩表。之后：fusion 表加
+meta.gate_verified、最终 capstone（延迟+census 确认 fusion 性能收益保留）。
