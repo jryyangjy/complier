@@ -163,10 +163,10 @@ def main():
     out["protocol"]["n_slots"] = len(cls)
     out["protocol"]["n_cublas_def"] = len(cublas_keys)
     out["protocol"]["greedy_order"] = [
-        {"rank": i + 1, "shape": _slot_shape(k), "op": op,
+        {"rank": i + 1, "shape": _slot_shape(k), "op": k[0],
          "gain_pct": round(g, 1), "def_win": dw, "def_ms": round(dt, 5),
          "exh_win": ew, "exh_ms": round(et, 5)}
-        for i, (g, k, op, dw, dt, ew, et) in enumerate(order)]
+        for i, (g, k, dw, dt, ew, et) in enumerate(order)]
     res_path.write_text(json.dumps(out, indent=1))
     print(f"[parent] cuBLAS slots={len(cublas_keys)}; greedy order "
           f"(perf desc): " + ", ".join(
