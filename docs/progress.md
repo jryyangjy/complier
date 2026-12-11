@@ -4741,3 +4741,73 @@ Stage 2b reseed/cross-board/re-run 验证后才 stamp）。hash_A=0bbe4907db1c94
   meta.gate_verified。
 - 门限绝不放宽；EXHAUSTIVE 方向不因 M=50 残余 gate-blocked 而关闭（perf
   真实 + 确定性已解决 + triton→triton 家族已 gate-safe 交付）。
+
+### 10.61 25z27 Phase 2 逐槽 greedy 回收 M=50 残余（job 29862，板 GPU-806baa89）—— GREEDY_NO_RECOVERY：0/6 cuBLAS→triton flip gate-safe，H_triton7 即 ceiling
+
+**问题**：§10.60 锁定 6 个 cuBLAS→triton M=50 flips 是 obsF 漂移源，但它们
+携带 -33.5%..-16.0% 单槽 perf 赢面（指令"重点"）。Phase 1 的 all-or-nothing
+组配置（H_M50 全留 / H_triton7 全 revert）无法回答**哪个子集** gate-safe。
+25z27 = 逐槽 greedy：从 H_triton7 base（6 全 revert）出发，按 perf-gain 降序
+逐个加回（build_hybrid(R-{S}) → FRZ_h → RP_h），keep-if-clean-gate-PASS。
+
+**机制**：复用 25z26 child/build_hybrid/classify/verify_hybrid/_spawn（import，
+无重复）。每个候选 = 在当前 revert 集 R 上移除一个槽 S（S serve att3
+EXHAUSTIVE triton winner，其余 revert 槽强制 DEF cuBLAS = min(others)*0.5）。
+epilogue-fusion key-set 随 GEMM winner 变 → 每候选 FRZ_h 重新冻结 pw+fusion。
+离线验证：greedy 顺序、每步 forced=N/N mism=0、added-back argmin=triton、
+H_triton7 base 全 6 cuBLAS argmin==mm-。首投（job 29861）3s 即败
+（greedy_order 推导式解包 7 变量 / 行 6 元素），离线复现完整父 prologue +
+循环体后修复重投（job 29862，COMPLETED 01:02:24 rc=0）。
+
+**★ Verdict：GREEDY_NO_RECOVERY（recovered_k=0/6）**——全部 6 个 flip 单独
+实测，无一 gate-safe：
+
+| 候选 | shape | perf | obsA | obsC | obsF | **绑定约束**（gate 阈值）|
+|---|---|---|---|---|---|---|
+| g0 | bf16 50x2048 | -33.5% | 0.0218 | 0.0321 | **0.0336** | obsF（≥0.03）|
+| g1 | f32 50x720 | -26.1% | 0.0197 | 0.0342 | **0.0308** | obsF |
+| g2 | bf16 50x720_960 | -24.8% | 0.0207 | 0.0322 | **0.0339** | obsF |
+| g3 | bf16 50x720_1600 | -22.6% | 0.0209 | 0.0340 | **0.0331** | obsF |
+| g4 | bf16 50x720_4096 | -17.8% | 0.0283 | **0.035069** | 0.0217 | obsC（≥0.035014，超仅 **0.000055**）|
+| g5 | f32 50x1440_720 | -16.0% | 0.0266 | **0.0385** | 0.0210 | obsC |
+
+（注：verdict 字符串是硬编码模板说"pushes obsF"，实际 g4/g5 破的是 obsC——
+详细 candidates.gX.rp 数据准确。）
+
+**★ 三个决定性发现**：
+1. **绑定约束随 flip 变化**：大 perf flip（g0-g3，-22%~-33%）破 **obsF**
+   （0.0308-0.0339）；小 perf flip（g4-g5，-16%~-18%）破 **obsC**
+   （0.0351/0.0385 vs REF_A4 的 0.034502，阈值 0.035014）。g4 仅超
+   0.000055——极窄。说明 obsF 与 obsC 是两条独立的 bind 边界，不同槽触发
+   不同边界。
+2. **obsF 非可加**：§10.60 估"~0.0017/flip"（0.0223→0.0326 跨 6 flips）被
+   推翻——g0 单 flip 就 +0.0113（0.0223→0.0336），**超过** H_M50 全 6 的
+   0.0326。根因：每候选有独立 fusion 结构（FRZ_h 各自 re-freeze），obsF 对
+   具体 table/fusion 配置高度敏感，非 flip 计数的线性函数。**这正是 greedy
+   必须逐候选实测（而非预测子集）的理由**。
+3. **H_triton7 坐在极窄可行域**：其 obsC=0.034869（阈值 0.035014，margin
+   仅 0.000145）、obsF=0.022304（margin 0.0077）。加任何单个 cuBLAS→triton
+   flip 就把 obsC 或 obsF 推过界。**cuBLAS→triton 家族对该门本质封闭**——
+   不是某配置运气差，是全部 6 个实测失败 + H_M50（全 6）+ H_triton7（全
+   revert）三角互证。
+
+**★ 结论与边界**：greedy 是确定性数据驱动规则（perf 降序 + keep-if-pass），
+recovered_k=0 是实测结论非放弃。M=50 cuBLAS→triton 的 Inductor EXHAUSTIVE
+模板赢面（-16%~-33%）**无法在绝不放宽的门内捕获**——cuBLAS 低 occupancy
+wmma 换 Triton 细 tile 改变归约库+累加顺序，数值代价系统性越过 obsF/obsC。
+**H_triton7（7 triton→triton EXHAUSTIVE）即 gate-safe EXHAUSTIVE hybrid 的
+ceiling**。这**不关闭** M=50 GEMM 优化方向（指令明确）：triton→triton 家族
+已是交付的 gate-safe 赢面；未来 M=50  deeper 优化需**不改变归约性质**的机制
+（如 hand-tuned kernel 匹配 cuBLAS 累加顺序、或 fusion-only 优化），而非
+Inductor 模板替换。
+
+**下一步**：
+- **25z28 Stage 2b capstone（已构建，待投递）**：对 H_triton7（k=0 → 最终
+  交付）做 robustness（N 次 fresh-process pin replay bit-identical + clean +
+  gate + obsA==ref 跨作业 canary）+ perf（配对轮换 vs reduce-overhead）。
+  ROBUST_ADOPTED 则 stamp meta.gate_verified + policy（→ AI 可搜索）。强制
+  EXHAUSTIVE 搜索空间（hybrid kept-slot winner 只在 EXHAUSTIVE 下是 candidate）。
+- **纳入搜索空间**：H_triton7 meta.policy 标注（exhaustive_hybrid）+ 可能
+  扩展 ai_strategy prompt 描述该 policy 类。
+- 门限绝不放宽；EXHAUSTIVE 方向不关闭（triton→triton 赢面已交付 + 确定性
+  已解决 + perf 真实）。
