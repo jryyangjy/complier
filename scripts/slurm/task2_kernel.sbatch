@@ -796,6 +796,22 @@ case "$PHASE" in
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         python benchmarks/task25z24_exhaustive_probe.py \
             --tag "${TASK25Z24_TAG:-t25z24}" ;;
+    task25z25)
+        # Phase VI Task 25z25: EXHAUSTIVE B=1 rebuild stage 2a (25z24
+        # FLIPS_FOUND follow-up). Per attempt THREE child roles on a
+        # shared per-attempt cache: CAP_EXH (EXHAUSTIVE capture ->
+        # build_table GEMM+pw) / FRZ (EXHAUSTIVE pin, GEMM+pw table, no
+        # fusion -> freeze fusion_timings) / RP (EXHAUSTIVE pin, FULL
+        # table -> deterministic 6-obs draw -> gate + fusion_freeze==0 +
+        # zero misses/freezes/rebmks). Adopt first clean gate-PASS
+        # (early-stop); retry up to max_attempts. Verdict
+        # EXHAUSTIVE_GATE_PASS / _STABLE_GATE_FAIL / _VARYING_GATE_FAIL /
+        # _INCONCLUSIVE. EXHAUSTIVE env injected for EVERY child (RP/FRZ
+        # candidate sets must contain the EXHAUSTIVE winner).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z25_exhaustive_rebuild.py \
+            --tag "${TASK25Z25_TAG:-t25z25}" \
+            --max-attempts "${TASK25Z25_ATTEMPTS:-3}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
