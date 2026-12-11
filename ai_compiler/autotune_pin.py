@@ -806,7 +806,9 @@ class AutotunePin:
                 "table_choice_entries": n_choices,
                 "table_pad": len(self.table["pad"]),
                 "table_bmt": len(self.table["base_mm_time"]),
-                "table_pointwise": len(self.table["pointwise"])}
+                "table_pointwise": len(self.table["pointwise"]),
+                "table_fusion_timings": len(
+                    self.table.get("fusion_timings", {}))}
 
 
 def lib_stub(s: str) -> int:

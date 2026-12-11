@@ -201,8 +201,20 @@ class CompilePlan:
     # hint slots, pad_mm should-pad decisions) is served from the table
     # without benchmarking => the max-autotune kernel selection becomes
     # deterministic (Task 25b: same win, stochastic selection was the
-    # BLOCKED cause). Changes kernels AND numerics vs unpinned max-autotune
-    # (freezes one draw of the distribution). Default "" = native behavior.
+    # BLOCKED cause). Since Task 25z20 (§10.53-54) a table MAY ALSO carry a
+    # `fusion_timings` section: benchmark timings keyed by generated-kernel
+    # source-content hash (TritonScheduling.benchmark_codegened_module —
+    # the epilogue-fusion decision input), pinning the fusion STRUCTURE
+    # itself, the last source of selection stochasticity (25z19: near-tie
+    # fuse-iff-ms decisions flip with GPU timing drift -> structure flips
+    # -> bit drift; no per-kernel table can catch that). With a
+    # gate-verified fusion table (meta.gate_verified) the entire denoise
+    # selection is a deterministic f(table) with ZERO benchmarks: 25z20/25z21
+    # deliver the REF_A4 draw bit-identically across reseed x cache x job x
+    # production path, gate PASS (obsC=0.034502 < 0.035014). Deliverable
+    # table: results/autotune_pin_denoise_t25z20_fusion.json. Changes
+    # kernels AND numerics vs unpinned max-autotune (freezes one draw of
+    # the distribution). Default "" = native behavior.
     autotune_pin: str = ""
     source: str = "rules"
 
