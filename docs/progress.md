@@ -5062,3 +5062,12 @@ capstone（V 3-replay + P 5 轮配对 vs stamped H_triton7，--base-table）。
 单引号赋值（无需转义）。验证：echo 测试展开出合法 3-pair JSON、`bash -n` 通过、
 离线 dry-run ALL_OK（r0 a5+g4 net +0.307ms / r1 a6+g4 +0.303ms / r2 a0+g4
 +0.197ms，forced=6/6 mism=0）。**29894 已于 gpu5090（GPU-806baa89）运行**。
+
+**25z31 第二次提交失败与修复（job 29894 → 29895）**：29894 在 r0 FRZ 完成后
+崩溃 `KeyError: 'arms'`——H26._spawn 写 `out["arms"][cfg][role]`，而 25z31 的
+parent out 字典漏了 `"arms"` 键（25z30 有、25z31 初版遗漏）。修复（ba71b5c）。
+**关键信号**：29894 的 r0（a5 f32_50_32_720 revert + g4 flip）FRZ 子进程
+**gate=True**（A=c6868ca4e929bd86，n_pw=39/39，full_fus=3）——这是首个在任意
+阶段通过不放宽 gate 的、此前被 gate 阻挡的 M=50 组合；§10.65 可加扫描预测
+a5+g4 仅 F 一项越界（−0.001876），实测 FRZ 单跑通过印证 obsF 非可加性救回
+假说（待 RP 正式 6-obs 确定性检查确认）。29895 已重新提交。
