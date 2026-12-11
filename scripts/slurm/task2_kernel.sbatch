@@ -933,10 +933,16 @@ case "$PHASE" in
         # single-slot F freeing is -0.0011). Verdict REALLOC_ADOPTED /
         # _NO_WIN / _NO_GATE / _V_FAIL / _INCONCLUSIVE.
         # TASK25Z31_REALLOC overrides the pair list (JSON, inline or file).
+        # The default is assigned single-quoted: an escaped-JSON default
+        # inside "${VAR:-...}" loses the first object's closing `}` (bash
+        # word-parser quirk — reproduced in the 29893 failure).
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        if [ -z "${TASK25Z31_REALLOC:-}" ]; then
+            TASK25Z31_REALLOC='[{"flip": "bf16_50_720_4096", "funder": "f32_50_32_720"}, {"flip": "bf16_50_720_4096", "funder": "f32_50_720_32"}, {"flip": "bf16_50_720_4096", "funder": "bf16_15_50_241_12096"}]'
+        fi
         python benchmarks/task25z31_reallocation.py \
             --tag "${TASK25Z31_TAG:-t25z31}" \
-            --realloc "${TASK25Z31_REALLOC:-[{\"flip\": \"bf16_50_720_4096\", \"funder\": \"f32_50_32_720\"}, {\"flip\": \"bf16_50_720_4096\", \"funder\": \"f32_50_720_32\"}, {\"flip\": \"bf16_50_720_4096\", \"funder\": \"bf16_15_50_241_12096\"}]}" ;;
+            --realloc "$TASK25Z31_REALLOC" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
