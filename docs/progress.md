@@ -4462,3 +4462,45 @@ pw 0 freeze、GEMM 400/400。**跨 job × 跨设备（2 板网格 + capstone 第
 （3 板/3 job/reseed/缓存/生产路径）∧ 性能赢面机制 ✓（-1.02ms GPU，
 cutlass→tem_fused 替换签名）——**B=1 交付闭环只差 v2 capstone 的
 FUSION_PIN_CAPSTONE_CONFIRMED 盖章。**
+
+### 10.56 25z22 v2 capstone（job 29814，第 4 板 GPU-cf366ddb）—— ★ FUSION_PIN_CAPSTONE_CONFIRMED：B=1 交付闭环完成
+
+**v2 全 8 项判据通过（第 4 块板，配对 base/pin）：**
+
+| 指标 | base (reduce-overhead) | pin (max-autotune+fusion 表) |
+|---|---|---|
+| install_s | 23.8 | 22.4 |
+| lat_p50 (wall) | 19.278ms | 18.480ms（Δ-0.798，描述性） |
+| gpu kernel ms | 14.371 | 13.364（**Δ-1.007ms**） |
+| cutlass_tc | 1246 launches / 11.285ms | **746** / 8.821（-2.464ms） |
+| tem_fused | — | **7 distinct / 500 launches / 1.706ms** |
+| launches/predict | 3314 | 3132 |
+| obsA max_abs | 0.029388（=包络 A 值） | **0.028455（=REF_A4）** |
+
+- **统计捕获修复验证**：pin 臂 final_stats = GEMM 400/400、pw 665/665、
+  fusion **76/76 表服务 0 freeze**、kernel_perf_bypass=0——与 25z21 各臂
+  逐位一致（v1 的零值是惰性编译捕获时机假象）。
+- **gpu_ms Δ-1.007ms 与 25z15（A4 表 capstone）精确一致**；cutlass
+  1246→746 的 M=50 denoise GEMM 替换签名在**第 4 块板**上复现。
+- 判定：**FUSION_PIN_CAPSTONE_CONFIRMED** —— 确定性 + 过门限 + 性能
+  赢面三位一体。
+
+**★ B=1 交付物最终状态（全部实测、零编造）：**
+1. **确定性**：fusion 表（13 GEMM + 39 pw + 4 fusion_timings，
+   `results/autotune_pin_denoise_t25z20_fusion.json`）→ REF_A4 全 6 obs
+   位一致，**15+ 次复现零漂移**（3 jobs × 4 臂 + 3 生产臂 + capstone×2），
+   跨 4 块板（40c915e4/3fe4797c/806baa89/cf366ddb）× reseed 0/1 ×
+   fresh/shared 缓存 × 生产路径（CompilePlan.autotune_pin 轴），
+   运行时**零基准**（选择 = f(表)）。
+2. **数值门限**：gate PASS，obsC=0.034502 < 0.035014（裕量 0.000512，
+   确定性裕量）；meta.gate_verified 已入表，pin_table_info 可暴露。
+3. **性能赢面**：GPU 内核时间 **-1.007ms**（25z15/25z22 两板精确复现），
+   机制 = cutlass wmma 族 1246→746 launches（-2.46ms）被 triton
+   tem_fused 模板（+1.71ms）+ poi 融合减少替换——正是 Task 25 普查
+   解码的 M=50 denoise GEMM 低 occupancy（13%）问题的编译器级解法。
+4. **机制已入搜索空间**：plan.py autotune_pin 轴文档 + ai_strategy
+   提示（fusion_timings 优先指引）+ pin_table_info gate 暴露。
+
+**下一步**：25z23（job 29817 排队）fusion 结构空间搜索——扰动 4 个
+钉住时序探索替代结构（更优门限裕量或更低 gpu_ms）；候选则 stage 2
+census+latency 裁决采纳。REF_A4 在候选胜出前保持交付地位。
