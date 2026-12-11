@@ -5098,3 +5098,50 @@ gate + ref-hash + P 配对）验证的是**具体冻结表**，gate 从未放宽
 sbatch task25z28 case 已加 TASK25Z28_BASE_TABLE / TASK25Z28_WIN_MS hooks
 （e9c167f / c89796b）。待 29895 完整判词后串行提交（避免同节点并发影响
 P 相计时与板卡一致性）。
+
+## 10.66 Task 25z31 结果 + 25z31orphan capstone —— REALLOC_NO_GATE →
+## 孤儿表 ROBUST_PERF_NEG（median −0.047 vs −0.05 阈值）；draw 方差与
+## fusion 级联定量确认；下一步 25z32 surgical 2-slot 表（纯 delta 归因）
+
+**29895（REALLOC_NO_GATE，board GPU-806baa89，30:27）**：3 个 a?+g4 combo
+的 RP draw 全部 gate FAIL——r0(a5+g4) C=0.038313；r1(a6+g4) **A=0.030351**
++C=0.03717；r2(a0+g4) C=0.037158。全部越界项是 C（顶限 0.035014）或 A。
+**F 在全部 4 次 draw（含 29894 r0）中都正常**（0.0215-0.0234 vs 顶限 0.03）
+——§10.65 可加扫描预测的"F 墙"（每个 C-funder δ(F)≈+0.010）在 combo 里
+完全没有出现：obsF 非可加性再次且更强地印证（funder revert 的 δ(F) 贡献
+被 fusion 重构吸收/反转）。
+
+**29896（孤儿表直接 capstone，58:19，board GPU-806baa89 ✓）**：
+- **V 相完美**：3/3 全新进程 replay gate=True、clean=True、
+  obsA=**c6868ca4e929bd86**（== 29894 FRZ draw 哈希，**跨作业复现**——
+  第一张不经过自己 screening job 就直接被 capstone 验证的表）、
+  零基准（misses=0/pw_freeze=0/rebmk=0/fus_freeze=0，pw=281/281、
+  gemm=400/400）。obsF=0.023374。
+- **P 相（5 轮配对 vs stamped H_triton7，--base-table）**：diffs =
+  −0.115/−0.047/−0.116/−0.032/+0.014 → **4 胜/5**，median **−0.047ms**，
+  mean −0.0592ms，stdev 0.0561（SE(median)≈0.031——5 轮对 −0.05ms 阈值
+  欠功效）。判词 **ROBUST_PERF_NEG**：median −0.047 > −0.05 预注册阈值，
+  差 0.003ms。规则不事后移动 → 按 25z31 判词映射 = REALLOC_NO_WIN。
+- **表差异分析（孤儿 vs H_triton7）**：不止 g4/a5 两个 GEMM 槽——
+  **11/39 pw 条目不同、pw key 集合都不同、2/3 fusion 计时不同**
+  （fusion re-freeze 级联改变 pw 分解）。实测净效应（−0.059ms mean）
+  包含级联，这解释了可加估计（+0.307ms）与实测差 ~5 倍。
+
+**结论**：realloc 机制产出首张 gate-safe 的此前被阻挡 M=50 combo 表且
+完全确定、跨作业可复现，但性能采纳线（median ≤ −0.05ms）未达（险败）。
+H_triton7（−1.497ms）仍是 B=1 交付物。两个开放问题：
+(1) 纯 2-slot delta 的性能到底多大（级联吃掉了多少）？
+(2) 孤儿表的 −0.05ms 级联净效应在充足功效下是否稳定过线？
+
+**25z32 设计（surgical 2-slot 表，纯 delta 归因）**：H_triton7 全表为底，
+仅把 g4（bf16_50_720_4096）与 a5（f32_50_32_720）两槽的候选计时替换为
+孤儿表对应槽（g4→triton-caewczry argmin、a5→DEFAULT-triton cbhge3c5
+argmin），其余 11 槽 + 39 pw + 3 fusion 全部保持 H_triton7 冻结值。
+无需 FRZ（pw/fusion 已冻结）→ 无 draw 方差 → 表由构造确定。RP probe
+（~6min）先答：(a) H_triton7 的 pw/fusion 冻结在 2-slot 改变下是否仍
+全命中（clean）？(b) gate 结果 vs 可加预测（C 0.031818 过 / D 0.037031
+razor / **F 0.031876 违**）？判词预注册：SURGICAL_CLEAN_GATE（clean+gate
+→ capstone V+P 5 轮 vs H_triton7，期望纯 delta ~−0.3ms）/ SURGICAL_F_WALL
+（clean 但 gate FAIL → F 墙是槽级真相，孤儿的 F 救回是级联驱动）/
+SURGICAL_NOT_CLEAN（fusion 级联破坏 pin → FRZ 全表是唯一有效单元）/
+INCONCLUSIVE。
