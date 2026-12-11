@@ -5581,3 +5581,9 @@ DEF=table_iter5）的两端都在 gate-fail 族内 —— 价值仅剩归因，�
   3 constrained variants），deliverable 维持 H1_top4，开放后续 =
   EXH 模板下的 per-slot 归因（25o 式）。
 - **数值门限**：不放宽（task25c 规则，B=2 envelope 原样）。
+- **执行顺序更新**：§10.75 的 stage-2 fallback（task25z37 family
+  hybrid，DEF=table_iter5）被本节修正 —— 29903 之后若全 FAIL，直接
+  提交 **task25z38**（`sbatch --export=ALL,TASK2_PHASE=task25z38
+  scripts/slurm/task2_kernel.sbatch`，~12-36min，早停）；task25z37
+  仅当需要 family 级归因时才用（其两端均在 gate-fail 族内，采纳
+  前景黯淡）。
