@@ -9,35 +9,31 @@ This is a *compiler* project, not a robot-model project: no training, no agentic
 Read **[AGENTS.md](AGENTS.md)** first.
 
 ## Status
-**Phase VI — B=1 deliverable complete** (§10.53–10.56). A fusion-timing-pinned
-max-autotune system (`CompilePlan.autotune_pin` axis +
-`results/autotune_pin_denoise_t25z20_fusion.json`: 13 GEMM slots + 39 pointwise
-slots + 4 frozen epilogue-fusion benchmark timings) reproduces its gate-passing
-REF_A4 draw **bit-identically, 15+ times across 4 RTX 5090 boards × reseed ×
-cache mode × the production plan path, with ZERO runtime benchmarks** — the
-entire kernel+fusion selection is a deterministic function of the table.
-Numerics gate PASS (obsC 0.034502 < 0.035014, never-relaxed rule). Steady-state
-GPU kernel time **-1.007ms** vs the reduce-overhead baseline (reproduced on two
-boards): the M=50 denoise GEMM family's low-occupancy cuBLASLt wmma kernels
-(1246 launches) are replaced by Triton epilogue-fused templates (746 + 500
-launches). Fusion-structure space search (task 25z23) is closed WITH DATA:
-9 gate-checked perturbations of the 4 pinned fusion timings find no draw
-beating REF_A4's margin (0.000512) — the table's structure is locally
-optimal. The EXHAUSTIVE GEMM search-space direction (tasks 25z24→25z27) is
-**resolved but not closed**: 25z25 (job 29859) **solved determinism** (every
-pin replay 400/400 GEMM + 2681/2681 pw + 68/68 fusion hits, 0 miss/rebmk/
-freeze) and **confirmed EXHAUSTIVE perf is real** (13/13 GEMM slots faster,
--14%..-35%; 6 are cuBLAS→triton on the M=50 denoise residual) but the
-full-EXHAUSTIVE table **fails the never-relaxed obsF gate** (0.0326 > 0.03,
-thin headroom). 25z26 (job 29860) **attributed** the drift — the 7
-triton→triton flips are gate-safe, the 6 cuBLAS→triton M=50 flips are the
-obsF source — and delivered the **first deterministic gate-PASSING EXHAUSTIVE
-hybrid** (`H_triton7`: `results/autotune_pin_denoise_t25z26_hybrid.json`,
-hash_A 0bbe4907, obsF 0.0223). In flight: task 25z27 (job 29862), the
-Phase-2 **per-slot greedy** that adds the 6 cuBLAS→triton M=50 flips back one
-at a time in perf-gain order, keeping each iff it stays clean + gate PASS, to
-recover the largest gate-safe subset of the M=50 denoise-GEMM perf win.
-See **[docs/progress.md](docs/progress.md)** (§10.53–10.60) for the exact,
+**Phase VII — EXHAUSTIVE-hybrid B=1 deliverable** (§10.53–10.62). The definitive
+deterministic system is `H_triton7`
+(`results/autotune_pin_denoise_t25z26_hybrid.json`, policy `exhaustive_hybrid`,
+workload B=1): captured under `TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=
+EXHAUSTIVE` (190–645 GEMM candidates/slot vs the default space's handful), with
+per-slot selection that **KEEPS** the gate-safe triton→triton flips (tile-shape
+changes, reduction properties preserved) and **REVERTS** the cuBLAS→triton M=50
+flips back to cuBLAS (swapping the reduction library breaks the numerics gate),
+with epilogue-fusion timings re-frozen under that selection. Task 25z28 capstone
+(job 29864): **3 fresh-process replays bit-identical + ZERO runtime benchmarks +
+never-relaxed gate PASS + cross-job reproducible** (obs-A hash 0bbe4907), and
+steady-state GPU kernel time **median -1.497ms vs reduce-overhead, 5/5 wins** —
+faster than the fusion-pinned t25z20 table's -1.007ms because EXHAUSTIVE finds
+finer-tile Triton templates the default space misses. The M=50 denoise
+cuBLAS→triton perf win (-16..-33% per slot, the low-occupancy wmma family) is
+**GATE-BLOCKED with data**: task 25z27 (job 29862) measured all 6 flips
+individually in perf-gain order — **0/6 is gate-safe** (large flips break obsF,
+small flips break obsC; the binding constraint varies by slot and obsF is
+non-additive across fusion re-freezes), so H_triton7 is the ceiling of
+gate-safe EXHAUSTIVE hybrids at B=1. Earlier fusion-pinned deliverable
+(`t25z20_fusion.json`, -1.007ms, 15+ bit-identical replays across 4 boards)
+remains valid and gate-verified. **Next research phase**: reduction-preserving
+M=50 GEMM optimization (TileLang/hand-tuned Triton matching cuBLAS accumulation
+order; fusion-only optimization) — Inductor template swaps are exhausted.
+See **[docs/progress.md](docs/progress.md)** (§10.53–10.62) for the exact,
 current state and the next executable commands.
 
 ## Layout
