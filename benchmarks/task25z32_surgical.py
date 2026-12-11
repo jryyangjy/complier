@@ -170,7 +170,9 @@ def main():
         "gate": "never-relaxed (task25c rule)",
         "win_rule": f"capstone median (surgical - H_triton7) p50A <= "
                     f"{args.win_ms}ms AND V_OK",
-    }, "build": report, "probe": {}, "verdict": {}}
+    }, "build": report,
+    # H26._spawn records child results under out["arms"][cfg][role].
+    "arms": {}, "probe": {}, "verdict": {}}
     # the surgical table is its own first-class artifact file (NOT the
     # results file — the probe/capstone read it back, and result updates
     # must not clobber it)

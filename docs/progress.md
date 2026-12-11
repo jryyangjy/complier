@@ -5145,3 +5145,48 @@ razor / **F 0.031876 违**）？判词预注册：SURGICAL_CLEAN_GATE（clean+ga
 （clean 但 gate FAIL → F 墙是槽级真相，孤儿的 F 救回是级联驱动）/
 SURGICAL_NOT_CLEAN（fusion 级联破坏 pin → FRZ 全表是唯一有效单元）/
 INCONCLUSIVE。
+
+## 10.67 Task 25z32 surgical 结果 —— SURGICAL_NOT_CLEAN：fusion/pw 级联
+## 对槽变更不可避免；25z33 = 孤儿表功效充足确认（n=13，规则不变，单次）
+
+**29897（surgical RP probe，board GPU-806baa89，5:13；harness 在记录
+verdict 前崩于同一个 `KeyError:'arms'`——25z32 out 字典漏 arms 键，已修，
+重提完善记录）**。子进程 JSON（artifacts/task25z26_t25z32_surg_1797004609/
+child_surg_RP.json）是权威数据：
+- **pin NOT clean**：pw_freeze=12、pw_hits=2422 < pw_lookups=2434（12 个 pw
+  op 未被 H_triton7 的 39 条冻结覆盖 → replay 期间重新基准）；GEMM 干净
+  （hits 400/400、misses=0、fusion_freeze=0、rebmk=0）。
+- **obs**（A=bc1a4ad033e8abb7）：A 0.029664 / B 0.059306 / **C 0.035141
+  （越界 +0.000127）** / D 0.036139 / E 0.023362 / **F 0.021155**。
+- **结论 (a)**：H_triton7 的 pw/fusion 冻结在 2-slot 改变下**不全命中**——
+  g4/a5 的 GEMM winner 改变导致运行时 pw 分解改变（12 个新 pw op）。
+  **fusion/pw 级联对槽变更不可避免，FRZ 重冻的全表是唯一有效单元**。
+  "纯 2-slot delta"在 pin 体系内不可直接测量。
+- **结论 (b)**：F-wall 第 5 次未出现（预测 F 0.031876 违，实测 0.021155）
+  ——pw/fusion 重构系统性压低 F（4 次 combo draw + 本 probe 一致）。
+  C 仍是约束：H_triton7 C 余量 0.000145 < g4 flip 消耗 +0.0002，结构上
+  不可资助；a5 revert 的单槽 δ(C)=−0.003251 在 combo 重构中不存活
+  （实测 C 0.0346-0.0383 跨 draw）。
+
+**realloc 方向数据链（完整）**：29894 draw PASS（C 0.034611，孤儿表）→
+29895 三 draw FAIL（C/A 越界）→ 29896 capstone V 完美 + P median −0.047
+（< −0.05 规则，险败）→ 29897 surgical NOT_CLEAN + C 越界。机制被完全
+刻画：能产出 gate-safe 表（draw 依存 ~50%），净性能边际（级联吃掉可加
+收益 0.307→0.059ms），纯槽 delta 不可隔离测量。
+
+**25z33 预注册（孤儿表功效充足确认，单次，规则不变）**：
+- 目的：回答"孤儿表（a5+g4，29894 draw）是否净优于 H_triton7"——29896
+  的 n=5 是欠功效检验（SE(median)≈0.031 vs 阈值线 −0.05）。
+- 设计：25z28 capstone 原样：--table 孤儿表 --base-table H_triton7
+  --ref-hash c6868ca4e929bd86 --policy budget_reallocation --workload B=1
+  --replays 2 --rounds 13 --win-ms **-0.05（不变）** --time 02:30:00。
+- n=13 依据：SE(median)≈1.25×0.056/√13≈0.022；28 次 one_arm × ~4.2min
+  ≈ 2.0h，2.5h 时限内。**诚实声明**：n=13 是看到 −0.047（差 0.003）后
+  选的，存在调参风险；依据 = 功效 + 时限；规则不移动；**单次，无论结果
+  不再重测**。
+- 判词：ROBUST_ADOPTED（V_OK：2 replay 逐位 + gate + ref-hash；median ≤
+  −0.05）→ **REALLOC_ADOPTED**：孤儿表拷入 results/ 一等公民 + force-add，
+  机制纳入 AI CompilePlan 搜索空间（per-slot 预算核算 + draw 验证协议）。
+  ROBUST_PERF_NEG → **REALLOC_NO_WIN（确认）**：方向以完整数据链关闭，
+  H_triton7（−1.497ms）为 B=1 最终交付物。V_FAIL → 板卡/数值域漂移信号
+  （29896 V 完美，此处失败即异常），记录并查板卡。
