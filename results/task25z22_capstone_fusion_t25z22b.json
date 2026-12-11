@@ -1,0 +1,446 @@
+{
+ "protocol": {
+  "phase": "task25z22_capstone_fusion",
+  "batch": 1,
+  "question": "does the FUSION-PINNED B=1 system (production plan path) preserve the tem_fused fusion-perf win (25z14/25z15 win class)?",
+  "table": "/cluster/home/yjy/FlowSpec/results/autotune_pin_denoise_t25z20_fusion.json",
+  "win_rule": {
+   "tem_distinct_min": 7,
+   "tem_launches_min": 400,
+   "gpu_delta_max_ms": -0.5,
+   "obsA_max": 0.03
+  },
+  "ref_25z15": {
+   "latency_delta_p50_ms": -4.889,
+   "gpu_ms_delta": -1.007,
+   "tem_fused_distinct": 8,
+   "tem_fused_launches": 510.0,
+   "base_p50_ms": 22.598,
+   "pin_p50_ms": 17.709
+  },
+  "fx_graph_cache": "0 (forced)"
+ },
+ "arms": {
+  "base": {
+   "mode": "reduce-overhead",
+   "autotune_pin": false,
+   "install_s": 23.8,
+   "obsA_max_abs": 0.029388,
+   "finite": true,
+   "latency": {
+    "warmup": 10,
+    "iters": 60,
+    "p50_ms": 19.278,
+    "p95_ms": 19.4,
+    "mean_ms": 19.264,
+    "std_ms": 0.096,
+    "min_ms": 19.021,
+    "peak_alloc_mb": 1058.2,
+    "peak_reserved_mb": 1264.0
+   },
+   "census": {
+    "kernel_launches_per_predict": 3314.0,
+    "kernel_gpu_ms_per_predict": 14.371,
+    "patterns": {
+     "other": {
+      "launches": 371.0,
+      "ms": 0.636,
+      "distinct_names": 45
+     },
+     "cutlass_tc": {
+      "launches": 1246.0,
+      "ms": 11.285,
+      "distinct_names": 12
+     },
+     "triton_other": {
+      "launches": 666.0,
+      "ms": 0.914,
+      "distinct_names": 33
+     },
+     "poi_fused": {
+      "launches": 1031.0,
+      "ms": 1.536,
+      "distinct_names": 21
+     }
+    },
+    "tem_fused_kernels": [],
+    "poi_fused_kernels": [
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_clone_expand_transpose_unsqueeze_18",
+      "count": 160.0,
+      "ms": 0.168
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_mul_silu_split_with_sizes_14",
+      "count": 160.0,
+      "ms": 0.136
+     },
+     {
+      "name": "triton_poi_fused_clone_permute_view_12",
+      "count": 160.0,
+      "ms": 0.112
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_",
+      "count": 80.0,
+      "ms": 0.223
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_",
+      "count": 80.0,
+      "ms": 0.207
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_17",
+      "count": 80.0,
+      "ms": 0.222
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_clone_expand_transpose_unsqueeze_8",
+      "count": 80.0,
+      "ms": 0.07
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_cat_clone_expand_split_with_sizes_transpose_unsqueeze_view_11",
+      "count": 80.0,
+      "ms": 0.068
+     },
+     {
+      "name": "triton_poi_fused__to_copy_clone_expand_transpose_unsqueeze_3",
+      "count": 32.0,
+      "ms": 0.024
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_1",
+      "count": 16.0,
+      "ms": 0.031
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_2",
+      "count": 16.0,
+      "ms": 0.025
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_mul_silu_7",
+      "count": 16.0,
+      "ms": 0.02
+     },
+     {
+      "name": "triton_poi_fused_clone_permute_view_5",
+      "count": 16.0,
+      "ms": 0.013
+     },
+     {
+      "name": "triton_poi_fused_addmm_gelu_view_6",
+      "count": 12.0,
+      "ms": 0.096
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_expand_linspace_mul_pow_reciprocal_sin_unsqueeze_view_1",
+      "count": 10.0,
+      "ms": 0.009
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_expand_linspace_mul_pow_reciprocal_sin_unsqueeze_view_2",
+      "count": 10.0,
+      "ms": 0.008
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_linspace_mul_pow_reciprocal_sin_unsqueeze_0",
+      "count": 10.0,
+      "ms": 0.079
+     },
+     {
+      "name": "triton_poi_fused_addmm_silu_view_3",
+      "count": 10.0,
+      "ms": 0.01
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_clone_native_layer_norm_permute_view_11",
+      "count": 1.0,
+      "ms": 0.007
+     },
+     {
+      "name": "triton_poi_fused_add_addmm_native_layer_norm_view_5",
+      "count": 1.0,
+      "ms": 0.004
+     },
+     {
+      "name": "triton_poi_fused_native_layer_norm_2",
+      "count": 1.0,
+      "ms": 0.003
+     }
+    ]
+   }
+  },
+  "pin": {
+   "mode": "max-autotune",
+   "autotune_pin": true,
+   "install_s": 22.4,
+   "obsA_max_abs": 0.028455,
+   "finite": true,
+   "latency": {
+    "warmup": 10,
+    "iters": 60,
+    "p50_ms": 18.48,
+    "p95_ms": 18.547,
+    "mean_ms": 18.477,
+    "std_ms": 0.047,
+    "min_ms": 18.385,
+    "peak_alloc_mb": 1058.2,
+    "peak_reserved_mb": 1166.0
+   },
+   "census": {
+    "kernel_launches_per_predict": 3132.0,
+    "kernel_gpu_ms_per_predict": 13.364,
+    "patterns": {
+     "other": {
+      "launches": 349.0,
+      "ms": 0.581,
+      "distinct_names": 44
+     },
+     "cutlass_tc": {
+      "launches": 746.0,
+      "ms": 8.821,
+      "distinct_names": 11
+     },
+     "triton_other": {
+      "launches": 666.0,
+      "ms": 0.967,
+      "distinct_names": 33
+     },
+     "poi_fused": {
+      "launches": 871.0,
+      "ms": 1.29,
+      "distinct_names": 20
+     },
+     "tem_fused": {
+      "launches": 500.0,
+      "ms": 1.706,
+      "distinct_names": 7
+     }
+    },
+    "tem_fused_kernels": [
+     {
+      "name": "triton_tem_fused__unsafe_view_clone_mm_permute_t_view_15",
+      "count": 160.0,
+      "ms": 1.027
+     },
+     {
+      "name": "triton_tem_fused__softmax__to_copy__unsafe_view_bitwise_and_bmm_cat_clone_exp_expand_le_mul_scalar_tensor_slice_sub_transpose_unsqueeze_view",
+      "count": 80.0,
+      "ms": 0.166
+     },
+     {
+      "name": "triton_tem_fused__softmax__to_copy__unsafe_view_bitwise_and_bmm_cat_clone_exp_expand_le_mul_scalar_tensor_split_with_sizes_sub_transpose_uns",
+      "count": 80.0,
+      "ms": 0.209
+     },
+     {
+      "name": "triton_tem_fused__to_copy__unsafe_view_bmm_cat_clone_expand_transpose_unsqueeze_view_10",
+      "count": 80.0,
+      "ms": 0.121
+     },
+     {
+      "name": "triton_tem_fused__to_copy__unsafe_view_bmm_clone_expand_transpose_unsqueeze_view_22",
+      "count": 80.0,
+      "ms": 0.114
+     },
+     {
+      "name": "triton_tem_fused__to_copy__unsafe_view_add_addmm_mean_mul_pow_rsqrt_slice_t_view_31",
+      "count": 10.0,
+      "ms": 0.051
+     },
+     {
+      "name": "triton_tem_fused_addmm_t_view_0",
+      "count": 10.0,
+      "ms": 0.017
+     }
+    ],
+    "poi_fused_kernels": [
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_clone_expand_transpose_unsqueeze_21",
+      "count": 160.0,
+      "ms": 0.189
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_mul_silu_split_with_sizes_17",
+      "count": 160.0,
+      "ms": 0.138
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_",
+      "count": 80.0,
+      "ms": 0.148
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_cat_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_split_with_sizes_sub_unsqueeze_",
+      "count": 80.0,
+      "ms": 0.192
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_cumsum_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_20",
+      "count": 80.0,
+      "ms": 0.17
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_clone_expand_transpose_unsqueeze_9",
+      "count": 80.0,
+      "ms": 0.071
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_cat_clone_expand_split_with_sizes_transpose_unsqueeze_view_13",
+      "count": 80.0,
+      "ms": 0.064
+     },
+     {
+      "name": "triton_poi_fused__to_copy_clone_expand_transpose_unsqueeze_3",
+      "count": 32.0,
+      "ms": 0.024
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_1",
+      "count": 16.0,
+      "ms": 0.031
+     },
+     {
+      "name": "triton_poi_fused__to_copy__unsafe_view_add_arange_copy_cos_div_empty_like_mul_pow_sin_slice_split_sub_unsqueeze_view_2",
+      "count": 16.0,
+      "ms": 0.025
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_mul_silu_7",
+      "count": 16.0,
+      "ms": 0.02
+     },
+     {
+      "name": "triton_poi_fused_clone_permute_view_5",
+      "count": 16.0,
+      "ms": 0.013
+     },
+     {
+      "name": "triton_poi_fused_addmm_gelu_view_6",
+      "count": 12.0,
+      "ms": 0.096
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_expand_linspace_mul_pow_reciprocal_sin_unsqueeze_view_2",
+      "count": 10.0,
+      "ms": 0.008
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_expand_linspace_mul_pow_reciprocal_sin_unsqueeze_view_3",
+      "count": 10.0,
+      "ms": 0.008
+     },
+     {
+      "name": "triton_poi_fused__to_copy_cat_cos_linspace_mul_pow_reciprocal_sin_unsqueeze_1",
+      "count": 10.0,
+      "ms": 0.067
+     },
+     {
+      "name": "triton_poi_fused_addmm_silu_view_4",
+      "count": 10.0,
+      "ms": 0.012
+     },
+     {
+      "name": "triton_poi_fused__unsafe_view_clone_native_layer_norm_permute_view_11",
+      "count": 1.0,
+      "ms": 0.007
+     },
+     {
+      "name": "triton_poi_fused_add_addmm_native_layer_norm_view_5",
+      "count": 1.0,
+      "ms": 0.004
+     },
+     {
+      "name": "triton_poi_fused_native_layer_norm_2",
+      "count": 1.0,
+      "ms": 0.003
+     }
+    ]
+   },
+   "pin_final_stats": {
+    "lookups": 400,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0,
+    "pw_lookups": 665,
+    "pw_hits": 665,
+    "pw_freeze": 0,
+    "kernel_perf_bypass": 0,
+    "fusion_lookups": 76,
+    "fusion_hits": 76,
+    "fusion_freeze": 0
+   }
+  }
+ },
+ "readout": {
+  "tem_fused_pin": {
+   "distinct": 7,
+   "launches": 500.0,
+   "kernels": [
+    {
+     "name": "triton_tem_fused__unsafe_view_clone_mm_permute_t_view_15",
+     "count": 160.0,
+     "ms": 1.027
+    },
+    {
+     "name": "triton_tem_fused__softmax__to_copy__unsafe_view_bitwise_and_bmm_cat_clone_exp_expand_le_mul_scalar_tensor_slice_sub_transpose_unsqueeze_view",
+     "count": 80.0,
+     "ms": 0.166
+    },
+    {
+     "name": "triton_tem_fused__softmax__to_copy__unsafe_view_bitwise_and_bmm_cat_clone_exp_expand_le_mul_scalar_tensor_split_with_sizes_sub_transpose_uns",
+     "count": 80.0,
+     "ms": 0.209
+    },
+    {
+     "name": "triton_tem_fused__to_copy__unsafe_view_bmm_cat_clone_expand_transpose_unsqueeze_view_10",
+     "count": 80.0,
+     "ms": 0.121
+    },
+    {
+     "name": "triton_tem_fused__to_copy__unsafe_view_bmm_clone_expand_transpose_unsqueeze_view_22",
+     "count": 80.0,
+     "ms": 0.114
+    },
+    {
+     "name": "triton_tem_fused__to_copy__unsafe_view_add_addmm_mean_mul_pow_rsqrt_slice_t_view_31",
+     "count": 10.0,
+     "ms": 0.051
+    },
+    {
+     "name": "triton_tem_fused_addmm_t_view_0",
+     "count": 10.0,
+     "ms": 0.017
+    }
+   ]
+  },
+  "latency_delta_p50_ms": -0.798,
+  "gpu_ms_delta": -1.007,
+  "pin_zero_misses": true,
+  "pin_fusion_stats": {
+   "fusion_lookups": 76,
+   "fusion_hits": 76,
+   "fusion_freeze": 0,
+   "kernel_perf_bypass": 0
+  },
+  "vs_25z15": {
+   "lat_delta_25z15": -4.889,
+   "gpu_delta_25z15": -1.007
+  }
+ },
+ "verdict": {
+  "pin_ok": true,
+  "tem_distinct_ok": true,
+  "tem_launches_ok": true,
+  "gpu_delta_ok": true,
+  "zero_misses_ok": true,
+  "fusion_freeze_ok": true,
+  "fusion_active_ok": true,
+  "obsA_ok": true,
+  "lat_delta_descriptive_ms": -0.798,
+  "verdict": "FUSION_PIN_CAPSTONE_CONFIRMED: the fusion-pinned B=1 system preserves the win class (gpu_ms delta -1.007ms; wall lat_p50 delta -0.798ms [descriptive]; tem_fused 7 distinct / 500.0 launches, zero misses, fusion 76/76 served 0 freeze, obsA=0.028455). Deterministic + gate PASS + perf win = complete B=1 deliverable."
+ }
+}
