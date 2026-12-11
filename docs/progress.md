@@ -5071,3 +5071,30 @@ parent out 字典漏了 `"arms"` 键（25z30 有、25z31 初版遗漏）。修�
 阶段通过不放宽 gate 的、此前被 gate 阻挡的 M=50 组合；§10.65 可加扫描预测
 a5+g4 仅 F 一项越界（−0.001876），实测 FRZ 单跑通过印证 obsF 非可加性救回
 假说（待 RP 正式 6-obs 确定性检查确认）。29895 已重新提交。
+
+**25z31 第三次提交（job 29895）中期发现 —— FRZ 是基准抽签，gate 安全性是 draw-依存的**：
+29895 修复了 29894 的 `KeyError: 'arms'`（ba71b5c）。r0（a5+g4）结果：
+- **29894 draw**：FRZ gate=**True**（A=c6868ca4e929bd86；C=0.034611<0.035014 ✓、
+  D=0.035674 ✓、F=0.023374 ✓——全 6 obs 通过，真实裕量）；父进程崩溃，但 FRZ
+  子进程已把 full_table.json 落盘 → **孤儿 gate-PASS 表**（artifacts/
+  task25z26_t25z31_r0_..._1796997651/；hybrid_gemm.json 与 29895 的 r0 输入
+  md5 相同；13 槽、两次 draw 的 GEMM winner 差 0——差异只在冻结的 39 pw + 3
+  fusion 计时）。
+- **29895 draw**：FRZ≡RP（d40a31c9f69f46a0，逐位一致）gate=**False**
+  （C=0.038313 越界 +0.0033；F=0.022026 反而优于基线 0.022304）。
+- r1（a6+g4）：RP gate=False（**obsA=0.030351≥0.03** + C=0.03717 越界）。
+
+**结论**：同一 combo 结构、同一板卡（GPU-806baa89），两次 FRZ 的 pw/fusion
+计时抽签产生不同数值（C 在 0.0346/0.0383 之间，跨越 0.035014 顶限；r1 的
+A 也越界）。δ-attribution + 可加模型完全无法预测 combo 的 gate 结果（r0 C
+预测 0.0318，两次 draw 一过一不过）。**EXHAUSTIVE hybrid 表族的 gate 安全性
+是 draw-依存的**——H_triton7 是"通过了验证的幸运 draw"，而非结构必然。这不
+是缺陷而是该表族的本性：采纳协议（RP 确定性 + capstone V 3-replay 逐位 +
+gate + ref-hash + P 配对）验证的是**具体冻结表**，gate 从未放宽。
+
+**恢复路径**：29894 的孤儿 gate-PASS 表可直接进 25z28 capstone 验证
+（--ref-hash c6868ca4e929bd86，FRZ≡RP 哈希一致性已在 25z30/29895 两次经验
+验证；--base-table stamped H_triton7；--win-ms -0.05 按 25z31 预注册）。
+sbatch task25z28 case 已加 TASK25Z28_BASE_TABLE / TASK25Z28_WIN_MS hooks
+（e9c167f / c89796b）。待 29895 完整判词后串行提交（避免同节点并发影响
+P 相计时与板卡一致性）。
