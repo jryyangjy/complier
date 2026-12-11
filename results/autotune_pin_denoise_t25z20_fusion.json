@@ -11,7 +11,24 @@
   "workload": "B=1",
   "policy": "latency_winners",
   "extended_by": "task25z3 t25z16b: +13 freeze slots from FR census",
-  "fusion_timings_by": "task25z20 t25z20: 4 fusion-benchmark timings frozen from CAP (draw=REF_A4)"
+  "fusion_timings_by": "task25z20 t25z20: 4 fusion-benchmark timings frozen from CAP (draw=REF_A4)",
+  "gate_verified": {
+   "max_abs_A": 0.028455,
+   "max_abs_all_obs": {
+    "A": 0.028455,
+    "B": 0.054442,
+    "C": 0.034502,
+    "D": 0.036238,
+    "E": 0.022975,
+    "F": 0.022048
+   },
+   "gate_pass": true,
+   "gate_rule": "task25c gate_check: rec.error/fatal -> fail; finite; obsA max_abs < 0.03 (absolute); per-other-obs parity v < max(0.03, envelope_A0_base + 0.005); binding constraint obsC < 0.035014 (obsC=0.034502, margin 0.000512, DETERMINISTIC margin)",
+   "envelope_source": "results/task25c_pin_probe_t25c.json phases.A0_base",
+   "draw": "REF_A4 (obsA hash 2da344061a2ff1b1)",
+   "validated_by": "task25z20 job 29792 (CAP/PIN1/PIN2 bit-identical REF_A4, zero benchmarks in PIN arms) + task25z21 job 29795 (R0F/R1F/R0S/R1S reseed x cache grid + production task25l arm PLAN_AXIS_E2E=true; fusion 76/76 table-served, 0 freezes, live keys==4; pw 0 freezes; GEMM 400/400)",
+   "validated_at": "2026-12-11"
+  }
  },
  "choices": {
   "mm": {

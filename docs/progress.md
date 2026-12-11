@@ -4377,3 +4377,42 @@ TritonScheduling.benchmark_codegened_module（benchmark_fused_nodes 内部
 （25l 脚本/execute_plan 全流程）。任何一臂出现第 5 fusion key miss
 （freeze>0）或抽样漂移 → 调查 + 扩表。之后：fusion 表加
 meta.gate_verified、最终 capstone（延迟+census 确认 fusion 性能收益保留）。
+
+### 10.54 25z21 稳健性网格（job 29795）—— ★ ROBUST_DELIVERABLE：reseed/缓存/跨job/生产路径全验证
+
+**目的**：25z20 三臂同 job 同板（GPU-40c915e4）、fresh 缓存、仅 reseed=0。
+25z21 把"结构 = f(表)，而非 f(上下文)"的声明压测到极限。
+
+**子进程网格（fusion 表，4 臂全过）**：
+
+| 臂 | reseed | 缓存 | 抽样 | gate | obsC | fusion | pw_freeze | GEMM | kpb |
+|---|---|---|---|---|---|---|---|---|---|
+| R0F | 0 | fresh | REF_A4 全 6 obs | PASS | 0.034502 | 76/76，0 freeze，keys==4 | 0 | 400/400 | 0 |
+| R1F | 1 | fresh | REF_A4 全 6 obs | PASS | 0.034502 | 76/76，0 freeze，keys==4 | 0 | 400/400 | 0 |
+| R0S | 0 | SHARED | REF_A4 全 6 obs | PASS | 0.034502 | 76/76，0 freeze，keys==4 | 0 | 400/400 | 0 |
+| R1S | 1 | SHARED | REF_A4 全 6 obs | PASS | 0.034502 | 76/76，0 freeze，keys==4 | 0 | 400/400 | 0 |
+
+- **reseed 独立性确认**（R1F/R1S→REF_A4）：零基准 ⇒ 选择路径无 RNG
+  消费，25z18/19 的 reseed×位置混杂彻底消失。
+- **缓存独立性确认**（SHARED 臂→REF_A4）：陈旧盘缓存不再扰动选择。
+- **第 5 fusion key（c6rnyfxf）未出现**：四臂 live 表恒为 4 key、
+  freeze==0——CAP 冻结的 4 key 完全覆盖 REF_A4 结构的融合基准调用。
+- **生产路径臂**（task25l_plan_e2e --table fusion，25l 协议：phase_S +
+  无 reseed + shared 缓存 + 无 forensics patch）：phase_S_ok、
+  E2E_ok、PLAN_AXIS_E2E=true、hashes_match_ref=true、zero_misses=true、
+  obsC=0.034502。**CompilePlan.autotune_pin 轴全流程交付。**
+- 判定：**ROBUST_DELIVERABLE**（child_grid_robust ∧ production ok）。
+- 备注：29795 与 29792 落在同一板（GPU-40c915e4）——跨 job×2 已验证；
+  跨设备复现作为 25z21b 排队。25z19（GPU-806baa89）跑的是无 fusion pin
+  的 ext 表，不能替代。
+
+**交付表升级**：`results/autotune_pin_denoise_t25z20_fusion.json` 写入
+`meta.gate_verified`（max_abs 全 obs + 门限规则 + validated_by 25z20/25z21
++ draw=REF_A4），pin_table_info() 现可暴露其 gate 状态（AI 策略上下文
+优先选 gate-passing 表）。load() 的 strict_meta 只校验 torch/gpu/
+fp32_precision——加 meta 字段安全。
+
+**下一步**：(1) 25z21b 跨设备复现（新 job 重跑网格）；(2) **25z22 最终
+capstone**：fusion-pinned 系统延迟 + kernel census（25z15 模式参数化），
+确认 REF_A4 结构保留 tem_fused 融合收益（预期 ~-0.9ms 类）→ 完整
+B=1 交付（确定性 + 过门限 + 性能赢面坐实）。
