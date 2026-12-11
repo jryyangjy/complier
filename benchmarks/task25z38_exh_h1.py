@@ -70,6 +70,12 @@ EXH_DIRS = {
              "task25z25_t25z36_att2_1797020115"),
     "att3": ("/cluster/data/users/yjy/FlowSpec/artifacts/"
              "task25z25_t25z36_att3_1797021452"),
+    # 25z36b follow-up draws (constrained tables built the same way;
+    # use via --variants "36b_att1 36b_att2" if the att1-3 variants fail)
+    "36b_att1": ("/cluster/data/users/yjy/FlowSpec/artifacts/"
+                 "task25z25_t25z36b_att1_1797022932"),
+    "36b_att2": ("/cluster/data/users/yjy/FlowSpec/artifacts/"
+                 "task25z25_t25z36b_att2_1797024253"),
 }
 TABLES_ROOT = Path("/cluster/data/users/yjy/FlowSpec/artifacts/task25z38")
 ADOPTED_OUT = "results/autotune_pin_b2_t25z38_exh_h1.json"
@@ -130,7 +136,10 @@ def main():
 
     data = Path(os.environ.get(
         "FLOWSPEC_DATA", "/cluster/data/users/yjy/FlowSpec"))
-    variants = [v.strip() for v in args.variants.split(",") if v.strip()]
+    # accept comma- OR space-separated (space form survives sbatch
+    # --export, which splits values on commas)
+    variants = [v.strip() for v in args.variants.replace(",", " ").split()
+                if v.strip()]
     for v in variants:
         assert v in EXH_DIRS, f"unknown variant {v}"
 
