@@ -5626,3 +5626,44 @@ att1,att2,att3，早停）**：§10.76 的 EXH+H1 偏置槽约束实验 ——
 约束表加抽（cache dirs: task25z25_t25z36b_att1_1797022932 /
 att2_1797024253），或基于 8 次全败数据关闭 EXH-B2 表族方向
 （deliverable 维持 H1_top4）。
+
+## 10.78 Task 25z38 —— EXH_H1_ADOPTED（att1 早停）：假设证实，B=2 新 gate-PASS 表
+
+**结果**（job 29904，board GPU-806baa89，att1 即 PASS，早停）：
+
+| obs | EXH+H1（att1） | H1_top4（现行） | A0_base | ceiling |
+|-----|------|------|------|------|
+| A | **0.025977** | 0.027565 | 0.027004 | 0.03 |
+| B | **0.021134** | 0.022743 | 0.023455 | 0.03 |
+| C | 0.025405 | — | 0.028893 | 0.033893 |
+| D | 0.018632 | — | 0.016007 | 0.03 |
+| E | 0.019589 | — | 0.027573 | 0.032573 |
+| F | 0.023520 | — | 0.032088 | 0.037088 |
+
+- gate=**True**，clean=**True**（400/400 GEMM + 2941/2941 pw +
+  200/200 fusion，0 miss/freeze/rebmk）；hash_A **d83f056284da2262**；
+  FRZ 冻 43 pw + 7 fusion。
+- 采纳表：`results/autotune_pin_b2_t25z38_exh_h1.json`（stamped：
+  policy=exh_h1_constraint、workload=B=2、gate_verified=True、
+  source_capture=25z36 att1、hash_A、obs 全向量）。
+
+**假设证实的机制细节**：同一 capture（att1）unconstrained 时
+A 0.027562 / B 0.031080（B viol +0.00108）；H1 约束后 A 0.025977 /
+B 0.021134 —— **约束把 B 拉低 0.0099、A 拉低 0.0016**。25o 归因的
+4 个偏置槽（f32 addmm S07/S08 为主）确实是 **B 越限的主要驱动**，
+A 越限部分驱动。EXHAUSTIVE 的 9 个非偏置槽模板互换（predicted
+~18µs GEMM 收益）在 gate 下保留。
+
+**判词 EXH_H1_ADOPTED**（预登记命中）。att2/att3 variant 未跑
+（早停）—— 它们的约束表已构建验证（含 36b_att1/36b_att2），
+可作 robustness 阶段的替代 draw 或敏感性参照，非必需。
+
+**Stage 2b（预登记）**：robustness（≥2 次 fresh-process 重放位一致，
+hash_A=d83f056284da2262 交叉验证 + pin 全干净）+ paired capstone
+vs H1_top4（B=2，交替轮次，CUDA-event p50，n≥5）：
+- **capstone 赢（median diff < 0）** → EXH+H1 = 新 B=2 deliverable
+  （在 H1_top4 −3.75ms 基础上再进一步）；
+- **capstone 平/输** → deliverable 维持 H1_top4，EXH+H1 表作为
+  gate-safe 机制证据归档（预测收益仅 ~18µs GEMM 空间，e2e 可能
+  淹没在噪声里 —— 不预期大胜）。
+- 数值门限不放宽；所有 GPU 实验同板（GPU-806baa89）。

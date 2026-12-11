@@ -1,0 +1,235 @@
+{
+ "protocol": {
+  "phase": "task25z38_exh_h1",
+  "batch": 2,
+  "hypothesis": "B=2 EXH A/B violations driven by the 25o bias slots; H1 constraint (force cuBLAS on them) restores the gate",
+  "h1_slots": [
+   "mm|[('cuda', 'torch.float32', 100, 720, 720, 1, 0), ('cuda', 'torch.float32', 720, ",
+   "mm|[('cuda', 'torch.bfloat16', 100, 2048, 2048, 1, 0), ('cuda', 'torch.bfloat16', 2",
+   "addmm|[('cuda', 'torch.float32', 100, 720, 0, 1, 0), ('cuda', 'torch.float32', 100, 32",
+   "addmm|[('cuda', 'torch.float32', 100, 32, 0, 1, 0), ('cuda', 'torch.float32', 100, 720"
+  ],
+  "h1_delta_min": 0.0015,
+  "exh_sources": {
+   "att1": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z25_t25z36_att1_1797018806",
+   "att2": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z25_t25z36_att2_1797020115",
+   "att3": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z25_t25z36_att3_1797021452"
+  },
+  "tables_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z38",
+  "envelope_src": "/cluster/home/yjy/FlowSpec/results/task25m_b2_t25m.json",
+  "envelope_key": "envelope",
+  "gate": "never-relaxed (task25c rule)",
+  "variants": [
+   "att1",
+   "att2",
+   "att3"
+  ]
+ },
+ "arms": {
+  "H1exh_att1": {
+   "FRZ": {
+    "rc": 0,
+    "seconds": 374.1,
+    "role": "FRZ",
+    "cfg": "H1exh_att1",
+    "pid": 463228,
+    "search_space": "EXHAUSTIVE",
+    "search_space_env": "EXHAUSTIVE",
+    "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z38_H1exh_att1_1797025718/inductor",
+    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+    "canary": {
+     "obs_bit_hashes": {
+      "A": "d83f056284da2262",
+      "B": "e09b8de8d14446af",
+      "C": "e72317a3e5459171",
+      "D": "8ac273b2d3105912",
+      "E": "410425e5db2cc760",
+      "F": "8420ba4882c0a433"
+     },
+     "obs_max_abs": {
+      "A": 0.025977,
+      "B": 0.021134,
+      "C": 0.025405,
+      "D": 0.018632,
+      "E": 0.019589,
+      "F": 0.02352
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "match_REF_A4": null,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "pw_lookups": 3190,
+      "pw_hits": 3147,
+      "pw_freeze": 43,
+      "pw_reuse": 3147,
+      "pw_recompile": 0,
+      "kernel_perf_bypass": 7,
+      "fusion_lookups": 200,
+      "fusion_hits": 193,
+      "fusion_freeze": 7
+     },
+     "fusion_timings": {
+      "ce7qzwjfqbdffl2jt5sf2wpwd73jt2qaxnuxs7wypg6vakjubkb3": {
+       "ms": 0.0020480002276599407,
+       "src": "fresh-freeze"
+      },
+      "c5miegovleahu5phwqd6i42bnhvgjhbmr7w6tjbcr67hvhpordlg": {
+       "ms": 0.004095999989658594,
+       "src": "fresh-freeze"
+      },
+      "clw7iyidy2diidaezcqjjhrb2m3f4if4na4gbzvbixd4izki2aev": {
+       "ms": 0.0038079998921602964,
+       "src": "fresh-freeze"
+      },
+      "cco5vwhqy5wyn6i3iexc3ez34csmnjuj3uvup524ww45mjzd2n2e": {
+       "ms": 0.007648000027984381,
+       "src": "fresh-freeze"
+      },
+      "c3khrqzntle2ad4vzwlbpq33hvawizctjfihcufbda7v6bsjipiz": {
+       "ms": 0.008191999979317188,
+       "src": "fresh-freeze"
+      },
+      "cquutafyfx2aowsuaed3qkz2qhqlu2wbwbnay7tpnmlxrkdriqmk": {
+       "ms": 0.01228800043463707,
+       "src": "fresh-freeze"
+      },
+      "c7mfcteyqofdf4cldn5rr6mup3f6d2uszdmowkjcruzq7ntlltnm": {
+       "ms": 0.006111999973654747,
+       "src": "fresh-freeze"
+      }
+     },
+     "n_pw_frozen": 43,
+     "full_table_path": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z38_H1exh_att1_1797025718/full_table.json",
+     "full_n_pw": 43,
+     "full_n_fusion": 7
+    }
+   },
+   "RP": {
+    "rc": 0,
+    "seconds": 361.3,
+    "role": "RP",
+    "cfg": "H1exh_att1",
+    "pid": 475501,
+    "search_space": "EXHAUSTIVE",
+    "search_space_env": "EXHAUSTIVE",
+    "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z38_H1exh_att1_1797025718/inductor",
+    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+    "canary": {
+     "obs_bit_hashes": {
+      "A": "d83f056284da2262",
+      "B": "e09b8de8d14446af",
+      "C": "e72317a3e5459171",
+      "D": "8ac273b2d3105912",
+      "E": "410425e5db2cc760",
+      "F": "8420ba4882c0a433"
+     },
+     "obs_max_abs": {
+      "A": 0.025977,
+      "B": 0.021134,
+      "C": 0.025405,
+      "D": 0.018632,
+      "E": 0.019589,
+      "F": 0.02352
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "match_REF_A4": null,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "pw_lookups": 2941,
+      "pw_hits": 2941,
+      "pw_freeze": 0,
+      "pw_reuse": 2941,
+      "pw_recompile": 0,
+      "kernel_perf_bypass": 0,
+      "fusion_lookups": 200,
+      "fusion_hits": 200,
+      "fusion_freeze": 0
+     },
+     "fusion_timings": {
+      "ce7qzwjfqbdffl2jt5sf2wpwd73jt2qaxnuxs7wypg6vakjubkb3": {
+       "ms": 0.0020480002276599407,
+       "src": "fresh-freeze"
+      },
+      "c5miegovleahu5phwqd6i42bnhvgjhbmr7w6tjbcr67hvhpordlg": {
+       "ms": 0.004095999989658594,
+       "src": "fresh-freeze"
+      },
+      "clw7iyidy2diidaezcqjjhrb2m3f4if4na4gbzvbixd4izki2aev": {
+       "ms": 0.0038079998921602964,
+       "src": "fresh-freeze"
+      },
+      "cco5vwhqy5wyn6i3iexc3ez34csmnjuj3uvup524ww45mjzd2n2e": {
+       "ms": 0.007648000027984381,
+       "src": "fresh-freeze"
+      },
+      "c3khrqzntle2ad4vzwlbpq33hvawizctjfihcufbda7v6bsjipiz": {
+       "ms": 0.008191999979317188,
+       "src": "fresh-freeze"
+      },
+      "cquutafyfx2aowsuaed3qkz2qhqlu2wbwbnay7tpnmlxrkdriqmk": {
+       "ms": 0.01228800043463707,
+       "src": "fresh-freeze"
+      },
+      "c7mfcteyqofdf4cldn5rr6mup3f6d2uszdmowkjcruzq7ntlltnm": {
+       "ms": 0.006111999973654747,
+       "src": "fresh-freeze"
+      }
+     },
+     "n_pw_frozen": 43
+    }
+   }
+  }
+ },
+ "variants": {
+  "att1": {
+   "exh_source": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z25_t25z36_att1_1797018806",
+   "verify_problems": [],
+   "frz": {
+    "n_pw_frozen": 43,
+    "n_fusion_frozen": 7
+   },
+   "rp": {
+    "gate": true,
+    "gate_reason": "ok",
+    "obs_max_abs": {
+     "A": 0.025977,
+     "B": 0.021134,
+     "C": 0.025405,
+     "D": 0.018632,
+     "E": 0.019589,
+     "F": 0.02352
+    },
+    "hash_A": "d83f056284da2262",
+    "fusion_freeze": 0,
+    "pin_stats": {
+     "lookups": 400,
+     "hits": 400,
+     "misses": 0,
+     "rebmk": 0,
+     "pw_lookups": 2941,
+     "pw_hits": 2941,
+     "pw_freeze": 0,
+     "pw_reuse": 2941,
+     "pw_recompile": 0,
+     "kernel_perf_bypass": 0,
+     "fusion_lookups": 200,
+     "fusion_hits": 200,
+     "fusion_freeze": 0
+    },
+    "clean": true
+   },
+   "verdict": "ADOPTED (clean + gate PASS)"
+  }
+ },
+ "verdict": "EXH_H1_ADOPTED: variant att1 is clean + gate PASS at B=2 under the H1 bias-slot constraint (obsA=0.025977, obsB=0.021134). EXHAUSTIVE templates are gate-compatible at B=2 when the 25o bias slots are forced to cuBLAS. Table = results/autotune_pin_b2_t25z38_exh_h1.json. Next: robustness (bit-identical replays) + paired capstone vs H1_top4 (current B=2 deliverable, -3.75ms)."
+}
