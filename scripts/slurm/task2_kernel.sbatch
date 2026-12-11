@@ -812,6 +812,24 @@ case "$PHASE" in
         python benchmarks/task25z25_exhaustive_rebuild.py \
             --tag "${TASK25Z25_TAG:-t25z25}" \
             --max-attempts "${TASK25Z25_ATTEMPTS:-3}" ;;
+    task25z26)
+        # Phase VI Task 25z26: HYBRID per-slot attribution (25z25
+        # EXHAUSTIVE_VARYING_GATE_FAIL follow-up). Determinism is solved
+        # and EXHAUSTIVE perf is real (13/13 slots faster, 6 cuBLAS->triton
+        # on the M=50 residual) but the gate binds on obsF. Per GEMM slot
+        # pick EXHAUSTIVE (att3 winner) or DEFAULT (force DEF winner's
+        # stored timing to min(others)*0.5). Phase 1 two group configs:
+        # H_M50 (revert 7 triton->triton, KEEP 6 cuBLAS->triton M=50 win)
+        # then H_triton7 (revert 6 cuBLAS->triton, KEEP 7 triton->triton).
+        # Per config: build hybrid GEMM table (pw/fusion cleared) -> FRZ_h
+        # (pin: GEMM served w/ forced winners, pw+fusion frozen live, dump
+        # FULL table) -> RP_h (pin FULL table -> deterministic 6-obs ->
+        # gate). Adopt first clean gate-PASS. Verdict HYBRID_M50_PASS /
+        # _TRITON_PASS / _BOTH_PASS / _BOTH_FAIL / _INCONCLUSIVE. EXHAUSTIVE
+        # env injected for every child (att3 candidate sets ARE the space).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        python benchmarks/task25z26_hybrid_attrib.py \
+            --tag "${TASK25Z26_TAG:-t25z26}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
