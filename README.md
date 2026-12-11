@@ -9,32 +9,37 @@ This is a *compiler* project, not a robot-model project: no training, no agentic
 Read **[AGENTS.md](AGENTS.md)** first.
 
 ## Status
-**Phase VII — EXHAUSTIVE-hybrid B=1 deliverable** (§10.53–10.62). The definitive
-deterministic system is `H_triton7`
-(`results/autotune_pin_denoise_t25z26_hybrid.json`, policy `exhaustive_hybrid`,
-workload B=1): captured under `TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=
-EXHAUSTIVE` (190–645 GEMM candidates/slot vs the default space's handful), with
-per-slot selection that **KEEPS** the gate-safe triton→triton flips (tile-shape
-changes, reduction properties preserved) and **REVERTS** the cuBLAS→triton M=50
-flips back to cuBLAS (swapping the reduction library breaks the numerics gate),
-with epilogue-fusion timings re-frozen under that selection. Task 25z28 capstone
-(job 29864): **3 fresh-process replays bit-identical + ZERO runtime benchmarks +
-never-relaxed gate PASS + cross-job reproducible** (obs-A hash 0bbe4907), and
-steady-state GPU kernel time **median -1.497ms vs reduce-overhead, 5/5 wins** —
-faster than the fusion-pinned t25z20 table's -1.007ms because EXHAUSTIVE finds
-finer-tile Triton templates the default space misses. The M=50 denoise
-cuBLAS→triton perf win (-16..-33% per slot, the low-occupancy wmma family) is
-**GATE-BLOCKED with data**: task 25z27 (job 29862) measured all 6 flips
-individually in perf-gain order — **0/6 is gate-safe** (large flips break obsF,
-small flips break obsC; the binding constraint varies by slot and obsF is
-non-additive across fusion re-freezes), so H_triton7 is the ceiling of
-gate-safe EXHAUSTIVE hybrids at B=1. Earlier fusion-pinned deliverable
-(`t25z20_fusion.json`, -1.007ms, 15+ bit-identical replays across 4 boards)
-remains valid and gate-verified. **Next research phase**: reduction-preserving
-M=50 GEMM optimization (TileLang/hand-tuned Triton matching cuBLAS accumulation
-order; fusion-only optimization) — Inductor template swaps are exhausted.
-See **[docs/progress.md](docs/progress.md)** (§10.53–10.62) for the exact,
-current state and the next executable commands.
+**Phase VII complete — cross-slot budget reallocation adopted; new B=1 best**
+(§10.53–10.68). The definitive deterministic system is now `t25z33_realloc`
+(`results/autotune_pin_denoise_t25z33_realloc.json`, policy `budget_reallocation`,
+workload B=1): the EXHAUSTIVE-hybrid `H_triton7` base **plus one funded M=50
+cuBLAS→triton flip** — reverting slot a5 (time_mlp-in f32_50_32_720)
+EXHAUSTIVE→DEFAULT frees error-budget headroom that funds the gate_up
+(bf16_50_720_4096) flip, the first previously gate-blocked M=50 flip to pass
+the **never-relaxed** numerics gate. Task 25z33 capstone (job 29899, board
+GPU-806baa89): **2 fresh-process replays bit-identical (obs-A hash c6868ca4,
+reproduced cross-job from the 29894 capture draw) + ZERO runtime benchmarks +
+gate PASS (all 6 obs under ceiling, tightest C +0.000403) + paired steady-state
+median -0.089ms vs H_triton7, 12/13 wins** (n=13 pre-registered, rule fixed).
+Combined with H_triton7's -1.497ms vs reduce-overhead (task 25z28, job 29864:
+3 replays bit-identical, 5/5 wins), the derived B=1 stack is ≈ -1.59ms vs
+reduce-overhead (not directly paired-measured). Methodology findings folded
+into the AI search space (§10.67–10.68): the gate is a **shared per-slot error
+budget**; **FRZ is a benchmark draw** — gate-safety of a combo structure is
+draw-contingent (same structure passed once, failed once on the same board),
+so the adopted unit is the **verified frozen FULL table** (portable,
+cross-job bit-identical), never a re-freeze; surgical slot edits are infeasible
+(GEMM winner changes cascade into the pw decomposition: 12 pw misses break pin
+cleanliness); additive error models do **not** predict combo gates (the
+predicted obsF wall never materialized in 5 measurements — obsC/obsA bind).
+Earlier deliverables remain valid and gate-verified: `H_triton7`
+(`t25z26_hybrid.json`, -1.497ms) and the fusion-pinned `t25z20_fusion.json`
+(-1.007ms, 15+ bit-identical replays across 4 boards). **Next research phase**:
+g0 (down_proj, biggest-gain flip, additive net +0.358ms) funder-combo option
+draws; then pivot candidates = B=2 workload table family / prefill+vision
+regions / hand-written reduction-order-matching Triton kernels (TileLang still
+broken on sm_120). See **[docs/progress.md](docs/progress.md)** (§10.53–10.68)
+for the exact, current state and the next executable commands.
 
 ## Layout
 ```

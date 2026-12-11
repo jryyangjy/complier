@@ -5190,3 +5190,56 @@ child_surg_RP.json）是权威数据：
   ROBUST_PERF_NEG → **REALLOC_NO_WIN（确认）**：方向以完整数据链关闭，
   H_triton7（−1.497ms）为 B=1 最终交付物。V_FAIL → 板卡/数值域漂移信号
   （29896 V 完美，此处失败即异常），记录并查板卡。
+
+## 10.68 Task 25z33 —— **REALLOC_ADOPTED：孤儿表 = 新 B=1 最优交付物**
+## （median −0.089ms vs H_triton7，12/13 胜，V 相跨作业逐位一致）
+
+**29899（25z33 功效充足确认，2:04:46，board GPU-806baa89 ✓）**，预注册单次、
+规则不变（win-ms −0.05、n=13、replays=2、ref-hash c6868ca4e929bd86）：
+- **V 相**：V0+V1 均 gate=True、clean=True、obsA=**c6868ca4e929bd86**
+  （== 29894 FRZ draw 哈希，**跨作业逐位一致第三次确认**）、零基准
+  （misses=0/pw_freeze=0/rebmk=0/fus_freeze=0，pw=281/281、gemm=400/400）。
+- **P 相（13 轮配对 vs stamped H_triton7）**：diffs =
+  −0.160/+0.048/−0.078/−0.154/−0.025/−0.143/−0.069/−0.145/−0.089/−0.063/
+  −0.162/−0.302/−0.042 → **12 胜/13**，median **−0.089ms** ≤ −0.05 ✓，
+  mean −0.1065ms。（29896 的 n=5 median −0.047/4 胜确系欠功效低估；
+  P12 的 −0.302 含 base 臂 18.343 尖峰，P2 +0.048 为唯一负轮。）
+- **判词 ROBUST_ADOPTED → REALLOC_ADOPTED**。stamp 已写入：
+  policy=budget_reallocation、workload=B=1、gate_verified（全 6 obs：
+  A 0.027575 / B 0.054406 / **C 0.034611**（最紧裕量 +0.000403）/
+  D 0.035674 / E 0.022975 / F 0.023374；validated_by=2 replays +
+  median −0.089ms/13 rounds vs H_triton7；board GPU-806baa89）。
+- **表已拷入 results/autotune_pin_denoise_t25z33_realloc.json**（一等公民，
+  force-add 入库）；`pin_table_info()` 验证可见（policy/workload/gate 正确
+  暴露）→ AI CompilePlan 搜索空间自动含此表。
+
+**新 B=1 最优系统**：t25z33_realloc = H_triton7 − 0.089ms（median，配对
+实测）；相对 reduce-overhead 的累计 ≈ −1.586ms（**推导值**：−1.497 与
+−0.089 分别对各自基线测得，未直接配对测 realloc vs reduce-overhead）。
+
+**机制总结（纳入 AI 搜索空间的方法论）**：
+1. **跨槽误差预算再分配**：gate = 13 槽共享预算；revert 一个 KEEP 槽
+   （a5 EXHAUSTIVE→DEFAULT）资助一个被 gate 阻挡的 M=50 flip（g4
+   cuBLAS→triton）——首个通过不放宽 gate 的此前被阻挡 combo。
+2. **FRZ = 基准抽签，gate 安全性是 draw-依存的**：同结构同板卡两次 FRZ
+   （29894 C=0.034611 PASS / 29895 C=0.038313 FAIL）；r1 draw 还打了 A。
+   采纳的是**验证过的冻结表工件**，不是结构可复现性。
+3. **冻结 FULL 表 = 可移植、可复现工件**：跨作业逐位一致（29894 FRZ →
+   29896 V → 29899 V，三个作业、同一哈希）。
+4. **surgical 槽编辑不可行**（25z32/29897-29898）：GEMM winner 改变 →
+   运行时 pw 分解改变（12 pw miss）→ 级联不可避免，FRZ 重冻全表是唯一
+   有效单元；且未冻 pw 逐运行重基准 → 数值漂移（同表两次运行 gate
+   True/False 各一）。
+5. **可加误差模型不能预测 combo gate**：F 墙 5 次实测全未出现（预测
+   +0.010/槽，实测 combo F 0.021-0.023 vs 基线 0.0223）；C 才是约束
+   （基线余量 0.000145 < g4 消耗 0.0002）；A 偶发（r1 draw 0.030351）。
+
+**下一步（按 EV 排序）**：
+1. **g0+a5 期权 draw**（25z34，~10.5min/draw）：g0（down_proj flip）是
+   最大收益 flip（净可加 +0.358ms vs g4 combo 的 +0.307ms），ΔC=−0.0028
+   /ΔD=−0.0020/ΔA=−0.0074 全部改善，唯一负担 ΔF=+0.0113（g0-alone 25z27
+   draw F=0.0336 违 +0.0036；combo 级联的 F 压低是否迁移到 g0 未测）。
+   一次 draw 即得数据；PASS → capstone（期望 ~−0.1ms 级实测净收益）。
+2. 若 g0 关闭：M=50 denoise GEMM 模板/预算空间已穷尽（25z25→25z33 链），
+   pivot 候选 = B=2 workload 表族 / prefill+vision region / 手写
+   reduction-order-matching Triton kernel（TileLang sm_120 仍 broken）。
