@@ -102,6 +102,10 @@ def main():
                          "canary. Omit to skip the cross-job check.")
     ap.add_argument("--policy", default="exhaustive_hybrid",
                     help="meta.policy label stamped on ROBUST_ADOPTED")
+    ap.add_argument("--workload", default="B=1",
+                    help="meta.workload label stamped on ROBUST_ADOPTED "
+                         "(the capture batch size; pin_table_info uses it "
+                         "so the AI matches a table to the serving batch)")
     ap.add_argument("--tag", default="t25z28")
     ap.add_argument("--rounds", type=int, default=5)
     ap.add_argument("--iters", type=int, default=30)
@@ -321,6 +325,7 @@ def main():
         if verdict["kind"] == "ROBUST_ADOPTED":
             meta = table.setdefault("meta", {})
             meta["policy"] = args.policy
+            meta["workload"] = args.workload
             meta["gate_verified"] = {
                 "max_abs_A": (out["phase_V"][0].get("obs_max_abs") or {}).get("A"),
                 "obs_max_abs": out["phase_V"][0].get("obs_max_abs"),
@@ -333,8 +338,9 @@ def main():
                 "board": _board()}
             table_path.write_text(json.dumps(table, indent=1))
             out["stamped_table"] = str(table_path)
-            print(f"[stamp] meta.gate_verified + policy='{args.policy}' "
-                  f"written to {table_path}", flush=True)
+            print(f"[stamp] meta.gate_verified + policy='{args.policy}' + "
+                  f"workload='{args.workload}' written to {table_path}",
+                  flush=True)
 
         persist()
         print("VERDICT:", json.dumps(verdict), flush=True)

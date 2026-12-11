@@ -865,6 +865,7 @@ case "$PHASE" in
             --table "${TASK25Z28_TABLE:?set TASK25Z28_TABLE}" \
             --ref-hash "${TASK25Z28_REF_HASH:-}" \
             --policy "${TASK25Z28_POLICY:-exhaustive_hybrid}" \
+            --workload "${TASK25Z28_WORKLOAD:-B=1}" \
             --rounds "${TASK25Z28_ROUNDS:-5}" \
             --iters "${TASK25Z28_ITERS:-30}" \
             --warmup "${TASK25Z28_WARMUP:-5}" \
