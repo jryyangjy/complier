@@ -998,6 +998,25 @@ case "$PHASE" in
         python benchmarks/task25z25_exhaustive_rebuild.py \
             --tag "${TASK25Z36_TAG:-t25z36}" \
             --max-attempts "${TASK25Z36_ATTEMPTS:-3}" ;;
+    task25z37)
+        # Phase VII Task 25z37: B=2 HYBRID attribution (stage-2 fallback of
+        # the B=2 pivot, §10.73/10.74) — the 25z26 hybrid harness, now
+        # B-parameterized (FLOWSPEC_BATCH=2: task25m envelope/key,
+        # table_iter5 DEFAULT reference, REF_A4 skipped, B=2 adopted-table
+        # path; B=1 default behavior unchanged). Config order H_triton7
+        # FIRST (revert the 3 cuBLAS-DEF slots, keep the 10 triton-DEF
+        # template swaps — 71% of the predicted EXH gain; B=1 precedent:
+        # swaps gate-safe) then H_M50 (revert swaps, keep the 2 flips).
+        # REQUIRES TASK25Z37_EXH_TABLE = a t25z36 B=2 EXHAUSTIVE capture
+        # gemm_pw_table.json (no default — the att choice is explicit).
+        # Offline-verified: both configs build+verify (3/3, 10/10 forced,
+        # 0 mismatches) against the att1 capture; all 13 DEF winners are
+        # present in the EXH candidate sets.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export FLOWSPEC_BATCH=2
+        python benchmarks/task25z26_hybrid_attrib.py \
+            --tag "${TASK25Z37_TAG:-t25z37}" \
+            --exh-table "${TASK25Z37_EXH_TABLE}" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

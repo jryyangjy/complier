@@ -61,15 +61,33 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OBS_NAMES = ("A", "B", "C", "D", "E", "F")
-ENVELOPE_SRC = ROOT / "results" / "task25c_pin_probe_t25c.json"
-EXH3_TABLE = ("/cluster/data/users/yjy/FlowSpec/artifacts/"
-              "task25z25_t25z25_att3_1796963871/gemm_pw_table.json")
-DEF_TABLE = "results/autotune_pin_denoise_t25z20_fusion.json"
-HYBRID_OUT = "results/autotune_pin_denoise_t25z26_hybrid.json"
+# B-parameterized (mirrors task25z25_exhaustive_rebuild.py): B=1 defaults
+# keep the recorded 25z26 behavior; B=2 uses the task25m envelope/key and
+# the winner-only table_iter5 DEFAULT reference. B=2 REQUIRES --exh-table
+# (a t25z36 B=2 EXHAUSTIVE capture); B=2 runs H_triton7 (revert cuBLAS-DEF,
+# keep triton template swaps) FIRST — higher predicted gain and the B=1
+# precedent that swaps are the gate-safe family.
+BATCH = int(os.environ.get("FLOWSPEC_BATCH", "1"))
+assert BATCH in (1, 2), BATCH
+if BATCH == 2:
+    ENVELOPE_SRC = ROOT / "results" / "task25m_b2_t25m.json"
+    ENVELOPE_KEY = "envelope"
+    EXH3_TABLE = None
+    DEF_TABLE = ("/cluster/data/users/yjy/FlowSpec/artifacts/"
+                 "task25m/table_iter5.json")
+    HYBRID_OUT = "results/autotune_pin_b2_t25z26_hybrid.json"
+    REF_A4 = None
+else:
+    ENVELOPE_SRC = ROOT / "results" / "task25c_pin_probe_t25c.json"
+    ENVELOPE_KEY = "obs_max_abs"
+    EXH3_TABLE = ("/cluster/data/users/yjy/FlowSpec/artifacts/"
+                  "task25z25_t25z25_att3_1796963871/gemm_pw_table.json")
+    DEF_TABLE = "results/autotune_pin_denoise_t25z20_fusion.json"
+    HYBRID_OUT = "results/autotune_pin_denoise_t25z26_hybrid.json"
+    REF_A4 = {"A": "2da344061a2ff1b1", "B": "32bb98352f9dfe4a",
+              "C": "e1df933d3c941244", "D": "ce74fc9813e08b8f",
+              "E": "ed5e8b0b283026a4", "F": "e17efca27f583c1c"}
 PIN_FORMAT = "flowspec-autotune-pin-v1"
-REF_A4 = {"A": "2da344061a2ff1b1", "B": "32bb98352f9dfe4a",
-          "C": "e1df933d3c941244", "D": "ce74fc9813e08b8f",
-          "E": "ed5e8b0b283026a4", "F": "e17efca27f583c1c"}
 
 
 def _plan_dict(table):
@@ -193,7 +211,7 @@ def child(json_out: Path, role: str, table: str):
     obs = {}
     for nm in OBS_NAMES:
         g = torch.Generator().manual_seed(t25c.OBS_SEEDS[nm])
-        obs[nm] = build_batch(policy, "cuda", g, B=1)
+        obs[nm] = build_batch(policy, "cuda", g, B=BATCH)
     ref = {}
     with torch.inference_mode():
         for nm in sorted(obs):
@@ -209,7 +227,7 @@ def child(json_out: Path, role: str, table: str):
 
     import ai_compiler.autotune_pin as ap
     envelope = (json.loads(ENVELOPE_SRC.read_text())
-                ["phases"]["A0_base"]["obs_max_abs"])
+                ["phases"]["A0_base"][ENVELOPE_KEY])
     rec = {}
     rep = None
     captured = []
@@ -237,7 +255,7 @@ def child(json_out: Path, role: str, table: str):
         rec["obs_max_abs"] = om
         rec["finite"] = finite
         rec["gate_pass"], rec["gate_reason"] = t25c.gate_check(rec, envelope)
-        rec["match_REF_A4"] = bits == REF_A4
+        rec["match_REF_A4"] = (bits == REF_A4) if REF_A4 else None
     except Exception as e:
         import traceback; traceback.print_exc()
         rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"
@@ -318,6 +336,10 @@ def main():
     ap.add_argument("--json-out", default=None)
     ap.add_argument("--role", default="RP")
     ap.add_argument("--table", default=None)
+    ap.add_argument("--exh-table", default=None,
+                    help="EXHAUSTIVE capture gemm_pw_table.json "
+                         "(required for BATCH=2; defaults to the B=1 "
+                         "25z25 att3 capture)")
     args = ap.parse_args()
     sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(ROOT / "benchmarks"))
@@ -332,17 +354,29 @@ def main():
 
     data = Path(os.environ.get(
         "FLOWSPEC_DATA", "/cluster/data/users/yjy/FlowSpec"))
+    exh_src = args.exh_table or EXH3_TABLE
+    assert exh_src, "BATCH=2 requires --exh-table (a t25z36 B=2 capture)"
+    if BATCH == 2:
+        cfg_order = ["H_triton7", "H_M50"]  # revert cuBLAS-DEF first:
+        # higher predicted gain (swaps 18.14us vs flips 3.74us, §10.74) and
+        # the B=1 precedent that triton->triton swaps are gate-safe.
+    else:
+        cfg_order = ["H_M50", "H_triton7"]
     res_path = ROOT / "results" / f"task25z26_hybrid_attrib_{args.tag}.json"
     out = {"protocol": {"phase": "task25z26_hybrid_attrib",
-                        "exh_source": EXH3_TABLE, "def_table": DEF_TABLE,
+                        "batch": BATCH,
+                        "envelope_src": str(ENVELOPE_SRC),
+                        "envelope_key": ENVELOPE_KEY,
+                        "exh_source": exh_src, "def_table": DEF_TABLE,
                         "gate": "never-relaxed (task25c rule)",
-                        "configs": ["H_M50", "H_triton7"]},
+                        "configs": cfg_order},
            "arms": {}, "configs": {}}
     res_path.write_text(json.dumps(out, indent=1))
 
     # ---- build the slot classification + revert sets -------------------
-    exh3 = json.loads(Path(EXH3_TABLE).read_text())
-    deft = json.loads((ROOT / DEF_TABLE).read_text())
+    exh3 = json.loads(Path(exh_src).read_text())
+    deft = json.loads((Path(DEF_TABLE) if Path(DEF_TABLE).is_absolute()
+                       else ROOT / DEF_TABLE).read_text())
     cls = classify(deft)
     cublas_keys = [k for k, (w, ic) in cls.items() if ic]
     triton_keys = [k for k, (w, ic) in cls.items() if not ic]
@@ -353,8 +387,11 @@ def main():
     print(f"[parent] slots={len(cls)} cuBLAS-DEF={len(cublas_keys)} "
           f"triton-DEF={len(triton_keys)}", flush=True)
 
-    # H_M50 first (keeps the M=50 cuBLAS->triton win): revert triton->triton.
-    configs = [("H_M50", triton_keys), ("H_triton7", cublas_keys)]
+    # H_M50 = revert triton-DEF slots (keeps cuBLAS->triton flips);
+    # H_triton7 = revert cuBLAS-DEF slots (keeps triton template swaps).
+    # Run order per cfg_order (B=1: H_M50 first; B=2: H_triton7 first).
+    revert_map = {"H_M50": triton_keys, "H_triton7": cublas_keys}
+    configs = [(name, revert_map[name]) for name in cfg_order]
     hybrid_out_path = ROOT / HYBRID_OUT
     adopted = None
 
@@ -436,7 +473,38 @@ def main():
     tr7 = out["configs"]["H_triton7"].get("rp", {})
     m50_ok = m50.get("clean") and m50.get("gate")
     tr7_ok = tr7.get("clean") and tr7.get("gate")
-    if adopted == "H_M50":
+    if BATCH == 2:
+        nc = out["protocol"]["n_cublas_def"]
+        nt = out["protocol"]["n_triton_def"]
+        if adopted == "H_triton7":
+            out["verdict"] = (
+                f"HYBRID_TRITON_PASS_B2: H_triton7 ({nt} triton-DEF slots "
+                f"EXHAUSTIVE template swaps kept, {nc} cuBLAS-DEF slots "
+                f"reverted) clean + gate PASS at B=2. Template swaps are "
+                f"the gate-safe family at B=2; the cuBLAS->triton flips "
+                f"are the drift source. Table = {HYBRID_OUT}.")
+        elif adopted == "H_M50":
+            out["verdict"] = (
+                f"HYBRID_M50_PASS_B2: H_triton7 FAIL but H_M50 ({nc} "
+                f"cuBLAS-DEF EXHAUSTIVE kept, {nt} triton-DEF reverted) "
+                f"clean + gate PASS at B=2: template swaps contribute to "
+                f"the drift; the flips are gate-safe. Table = "
+                f"{HYBRID_OUT}.")
+        elif m50_ok and tr7_ok:
+            out["verdict"] = (
+                f"HYBRID_BOTH_PASS_B2: both configs clean + gate PASS at "
+                f"B=2; adopted {adopted or 'H_triton7'} (first clean).")
+        else:
+            out["verdict"] = (
+                f"HYBRID_BOTH_FAIL_B2: neither config clean+gate PASS at "
+                f"B=2 (H_triton7 gate={tr7.get('gate')} "
+                f"clean={tr7.get('clean')} obsA={tr7.get('obs_max_abs', {}).get('A')} "
+                f"obsB={tr7.get('obs_max_abs', {}).get('B')}; H_M50 "
+                f"gate={m50.get('gate')} clean={m50.get('clean')} "
+                f"obsA={m50.get('obs_max_abs', {}).get('A')} "
+                f"obsB={m50.get('obs_max_abs', {}).get('B')}). Multi-slot "
+                f"drift; Phase 2 = per-slot greedy / targeted revert.")
+    elif adopted == "H_M50":
         out["verdict"] = (
             f"HYBRID_M50_PASS: H_M50 (6 cuBLAS->triton M=50 flips "
             f"EXHAUSTIVE, 7 triton->triton reverted) is deterministic + "
