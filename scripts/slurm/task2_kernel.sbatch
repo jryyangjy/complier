@@ -859,8 +859,15 @@ case "$PHASE" in
         # under EXHAUSTIVE; default space -> pin miss -> nondeterminism).
         # TASK25Z28_TABLE / TASK25Z28_REF_HASH set at submit from the 25z27
         # adopted table + its RP golden hash.
+        # TASK25Z28_BASE_TABLE (optional): paired A/B baseline pin table
+        # instead of the reduce-overhead baseline (e.g. a 25z31 reallocated
+        # table vs the stamped H_triton7).
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        extra_args=()
+        if [ -n "${TASK25Z28_BASE_TABLE:-}" ]; then
+            extra_args=(--base-table "$TASK25Z28_BASE_TABLE")
+        fi
         python benchmarks/task25z28_capstone.py \
             --table "${TASK25Z28_TABLE:?set TASK25Z28_TABLE}" \
             --ref-hash "${TASK25Z28_REF_HASH:-}" \
@@ -870,6 +877,7 @@ case "$PHASE" in
             --iters "${TASK25Z28_ITERS:-30}" \
             --warmup "${TASK25Z28_WARMUP:-5}" \
             --replays "${TASK25Z28_REPLAYS:-3}" \
+            "${extra_args[@]}" \
             --tag "${TASK25Z28_TAG:-t25z28}" ;;
     task25z29)
         # Phase VI Task 25z29: NON-ARGMIN gate-safe triton-template probe
