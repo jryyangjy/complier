@@ -5418,3 +5418,41 @@ D<0.03 / E<0.032573 / **F<0.037088**（比 B=1 0.03 更松）。
 - 预登记决策规则：STABLE_FAIL 或 VARYING_FAIL 且 3 attempt 的 obsC 全部
   > 0.033893 → 直接进 stage 2 hybrid（不再加 attempt）；若有 attempt 的
   obs 已接近 ceilings（任一 obs margin < 0.001）→ 加抽 2 attempt。
+
+## 10.74 Task 25z36 中期 —— att1/att2 VARYING_GATE_FAIL + B=2 收益空间离线分析
+
+**att1**（RP canary，board GPU-806baa89）：gate=**False**，仅 obsB=0.03108
+viol（ceiling 0.03，**+0.00108**）；A 0.027562 / C 0.025283 / D 0.022538 /
+E 0.018271 / F 0.023657 全过；hash_A 7f032d1d473f6943。pin 全 clean：
+400/400 GEMM、2941/2941 pw、0 freeze、0 rebmk、0 fusion_freeze。
+**att2**：gate=**False**，obsA=0.035972 viol（**+0.005972**）；obsB=0.029644
+（margin 仅 **+0.000356** → 已触发 §10.73 "加抽 2 attempt" 规则）；
+C 0.02905 / D 0.021755 / E 0.024464 / F 0.027273。pin 同样全 clean。
+
+**VARYING 模式判读**：违例项在 A↔B 间漂移（att1 仅 B，att2 A 大幅越限而
+B 贴边）。B=2 的 binding constraint = **A/B 贴 0.03 边界**（与 B=1 的
+C-bound 完全不同）。注意与 B=1 g0 实验的本质区别：B=2 每个 attempt 都
+**重新 capture** EXHAUSTIVE 表（841 候选的 argmin 随 timing draw 变化），
+obs 漂移 = **表方差**而非固定表的 gate 噪声 —— att1 与 att2 的表不同
+（hash_A 不同），att1 的 B 违例仅 +0.00108，重抽有实际通过概率。
+att3 运行中（job 29902，~52min @ 记录时）。
+
+**离线收益分析**（`scripts/b2_exh_vs_default_compare.py`，login 节点离线；
+att1 capture gemm_pw_table.json vs DEFAULT 参照 table_iter5.json，按
+**完整 cache_key**（stringified tuple 解析）匹配 —— ck[:40] 前缀匹配有
+歧义：3 个 key 共享前 40 字符）：
+- 13 slots（全 high precision）**全部正收益**；预测 GEMM 总时长
+  def 0.118048ms → exh 0.092640ms，**gain 25.41µs（−21.5%）**
+  （predicted，未 e2e 实测）。
+- 最大单槽：mm +6.88µs、mm +3.49µs、mm +2.59µs、mm +2.05µs ×2；
+  DEFAULT 选 cuBLAS 的 4 个 mm 槽中 EXHAUSTIVE 把其中 1 个翻成 triton。
+- 含义：B=2 EXHAUSTIVE 的 GEMM 收益空间（~25µs/predict）远小于 B=1
+  H_triton7 的 e2e −1.497ms，但 **pin 机制在 B=2 完全干净**（B=1 直接
+  EXHAUSTIVE 时 pin 有 miss）且 gate 极近（att1 仅 +0.00108）→ 继续
+  attempt 抽取是低成本高价值路径；若持续 fail，stage-2 hybrid（KEEP
+  triton flips / REVERT cuBLAS flips）可保留大部分收益并绕开 A/B 约束。
+
+**决策规则状态**（§10.73）：加抽 2 attempt 条件**已触发**（att2 B margin
++0.000356 < 0.001）→ att3 若 gate-FAIL，提交 2 个追加 attempt
+（fresh tag t25z36b，attempts 从 1 重新编号，cache dir 无碰撞）；
+EXHAUSTIVE_GATE_PASS → B=2 采纳表 → stage 2b robustness + capstone。
