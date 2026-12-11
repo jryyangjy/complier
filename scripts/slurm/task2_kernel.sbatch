@@ -949,8 +949,16 @@ case "$PHASE" in
         if [ -z "${TASK25Z31_REALLOC:-}" ]; then
             TASK25Z31_REALLOC='[{"flip": "bf16_50_720_4096", "funder": "f32_50_32_720"}, {"flip": "bf16_50_720_4096", "funder": "f32_50_720_32"}, {"flip": "bf16_50_720_4096", "funder": "bf16_15_50_241_12096"}]'
         fi
+        # Capstone protocol hooks (25z34): TASK25Z31_ROUNDS / _REPLAYS /
+        # _WIN_MS override the 25z28 capstone defaults (5/3/-0.05). 25z33
+        # showed n=5 is underpowered for a ~-0.09ms effect (29896 median
+        # -0.047 borderline; the pre-registered n=13 confirmation 29899
+        # gave -0.089, 12/13 wins), so powered runs pass --rounds 13.
         python benchmarks/task25z31_reallocation.py \
             --tag "${TASK25Z31_TAG:-t25z31}" \
+            --rounds "${TASK25Z31_ROUNDS:-5}" \
+            --replays "${TASK25Z31_REPLAYS:-3}" \
+            --win-ms "${TASK25Z31_WIN_MS:--0.05}" \
             --realloc "$TASK25Z31_REALLOC" ;;
     task25z32)
         # Phase VI Task 25z32: surgical 2-slot table — PURE-delta

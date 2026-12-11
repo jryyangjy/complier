@@ -5243,3 +5243,35 @@ child_surg_RP.json）是权威数据：
 2. 若 g0 关闭：M=50 denoise GEMM 模板/预算空间已穷尽（25z25→25z33 链），
    pivot 候选 = B=2 workload 表族 / prefill+vision region / 手写
    reduction-order-matching Triton kernel（TileLang sm_120 仍 broken）。
+
+## 10.69 Task 25z34 预登记 —— g0+a5 期权 draw（+g1+a5 对照），powered n=13
+
+**25z33 REALLOC_ADOPTED 已提交（d5c469a）**：t25z33_realloc 表 + capstone
+结果入库（force-add），README Status 更新，progress §10.66-10.68 入库。
+
+**25z34 设计（预登记于结果之前）**：复用 25z31 screening harness
+（task25z31_reallocation.py），pairs 文件
+`/cluster/data/users/yjy/FlowSpec/artifacts/task25z34_realloc_pairs.json`
+（经文件路径传参，规避 sbatch --export 逗号分割问题）：
+- **r0（主）**：flip g0（bf16_50_2048_720 down_proj，cuBLAS→triton）+
+  funder a5（f32_50_32_720，EXHAUSTIVE→DEFAULT revert）。dry-run 验证
+  forced=6/6 mism=0，net est **+0.358ms**（flip_gain 0.379 − funder_cost
+  0.021）——全部 6 个 gate-blocked flip 中最大收益；25z27 consumption
+  ΔA−0.0074/ΔC−0.0028/ΔD−0.0020 全改善，唯一负担 ΔF+0.0113（g0-alone
+  draw F=0.0336 违 +0.0036）。combo 级联的 F 压低（a5+g4 实测 ΔF 仅
+  +0.00107 vs 可加预测 +0.0096）是否迁移到 g0 **未测** —— 本 draw 即答案。
+- **r1（对照）**：flip g1（f32_50_720）+ 同一 funder a5。g1 是离
+  additive-F 界最近的 flip（违仅 +0.0008），但 net est 仅 +0.020ms
+  （大概率不过 −0.05 win rule）；价值 = F 约束是结构还是 draw 噪声的
+  判别数据点 + a5 funding 跨 flip 泛化性。
+- **capstone 协议（powered，沿 25z33）**：n=**13** 轮配对 vs stamped
+  H_triton7（--base-table），replays=3，win-ms −0.05 不变，ref-hash =
+  screening golden。29896 教训：n=5 对 ~−0.09ms 效应欠功效（SE(median)
+  ≈0.031），直接 n=13 一次定论。sbatch 新增 TASK25Z31_ROUNDS/_REPLAYS/
+  _WIN_MS 钩子（默认 5/3/−0.05 不变）。
+- **判词映射**：REALLOC_ADOPTED（capstone ROBUST_ADOPTED）→ g0 成为第
+  二个采纳表（拷入 results/，policy=budget_reallocation）；REALLOC_NO_WIN
+  → g0 gate-safe 但非净更快，M=50 flip 空间以数据关闭；REALLOC_NO_GATE →
+  两 pair 均未过 draw（按 draw-依存结论，关闭前至少再抽一次）；
+  REALLOC_V_FAIL/INCONCLUSIVE → 按错误记录。
+- 提交命令：`sbatch --export=ALL,TASK2_PHASE=task25z31,TASK25Z31_TAG=t25z34,TASK25Z31_REALLOC=/cluster/data/users/yjy/FlowSpec/artifacts/task25z34_realloc_pairs.json,TASK25Z31_ROUNDS=13,TASK25Z31_REPLAYS=3 scripts/slurm/task2_kernel.sbatch`
