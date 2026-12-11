@@ -5474,3 +5474,21 @@ PASS，直接得 B=2 采纳表；若全 FAIL，归因实验才有意义。
 +0.000356 < 0.001）→ att3 若 gate-FAIL，提交 2 个追加 attempt
 （fresh tag t25z36b，attempts 从 1 重新编号，cache dir 无碰撞）；
 EXHAUSTIVE_GATE_PASS → B=2 采纳表 → stage 2b robustness + capstone。
+
+**Capture 间 winner 漂移分析**（att1/att2/att3 capture 离线对比）：
+- winner 漂移率：att1↔att2 **10/13**、att3↔att1 **11/13**、att3↔att2
+  **9/13**；三次 capture 全稳定的槽仅 **2 个**（mm bf16 100×960×960 →
+  triton_mm-crig3、mm f32 100×1440×1440 → cuBLAS mm-cqrj）。
+- 但**predicted gain 跨 draw 稳定**：att1 25.41µs vs att3 24.86µs（差
+  2%）——EXHAUSTIVE 空间存在大量近优模板，不同 draw 选不同候选但总
+  性能相当。
+- **判读**：每个 attempt 的表是真正独立的"近优模板彩票"（≠ 固定表的
+  gate 噪声，也≠ B=1 g0 那种固定结构重测）——att1 的 B +0.00108 说明
+  边界附近的 draw 存在，加抽 attempt 是合理的抽样策略；同时漂移率与
+  B=1（8/10）一致，确认 autotune 选择方差是 capture 级现象，pin 表
+  （固定 winner）才是确定性载体。
+- **stage-2 hybrid 的 EXH 源选择**：用 **att1** capture（gate 最接近：
+  仅 B +0.00108）；task25z37 sbatch case 已就绪（TASK25Z37_EXH_TABLE
+  显式传入，无默认值）。hybrid 可构造性已离线验证：13/13 DEF winner
+  在 att1 EXH 候选集中，H_triton7（revert 3 cuBLAS-DEF）3/3 forced、
+  H_M50（revert 10 triton-DEF）10/10 forced、0 mismatches。
