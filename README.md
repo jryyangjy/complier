@@ -23,9 +23,14 @@ boards): the M=50 denoise GEMM family's low-occupancy cuBLASLt wmma kernels
 launches). Fusion-structure space search (task 25z23) is closed WITH DATA:
 9 gate-checked perturbations of the 4 pinned fusion timings find no draw
 beating REF_A4's margin (0.000512) — the table's structure is locally
-optimal. Next: EXHAUSTIVE GEMM search-space probe on the M=50 residual
-(task 25z24, job 29820).
-See **[docs/progress.md](docs/progress.md)** (§10.53–10.57) for the exact,
+optimal. EXHAUSTIVE GEMM search-space probe (task 25z24) concluded
+**FLIPS_FOUND**: on the M=50 residual, 8/13 slots flip from cuBLAS to Triton
+templates at -18%..-30.6% per call (BLOCK_M=16/N=16 fine tiles) — a real
+perf win, but its numerics are un-gated. In flight: task 25z25 (job 29859),
+the stage-2 adoption loop that rebuilds B=1 under EXHAUSTIVE with
+capture→freeze-fusion→replay-pin per attempt, early-stops at the first
+clean gate-PASS draw, and reports draw stability across retries.
+See **[docs/progress.md](docs/progress.md)** (§10.53–10.58) for the exact,
 current state and the next executable commands.
 
 ## Layout
