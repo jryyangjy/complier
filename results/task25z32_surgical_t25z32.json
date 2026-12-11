@@ -1,0 +1,156 @@
+{
+ "protocol": {
+  "phase": "task25z32_surgical",
+  "base": "H_triton7 (stamped FULL table; pw/fusion freezes kept)",
+  "slots_replaced": {
+   "g4_shape": "bf16_50_720_4096",
+   "a5_shape": "f32_50_32_720",
+   "g4_winner": "triton_mm-caewczry32aqdl6thlhmqbp3tku2ajn5hxqixa5fnrg6i4g7v37p",
+   "a5_winner": "triton_mm-cbhge3c57jnsoenyet6lcboobi2zfzaxulb5pmhyfvjhqxkvt5qg",
+   "n_slots": 13,
+   "changed_slots": 2
+  },
+  "orphan": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z31_r0_bf16_50_720_4096_x_f32_50_32_720_1796997651/full_table.json",
+  "additive_prediction": {
+   "A": 0.028293,
+   "B": 0.059985,
+   "C": 0.031818,
+   "D": 0.037031,
+   "E": 0.024874,
+   "F": 0.031876
+  },
+  "hypothesis": "pure 2-slot delta (no FRZ cascade): if H_triton7's pw/fusion freeze stays clean under the slot change AND the gate passes, the capstone measures the pure realloc perf delta (~-0.3ms expected); an F ~0.032 confirms the F-wall is slot-level truth",
+  "gate": "never-relaxed (task25c rule)",
+  "win_rule": "capstone median (surgical - H_triton7) p50A <= -0.05ms AND V_OK"
+ },
+ "build": {
+  "g4_shape": "bf16_50_720_4096",
+  "a5_shape": "f32_50_32_720",
+  "g4_winner": "triton_mm-caewczry32aqdl6thlhmqbp3tku2ajn5hxqixa5fnrg6i4g7v37p",
+  "a5_winner": "triton_mm-cbhge3c57jnsoenyet6lcboobi2zfzaxulb5pmhyfvjhqxkvt5qg",
+  "n_slots": 13,
+  "changed_slots": 2
+ },
+ "arms": {
+  "surg": {
+   "RP": {
+    "rc": 0,
+    "seconds": 315.7,
+    "role": "RP",
+    "cfg": "surg",
+    "pid": 3816859,
+    "search_space": "EXHAUSTIVE",
+    "search_space_env": "EXHAUSTIVE",
+    "cache_root": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z32_surg_1797005224/inductor",
+    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+    "canary": {
+     "obs_bit_hashes": {
+      "A": "63ca82f21fec0da2",
+      "B": "7c6d687083ab68ca",
+      "C": "fd1588dea674eef6",
+      "D": "81c07d3b584ab3d4",
+      "E": "648f01100dd6ba3d",
+      "F": "04834132a5e7ece9"
+     },
+     "obs_max_abs": {
+      "A": 0.027915,
+      "B": 0.056483,
+      "C": 0.032716,
+      "D": 0.035575,
+      "E": 0.024613,
+      "F": 0.023462
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "match_REF_A4": false,
+     "pin_stats": {
+      "lookups": 400,
+      "hits": 400,
+      "misses": 0,
+      "rebmk": 0,
+      "pw_lookups": 2434,
+      "pw_hits": 2422,
+      "pw_freeze": 12,
+      "pw_reuse": 2414,
+      "pw_recompile": 8,
+      "kernel_perf_bypass": 0,
+      "fusion_lookups": 72,
+      "fusion_hits": 72,
+      "fusion_freeze": 0
+     },
+     "fusion_timings": {
+      "c2af3bfhge4gxrei3mlttr6vfs4sif3gngei5oydzkpmygfpu6m6": {
+       "ms": 0.002335999975912273,
+       "src": "fresh-freeze"
+      },
+      "cvzygb22gfsthliwx3wymvpy3xd746toxe4l2yy25csgqgddo45e": {
+       "ms": 0.002047999994829297,
+       "src": "fresh-freeze"
+      },
+      "crb7nvzjc4v3ckq647s7xhlvvdwpu7usyue2oynz2hrwuagwoxmj": {
+       "ms": 0.005888000130653381,
+       "src": "fresh-freeze"
+      }
+     },
+     "n_pw_frozen": 51
+    }
+   }
+  }
+ },
+ "probe": {
+  "clean_pin": false,
+  "gate": true,
+  "obs_max_abs": {
+   "A": 0.027915,
+   "B": 0.056483,
+   "C": 0.032716,
+   "D": 0.035575,
+   "E": 0.024613,
+   "F": 0.023462
+  },
+  "gate_reason": "ok",
+  "golden_hash_A": "63ca82f21fec0da2",
+  "error": null,
+  "pin_stats": {
+   "misses": 0,
+   "pw_freeze": 12,
+   "rebmk": 0,
+   "fusion_freeze": 0,
+   "hits": 400,
+   "lookups": 400,
+   "pw_hits": 2422,
+   "pw_lookups": 2434
+  },
+  "pred_vs_meas": {
+   "A": {
+    "pred": 0.028293,
+    "meas": 0.027915
+   },
+   "B": {
+    "pred": 0.059985,
+    "meas": 0.056483
+   },
+   "C": {
+    "pred": 0.031818,
+    "meas": 0.032716
+   },
+   "D": {
+    "pred": 0.037031,
+    "meas": 0.035575
+   },
+   "E": {
+    "pred": 0.024874,
+    "meas": 0.024613
+   },
+   "F": {
+    "pred": 0.031876,
+    "meas": 0.023462
+   }
+  }
+ },
+ "verdict": {
+  "kind": "SURGICAL_NOT_CLEAN",
+  "reason": "H_triton7's pw/fusion freeze does NOT stay fully hit under the 2-slot change (see probe pin_stats): the fusion cascade breaks the pin; FRZ-refrozen FULL tables are the only valid unit"
+ }
+}
