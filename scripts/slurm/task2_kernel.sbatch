@@ -1535,6 +1535,8 @@ case "$PHASE" in
             --batch "${TASK31_BATCH:-1}" \
             --cur-table "${TASK31_CUR_TABLE:-results/autotune_pin_denoise_t25z33_realloc.json}" \
             --pin-table "${TASK31_PIN_TABLE:-results/autotune_pin_vision_ma_t30b1.json}" \
+            --envelope-src "${TASK31_ENV_SRC:-results/task25c_pin_probe_t25c.json}" \
+            --envelope-path "${TASK31_ENV_PATH:-phases.A0_base.obs_max_abs}" \
             --rounds "${TASK31_ROUNDS:-5}" \
             --iters "${TASK31_ITERS:-30}" --warmup "${TASK31_WARMUP:-5}" \
             --tag "${TASK31_TAG:-t31}" ;;

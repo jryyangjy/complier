@@ -66,6 +66,14 @@ for the full continuity log.
   `exh_h1_constraint`): golden `d83f056284da2262` reproduced 5/5
   hybrid arms under the full robustness protocol; **−0.94ms median
   5/5 vs reduce-overhead** (task25z46, job 29926, §10.86).
+- **Vision-layer candidate (§10.104, task30 B=2)**:
+  **`results/autotune_pin_vision_ma_t30b2.json`** (frozen-denoise
+  augment of t25z38; job 30991, fast board): VISION_PIN_GATE_PASS on
+  attempt 3/3 — the never-relaxed B=2 budget (thresholds all 0.03)
+  correctly rejected 2 of 3 stochastic draws; the passing table is
+  bit-identical (replays ×2, 546/546 hits). **Timing UNMEASURED**
+  (replay-only; paired probe in flight) and the gate margin is THIN
+  (obsB 0.029992 vs 0.03, 8e-6) — stamped as such.
 
 ### Cache-robustness protocol (prerequisite for any pin table)
 

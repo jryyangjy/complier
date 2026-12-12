@@ -76,6 +76,12 @@ def main():
     ap.add_argument("--warmup", type=int, default=5)
     ap.add_argument("--tag", default="t31")
     ap.add_argument("--out", default=None)
+    # gate envelope is workload-specific (same convention as task30):
+    # B=1 task25c phases.A0_base.obs_max_abs; B=2 task25m
+    # phases.A0_base.envelope
+    ap.add_argument("--envelope-src", default=str(
+        ROOT / "results" / "task25c_pin_probe_t25c.json"))
+    ap.add_argument("--envelope-path", default="phases.A0_base.obs_max_abs")
     args = ap.parse_args()
     print("hostname:", subprocess.run(["hostname"], capture_output=True,
                                       text=True).stdout.strip(), flush=True)
@@ -96,9 +102,12 @@ def main():
     import task25c_pin_probe as t25c
     t25c.torch = torch
     bit_hash = t25c._bit_hash
-    env_src = json.loads((ROOT / "results" /
-                          "task25c_pin_probe_t25c.json").read_text())
-    envelope = env_src["phases"]["A0_base"]["obs_max_abs"]
+    _env_doc = json.loads(Path(args.envelope_src).read_text())
+    for _k in args.envelope_path.split("."):
+        _env_doc = _env_doc[_k]
+    envelope = _env_doc
+    print("envelope from", args.envelope_src, args.envelope_path,
+          envelope, flush=True)
 
     from p2_multilevel import load_policy
     from run_smolvla import build_batch
@@ -230,10 +239,14 @@ def main():
     out = {"format": "flowspec-task31-v1",
            "verdict_PRE_REGISTERED": verdict,
            "protocol": {"rounds": args.rounds, "iters": args.iters,
-                        "gate": "task25c never-relaxed B=1 envelope",
+                        "gate": ("never-relaxed envelope from "
+                                 + args.envelope_src + " @ "
+                                 + args.envelope_path),
                         "harness_pin_install": False,
                         "cur_table": args.cur_table,
-                        "pin_table": args.pin_table},
+                        "pin_table": args.pin_table,
+                        "envelope_src": args.envelope_src,
+                        "envelope_path": args.envelope_path},
            "median_diff_ms": round(med, 3),
            "diffs_ms": [e["diff_mapin_minus_cur_ms"] for e in rounds],
            "wins": sum(1 for d in diffs if d < 0),

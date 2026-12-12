@@ -288,7 +288,11 @@ def mechanism_registry() -> list:
                      "golden across 2 boards) -> VISION_PIN_ROBUST_ADOPTED",
          "evidence": "task30 §10.102 (job 30857) + task31 §10.103 (job "
                      "30888) building on task29 §10.101 (job 30766); table "
-                     "results/autotune_pin_vision_ma_t30b1.json",
+                     "results/autotune_pin_vision_ma_t30b1.json. B=2 "
+                     "replication §10.104 (job 30991): gate PASS on draw "
+                     "3/3 (the tight B=2 0.03-threshold budget rejected "
+                     "draws 1-2), bit-identical, timing unmeasured, "
+                     "results/autotune_pin_vision_ma_t30b2.json",
          "interactions": ["REQUIRES vision=cg_consolidated_ma scope on top "
                           "of the table (max_autotune compile produces the "
                           "captured shapes); parent table must stay frozen "

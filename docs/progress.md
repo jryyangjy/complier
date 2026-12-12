@@ -7547,3 +7547,52 @@ never-relaxed 门控、executor pin 统计（无 harness 级安装，§10.98）�
 （归因→探针→ma 收益→确定性表→配对采纳）。候选后续：B=2 的
 vision-pin 复制（B=2 embed 8.57ms 占比更高，但需先建 B=2 门控
 envelope 下的捕获/验证流程）；或转向 §4 其余未动线。
+
+## §10.104 task30 B=2 复制：VISION_PIN_GATE_PASS（第 3/3 次尝试，紧门控拦下 2/3 抽取）（2026-12-12）
+
+### 实验（job 30991，B=2，板卡 806baa89 快板，约 64 分钟）
+
+前置：task30 harness 参数化 gate envelope（--envelope-src/--envelope-path；
+B=2 envelope 在 task25m_b2_t25m.json 的 phases.A0_base.envelope，与 B=1
+的 obs_max_abs 路径不同；离线验证双路径导航，提交 f8432ab）。
+基表 = 冻结的 B=2 denoise 表 t25z38（policy exh_h1_constraint）。
+
+### 结果：iter3 通过，门控在 B=2 显著更紧、且如实拦下了坏抽取
+
+- **3 次捕获尝试，每次 5 个新 vision 槽位**（M 维翻倍符合预期：
+  6144=2×3072 批量相机、384=2×192）：
+  - iter1 replay FAIL：obsB 0.033374 ≥ 0.03（envelope B 0.023455）
+  - iter2 replay FAIL：obsA 0.037249 ≥ 0.03
+  - **iter3 replay PASS + det**：6/6 obs 全过（worst B 0.029992、
+    A 0.028855——**边际极薄，obsB 距阈值仅 8e-6**），546/546 命中
+    0 miss，replay×2 逐位一致。
+- **胜者格局**：4/5 triton（mm 6144x768@768x3072 0.1307、
+  mm 6144x768@768x768 0.0385、mm 6144x3072 系 0.1485、addmm
+  6144x768 0.0384）+ ATen（mm 384x12288 0.0528）——与 B=1 相同的
+  混合模式。
+- **解读**：B=2 的错误预算远紧于 B=1（envelope 全部 ≤0.032，阈值一律
+  落到 0.03 下限），3 次随机抽取 2 次被拦——never-relaxed 门控按设计
+  工作；通过的 iter3 抽取是三次中的最干净者（ladder 未动用）。
+- **判定**：`VISION_PIN_GATE_PASS`（预注册第一分支）。
+
+### 计时声明的边界（诚实注记）
+
+replay-only（无配对基线臂）：B=2 下 ma+本表的计时收益**未测**。
+B=1 的配对同构是 task31 的 −1.237ms；B=2 embed 占比更高
+（8.57/9.06ms，§10.100），配对探针 warranted（task31 --batch 2，
+下一步）。另注：obsB 边际 8e-6 极薄——本表的 B=2 门控余量远小于
+B=1（B=1 worst C 余量 0.0017），任何数值环境变化都可能翻车，已写入
+表盖章（max_abs_worst 字段标注 THIN）。
+
+### 工件
+
+- 候选表（盖章 gate_verified：obs、3 次尝试史、THIN 边际注记、
+  winners、parent t25z38、workload B=2）：
+  results/autotune_pin_vision_ma_t30b2.json（force-add）
+- 结果：results/task30_vision_pin_t30b2.json（force-add）
+
+### 下一步
+
+task31 B=2 配对确认（harness 需同样参数化 envelope；cur = t25z38 +
+cg_consolidated vs mapin = t30b2 表 + cg_consolidated_ma，B=2
+envelope）；若 ROBUST_ADOPTED 则 B=1/B=2 双交付栈均含 vision 层。
