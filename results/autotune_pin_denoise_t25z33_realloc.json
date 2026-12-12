@@ -25,7 +25,7 @@
    "perf_baseline": "pin table results/autotune_pin_denoise_t25z26_hybrid.json",
    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-cea0d2b9-3644-3169-70af-c3fa2ca6fa51)",
    "perf_status": "TIMING_CONTAMINATED_BY_BIMODAL_ANOMALY",
-   "perf_caveat": "t25z49 (job 30044, board cea0d2b9): the built-in verdict ROBUST_ADOPTED median -0.564ms (9/13 wins) is NOT a valid perf claim. Pre-registered protocol (\u00a710.94): arm classification FAST<25ms; 11/13 rounds contaminated (6 intra-round FLIPs incl. -15.1/-17.5/-18.6ms artifacts, 5 both-slow); only 2 valid both-FAST rounds (P6 -0.080, P8 -1.008). CG instrumentation clean everywhere (skips=0, rerecord=0 all arms) - not a cudagraph mechanism. The AUTHORITATIVE perf claims remain the fast-board measurements: -0.089ms 12/13 (task25z33, board 806baa89) over this table; -1.497ms 5/5 (task25z28) for the H_triton7 base. Valid t25z49 contributions: numerics/determinism FINAL (golden x3 + 26 gate-PASS arms) + robustness stamp + board-generalization of the anomaly (2nd board, after cf366ddb).",
+   "perf_caveat": "t25z49 (job 30044, board cea0d2b9): the built-in verdict ROBUST_ADOPTED median -0.564ms (9/13 wins) is NOT a valid perf claim. Pre-registered protocol (\u00a710.94): arm classification FAST<25ms; 11/13 rounds contaminated (6 intra-round FLIPs incl. -15.1/-17.5/-18.6ms artifacts, 5 both-slow); only 2 valid both-FAST rounds (P6 -0.080, P8 -1.008). CG instrumentation clean everywhere (skips=0, rerecord=0 all arms) - not a cudagraph mechanism. The AUTHORITATIVE perf claims remain the fast-board measurements: -0.089ms 12/13 (task25z33, board 806baa89) over this table; -1.497ms 5/5 (task25z28) for the H_triton7 base. Valid t25z49 contributions: numerics/determinism FINAL (golden x3 + 26 gate-PASS arms) + robustness stamp + board-generalization of the anomaly (2nd board, after cf366ddb). UPDATE (t25z50, job 30296, fast board 806baa89, clocks healthy 2542->2640-2880MHz all arms): 5-round rerun did NOT reproduce the -0.089ms \u2014 per-round diffs [+0.988,+1.006,+0.085,-0.098,+0.798], median +0.798, with IDENTICAL bitstreams (golden x2 more, V_OK). The original 29899 session was tight (base spread 0.21ms, 12/13 wins); today's session spread >1.3ms with no clock dip recorded. Conclusion: sub-millisecond paired diffs on this platform are execution-state dominated (bitstream-identical runs vary); -0.089ms is a single tight-session measurement \u2014 treat as an upper-bound expectation, while the -1.497ms (25z28, ~8%) effect is far above the noise scale and robust.",
    "perf_median_diff_ms_valid_rounds_only": {
     "n": 2,
     "diffs_ms": [
@@ -33,6 +33,11 @@
      -1.008
     ],
     "note": "insufficient n for adoption"
+   },
+   "perf_reproduction": {
+    "t25z33_29899": "median -0.089, 12/13 (tight session)",
+    "t25z50_30296": "median +0.798, 1/5 (noisy session, clocks healthy)",
+    "t25z49_30044": "TIMING_CONTAMINATED (bimodal board)"
    }
   },
   "capture_provenance": {

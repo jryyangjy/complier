@@ -7120,3 +7120,60 @@ t25z33_realloc：**数值/确定性/健壮性协议 FULLY VERIFIED**（golden
 26 臂 gate）；性能权威声明 = 25z33 原快板配对（−0.089ms 12/13）
 + 25z28 H_triton7（−1.497ms 5/5）。计时异常作为**平台现象**记录在
 案，不影响交付判定（交付声明全部有快板出处）。
+
+## §10.96 t25z50 时钟归因 + t3c_r2 三层 profiling 落地；执行态方差统一归因（2026-12-12）
+
+### t25z50（job 30296，快板 806baa89，5 轮 + 时钟仪表，ExitCode 0:0）
+
+- V0 golden `c6868ca4e929bd86` 再现（跨第 6 个 job），V_OK=True；
+  全部 10 臂 gate=True、clean。**慢模式未在快板出现**（10/10 FAST，
+  17.24–19.39ms）。
+- **时钟归因**：全部臂 clocks.sm 2542–2550（pre）→ 2640–2880
+  （post），温度 36–45°C，功率 188–214W —— 无任何节流迹象。
+  R1/R2 hybrid +1ms 偏移**不是 SM 时钟现象**；CG skips/rerecord
+  全零。慢模式归因在快板上不可测（无慢窗），保持开放——已提交的
+  时钟仪表将在任何未来慢窗运行时自动记录。
+- **配对结果**：diffs [+0.988, +1.006, +0.085, −0.098, +0.798]，
+  median +0.798 → 内置 ROBUST_PERF_NEG（win rule −0.05）。
+  对照原 t25z33（29899，同板）：base 18.136–18.343（spread 0.21），
+  hybrid 18.010–18.256（spread 0.25），12/13 wins，median −0.089
+  ——原 session 极紧；今日 session spread >1.3ms。
+- **统一归因（重要方法论结论）**：同一 GPU、bitstream 全同
+  （golden 跨 6 job）的情况下，配对 p50 在 ±1ms 量级波动且无时钟
+  解释 → **本平台亚毫秒级配对差由执行态主导**（内存布局/驱动态
+  等；cudagraph 重记录已排除）。t25z47/49 的双模（1.7–1.9×）是
+  同一执行态方差分布的极端尾部，只是幅度不同。
+- **对声明的影响**：−1.497ms（25z28，~8%）远高于噪声尺度，稳健；
+  **−0.089ms（25z33，0.5%）降级为"单次紧 session 测量，今日
+  n=5 未复现"**——按上界期望对待。表 perf_caveat 已更新
+  （perf_reproduction 三元组：29899 紧 / 30296 噪声 / 30044 污染）。
+
+### t3c_r2（job 30319，GPU aa54d94c，修复版脚本）——§10.93 完成
+
+- 闭包重绑定 bug 修复（wrapper 捕获旧 dict；重绑定后读数全零——
+  离线复现验证后改 in-place clear）。
+- **三层数据全部真实**：Region（embed_prefix 6.47ms 最大单区域、
+  prefill_vlmf 1.96、denoise_step 0.803/步×10）；Kernel（gemm
+  4743×/3it、cudagraph_replay 36、类别分布）；E2E（pinned 19.505
+  vs baseline 20.295，正常模式）。
+- **Region 层独立佐证 pin 声明**：denoise_step 0.803 vs 0.942
+  （−0.14ms/步 ×10 ≈ −1.4ms，与 25z28 −1.497ms 一致）。
+- 首跑 t3c（40c915e4）另证：baseline 臂 p50 37.7/min 18.8 = 该卡
+  瞬时慢窗——慢模式跨卡出现（cf366ddb、cea0d2b9、40c915e4 瞬时），
+  806baa89/3fe4797c/aa54d94c 干净。
+- 消费端验证：profile_context_info() 取最新工件、紧凑摘要正确、
+  build_context['profile'] 就绪。**§3 统一 AI Context 至此完整**
+  （IR/shapes/region/historical + passes + kernel verdicts + pin
+  tables + mechanisms + gpu_constraints + profile）。
+
+### 提交
+
+- 2079fb3（脚本修复 + t3c 首跑工件）、f0fab00（t3c_r2 工件）、
+  本节 + 表更新（随后提交）。
+
+### 下一步
+
+- §4：以当前 B=1/B=2 最优为基准的 E2E 重画像（可复用
+  task3_context_profile 工件 + 跨层研究选题）。
+- §5：11 方法对比实验设计（复用 p5_ai_experiment/p3_search/
+  task25l 架构；arm 已含 ai-runtime；one-shot vs 多候选成本分报）。
