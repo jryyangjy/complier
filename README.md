@@ -9,8 +9,26 @@ This is a *compiler* project, not a robot-model project: no training, no agentic
 Read **[AGENTS.md](AGENTS.md)** first.
 
 ## Status
-**Phase VII complete — cross-slot budget reallocation adopted; B=1 converged;
-B=2 pivot in progress** (§10.53–10.73). The definitive deterministic system
+**Phase VII — B=1 deliverable converged; B=2 cache-robustness saga RESOLVED
+(§10.53–10.83); B=2 paired-perf verdict pending (task25z44)**. The
+B=2 pin-table reproducibility mystery is closed: two INDEPENDENT
+contamination mechanisms were identified and fixed — (1) a shared
+`TORCHINDUCTOR_CACHE_DIR` feeds stale worker-side `.best_config` entries
+(25z41_a: 13 prefill pw kernels silently leak, d83f→6733); (2) the
+`autotune_local_cache=False` "leak kill" flag is ITSELF toxic (25z43
+factorial: flag+private-dir still diverged with 113 GEMM partial-slot
+misses — the flag changes the inductor_meta baked into template modules →
+PyCodeCache key → `TritonTemplateCaller.hash_key` → table candidate hashes
+mismatch). **Final fix = private fresh inductor cache dir per pinned
+process (startup-level) + atlc default**; golden reproduced 4× across
+both workloads with misses=0 (25z40/25z41-C/25z43-B/25z43-D). The
+B=2 EXH+H1 table (`autotune_pin_b2_t25z38_exh_h1.json`) now meets the
+environment-independent V_OK half of the frozen promotion rule; task25z44
+measures the paired perf win vs reduce-overhead (win rule: median
+(hybrid−base) p50 ≤ −0.3ms over 5 rotated rounds + gate PASS, never
+relaxed) — ROBUST_ADOPTED promotes it to the B=2 deliverable.
+
+The definitive deterministic system
 for B=1 is `t25z33_realloc`
 (`results/autotune_pin_denoise_t25z33_realloc.json`, policy `budget_reallocation`,
 workload B=1): the EXHAUSTIVE-hybrid `H_triton7` base **plus one funded M=50
@@ -48,7 +66,7 @@ harness is now B-parameterized via `FLOWSPEC_BATCH`; B=2 envelope from
 task25m_b2: C ceiling 0.033893 tighter, F ceiling 0.037088 looser than
 B=1); the B=2 DEFAULT-space reference (13 slots, winner-only) exists for
 the hybrid fallback. See **[docs/progress.md](docs/progress.md)**
-(§10.53–10.73) for the exact, current state and the next executable
+(§10.53–10.83) for the exact, current state and the next executable
 commands.
 
 ## Layout

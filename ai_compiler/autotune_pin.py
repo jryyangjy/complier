@@ -199,19 +199,23 @@ class AutotunePin:
     """
 
     def __init__(self, table: dict | None = None, mode: str = "pin",
-                 record: bool = False, isolate_local_cache: bool = True):
+                 record: bool = False, isolate_local_cache: bool = False):
         assert mode in ("capture", "pin")
         self.mode = mode
         self.record = record  # capture mode: append full decision records
-        # Task 25z43: factor axis for the 25z42 leak kill (see install()).
-        # True (default, 25z42 behavior): force
-        # config.autotune_local_cache=False so the compile workers never
-        # read/write .best_config and PersistentCache skips its local JSON
-        # — kills both stale-read surfaces of a dirty inductor cache dir.
-        # False: leave the golden-run default (25z40/25z41-C ran atlc=True;
-        # with a private fresh cache dir the flag is redundant, and the
-        # factorial run can exclude its codegen-visible meta change as a
-        # variable).
+        # Task 25z43 VERDICT (job 29923): the 25z42 autotune_local_cache=
+        # False leak kill is REVERTED — default False means install() no
+        # longer flips the flag. The 4-arm factorial proved the flag itself
+        # breaks table reproducibility: atlc=False + private fresh dir
+        # still diverged (113 GEMM partial-slot misses — atlc=False changes
+        # the inductor_meta baked into template modules -> PyCodeCache key
+        # -> TritonTemplateCaller.hash_key -> table candidate hashes
+        # mismatch), while atlc default + private dir reproduced golden on
+        # both workloads with misses=0. The worker .best_config leak
+        # (25z41_a=6733) is a shared-dir phenomenon — the fix is a fresh
+        # private TORCHINDUCTOR_CACHE_DIR per pinned process (see
+        # benchmarks/task25z28_capstone.py startup), NOT this flag.
+        # isolate_local_cache=True remains as a re-validation axis only.
         self.isolate_local_cache = isolate_local_cache
         t = table or {}
         self.table = {
@@ -564,6 +568,17 @@ class AutotunePin:
         # this flag (tested: TORCHINDUCTOR_AUTOTUNE_LOCAL_CACHE=0 is inert),
         # so the in-process set is the only channel. Must happen at install
         # time = before any codegen; restore on uninstall.
+        # Task 25z43 VERDICT (job 29923): this flip is OFF by default
+        # (isolate_local_cache=False). The factorial proved the flag itself
+        # is toxic to table replay: atlc=False changes the inductor_meta
+        # codegen bakes into generated template modules -> PyCodeCache key
+        # -> TritonTemplateCaller.hash_key -> the table's candidate hashes
+        # mismatch (113 GEMM partial-slot misses even with a private fresh
+        # cache dir), while atlc default + private fresh dir reproduces
+        # golden on both workloads with misses=0. The leak above is a
+        # SHARED-DIR phenomenon: the fix is a fresh private
+        # TORCHINDUCTOR_CACHE_DIR per pinned process (capstone startup),
+        # never this flag.
         from torch._inductor import config as _inductor_config
         orig_atlc = _inductor_config.autotune_local_cache
         if pin.mode in ("pin", "capture") and pin.isolate_local_cache:

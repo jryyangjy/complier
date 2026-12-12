@@ -1298,6 +1298,44 @@ case "$PHASE" in
             --kill-local-cache false ) || rcD=$?
         echo "=== task25z43 arm D rc=$rcD ==="
         echo "=== task25z43 done: artifacts=$_R ===" ;;
+    task25z44)
+        # Phase VII Task 25z44: B=2 paired perf capstone — EXH+H1 vs
+        # reduce-overhead under the FINAL robust fix (private fresh
+        # inductor cache dir + atlc default; 25z43 verdict §10.83).
+        # Pre-registered win rule (capstone protocol, unchanged since
+        # 25z28): median over 5 rotated paired rounds of
+        # (hybrid p50A - base p50A) <= -0.3ms AND V_OK (1 fresh pin
+        # replay bit-identical to golden d83f056284da2262 + _clean
+        # + gate PASS, never-relaxed). ROBUST_ADOPTED => the capstone
+        # stamps meta.policy/workload/gate_verified into the table =>
+        # EXH+H1 becomes the B=2 deliverable (frozen rule satisfied:
+        # env-independent V_OK + perf win). ROBUST_PERF_NEG => EXH+H1
+        # stays a candidate; B=2 deliverable decision stays with the
+        # DEFAULT-space reference; no deliverable promotion.
+        # Env: FX_GRAPH_CACHE=0 + EXHAUSTIVE (required for hybrid kept
+        # winners — same protocol as the 25z28 B=1 -1.497ms win);
+        # --kill-local-cache=false EXPLICIT (25z43: the flag is toxic;
+        # the private dir is the fix); FLOWSPEC_PIN_CACHE_BASE points
+        # at the artifact dir so the private cache is forensically
+        # inspectable afterwards.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        _R=/cluster/data/users/yjy/FlowSpec/artifacts/task25z44_${TASK25Z44_TAG:-t25z44}_$$
+        mkdir -p "$_R"
+        export FLOWSPEC_PIN_CACHE_BASE="$_R"
+        export FLOWSPEC_BATCH=2
+        echo "=== task25z44 B=2 paired perf; artifact dir $_R ==="
+        rc=0
+        ( python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_b2_t25z38_exh_h1.json \
+            --ref-hash d83f056284da2262 \
+            --policy exh_h1_constraint --workload B=2 \
+            --tag "t25z44" --replays 1 --rounds 5 --forensics \
+            --kill-local-cache false ) || rc=$?
+        echo "=== task25z44 rc=$rc; artifacts=$_R ==="
+        grep -E "^\[V0\]|^\[P[0-9]\]|^VERDICT" \
+            /cluster/data/users/yjy/FlowSpec/logs/task2_"${SLURM_JOB_ID}".out \
+            | tail -20 || true ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

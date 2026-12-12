@@ -154,17 +154,21 @@ def main():
                          "provenance when a replay is deterministic but "
                          "hash-divergent from its golden.")
     ap.add_argument("--kill-local-cache", choices=("true", "false"),
-                    default="true",
-                    help="Task 25z43 factorial axis: 'true' (25z42 fix) "
-                         "forces config.autotune_local_cache=False at "
-                         "startup AND in every pin install (kills the "
-                         "worker .best_config / PersistentCache-local read "
-                         "surfaces, at the cost of a codegen-visible meta "
-                         "change); 'false' restores the golden-run default "
-                         "(25z40/25z41-C both ran atlc=True). The private "
-                         "inductor cache dir (below) is ALWAYS on — it is "
-                         "the proven golden condition; this flag isolates "
-                         "whether the meta change itself has side effects.")
+                    default="false",
+                    help="Experimental axis, DEFAULT 'false' after the "
+                         "task25z43 verdict: 'true' (the 25z42 fix) forces "
+                         "config.autotune_local_cache=False at startup AND "
+                         "in every pin install — 25z43 PROVED this flag "
+                         "itself BREAKS table reproducibility (atlc=False "
+                         "+ private fresh dir still diverged: 113 GEMM "
+                         "partial-slot misses, miss_detail forensics — "
+                         "atlc=False changes the inductor_meta baked into "
+                         "generated template modules -> PyCodeCache key -> "
+                         "TritonTemplateCaller.hash_key -> table candidate "
+                         "hashes mismatch). 'false' = golden condition: "
+                         "atlc default + the private fresh inductor dir "
+                         "below (always on), which reproduces golden on "
+                         "both workloads (25z43 arms B/D). Keep 'false'.")
     args = ap.parse_args()
 
     global torch
@@ -179,22 +183,22 @@ def main():
     print("torch", torch.__version__, flush=True)
     torch.manual_seed(0); torch.cuda.manual_seed_all(0)
 
-    # Task 25z42: kill the worker .best_config leak at its source (see
-    # autotune_pin.install): codegen bakes autotune_local_cache=False into
-    # every kernel's inductor_meta -> the async_compile workers (fresh
-    # interpreter processes via subprocess.Popen) never read/write
-    # .best_config, so full candidate lists survive to the parent where
-    # the pin's atoc/cdt hooks serve the table. The pin install sets this
-    # too; setting it here covers any pre-pin compilation (the ref forward
-    # is eager today, but a future protocol change must not reopen the
-    # hole). NOTE (25z43): the leak kill alone is NOT sufficient — the
-    # 25z42_a replay (flag on, shared cache) still diverged (bcec) because
-    # the ambient shared TORCHINDUCTOR_CACHE_DIR contaminates compile-time
-    # autotune decisions through several surfaces (stale .best_config for
-    # prefill pw, PersistentCache-local GEMM timings, era-mixed template
-    # module keys). The private fresh cache dir below is the proven golden
-    # condition (25z40 arm1 / 25z41 armC); --kill-local-cache is the
-    # factorial axis that isolates any residual meta-change side effect.
+    # Task 25z43 VERDICT (job 29923, 4-arm factorial): the 25z42
+    # autotune_local_cache=False "leak kill" is REVERTED — the flag itself
+    # breaks table reproducibility. Evidence: atlc=False + PRIVATE fresh
+    # dir still diverged (arm A 4e9ce3d8 / arm C cb7c458d, misses=113,
+    # rebmk=13 — identical miss signature to the shared-dir 25z42_a run),
+    # while atlc default + private dir reproduced golden on BOTH workloads
+    # (arm B d83f056284da2262 / arm D 0bbe4907db1c94c4, misses=0). The new
+    # miss_detail forensics show all 113 misses are GEMM partial-slot:
+    # atlc=False changes the inductor_meta codegen bakes into generated
+    # template modules (codegen/triton.py:3995) -> module source changes ->
+    # PyCodeCache key changes -> TritonTemplateCaller.hash_key
+    # (select_algorithm.py:2002) changes -> the table's candidate hashes
+    # (recorded at atlc=True golden capture) no longer match. The worker
+    # .best_config leak (25z41_a=6733, 13 prefill pw kernels) is a SHARED-
+    # DIR phenomenon, fixed by the private fresh dir below — no flag needed.
+    # --kill-local-cache stays only as a re-validation axis, default false.
     import torch._inductor.config as _inductor_config
     if args.kill_local_cache == "true":
         _inductor_config.autotune_local_cache = False
@@ -206,11 +210,13 @@ def main():
     # lru_cache(1) — the SubprocPool workers are spawned ONCE per process
     # and inherit TORCHINDUCTOR_CACHE_DIR at first pool creation; a later
     # per-install redirect would leave the workers on the stale dir.
-    # Evidence chain: fresh inductor dir reproduces the golden hash twice
-    # (25z40 arm1 all-fresh; 25z41 armC fresh-ind + shared-triton), while
-    # every shared-dir run diverged under BOTH atlc states (25z41_a=6733,
-    # 25z42_a=bcec; 25z39-era modules show 27pw+8tem -> 26pw+13tem /
-    # 27pw+12tem structure drift with atlc=True). Structure is a function
+    # Evidence chain: fresh inductor dir reproduces the golden hash FOUR
+    # times at atlc default (25z40 arm1 all-fresh; 25z41 armC fresh-ind +
+    # shared-triton; 25z43 armB B=2 d83f; 25z43 armD B=1 0bbe), while every
+    # shared-dir run diverged (25z41_a=6733 via the worker .best_config
+    # leak; 25z39-era modules show 27pw+8tem -> 26pw+13tem / 27pw+12tem
+    # structure drift). This private dir IS the fix (cache-isolation
+    # constraint: a pinned run needs a fresh TORCHINDUCTOR_CACHE_DIR). Structure is a function
     # of compile-time autotune winners: tem kernels bake config_args into
     # the module source, TritonTemplateCaller.hash_key = name + template
     # module PyCodeCache key — so warm-era contamination flips template-vs

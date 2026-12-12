@@ -6123,3 +6123,92 @@ SEARCH_SPACE=EXHAUSTIVE`、`FLOWSPEC_PIN_CACHE_BASE=$_R`（artifact
 **deliverable 决策维持冻结**（§10.79/§10.80 规则不变）：环境无关
 capstone V_OK + 性能收益之前，EXH+H1 不定为 B=2 deliverable；
 H1_top4 维持现状。
+
+## 10.83 Task 25z43 判决（job 29923）—— flag 本身即污染源（¬A∧B golden）；
+## 最终修复 = 私有 fresh inductor 目录 + atlc 默认；flag 回退；25z44 性能对比预登记
+
+### 25z43 实测结果（4 臂因子，单 job，全部私有 fresh inductor 目录）
+
+| 臂 | workload | kill（atlc） | obsA | gate | misses | pw_freeze | rebmk | fus_freeze | wall_s |
+|---|---|---|---|---|---|---|---|---|---|
+| A | B=2 | true（False） | 4e9ce3d8fe5df271 ✗ | FAIL | 113 | 27 | 13 | 8 | 516.6 |
+| B | B=2 | false（默认 True） | **d83f056284da2262 ✓** | **PASS** | **0** | **0** | **0** | **0** | 349.4 |
+| C | B=1 | true（False） | cb7c458d0344769c ✗ | FAIL | 113 | 22 | 13 | 5 | 434.0 |
+| D | B=1 | false（默认 True） | **0bbe4907db1c94c4 ✓** | **PASS** | **0** | **0** | **0** | **0** | 291.6 |
+
+- B/D 臂完美 golden：misses=0、pw=2455/2455（B=2）与 2228/2228（B=1）、
+  gemm=400/400、fusion 全中、gate PASS、ref_A_match=True。
+  （JSON verdict=V_FAIL 仅因 --rounds 0 无配对性能轮，phase_V 本身 V_OK。）
+- A/C 臂失败签名与 25z42（共享目录 + atlc=False）**完全一致**：
+  misses=113、rebmk=13、gemm=287/400 ⇒ **私有目录没有改变 A/C 的结果
+  —— 因为污染源根本不是目录，而是 flag 本身**。
+
+### 判读（按 §10.82 预登记判读图）
+
+**¬A∧B golden（B=2）且 ¬C∧D golden（B=1）⇒ flag 的 meta 变更有副作用
+→ 回退 flag。最终修复 = 私有 fresh 目录 + atlc 默认。**
+
+### miss_detail forensics 确证机制（25z43 新增落盘字段首次立功）
+
+- A/C 臂 113 个 miss **全部为 GEMM `partial-slot`**（op=addmm/mm/bmm，
+  cache_key 为 denoise GEMM 形状：M=100/M=50 的 mm/addmm + M=30/M=15
+  的 bmm）——槽存在（inputs-repr key 稳定）但**槽内候选 hash 全不匹配**。
+- 机制链（闭环）：`autotune_local_cache=False` → codegen/triton.py:3995
+  把该状态烘进生成模板模块的 inductor_meta → 模块源码变 → PyCodeCache
+  key 变 → `TritonTemplateCaller.hash_key`（select_algorithm.py:2002，
+  = name + 模板模块 PyCodeCache key）变 → 表中候选 hash（golden capture
+  时 atlc=True 记录）失配 → partial-slot miss → 13 个 rebmk（现场
+  benchmark 抽签）→ template-vs-ATen 翻转 → 结构级联 → pw/fusion
+  freeze（A: 27/8，C: 22/5）→ hash 发散。
+- 这同时解释了 25z42 的"第二污染面"之谜：**不存在第二个目录污染面**——
+  25z42_a 的 113 misses 全部来自 flag；25z41_a 的 6733（13 个 prefill
+  pw 静默泄漏）才是共享目录现象（worker 读 stale .best_config）。
+  两个独立机制，此前被"共享目录"单一归因混淆。
+- 共享目录下的真实危害（25z41_a=6733）由私有目录消除：fresh 目录无
+  stale .best_config 可读 → worker 全候选 → atoc hook 全触发 →
+  B/D 臂 misses=0 证实。
+
+### 最终修复（已实现，离线验证）
+
+- **缓存隔离约束（正式声明）**：pinned 运行必须在**进程启动期**拥有
+  fresh 私有 `TORCHINDUCTOR_CACHE_DIR`（SubprocPool lru_cache(1)，
+  worker 首次 spawn 时继承 env）；capstone 启动即
+  `mkdtemp(prefix="flowspec_pin_ind_", dir=FLOWSPEC_PIN_CACHE_BASE)`
+  覆写 env（恒开）。triton cubin 缓存保持共享（25z41-C 证实无害）。
+- `benchmarks/task25z28_capstone.py`：`--kill-local-cache` 默认改
+  **"false"**（flag 回退；保留为再验证轴）；启动注释更新为 25z43 判决。
+- `ai_compiler/autotune_pin.py`：`isolate_local_cache` 默认改 **False**
+  （install() 不再翻 flag；生产路径 compiler.py:1007 / pin_pipeline.py
+  均不传参 → 默认 False → atlc 保持 torch 默认 True = golden 捕获条件）；
+  还原条目保留（无害）。
+- **golden 复现计数（atlc 默认 + fresh 目录）**：4 次
+  （25z40 arm1、25z41 armC、25z43 armB、25z43 armD），跨 B=1/B=2、
+  跨 job。
+- 离线验证：py_compile ✓（两文件）、bash -n ✓。
+
+### deliverable 决策状态更新
+
+冻结规则（§10.79/§10.80）两个条件：
+1. **环境无关 capstone V_OK** —— **已满足**（25z43 B/D：两个 workload
+   均 golden + gate PASS + misses=0；缓存隔离约束已正式声明并内建于
+   capstone）。
+2. **性能收益（配对）** —— 待测 → **task25z44 预登记**（下）。
+
+### task25z44 预登记（B=2 配对性能对比，单 job）
+
+- 单臂：B=2，EXH+H1 表（t25z38）vs **reduce-overhead 基线**，
+  `--replays 1 --rounds 5 --forensics --kill-local-cache false`，
+  轮次顺序旋转（奇数轮 base→hybrid，偶数轮反向）消系统漂移。
+- **胜则（capstone 内建，自 25z28 未变）**：5 轮配对
+  `median(hybrid p50A − base p50A) <= −0.3ms` **且** V_OK（1 次 fresh
+  pin replay 与 golden d83f056284da2262 bit 一致 + _clean + gate
+  PASS，永不放宽）⇒ `ROBUST_ADOPTED` ⇒ capstone 自动 stamp
+  meta.policy/workload/gate_verified ⇒ **EXH+H1 晋升 B=2 deliverable**
+  （冻结规则满足）。
+- `ROBUST_PERF_NEG`（V_OK 但 median > −0.3ms）⇒ EXH+H1 维持候选，
+  B=2 deliverable 决策维持 DEFAULT-space 参考；**不晋升、不关闭**
+  （继续按用户指令探索其他 M=50 方向）。
+- 协议一致性：FX_GRAPH_CACHE=0 + EXHAUSTIVE（hybrid 保留获胜者所
+  需；与 25z28 B=1 −1.497ms 胜利完全同一协议）；
+  `FLOWSPEC_PIN_CACHE_BASE=$_R`（私有缓存落 artifact 目录供事后
+  forensics）。预计 wall ~45–60min（25z28 B=1 全程 42min）。
