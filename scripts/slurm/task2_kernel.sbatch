@@ -1516,6 +1516,9 @@ case "$PHASE" in
         mkdir -p "$FLOWSPEC_PIN_CACHE_BASE"
         python benchmarks/task30_vision_pin.py \
             --base-table "${TASK30_BASE_TABLE:-results/autotune_pin_denoise_t25z33_realloc.json}" \
+            --batch "${TASK30_BATCH:-1}" \
+            --envelope-src "${TASK30_ENV_SRC:-results/task25c_pin_probe_t25c.json}" \
+            --envelope-path "${TASK30_ENV_PATH:-phases.A0_base.obs_max_abs}" \
             --attempts "${TASK30_ATTEMPTS:-3}" \
             --tag "${TASK30_TAG:-t30}" ;;
     task31_vision_pin_pair)
