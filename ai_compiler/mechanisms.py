@@ -104,7 +104,12 @@ def mechanism_registry() -> list:
          "measured": "median -0.089ms OVER the exhaustive_hybrid table, "
                      "12/13 paired wins, 2 replays bit-identical, gate "
                      "PASS (ref c6868ca4e929bd86) — the B=1 best measured "
-                     "so far; full-protocol rerun (t25z49) in flight",
+                     "so far. t25z49 full-protocol rerun FINAL: numerics/"
+                     "determinism VERIFIED cross-job, timing "
+                     "TIMING_CONTAMINATED (bimodal anomaly, §10.95); "
+                     "t25z50 (§10.96): the -0.089 did NOT reproduce in a "
+                     "noisy window -> treat as single tight-session "
+                     "upper bound, NOT a cross-session-robust claim",
          "evidence": "task25z31/33 (§10.74-77)",
          "interactions": ["mechanism: the numerics gate acts as a SHARED "
                           "per-slot error budget — reverting one KEEP "
@@ -221,6 +226,48 @@ def mechanism_registry() -> list:
          "interactions": ["tables stamped with meta.robustness record the "
                           "protocol standing (pin_table_info surfaces it)"],
          "conditions": None},
+        # ---------------- §5 measured decision facts (task26) -----------
+        {"id": "cross_layer_full_stack_only", "layer": "Contract",
+         "axis": "arm-scope completeness (graph/region/kernel/runtime/full)",
+         "verdict": "contract",
+         "measured": "11-method comparison (§5): the AI one-shot FULL "
+                     "plan matches the best-measured oracle within "
+                     "platform noise in BOTH workloads (+0.109ms B=1, "
+                     "+0.097ms B=2; fewest kernel launches; bit-identical "
+                     "B=2 numerics 0.0260 vs the manual stack; ZERO GPU "
+                     "search budget vs random search's ~20-28 GPU-min). "
+                     "NO single-layer arm reproduces the win: ai-region "
+                     "-6.3ms but gate-FAIL (obsA 0.0310 > 0.03 — numerics "
+                     "axes unreachable from region scope), ai-kernel "
+                     "gate-FAIL + no speedup, ai-runtime ~neutral, "
+                     "ai-graph -1.6ms",
+         "evidence": "task26 §5 (§10.99, jobs 30500/30501, docs/"
+                     "phase8_p8_methods_report.md)",
+         "interactions": ["fp32_precision lives in ai-KERNEL scope while "
+                          "pin tables live in ai-REGION scope: parse_plan "
+                          "legally forbids pairing them across scopes — "
+                          "the verified deliverable stack is only "
+                          "expressible by a full-scope plan"],
+         "conditions": "differences < ~1ms are execution-state noise "
+                       "(§10.96); compare at >=1ms resolution"},
+        {"id": "b2_error_budget_needs_stack", "layer": "Numerical",
+         "axis": "error-budget feasibility at B=2 (M=100 denoise)",
+         "verdict": "contract",
+         "measured": "all three official torch.compile baselines FAIL "
+                     "the B=2 never-relaxed gate in TWO independent jobs "
+                     "(obsB 0.0424 / 0.0489 vs budget 0.03), with "
+                     "bit-identical obsB across the three baselines per "
+                     "job; B=2 baseline numerics also DRIFT across jobs "
+                     "(0.0424 -> 0.0489) = Inductor autotune-selection "
+                     "stochasticity. The pinned+mechanism stack passes "
+                     "(0.0260) — at B=2 it is the condition for passing "
+                     "correctness at all, not just a speed optimization",
+         "evidence": "task26 §5 jobs 30435(first, baselines clean)/"
+                     "30436 + 30500/30501 (§10.98-99)",
+         "interactions": ["B=1 official baselines DO pass (obsB 0.0264) "
+                          "— do not transfer this conclusion to B=1"],
+         "conditions": "gate envelope task25m_b2_t25m.json; never "
+                       "relaxed; baselines reported as measured"},
     ]
 
 
