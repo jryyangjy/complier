@@ -6999,3 +6999,55 @@ gather_context 的真实 Graph/Region/Kernel profiling 数据增强
 
 - t25z49 完成后：按 §10.90 预注册判据核验 + 提交 task3_context_
   profile GPU 运行（本脚本）→ 真实 profiling 工件入上下文。
+
+## §10.94 t25z49 双模再现（cea0d2b9）+ 计时分析协议预注册（2026-12-12，job 运行中）
+
+### 中途实测（job 30044，截至 round 2）
+
+| 轮 | base p50 | hybrid p50 | diff | 模式 |
+|----|----------|------------|------|------|
+| P1 | 31.450 | 31.617 | +0.167 | 双慢 |
+| P2 | 31.961 | 16.848 | **−15.113** | **轮内翻转**（base 慢/hybrid 快） |
+
+- P2_hybrid 16.848/p95 16.924 = 紧快模式（与历史 18-19ms 同量级甚至更快）。
+- **轮内翻转 = t25z47 异常在第二块板（cf366ddb 之外的 cea0d2b9）再现**。
+  "坏板专属"与"capstone 序列状态积累"两个假设均被削弱；t25z48 探针
+  （3fe4797c）6 臂全快说明该现象是板间/时段性的，非确定性机制。
+- CG 仪表（round 1 双臂）：skips delta=0、rerecord delta=0 —— 慢模式
+  不是 cudagraph 重记录波动。
+- 定量线索：25z48 快臂 clocks.sm 采样 2542–2880 MHz；1.7–1.9× 计时
+  差对应 ~1400–1600 MHz 的时钟下落 —— **时钟节流假设定量吻合**，但
+  30044 进程加载于时钟仪表提交（b8c8a9d）之前，本 job 无时钟数据。
+- 数值侧不受影响：V_OK=True identical=True（golden ×3），所有配对臂
+  gate=True、misses=0、obsA 与表 golden 一致（base 0bbe4907=
+  t25z26_hybrid golden；hybrid 0.027575=t25z33 gate 值）。
+
+### 计时分析协议（预注册，job 完成前写定 —— 防事后挑数）
+
+1. **臂分类**：p50 < 25.0 ms → FAST，否则 SLOW（与 25z48 探针同阈值）。
+2. **轮有效性**：性能配对比较仅使用双臂均 FAST 的轮（轮内模式一致）。
+3. **报告**：双 FAST 轮数、含 SLOW 臂轮数（含翻转明细）、有效轮 diff
+   中位数、全部 13 轮原始 diff。
+4. **判定**：
+   - 数值判定独立：V_OK 已成立（golden×3 + gate + clean）。
+   - 性能判定：若存在任何 SLOW 臂 → **TIMING_CONTAMINATED**：本 job
+     的配对计时不可作为性能声明（与 t25z47 同等待遇：表中写
+     perf_caveat，权威性能声明保留 25z28/25z33 快板数据）；若全部
+     13 轮双臂 FAST，则按预注册 win rule（median ≤ −0.05 AND V_OK）
+     判 ROBUST_ADOPTED/ROBUST_PERF_NEG。
+   - capstone 内置 verdict（median over all 13 rounds）照实报告，但
+     其性能语义以本协议为准。
+5. **升级路径**：若 TIMING_CONTAMINATED → 下一步带时钟仪表
+   （b8c8a9d）重跑一次 capstone（短协议 5 轮）：若慢模式臂 clocks.sm
+   显著下落（<2000 MHz）→ 归因时钟/功率态（板级/租户共享），性能
+   协议改为"快模式门控采样"；若时钟稳定 → 归因 CPU 侧/驱动态，
+   需要更深的 instrumentation。
+6. **对交付的影响**：无论计时判定如何，t25z33 的**数值/确定性
+   终局**由 V_OK + 跨 job golden 复现成立；B=1 权威性能声明
+   （−1.497ms 25z28 / −0.089ms 25z33）保留快板出处（806baa89），
+   本 job 只增数值证据不增性能证据。
+
+### 已提交的后续仪器
+
+- b8c8a9d：capstone clocks_pre/clocks_post（每臂计时循环前后
+  nvidia-smi 采样）——升级路径重跑生效。
