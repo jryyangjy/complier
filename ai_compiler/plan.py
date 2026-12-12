@@ -59,8 +59,17 @@ DENOISE_CG_SCOPES = {"per-unit", "grouped", "full-loop", "full-chunk"}
 #                      27 fusable triples). Same workload specialization as
 #                      cg_consolidated_full (all-ones mask baked; explicit mask
 #                      routes eager).
+#   cg_consolidated_ma          = Phase VIII §4 (task29): SAME fused region
+#                      as cg_consolidated, but the inductor compile runs with
+#                      max_autotune=True (EXHAUSTIVE space via env) — the
+#                      vision GEMMs currently use heuristic picks because
+#                      reduce-overhead leaves max_autotune OFF (task28: the
+#                      vision path is GEMM-dominated; pin tables cover only
+#                      denoise M=50/100 shapes). Selection becomes
+#                      timing-dependent -> any adoption needs the pin/
+#                      determinism protocol like denoise.
 VISION_MODES = {"off", "inductor", "cg", "cg_consolidated",
-                "cg_consolidated_full",
+                "cg_consolidated_full", "cg_consolidated_ma",
                 "cg_consolidated_export", "cg_consolidated_export_fuse"}
 COMPILE_MODES = {"eager", "default", "reduce-overhead",
                  "max-autotune", "max-autotune-no-cudagraphs"}

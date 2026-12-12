@@ -1491,6 +1491,20 @@ case "$PHASE" in
             --tag "${TASK28_TAG:-t28}" \
             --batch "${TASK28_BATCH:-1}" \
             --calls "${TASK28_CALLS:-5}" ;;
+    task29_vision_ma)
+        # §4 task29: paired vision-region max-autotune test (new scope
+        # cg_consolidated_ma). EXHAUSTIVE + private fresh cache (pinned
+        # denoise arms in BOTH arms; harness does NOT install — §10.98).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        export FLOWSPEC_PIN_CACHE_BASE="${FLOWSPEC_PIN_CACHE_BASE:-/cluster/data/users/yjy/FlowSpec/artifacts/task29_${TASK29_TAG:-t29}_$$}"
+        mkdir -p "$FLOWSPEC_PIN_CACHE_BASE"
+        python benchmarks/task29_vision_ma.py \
+            --batch "${TASK29_BATCH:-1}" \
+            --table "${TASK29_TABLE:-results/autotune_pin_denoise_t25z33_realloc.json}" \
+            --rounds "${TASK29_ROUNDS:-5}" \
+            --iters "${TASK29_ITERS:-30}" --warmup "${TASK29_WARMUP:-5}" \
+            --tag "${TASK29_TAG:-t29}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.

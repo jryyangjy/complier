@@ -224,12 +224,18 @@ def _install_vision_scope(model, vision, report, saved_attrs,
         report["boundary_ownership_vision"] = reg
         return
 
-    if vision == "cg_consolidated":
+    if vision in ("cg_consolidated", "cg_consolidated_ma"):
         # Probe V2: one fused region. vt.forward is rebound (instance attribute,
         # same mechanism as the layerwise scope / prefill router) to replicate the
         # ORIGINAL transformers ordering exactly — the None-mask creation must
         # happen BEFORE embeddings (embeddings indexes patch_attention_mask;
         # probe job 29197 V2 bug).
+        # Phase VIII §4 (task29): "cg_consolidated_ma" = same region, but the
+        # lazy inductor compile runs with max_autotune=True (the config patch
+        # is active on EVERY call so compile-time and cache-hit paths are
+        # consistent; EXHAUSTIVE search space comes from the env). Selection
+        # becomes timing-dependent — adoption requires the pin protocol.
+        _vision_ma = (vision == "cg_consolidated_ma")
         try:
             from transformers.models.smolvlm.modeling_smolvlm import (
                 create_bidirectional_mask, BaseModelOutputWithPooling)
@@ -254,7 +260,12 @@ def _install_vision_scope(model, vision, report, saved_attrs,
             am = patch_attention_mask.view(B, -1)
             am = create_bidirectional_mask(config=vt.config, inputs_embeds=emb,
                                            attention_mask=am)
-            out = body(emb, am)
+            if _vision_ma:
+                import torch._inductor.config as _icfg
+                with _icfg.patch(max_autotune=True):
+                    out = body(emb, am)
+            else:
+                out = body(emb, am)
             return BaseModelOutputWithPooling(last_hidden_state=out)
 
         class _Identity(torch.nn.Module):
@@ -274,7 +285,8 @@ def _install_vision_scope(model, vision, report, saved_attrs,
                      why="single fused region: no cross-region CG output chain; "
                          "output consumed by eager assembly only")
         report["regions"]["prefill"]["vision_compiled"] = {
-            "mode": "reduce-overhead", "layout": "fused_single_region",
+            "mode": "reduce-overhead" + ("+max_autotune" if _vision_ma else ""),
+            "layout": "fused_single_region",
             "modules": ["encoder+post_layernorm+connector (fused _VisionBody)"]}
         report["boundary_ownership_vision"] = reg
         return
