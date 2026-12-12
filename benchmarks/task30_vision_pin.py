@@ -65,6 +65,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-table", default=str(
         ROOT / "results" / "autotune_pin_denoise_t25z33_realloc.json"))
+    ap.add_argument("--batch", type=int, default=1)
     ap.add_argument("--attempts", type=int, default=3)
     ap.add_argument("--iters", type=int, default=15)
     ap.add_argument("--warmup", type=int, default=5)
