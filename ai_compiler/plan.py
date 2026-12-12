@@ -167,7 +167,13 @@ class LicmSpec:
 #     entries (13 prefill pw kernels silently leak, d83f->6733). The
 #     fix is a fresh private dir per pinned process, set at process
 #     startup (SubprocPool workers inherit the env at first pool
-#     creation; later in-process changes do not reach them).
+#     creation; later in-process changes do not reach them). Task
+#     25z48 (§10.88): the unified compile entry (execute_plan) now
+#     ENFORCES this for pinned plans — the fresh private dir is
+#     established at entry, before any compile worker exists
+#     (AsyncCompile.process_pool cache introspection); a harness-
+#     established dir (flowspec_pin_ind_ convention) is accepted.
+#     The flag records the contract; the entry makes it real.
 #   atlc_default — 25z43 factorial (§10.83): the
 #     autotune_local_cache=False "leak kill" flag is ITSELF toxic — it
 #     changes the inductor_meta codegen bakes into generated template

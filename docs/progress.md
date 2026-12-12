@@ -6539,3 +6539,124 @@ tag t25z47、replays 3、rounds 5、iters 30、warmup 5、win-ms
 解析——25z46 已实测该代码路径在 B=2 正常）；P 臂漂移 →
 25z44 类（中和下不应发生，升级取证）；性能显著异于 −1.497ms
 → 板间/时段差异记录在案，不改判据。
+
+## §10.88 Task 25z47 结果（job 29967）：数值侧完美 + 时序双峰异常（进行中）；统一入口私有缓存强制（代码完成）
+
+### t25z47 数值/协议侧：FINAL 通过（B=1 H_triton7 全协议复跑，板 cf366ddb，墙钟 ~50min）
+
+- V 臂 3 replays 全 golden `0bbe4907db1c94c4`，_clean，gate PASS。
+- 5 个 P-hybrid 臂全 golden（B=1 在中和修复下零漂移，与预登记一致）。
+- 跨板 canary 通过：B=1 golden 首次在 **另一块板**（cf366ddb，25z28 为
+  806baa89）比特级复现——表的可移植性得证（load() 校验 device NAME
+  而非 UUID，设计如此）。
+- pin 统计：gemm 400/400 hits、pw 2228/2228 hits、misses=0、rebmk=0。
+- .best_config 中和 3 次触发（P1/P3/P5 base-first 轮，各删 24 个文件，
+  与 B=1 计数预期一致）；表已盖 meta.robustness（新 dict 格式）+
+  gate_verified。
+- 判读：install() 中和代码对 B=1 无回归；robustness 契约（25z47 代码
+  路径）端到端工作。**数值/协议侧结论 FINAL。**
+
+### t25z47 时序侧：双峰执行异常（未决，task25z48 探针在途）
+
+全臂数据（p50/p95 ms，hash，obsA）：
+
+| 臂 | p50 | p95 | hash A | 模式 |
+|---|---|---|---|---|
+| V_hybrid | 31.758 | 46.081 | golden | 慢 |
+| P1_base | 32.925 | 47.295 | e7e61706 | 慢 |
+| P1_hybrid | **18.081** | **18.148** | golden | **快** |
+| P2_hybrid | 32.255 | 46.155 | golden | 慢 |
+| P2_base | 34.550 | 47.294 | ec76d77a | 慢 |
+| P3_base | 33.458 | 47.315 | ec76d77a | 慢 |
+| P3_hybrid | 32.291 | 46.119 | golden | 慢 |
+| P4_hybrid | 32.391 | 46.126 | golden | 慢 |
+| P4_base | **19.172** | **19.279** | e7e61706 | **快** |
+| P5_base | **19.285** | **19.411** | e7e61706 | **快** |
+| P5_hybrid | 33.570 | 46.126 | golden | 慢 |
+
+- 快臂 18.1-19.3ms 且 p95≈p50（紧分布）；慢臂 31.8-34.6ms 且
+  p95≈46-47（重尾）。**双峰 = 状态翻转，非噪声。**
+- 决定性证据：P1_base 与 P4_base **同比特流** e7e61706 → 32.9 vs
+  19.2ms（1.72×）。计划无关 ~14ms 超额（hybrid−base 差 ~1.2-1.4ms
+  在两种模式下都保持）。
+- 已排除：共租（单 job 独占节点）；热/渐进（无位置/时间模式：快臂
+  出现在第 3、9、10 位）；base-first 轮假说；.best_config 状态
+  （中和已触发且 pin 臂零写入）；时钟级连续漂移（双峰=离散状态）。
+- 对照：25z46 B=2 同代码在 806baa89 全紧（p95≈p50）→ 异常绑定
+  B=1 × cf366ddb 或随机状态。
+- 领先假说：**cudagraph_trees replay vs eager-launch 模式翻转**。
+  可内省面（torch 2.9.1 源码已核）：
+  (a) `torch._inductor.metrics.counters["inductor"]["cudagraph_skips"]`
+  计数（cudagraph_utils.py:206）；
+  (b) `cudagraph_trees.log_cudagraph_skip_and_bump_counter` 为模块级
+  导入（cudagraph_trees.py:73）→ patch 包装可捕获每条 skip 原因
+  （perf_hint_log 默认静默，解释了无日志警告）；
+  (c) `config.triton.cudagraph_unexpected_rerecord_limit`=128
+  （config.py:1248）——低于阈值时逐 iter 重录制不报错只拖慢；
+  (d) `get_container(0)` → TreeManagerContainer.num_rerecord 可求和
+  （cudagraph_trees.py:331）。
+
+### task25z48 探针预登记（B=1 时序模式归因，提交于本节之后）
+
+设计：单进程 6 臂交替 H1/B1/H2/B2/H3/B3（B=1，H_triton7 表，
+EXHAUSTIVE，FX_GRAPH_CACHE=0，私有目录，obs A tripwire）。每臂记录：
+p50/p95（30 iters，capstone 语义）、hash+gate、pin 统计、
+cudagraph_skips 计数增量、skip 原因捕获（patch 包装）、
+num_rerecord 增量（get_container）、nvidia-smi 时钟采样（起止）、
+显存 stats、config 快照（rerecord_limit/or_error/warmup 开关）。
+
+预登记判读图：
+- 全臂快（p50<25ms）→ NO_REPRO（瞬态/板状态）→ 升级为带全套
+  instrument 的完整 capstone 复跑；
+- 出现慢臂：
+  - 慢臂 skips 增量 >0 → **CUDAGRAPH_SKIP**（原因字符串在案）；
+  - skips=0 且 num_rerecord 增量 ~每 iter 级（≥30）→
+    **RERECORD_EVERY_ITER**（invariant churn，低于 128 阈值静默）；
+  - skips=0 且 rerecord≈0 且末端时钟较起始降 >15% → **CLOCK_DROP**；
+  - 其余 → **OTHER_MODE**（下一层：profiler launch census）；
+- 快慢混合 → MODE_FLIP_REPRODUCED + 逐臂归因表。
+
+任何分支都不动数值门限；探针只读+计时，不写表。
+
+### 统一入口私有 Inductor Cache 强制（Phase VIII §1 要求，代码完成）
+
+规格："完善统一编译入口的私有 Inductor Cache 管理，保证在 worker
+创建之前建立隔离环境。不能仅依靠 CompilePlan 中的布尔字段声明可靠性。"
+
+实现（ai_compiler/compiler.py）：模块级 `_PRIVATE_INDIR_OWNER` +
+`_ensure_private_inductor_cache(plan, report)`，在 `execute_plan`
+入口（report 初始化后、任何 compile 前）调用：
+- 非 pin 计划 → None（惰性，指纹不变）；
+- 已有 owner → 复用（进程级幂等）；
+- 环境目录 basename 以 `flowspec_pin_ind_` 开头 → 接受 harness
+  约定目录（capstone 路径），记录 established_by="harness"；
+- `AsyncCompile.process_pool.cache_info().misses > 0` → **RuntimeError**：
+  worker 已创建，env 改动到不了它们（25z43 §10.83 教训；pool 是
+  @functools.lru_cache(1)，workers 在创建时继承 env）；失败路径不改 env；
+- 否则 mkdtemp(prefix="flowspec_pin_ind_", dir=FLOWSPEC_PIN_CACHE_BASE)
+  → 设 TORCHINDUCTOR_CACHE_DIR → report["private_cache"] 记录
+  {ambient, private_dir, established_by}。
+
+测试 tests/test_private_cache_entry.py（5 项，login node 可跑）：
+非 pin 不动；harness 目录接受+二次复用；worker 缺席时入口建立；
+worker 存在时 raise 且 env 未动；ambient 目录在入口被替换。全套
+离线 23/23 PASS（robust 8 + private-cache 5 + plan 10）。
+
+### 诚实修正：t25z26_hybrid 表盖章
+
+t25z47 写入的 gate_verified.perf_median_diff_ms=-1.167 被双峰异常
+污染 → 已补 `perf_status=CONTAMINATED_BY_EXECUTION_MODE_ANOMALY` +
+`perf_caveat`（权威 B=1 性能声明仍为 25z28 的 −1.497ms，板 806baa89，
+全紧分布）。t25z47 的有效贡献 = golden×6 + 跨板 canary + 中和验证 +
+盖章管路端到端。
+
+### 交付状态与下一步
+
+- B=2：FINAL（25z46，d83f golden ×5，−0.94ms 5/5）。
+- B=1：数值/协议 FINAL（t25z47）；性能声明以 25z28 为准；**但按
+  Phase VIII §1 修正，实际 B=1 最优是 t25z33_realloc（非 t25z26_hybrid），
+  待时序异常归因后对 t25z33_realloc 跑同一全协议**（避免再产出被
+  污染的时序数）。
+- 下一步顺序：(1) 提交本节 + 私有缓存工作；(2) 写并投 task25z48
+  探针；(3) 归因后 t25z33_realloc 全协议复跑；(4) 整理 B=1/B=2
+  交付方案；(5) Phase VIII §2 搜索空间审计。

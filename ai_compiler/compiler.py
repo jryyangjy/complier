@@ -22,6 +22,77 @@ import time
 import torch
 from .plan import CompilePlan, RegionSpec, VISION_MODES
 
+# Task 25z48 (§10.88): process-level owner of the private inductor cache
+# dir established by _ensure_private_inductor_cache (None = not yet).
+_PRIVATE_INDIR_OWNER = None
+
+
+def _ensure_private_inductor_cache(plan, report):
+    """Task 25z48 (§10.88): unified-entry private inductor cache management.
+
+    RobustSpec.private_fresh_cache_dir used to be a DECLARATION only — the
+    capstone/probe harnesses established the fresh private
+    TORCHINDUCTOR_CACHE_DIR at process startup. This makes the unified
+    compile entry ENFORCE it for pinned plans:
+
+      * first pinned execute_plan in a process establishes a private fresh
+        dir (mkdtemp, prefix flowspec_pin_ind_) BEFORE any compile worker
+        exists — AsyncCompile.process_pool is lru_cache(1): workers
+        inherit the env at first pool creation and a later env change
+        cannot reach them (25z43 verdict, §10.83). If workers already
+        exist (pool misses > 0) the isolation promise is already broken
+        -> RuntimeError (fail loudly, never silently serve a table from a
+        dirty/shared dir).
+      * a harness-established dir (basename prefix flowspec_pin_ind_, the
+        startup protocol of capstone/probe) is ACCEPTED as the process's
+        private dir (idempotent; provenance recorded).
+      * subsequent pinned calls in the process REUSE the same dir — the
+        validated capstone protocol is ONE private dir per pinned process
+        + .best_config neutralization at each pin install (25z45/46).
+      * NON-pinned plans are untouched: baselines keep their measured
+        ambient-cache behavior (paired-baseline cache reuse is part of
+        their measurement).
+
+    The dir is process-permanent (NOT rolled back with cleanup — later
+    arms of the same process must share it). Returns a report dict (or
+    None for non-pinned plans) for the caller to record."""
+    global _PRIVATE_INDIR_OWNER
+    if not plan.autotune_pin:
+        return None
+    import os as _cenv
+    import tempfile as _ctempfile
+    _cur = _cenv.environ.get("TORCHINDUCTOR_CACHE_DIR")
+    if _PRIVATE_INDIR_OWNER is not None:
+        return {"private_dir": _PRIVATE_INDIR_OWNER,
+                "established_by": "execute_plan (this process, earlier call)"}
+    if _cur and _cenv.path.basename(_cur).startswith("flowspec_pin_ind_"):
+        _PRIVATE_INDIR_OWNER = _cur
+        return {"private_dir": _cur,
+                "established_by": "harness at process startup "
+                                  "(private-dir convention accepted)"}
+    from torch._inductor.async_compile import AsyncCompile
+    _misses = AsyncCompile.process_pool.cache_info().misses
+    if _misses > 0:
+        raise RuntimeError(
+            "a pinned execute_plan requires the private fresh "
+            "TORCHINDUCTOR_CACHE_DIR to be established BEFORE the first "
+            "compile worker is created: AsyncCompile.process_pool has "
+            f"already been invoked {_misses}x and its workers inherited "
+            f"the current env (TORCHINDUCTOR_CACHE_DIR={_cur!r}). A later "
+            "env change cannot reach existing workers (25z43, §10.83). "
+            "Set TORCHINDUCTOR_CACHE_DIR to a fresh private dir at process "
+            "startup (capstone/probe protocol), or call execute_plan "
+            "before any compilation in this process.")
+    _base = _cenv.environ.get("FLOWSPEC_PIN_CACHE_BASE")
+    _new = _ctempfile.mkdtemp(prefix="flowspec_pin_ind_", dir=_base)
+    _cenv.environ["TORCHINDUCTOR_CACHE_DIR"] = _new
+    _PRIVATE_INDIR_OWNER = _new
+    print(f"[FlowSpec] pinned plan: inductor cache isolated at entry: "
+          f"ambient={_cur} -> private={_new}", flush=True)
+    return {"ambient": _cur, "private_dir": _new,
+            "established_by": "execute_plan entry (first pinned call, no "
+                              "compile worker existed)"}
+
 # Single source of truth for "which vision modes install a region" — hardcoded
 # tuples here silently SKIPPED the Task-19 export modes once already (probe
 # t19probe: vision_compiled=null, no error). Derive from plan.VISION_MODES.
@@ -912,6 +983,13 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
 
     report = {"source": plan.source, "passes": [], "regions": {},
               "stale_cache_caveat": False}
+
+    # Task 25z48 (§10.88): enforce the private inductor cache protocol at
+    # the unified entry — pinned plans get the fresh private dir established
+    # here (before any compile worker exists); non-pinned plans untouched.
+    _priv = _ensure_private_inductor_cache(plan, report)
+    if _priv is not None:
+        report["private_cache"] = _priv
 
     # originals captured BEFORE any install so rollback always has a target
     orig_denoise = model.denoise_step

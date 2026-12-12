@@ -37,7 +37,13 @@
    },
    "reason": "ok"
   },
-  "robustness": "VERIFIED (task25z28 job 29864, board GPU-806baa89): 3 fresh-process pin replays bit-identical (obsA hash 0bbe4907db1c94c4 == 25z26 RP golden, cross-job reproducible; the wrapper.install() serve path == the 25z26/27 plan-axis path) + ZERO runtime benchmarks (gemm 400/400, pw 263/263, fusion_freeze=0, misses/rebmk/pw_freeze=0) + never-relaxed gate PASS (obsA 0.029272, obsC 0.034869, obsF 0.022304) + median perf -1.497ms over 5 paired rotated rounds (5/5 wins) vs reduce-overhead baseline. supersedes the earlier PENDING note; see meta.gate_verified.",
+  "robustness": {
+   "protocol": "private_fresh_dir+atlc_default+bc_neutralized",
+   "private_fresh_cache_dir": true,
+   "atlc_default": true,
+   "bc_neutralized": true,
+   "components": "25z43 \u00a710.83: private fresh TORCHINDUCTOR_CACHE_DIR at process startup + atlc left at default; 25z45/46 \u00a710.85-86: AutotunePin.install() deletes all *.best_config from the active cache dir (pin arms write zero; unpinned-arm writes are the contamination)"
+  },
   "attribution": "obsF drift source = the 6 cuBLAS->triton M=50 flips (H_M50 kept them -> obsF=0.03261 FAIL; H_triton7 reverted -> obsF=0.022304 PASS). triton->triton family (-4%..-32%) is gate-safe.",
   "policy": "exhaustive_hybrid",
   "gate_verified": {
@@ -50,10 +56,13 @@
     "E": 0.024874,
     "F": 0.022304
    },
-   "validated_by": "task25z28 t25z28: 3 fresh-process replays bit-identical + zero benchmarks + gate PASS + median perf -1.497ms over 5 rounds",
+   "validated_by": "task25z28 t25z47: 3 fresh-process replays bit-identical + zero benchmarks + gate PASS (numerics/protocol side FINAL; perf side see perf_caveat)",
    "n_replays": 3,
-   "perf_median_diff_ms": -1.497,
-   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)"
+   "perf_median_diff_ms": -1.167,
+   "perf_status": "CONTAMINATED_BY_EXECUTION_MODE_ANOMALY",
+   "perf_caveat": "t25z47 (job 29967, board cf366ddb) exhibited bimodal execution: fast arms 18-19ms (p95 tight ~= p50) vs slow arms 31.8-34.6ms (p95 ~46-47 heavy tail); the SAME bitstream e7e61706 ran 32.9 vs 19.2ms (1.72x, P1_base vs P4_base); the ~14ms excess is plan-independent (hybrid-base gap ~1.2-1.4ms preserved in both modes). The -1.167ms median therefore does NOT reflect a compiler effect. AUTHORITATIVE B=1 perf claim remains task25z28 (job 29864-era run, board 806baa89): median -1.497ms, 5/5 wins, all arms tight. t25z47 VALID contributions: golden 0bbe4907db1c94c4 reproduced on 6/6 hybrid arms + cross-board canary (different board, bit-identical) + neutralization fired 3x (24 files each) + robustness stamp plumbing end-to-end. Root-cause diagnosis in flight: task25z48 probe (cudagraph replay-vs-eager mode attribution, §10.88).",
+   "perf_baseline": "reduce-overhead baseline",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-cf366ddb-69ee-1a67-ef1e-75f37b1b0f02)"
   },
   "workload": "B=1"
  },
