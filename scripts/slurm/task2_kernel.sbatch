@@ -1336,6 +1336,31 @@ case "$PHASE" in
         grep -E "^\[V0\]|^\[P[0-9]\]|^VERDICT" \
             /cluster/data/users/yjy/FlowSpec/logs/task2_"${SLURM_JOB_ID}".out \
             | tail -20 || true ;;
+    task25z45)
+        # Phase VII Task 25z45: P-arm divergence probe (§10.84 pre-reg).
+        # 25z44's paired-round hybrid arms all produced 95971002c9207dc0
+        # instead of golden d83f056284da2262 (12 prefill/VLM pw kernels
+        # lose their atoc hook; all table-served surfaces identical).
+        # Single process, 6 arms (H1/H2 hybrid, B1 base, H3 hybrid-after-
+        # base, H4 after reset_cudagraph_trees, H5 after
+        # clear_cublass_cache+base) discriminate the contamination
+        # vector: cudagraph-tree replay vs cuBLAS workspace vs residual.
+        # Also the SERVING test: H2 (hybrid#2, no base in between) —
+        # golden => hybrid self-idempotent (multi-request safe).
+        # No timing; obs A only; B=2; EXHAUSTIVE; private fresh dir.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        _R=/cluster/data/users/yjy/FlowSpec/artifacts/task25z45_${TASK25Z45_TAG:-t25z45}_$$
+        mkdir -p "$_R"
+        export FLOWSPEC_PIN_CACHE_BASE="$_R"
+        export FLOWSPEC_BATCH=2
+        echo "=== task25z45 probe; artifact dir $_R ==="
+        rc=0
+        ( python benchmarks/task25z45_probe.py --tag "t25z45" ) || rc=$?
+        echo "=== task25z45 rc=$rc; artifacts=$_R ==="
+        grep -E "^\[H[0-9]|^\[B[0-9]|^VERDICT|reset_cudagraph|clear_cublass" \
+            /cluster/data/users/yjy/FlowSpec/logs/task2_"${SLURM_JOB_ID}".out \
+            | tail -20 || true ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

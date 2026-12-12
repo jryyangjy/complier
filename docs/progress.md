@@ -6212,3 +6212,88 @@ H1_top4 维持现状。
   需；与 25z28 B=1 −1.497ms 胜利完全同一协议）；
   `FLOWSPEC_PIN_CACHE_BASE=$_R`（私有缓存落 artifact 目录供事后
   forensics）。预计 wall ~45–60min（25z28 B=1 全程 42min）。
+
+## 10.84 Task 25z44（job 29924）—— B=2 ROBUST_ADOPTED：EXH+H1 −0.882ms 5/5 胜；
+## 但 P 轮 hybrid 臂数值异常（9597 ≠ golden d83f，12 个 prefill pw kernel 失 hook）
+## —— 机制未明，task25z45 探针预登记
+
+### 25z44 实测结果（B=2，最终修复配置：私有 fresh 目录 + atlc 默认）
+
+- **V 阶段**：obsA=**d83f056284da2262**（golden，第 5 次复现）、
+  gate PASS、clean（misses=0、pw=2455/2455、gemm=400/400、
+  fusion=200/200、pad=336/336）。
+- **配对性能（5 轮旋转顺序，base=reduce-overhead）**：
+
+| 轮 | base p50 | hybrid p50 | diff (ms) |
+|---|---|---|---|
+| P1 | 24.784 | 23.907 | −0.877 |
+| P2 | 24.914 | 23.839 | −1.075 |
+| P3 | 24.752 | 23.972 | −0.780 |
+| P4 | 24.825 | 23.943 | −0.882 |
+| P5 | 24.852 | 23.967 | −0.885 |
+
+- **VERDICT: ROBUST_ADOPTED**（median −0.882ms ≤ −0.3ms，5/5 胜，
+  37:42 完成，exit 0）。capstone 已 stamp 表 meta.gate_verified
+  （V 阶段数值 + −0.882ms + board）。
+- base 臂自身：obsA=0.027004（gate PASS），hash f2cf579248e98556
+  五轮稳定。
+
+### P 轮 hybrid 臂异常（新发现，未闭环）
+
+- **全部 5 个 P 轮 hybrid 臂**：hashA=**95971002c9207dc0** ≠ V 臂
+  golden（五轮稳定）；obs_max_abs：A=0.031246（**≥0.03 违规**，
+  gate FAIL）、B=0.024774、C=0.023569、D=0.014922、E=0.026619、
+  F=0.030963（仅 obsA 违规）。
+- **结构对比（V vs P1h forensics）**：GEMM 13 槽 (op,key,
+  served_winner) 多重集**完全相等**（400/400，drift=0）；pw 28 个
+  共享 key 配置**完全相等**；fusion 200/200、pad 336/336 相等；
+  **唯一差异 = 12 个 multiplicity-1 prefill/VLM 侧 pw kernel 失
+  atoc hook**（2455−12=2443 精确吻合；名单全为 VLM 侧：
+  native_layer_norm×4、RoPE cos/sin×2、gelu/silu MLP×2、
+  transpose/clone×3 等）。
+- **.best_config 考古**（私有目录 27 个文件）：26 个写于 V 臂窗口
+  （07:29，V 臂自写——atlc=True 默认下 save_cache_hook 活跃），
+  1 个写于 07:54（job 末）。其配置分布与表中 12 个缺失 kernel 的
+  表配置高度一致（X512/W8、X1024/W4、X64/Y64/W8、R0=16 均在）
+  ⇒ 若 worker 经 .best_config 旁路且配置==表配置，数值应不变
+  —— **单纯配置旁路不解释 9597**，机制未闭环。
+- **B=1 无此异常**：25z28（B=1，−1.497ms 胜利）的 P 轮 hybrid 臂
+  hash 全部 == golden 0bbe4907db1c94c4。异常是 B=2 特有。
+- 候选向量（未判别）：(a) prefill cudagraph 树跨臂重放 +
+  static_cache 前缀张量跨臂不一致；(b) cuBLAS workspace/启发式状态
+  （Task 20 注释："CUDA graphs freeze the cuBLAS kernel choice at
+  capture time"）；(c) VLM 侧 ATen GEMM（不在 13 表槽内）的
+  kernel 选择漂移。
+
+### 对 deliverable 声明的影响（诚实记录）
+
+- stamp 的**稳健性主张**（V 阶段：golden + clean + gate PASS）
+  **有效**——V 臂是进程内首个编译臂 = fresh 语义，第 5 次复现。
+- **性能主张**（−0.882ms）测于 9597 变体：其所有表供给面
+  （GEMM/pw/fusion/pad）与 golden 结构完全一致，12 个 prefill
+  kernel 为 multiplicity-1（稳态延迟占比可忽略）且 .best_config
+  配置与表一致 ⇒ 时序大概率代表 golden 工件；**但严格而言性能
+  未在 golden bit 流上测量**——task25z45 探针闭环前，B=2
+  deliverable 的最终宣告挂起。
+- **服务场景隐患（若机制=cudagraph 树重放）**：多请求同进程服务
+  的第 2+ 请求可能漂移——探针 H2 臂直接判别（hybrid 自幂等性）。
+
+### task25z45 探针预登记（单进程 6 臂，机制判别，无计时）
+
+臂序列（全部 B=2、EXHAUSTIVE、私有 fresh 目录、atlc 默认、
+obs A only）：
+1. **H1** hybrid#1 → 预期 d83f（sanity）。
+2. **H2** hybrid#2（新 pin 实例，无 base 介入）→ **服务场景判别**：
+   golden = hybrid 自幂等（多请求安全）；9597 = 自污染（重大发现）。
+3. **B1** base reduce-overhead → 预期 f2cf。
+4. **H3** hybrid#3（base 后）→ 预期 9597 复现。
+5. `reset_cudagraph_trees()` 后 **H4** hybrid#4 → golden = cudagraph
+   树是污染向量。
+6. `clear_cublass_cache()` + B2 base + **H5** hybrid#5 → golden =
+   cuBLAS workspace 是向量（仅当 H4=9597 时有判别力）。
+
+判读图：H1≠d83f → 探针环境失效（作废）；H2=d83f ∧ H3=9597 →
+base→hybrid 污染确认且 hybrid 自幂等；H4=d83f → 树向量；
+H4=9597 ∧ H5=d83f → cuBLAS 向量；H4=H5=9597 → 残余向量
+（worker 内存态/pin 状态）→ 升级 I/O tracing。每臂记录：hash、
+obsA、pin_stats、pw distinct keys、.best_config 计数。

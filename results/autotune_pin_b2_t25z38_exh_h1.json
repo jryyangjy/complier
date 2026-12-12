@@ -9,7 +9,22 @@
   "source": "task25z25 cap_exh EXHAUSTIVE capture",
   "workload": "B=2",
   "policy": "exh_h1_constraint",
-  "gate_verified": true,
+  "gate_verified": {
+   "max_abs_A": 0.025977,
+   "obs_max_abs": {
+    "A": 0.025977,
+    "B": 0.021134,
+    "C": 0.025405,
+    "D": 0.018632,
+    "E": 0.019589,
+    "F": 0.02352
+   },
+   "validated_by": "task25z28 t25z44: 1 fresh-process replays bit-identical + zero benchmarks + gate PASS + median perf -0.882ms over 5 rounds",
+   "n_replays": 1,
+   "perf_median_diff_ms": -0.882,
+   "perf_baseline": "reduce-overhead baseline",
+   "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)"
+  },
   "source_capture": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z25_t25z36_att1_1797018806",
   "h1_slots": [
    "mm|[('cuda', 'torch.float32', 100, 720, 720, 1, 0), ('cuda', 'torch.float32', 720, ",
