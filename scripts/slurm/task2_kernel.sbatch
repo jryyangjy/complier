@@ -1465,6 +1465,20 @@ case "$PHASE" in
             --batch "${TASK3CP_BATCH:-1}" \
             --iters "${TASK3CP_ITERS:-30}" \
             --warmup "${TASK3CP_WARMUP:-5}" ;;
+    task27_embed)
+        # Phase VIII §4 probe: embed_prefix sub-attribution (vision tower
+        # vs lang/state embeds vs eager-assembly residual) under the
+        # CURRENT installed B=1/B=2 system. EXHAUSTIVE required (pin).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        export FLOWSPEC_PIN_CACHE_BASE="${FLOWSPEC_PIN_CACHE_BASE:-/cluster/data/users/yjy/FlowSpec/artifacts/task27_embed_${TASK27_TAG:-t27}_$$}"
+        mkdir -p "$FLOWSPEC_PIN_CACHE_BASE"
+        python benchmarks/task27_embed_breakdown.py \
+            --tag "${TASK27_TAG:-t27}" \
+            --table "${TASK27_TABLE:-results/autotune_pin_denoise_t25z33_realloc.json}" \
+            --batch "${TASK27_BATCH:-1}" \
+            --iters "${TASK27_ITERS:-30}" \
+            --warmup "${TASK27_WARMUP:-5}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
