@@ -9,37 +9,42 @@ This is a *compiler* project, not a robot-model project: no training, no agentic
 Read **[AGENTS.md](AGENTS.md)** first.
 
 ## Status
-**Phase VII — B=1 deliverable converged; B=2 cache-robustness saga
-RESOLVED end-to-end (§10.53–10.85); B=2 paired-perf confirmation rerun
-in flight (task25z46, job 29926)**. The B=2 pin-table reproducibility
-mystery is closed: three INDEPENDENT contamination mechanisms were
-identified and fixed — (1) a shared `TORCHINDUCTOR_CACHE_DIR` feeds stale
-worker-side `.best_config` entries (25z41_a: 13 prefill pw kernels
-silently leak, d83f→6733); (2) the `autotune_local_cache=False` "leak
-kill" flag is ITSELF toxic (25z43 factorial: flag+private-dir still
-diverged with 113 GEMM partial-slot misses — the flag changes the
-inductor_meta baked into template modules → PyCodeCache key →
-`TritonTemplateCaller.hash_key` → table candidate hashes mismatch);
-(3) 25z45 probe (job 29925, §10.85): an UNPINNED arm in the same process
-(the capstone's reduce-overhead baseline) WRITES its own autotune
-decisions as 27 `.best_config` files; the next pinned arm's compile
-workers read them at pw-module decoration → single-launcher
-CachingAutotuner → the parent atoc hook never fires for the 12
-prefill/VLM kernels whose modules are identical across the two plans →
-9597 drift in every paired-round hybrid arm (gate correctly FAILed).
-Cudagraph trees and cuBLAS workspace exonerated; H2 proved pinned runs
-are SELF-IDEMPOTENT (multi-request single-plan serving is safe).
-**Fixes = private fresh inductor cache dir per pinned process (startup)
-+ atlc default + `AutotunePin.install()` neutralizes all `.best_config`
-in the active cache dir** (for pinned runs those entries can only harm:
-the table is the serving surface, pinned arms write zero). Golden
-reproduced 5× (25z40/25z41-C/25z43-B/25z43-D/25z44-V). task25z44
-measured the B=2 paired perf win (median −0.882ms, 5/5) but on the
-drifted variant; task25z46 reruns the identical protocol with the fix —
-expecting all 5 P-hybrid arms golden-bitstream + ROBUST_ADOPTED
-re-stamp ⇒ final B=2 deliverable confirmation (win rule unchanged:
-median (hybrid−base) p50 ≤ −0.3ms over 5 rotated rounds + gate PASS,
-never relaxed).
+**Phase VII — B=1 AND B=2 deliverables CONFIRMED; cache-robustness
+saga closed end-to-end (§10.53–10.86)**. The B=2 pin-table
+reproducibility mystery is closed: three INDEPENDENT contamination
+mechanisms were identified and fixed — (1) a shared
+`TORCHINDUCTOR_CACHE_DIR` feeds stale worker-side `.best_config`
+entries (25z41_a: 13 prefill pw kernels silently leak, d83f→6733);
+(2) the `autotune_local_cache=False` "leak kill" flag is ITSELF toxic
+(25z43 factorial: flag+private-dir still diverged with 113 GEMM
+partial-slot misses — the flag changes the inductor_meta baked into
+template modules → PyCodeCache key → `TritonTemplateCaller.hash_key` →
+table candidate hashes mismatch); (3) 25z45 probe (job 29925, §10.85):
+an UNPINNED arm in the same process (the capstone's reduce-overhead
+baseline) WRITES its own autotune decisions as 27 `.best_config` files;
+the next pinned arm's compile workers read them at pw-module decoration
+→ single-launcher CachingAutotuner → the parent atoc hook never fires
+for the 12 prefill/VLM kernels whose modules are identical across the
+two plans → 9597 drift in every paired-round hybrid arm (gate
+correctly FAILed). Cudagraph trees and cuBLAS workspace exonerated;
+H2 proved pinned runs are SELF-IDEMPOTENT (multi-request single-plan
+serving is safe). **Fixes = private fresh inductor cache dir per pinned
+process (startup) + atlc default + `AutotunePin.install()` neutralizes
+all `.best_config` in the active cache dir** (for pinned runs those
+entries can only harm: the table is the serving surface, pinned arms
+write zero).
+
+**Final B=2 confirmation (task25z46, job 29926, §10.86)**: with the
+fix, ALL 5 paired-round hybrid arms are golden bitstream
+(d83f056284da2262, zero misses, pw 2455/2455, GEMM 400/400, gate PASS
+never-relaxed); the neutralization fired exactly 3× (the base-first
+rounds) as pre-registered; **ROBUST_ADOPTED: median −0.94ms vs
+reduce-overhead, 5/5 wins**; table
+`autotune_pin_b2_t25z38_exh_h1.json` re-stamped with golden-bitstream
+validation. Both halves of the frozen promotion rule are now satisfied
+on the golden bitstream; B=2 stands alongside the B=1 H_triton7
+deliverable (−1.497ms). Golden reproduced 7× across the campaign
+(25z40/25z41-C/25z43-B/25z43-D/25z44-V/25z45-H1-H2/25z46-V+5×P).
 
 The definitive deterministic system
 for B=1 is `t25z33_realloc`

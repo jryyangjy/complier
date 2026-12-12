@@ -19,9 +19,9 @@
     "E": 0.019589,
     "F": 0.02352
    },
-   "validated_by": "task25z28 t25z44: 1 fresh-process replays bit-identical + zero benchmarks + gate PASS + median perf -0.882ms over 5 rounds",
+   "validated_by": "task25z28 t25z46: 1 fresh-process replays bit-identical + zero benchmarks + gate PASS + median perf -0.94ms over 5 rounds",
    "n_replays": 1,
-   "perf_median_diff_ms": -0.882,
+   "perf_median_diff_ms": -0.94,
    "perf_baseline": "reduce-overhead baseline",
    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)"
   },

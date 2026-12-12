@@ -6397,3 +6397,65 @@ FLOWSPEC_PIN_CACHE_BASE、FLOWSPEC_BATCH=2。
 漂移 → 存在第三个写入面（升级取证 .kernel_perf / PersistentCache
 本地 JSON）。25z44 的 −0.882ms 结论保留为"变体上测得"，最终
 性能声明以 25z46 golden-bitstream 测量为准。
+
+## 10.86 Task 25z46（job 29926）—— B=2 deliverable 最终确认：
+## 修复后全部 5 个 P-hybrid 臂 golden bitstream（d83f），
+## ROBUST_ADOPTED 重盖章，median −0.94ms 5/5 胜
+
+### 实测（B=2，EXHAUSTIVE，私有 fresh 目录 tqqzlm0y，atlc 默认，
+### 板卡 GPU-806baa89，09:24:59–10:07:05，ExitCode 0；
+### results/task25z28_capstone_t25z46.json）
+
+**V 臂**：golden d83f 第 6 次复现（V_OK=True，identical=True，
+gate PASS，misses=0，pw 2455/2455，GEMM 400/400）。
+
+**修复触发证据（与 §10.85 预登记逐字吻合）**：日志中
+`[autotune_pin] neutralized 27 .best_config file(s)` 恰好出现
+**3 次**（P1/P3/P5——base 先跑的轮次）。机制细节补全：capstone
+每臂 `dynamo.reset()` + FX_GRAPH_CACHE=0 → 每臂全量重 codegen →
+worker 重新装饰 → **base 臂在条目缺失时重写 27 条**（P2_base
+在 P1_hybrid 删除后重写，P3 的中和行即为证据）；hybrid 臂实证
+零写入。25z44（无修复）中文件一次写入后永存 → 5 个 hybrid 臂
+全部漂移；修复后每个 hybrid 臂安装时目录必为空。奇偶轮
+（base-first vs hybrid-first）的中和行分布与轮转次序完全一致。
+
+**P 轮全臂（决定性结果）**：
+
+| 轮 | 次序 | base p50 | hybrid p50 | diff | hybrid hashA | gate | misses |
+|---|---|---|---|---|---|---|---|
+| R1 | base→hyb | 24.748 | 24.036 | −0.712 | **d83f golden** | PASS | 0 |
+| R2 | hyb→base | 24.861 | 23.921 | −0.940 | **d83f golden** | PASS | 0 |
+| R3 | base→hyb | 24.818 | 24.022 | −0.796 | **d83f golden** | PASS | 0 |
+| R4 | hyb→base | 25.097 | 23.851 | −1.246 | **d83f golden** | PASS | 0 |
+| R5 | base→hyb | 24.926 | 23.959 | −0.967 | **d83f golden** | PASS | 0 |
+
+全部 5 个 hybrid 臂：hashA == d83f056284da2262（golden
+bitstream）、hash_match_ref_A=True、gate PASS（never-relaxed）、
+misses=0、rebmk=0、pw 2455/2455 全命中、GEMM 400/400 全命中。
+全部 base 臂 gate PASS（obsA 0.023127/0.027004，与 25z44 一致）。
+25z44 的 9597 漂移在修复后**零复现**。
+
+**判决**：ROBUST_ADOPTED——median(hybrid−base) = **−0.94ms**
+（diffs 排序 −1.246/−0.967/−0.94/−0.796/−0.712），**5/5 胜**，
+win rule（≤ −0.3ms + V_OK）满足。表
+`autotune_pin_b2_t25z38_exh_h1.json` 重盖章：policy
+`exh_h1_constraint`、workload `B=2`、validated_by 更新为
+"t25z46: 1 fresh-process replays bit-identical + zero benchmarks +
+gate PASS + median perf −0.94ms over 5 rounds"、obs_max_abs 六观测
+（A 0.025977 / B 0.021134 / C 0.025405 / D 0.018632 / E 0.019589 /
+F 0.02352）与 P-hybrid 臂逐位一致。
+
+### 结论（B=2 deliverable 最终确认）
+
+冻结晋升规则两半**均已在 golden bitstream 上满足**：
+(1) 环境无关 V_OK（golden 6 次复现 + 配对轮 5 次 golden +
+零 miss）；(2) 性能胜 −0.94ms median 5/5（golden bitstream 实测；
+25z44 的 −0.882 为漂移变体上测得，现被取代但结论方向一致且
+幅度略增）。B=2 与 B=1（H_triton7 −1.497ms）交付物对齐：
+确定性（每配对轮 golden bitstream）、门限安全（never-relaxed
+全 PASS）、性能确认。三个污染机制（共享目录 worker 泄漏 /
+atlc flag 毒性 / 无 pin 臂 .best_config 自污染）全部闭环，
+最终防线 = 私有 fresh 目录 + atlc 默认 + install 中和
+.best_config。下一步方向：将 .best_config 中和机制与三机制
+判别流程纳入 AI CompilePlan 搜索空间（robustness 维度），
+继续 Graph/Region/Kernel/Runtime 联合优化。
