@@ -217,6 +217,22 @@ def do_eval(args):
         env_key = "obs_max_abs"
     envelope = json.loads(env_src.read_text())["phases"]["A0_base"][env_key]
 
+    # the robustness protocol's first precondition, established at process
+    # STARTUP (capstone pattern): a fresh private inductor cache dir before
+    # ANY compile worker exists. All arms share it; pinned installs
+    # neutralize .best_config at install (25z45/46). The executor entry
+    # accepts the harness-established dir (flowspec_pin_ind_ prefix).
+    import tempfile as _tempfile
+    _iso_base = os.environ.get(
+        "FLOWSPEC_PIN_CACHE_BASE",
+        "/cluster/data/users/yjy/FlowSpec/artifacts")
+    os.makedirs(_iso_base, exist_ok=True)
+    _amb = os.environ.get("TORCHINDUCTOR_CACHE_DIR")
+    _ind = _tempfile.mkdtemp(prefix="flowspec_pin_ind_", dir=_iso_base)
+    os.environ["TORCHINDUCTOR_CACHE_DIR"] = _ind
+    print(f"inductor cache isolated: ambient={_amb} -> private={_ind}",
+          flush=True)
+
     torch.manual_seed(0); torch.cuda.manual_seed_all(0)
     g = torch.Generator().manual_seed(0)
     policy = load_policy()
@@ -324,6 +340,7 @@ def do_eval(args):
                "warmup": args.warmup, "seeds": "fixed (0 / OBS_SEEDS)",
                "gate": "task25c gate_check, never-relaxed, envelope "
                        + str(env_src.name),
+               "cache_dir_private": _ind, "cache_dir_ambient": _amb,
                "methods": {}, "search_costs": {}, "isolation": {}}
 
     # deterministic + search methods

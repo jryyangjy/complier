@@ -1,0 +1,9 @@
+{
+ "graph_passes": [
+  "per_request_licm",
+  "fuse_shared_input_linears"
+ ],
+ "licm": {
+  "hoist_chains": true
+ }
+}

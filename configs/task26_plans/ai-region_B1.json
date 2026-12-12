@@ -1,0 +1,16 @@
+{
+ "prefill": {
+  "compile": true,
+  "mode": "reduce-overhead",
+  "scope": "prefill",
+  "vision": "cg_consolidated"
+ },
+ "denoise": {
+  "compile": true,
+  "mode": "max-autotune",
+  "cudagraph": true,
+  "granularity": 1,
+  "cudagraph_scope": "per-unit"
+ },
+ "vision_batch_cameras": true
+}

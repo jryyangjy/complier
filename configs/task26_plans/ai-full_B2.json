@@ -1,0 +1,28 @@
+{
+ "graph_passes": [
+  "per_request_licm",
+  "fuse_shared_input_linears"
+ ],
+ "licm": {
+  "hoist_chains": true
+ },
+ "prefill": {
+  "compile": true,
+  "mode": "reduce-overhead",
+  "scope": "prefill",
+  "vision": "cg_consolidated"
+ },
+ "denoise": {
+  "compile": true,
+  "mode": "max-autotune",
+  "cudagraph": true,
+  "granularity": 1,
+  "cudagraph_scope": "per-unit"
+ },
+ "vision_batch_cameras": true,
+ "mark_step_begin": true,
+ "kv_clone": false,
+ "fp32_precision": "high",
+ "attention_qk_dtype": "bf16",
+ "autotune_pin": "results/autotune_pin_b2_t25z38_exh_h1.json"
+}

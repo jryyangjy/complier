@@ -1,0 +1,5 @@
+{
+ "fp32_precision": "high",
+ "attention_qk_dtype": "bf16",
+ "kernel_tier": "default"
+}
