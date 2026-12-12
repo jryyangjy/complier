@@ -1,0 +1,242 @@
+{
+ "protocol": {
+  "phase": "task25z45_probe",
+  "batch": 2,
+  "table": "/cluster/home/yjy/FlowSpec/results/autotune_pin_b2_t25z38_exh_h1.json",
+  "golden_A": "d83f056284da2262",
+  "drift_A": "95971002c9207dc0",
+  "gate": "task25c.gate_check (never-relaxed; probe arms report it)",
+  "search_space": "EXHAUSTIVE",
+  "fx_graph_cache": "0",
+  "autotune_local_cache": true,
+  "cache_dirs": {
+   "torchinductor": "/cluster/data/users/yjy/FlowSpec/artifacts/task25z45_t25z45_1613049/flowspec_pin_ind_9qgsr01o",
+   "torchinductor_ambient": "/cluster/data/users/yjy/FlowSpec/cache/inductor",
+   "triton": "/cluster/data/users/yjy/FlowSpec/cache/triton"
+  },
+  "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)"
+ },
+ "arms": [
+  {
+   "label": "H1_hybrid1",
+   "mode": "max-autotune",
+   "use_pin": true,
+   "bc_before": 0,
+   "install_s": 22.3,
+   "obs_bit_hashes": {
+    "A": "d83f056284da2262"
+   },
+   "obs_max_abs": {
+    "A": 0.025977
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "hash_match_golden": true,
+   "hash_match_drift": false,
+   "pin_stats": {
+    "misses": 0,
+    "pw_freeze": 0,
+    "rebmk": 0,
+    "fusion_freeze": 0,
+    "hits": 400,
+    "lookups": 400,
+    "pw_hits": 1255,
+    "pw_lookups": 1255,
+    "fusion_hits": 200,
+    "fusion_lookups": 200,
+    "pad_hits": 336,
+    "pad_gets": 336
+   },
+   "pw_distinct_keys": 40,
+   "bc_after": 0
+  },
+  {
+   "label": "H2_hybrid2",
+   "mode": "max-autotune",
+   "use_pin": true,
+   "bc_before": 0,
+   "install_s": 20.2,
+   "obs_bit_hashes": {
+    "A": "d83f056284da2262"
+   },
+   "obs_max_abs": {
+    "A": 0.025977
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "hash_match_golden": true,
+   "hash_match_drift": false,
+   "pin_stats": {
+    "misses": 0,
+    "pw_freeze": 0,
+    "rebmk": 0,
+    "fusion_freeze": 0,
+    "hits": 400,
+    "lookups": 400,
+    "pw_hits": 1255,
+    "pw_lookups": 1255,
+    "fusion_hits": 200,
+    "fusion_lookups": 200,
+    "pad_hits": 336,
+    "pad_gets": 336
+   },
+   "pw_distinct_keys": 40,
+   "bc_after": 0
+  },
+  {
+   "label": "B1_base",
+   "mode": "reduce-overhead",
+   "use_pin": false,
+   "bc_before": 0,
+   "install_s": 21.0,
+   "obs_bit_hashes": {
+    "A": "f2cf579248e98556"
+   },
+   "obs_max_abs": {
+    "A": 0.027004
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "hash_match_golden": false,
+   "hash_match_drift": false,
+   "bc_after": 27
+  },
+  {
+   "label": "H3_hybrid3",
+   "mode": "max-autotune",
+   "use_pin": true,
+   "bc_before": 27,
+   "install_s": 21.6,
+   "obs_bit_hashes": {
+    "A": "95971002c9207dc0"
+   },
+   "obs_max_abs": {
+    "A": 0.031246
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.031246>= 0.03",
+   "hash_match_golden": false,
+   "hash_match_drift": true,
+   "pin_stats": {
+    "misses": 0,
+    "pw_freeze": 0,
+    "rebmk": 0,
+    "fusion_freeze": 0,
+    "hits": 400,
+    "lookups": 400,
+    "pw_hits": 1243,
+    "pw_lookups": 1243,
+    "fusion_hits": 200,
+    "fusion_lookups": 200,
+    "pad_hits": 336,
+    "pad_gets": 336
+   },
+   "pw_distinct_keys": 28,
+   "bc_after": 27
+  },
+  {
+   "label": "H4_hybrid4_after_tree_reset",
+   "mode": "max-autotune",
+   "use_pin": true,
+   "bc_before": 27,
+   "install_s": 20.1,
+   "obs_bit_hashes": {
+    "A": "95971002c9207dc0"
+   },
+   "obs_max_abs": {
+    "A": 0.031246
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.031246>= 0.03",
+   "hash_match_golden": false,
+   "hash_match_drift": true,
+   "pin_stats": {
+    "misses": 0,
+    "pw_freeze": 0,
+    "rebmk": 0,
+    "fusion_freeze": 0,
+    "hits": 400,
+    "lookups": 400,
+    "pw_hits": 1243,
+    "pw_lookups": 1243,
+    "fusion_hits": 200,
+    "fusion_lookups": 200,
+    "pad_hits": 336,
+    "pad_gets": 336
+   },
+   "pw_distinct_keys": 28,
+   "bc_after": 27
+  },
+  {
+   "label": "B2_base_again",
+   "mode": "reduce-overhead",
+   "use_pin": false,
+   "bc_before": 27,
+   "install_s": 20.4,
+   "obs_bit_hashes": {
+    "A": "f2cf579248e98556"
+   },
+   "obs_max_abs": {
+    "A": 0.027004
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "hash_match_golden": false,
+   "hash_match_drift": false,
+   "bc_after": 27
+  },
+  {
+   "label": "H5_hybrid5_after_cublas_clear",
+   "mode": "max-autotune",
+   "use_pin": true,
+   "bc_before": 27,
+   "install_s": 21.3,
+   "obs_bit_hashes": {
+    "A": "95971002c9207dc0"
+   },
+   "obs_max_abs": {
+    "A": 0.031246
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.031246>= 0.03",
+   "hash_match_golden": false,
+   "hash_match_drift": true,
+   "pin_stats": {
+    "misses": 0,
+    "pw_freeze": 0,
+    "rebmk": 0,
+    "fusion_freeze": 0,
+    "hits": 400,
+    "lookups": 400,
+    "pw_hits": 1243,
+    "pw_lookups": 1243,
+    "fusion_hits": 200,
+    "fusion_lookups": 200,
+    "pad_hits": 336,
+    "pad_gets": 336
+   },
+   "pw_distinct_keys": 28,
+   "bc_after": 27
+  }
+ ],
+ "verdict": {
+  "kind": "VECTOR_RESIDUAL",
+  "reason": "neither cudagraph trees nor cuBLAS workspace explain the drift \u2014 residual vector (worker in-memory state / pin state); escalate to I/O tracing",
+  "hashes": {
+   "H1": "d83f056284da2262",
+   "H2": "d83f056284da2262",
+   "B1": "f2cf579248e98556",
+   "H3": "95971002c9207dc0",
+   "H4": "95971002c9207dc0",
+   "H5": "95971002c9207dc0"
+  }
+ },
+ "wall_s": 1754.2
+}

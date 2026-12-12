@@ -6297,3 +6297,103 @@ base→hybrid 污染确认且 hybrid 自幂等；H4=d83f → 树向量；
 H4=9597 ∧ H5=d83f → cuBLAS 向量；H4=H5=9597 → 残余向量
 （worker 内存态/pin 状态）→ 升级 I/O tracing。每臂记录：hash、
 obsA、pin_stats、pw distinct keys、.best_config 计数。
+
+## 10.85 Task 25z45 探针判决（job 29925）—— 污染向量闭环：base 臂
+## .best_config 写入 → worker 装饰期读取 → 12 个 prefill pw kernel
+## 失 atoc hook；H2 证明 hybrid 自幂等（服务安全）；修复 = pin
+## install 中和 .best_config；task25z46 预登记
+
+### 探针实测（B=2，EXHAUSTIVE，私有 fresh 目录 9qgsr01o，
+### atlc 默认，obs A only，wall 1754s；results/task25z45_probe_t25z45.json）
+
+| 臂 | hashA | obsA | gate | pw keys | pw hits | GEMM | .best_config |
+|---|---|---|---|---|---|---|---|
+| H1 hybrid#1 | **d83f golden** | 0.025977 | PASS | 40 | 1255/1255 | 400/400 | **0→0** |
+| H2 hybrid#2（无 base） | **d83f golden** | 0.025977 | PASS | 40 | 1255/1255 | 400/400 | **0→0** |
+| B1 base | f2cf | 0.027004 | PASS | — | — | — | **0→27** |
+| H3 hybrid（base 后） | 9597 drift | 0.031246 | **FAIL** | 28 | 1243/1243 | 400/400 | 27→27 |
+| H4 树重置后 | 9597 | 0.031246 | FAIL | 28 | 1243/1243 | 400/400 | 27→27 |
+| B2 base again | f2cf | 0.027004 | PASS | — | — | — | 27→27 |
+| H5 cuBLAS 清除后 | 9597 | 0.031246 | FAIL | 28 | 1243/1243 | 400/400 | 27→27 |
+
+预登记判读全部命中：H1=d83f（环境有效）→ H2=d83f（**hybrid
+自幂等，多请求服务安全**）→ H3=9597（复现）→ H4=H5=9597 →
+**VECTOR_RESIDUAL**。数值门限在漂移臂正确 FAIL（0.031246 >
+0.03）——never-relaxed 门限作为 tripwire 工作正常。
+
+### 机制（闭环）
+
+决定性证据是 .best_config 计数列：**pin 臂（H1/H2）写入
+0 个**，**base 臂（B1）写入 27 个**。25z44 中把 07:29 的 26 个
+文件归因于 V 臂的说法**撤回**——pin 臂根本不写；那些文件是
+base（reduce-overhead）臂的 autotune 决策写入私有目录的。
+（先前"文件内容与表配置吻合"是聚合分布比较；pw autotune
+由 shape 驱动，多数 prefill kernel 两模式选同一配置，但 12 个
+漂移 kernel 中至少一个的 base 配置 ≠ 表配置——聚合比较未分辨。）
+
+因果链：
+1. base 臂（无 pin）编译 → 27 个 `.best_config` 落入私有目录。
+2. hybrid 臂重编译（dynamo.reset 后 worker 重新装饰 pw 模块）→
+   `AutotuneCache.read_best` 在**模块装饰期**读到 base 臂条目 →
+   候选列表收缩为单发射 CachingAutotuner → **parent atoc hook
+   永不触发**（25z41 已证明 parent 补丁无法进入 worker）。
+3. 受影响的 12 个 kernel = 两个 plan **共享同一模块源码**的
+   prefill/VLM 侧 pw kernel（prefill mode 在两 plan 相同；
+   denoise 模块因模式不同而 key 不同 → 不受影响，27 个 denoise
+   key 全部照常走 atoc：28 = 40 − 12 ✓）。13 个 multiplicity-1
+   prefill kernel 中 1 个未漂移：base 臂未给它写条目（无条目 →
+   无旁路）——推断，未逐一取证。
+4. 这 12 个 kernel 以 **base 臂配置**（而非表配置）运行 →
+   数值漂移 9597、obsA 0.031246。
+5. 排除项：cudagraph 树（H4 重置后仍 9597）、cuBLAS workspace
+   （H5 清除后仍 9597）、GEMM 表供给（漂移臂 GEMM 400/400 全
+   命中——漂移完全在 pw 侧）。
+
+B=1（25z28）同协议无漂移的解释：向量是**配置内容依赖**的——
+B=1 时 base 臂共享 prefill kernel 的 autotune 配置恰与 B=1 表
+一致（旁路不可见），B=2 时至少一个不同。此解释未在 B=1 实测，
+B=2 机制已由探针闭环。
+
+### 修复（已实施，ai_compiler/autotune_pin.py install()）
+
+pin/capture 模式 install 时**删除活动 inductor 缓存目录中全部
+`*.best_config`**（递归；torch `cache_dir_utils.cache_dir()` 动态
+解析，缺省回落 env）。原则依据：对 pin 运行，目录中的
+.best_config 条目**只有害**——表的供给面是 pin 的 lookup hook，
+而 worker 装饰期读取是唯一 parent 补丁够不到的旁路洞；且 pin
+臂实证零写入（H1/H2 bc=0→0），删除只会移除无 pin 臂
+（base/baseline）留下的污染。生产环境（私有 fresh 目录）下为
+no-op；若 pin 运行遇到共享目录，则从根上关闭 25z41_a 类泄漏。
+删除仅限 `.best_config`，不触碰其他缓存工件。capstone 无需改动
+（每臂 `_mk_pin` + `wrapper.install()` 在 execute_plan 之前）。
+独立单测验证递归删除逻辑（只删 .best_config，保留其余文件）。
+
+服务场景结论：**单 plan 多请求服务安全**（H2 自幂等 + 修复后
+即使有残留写入也会被下一次 install 中和）；漂移只在同进程先跑
+无 pin 臂时出现——那是 capstone 配对测量的结构性需求，由修复
+覆盖。
+
+### task25z46 预登记（B=2 配对性能 capstone 复跑，带修复）
+
+参数与 25z44 完全一致：table
+`results/autotune_pin_b2_t25z38_exh_h1.json`、ref-hash
+d83f056284da2262、policy `exh_h1_constraint`、workload B=2、
+tag t25z46、`--replays 1 --rounds 5 --forensics
+--kill-local-cache false`、FX_GRAPH_CACHE=0、EXHAUSTIVE、
+FLOWSPEC_PIN_CACHE_BASE、FLOWSPEC_BATCH=2。
+
+预期：
+- V 臂 golden d83f（第 6 次复现）；
+- **全部 5 个 P-hybrid 臂 hashA == d83f**（修复的直接证据；
+  日志应出现 `[autotune_pin] neutralized 27 .best_config
+  file(s)`——首个 P-hybrid install 一次，其后 base 臂不再重写
+  （模块内存缓存，探针 B2 实证 27→27）则无后续中和日志，属正常）；
+- 门限全 PASS；perf median(hybrid−base) ≤ −0.3ms →
+  ROBUST_ADOPTED，表重盖章（validated_by 更新为 golden-bitstream
+  测量）→ **B=2 deliverable 最终确认**。
+
+判读：若 P-hybrid 臂仍 9597 → 检查作业日志中中和行是否出现
+（未出现 = 删除路径未触发，查 cache_dir 解析）；若中和出现但仍
+漂移 → 存在第三个写入面（升级取证 .kernel_perf / PersistentCache
+本地 JSON）。25z44 的 −0.882ms 结论保留为"变体上测得"，最终
+性能声明以 25z46 golden-bitstream 测量为准。

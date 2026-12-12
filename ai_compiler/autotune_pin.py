@@ -584,6 +584,58 @@ class AutotunePin:
         if pin.mode in ("pin", "capture") and pin.isolate_local_cache:
             _inductor_config.autotune_local_cache = False
 
+        # ---- .best_config neutralization (Task 25z45 probe, job 29925) ----
+        # The probe closed the 25z44 P-arm drift mechanism (d83f -> 9597):
+        # an UNPINNED arm in the same process (the capstone's
+        # reduce-overhead baseline) writes ITS OWN autotune decisions to
+        # <inductor_dir>/*/*.best_config (27 files, bc=0->27); the next
+        # pinned arm's recompile has its compile workers read those
+        # entries at pw-module decoration -> single-launcher
+        # CachingAutotuner -> the parent atoc hook NEVER fires for the 12
+        # prefill/VLM kernels whose generated modules are IDENTICAL across
+        # the two plans (denoise modules differ per mode, so they are
+        # unaffected) -> those kernels run the baseline's configs instead
+        # of the table's -> drift. NOT cudagraph trees (H4 still 9597
+        # after reset_cudagraph_trees) and NOT cuBLAS workspace (H5 still
+        # 9597 after clear_cublass_cache); H2 (=golden with no prior base
+        # arm) proved pinned runs are self-idempotent. For a PINNED run
+        # every .best_config entry in the active cache dir can only HARM:
+        # the table is the serving surface, pinned arms empirically WRITE
+        # ZERO entries (H1/H2 bc=0->0), and the worker-side read is the
+        # one hole parent monkeypatches cannot reach (above). So pin/
+        # capture install deletes them from the ACTIVE inductor cache dir
+        # before any codegen. With the 25z43 private-fresh-dir protocol
+        # this is a no-op in production; it also closes the 25z41_a-class
+        # shared-dir worker leak at the root if a pinned run ever sees a
+        # dirty dir (belt-and-suspenders, not a replacement for the
+        # private dir — other shared surfaces, e.g. PersistentCache JSON,
+        # are not covered by this deletion).
+        if pin.mode in ("pin", "capture"):
+            import glob as _glob
+            import os as _os
+            try:
+                from torch._inductor.runtime.cache_dir_utils import (
+                    cache_dir as _torch_cache_dir)
+                _bc_root = _torch_cache_dir()
+            except Exception:
+                _bc_root = _os.environ.get("TORCHINDUCTOR_CACHE_DIR")
+            self.bc_neutralized = 0
+            if _bc_root and _os.path.isdir(_bc_root):
+                for _bcf in _glob.glob(
+                        _os.path.join(_bc_root, "**", "*.best_config"),
+                        recursive=True):
+                    try:
+                        _os.remove(_bcf)
+                        self.bc_neutralized += 1
+                    except OSError:
+                        pass
+            if self.bc_neutralized:
+                print(f"[autotune_pin] neutralized "
+                      f"{self.bc_neutralized} .best_config file(s) in "
+                      f"{_bc_root} (25z45: unpinned-arm writes bypass the "
+                      f"table via worker decoration-time reads)",
+                      flush=True)
+
         # 25z8: the .kernel_perf FUSION-benchmark timing cache. The
         # ComboKernel fusion decision (scheduler can_fuse: fuse iff
         # ms2-clone < ms1) is benchmark-driven, and

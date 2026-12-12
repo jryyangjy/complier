@@ -1361,6 +1361,41 @@ case "$PHASE" in
         grep -E "^\[H[0-9]|^\[B[0-9]|^VERDICT|reset_cudagraph|clear_cublass" \
             /cluster/data/users/yjy/FlowSpec/logs/task2_"${SLURM_JOB_ID}".out \
             | tail -20 || true ;;
+    task25z46)
+        # Phase VII Task 25z46: B=2 paired perf capstone RERUN with the
+        # 25z45-probe fix (§10.85): AutotunePin.install() now deletes all
+        # *.best_config from the active inductor cache dir (pin/capture
+        # modes) — the probe proved the base arm's 27 .best_config writes
+        # are the contamination vector (worker decoration-time read
+        # bypasses the parent atoc for the 12 shared prefill/VLM pw
+        # kernels => 9597 drift in every paired-round hybrid arm).
+        # Identical protocol to 25z44: EXH+H1 table vs reduce-overhead,
+        # 5 rotated paired rounds, win rule median(hybrid-base) p50 diff
+        # <= -0.3ms AND V_OK (golden d83f056284da2262, never-relaxed
+        # gate). EXPECTED: V golden + ALL 5 P-hybrid arms hashA == golden
+        # (the fix's direct evidence; the log should carry
+        # "[autotune_pin] neutralized 27 .best_config file(s)" at the
+        # first post-base hybrid install) + ROBUST_ADOPTED => table
+        # re-stamped with golden-bitstream perf => final B=2 deliverable
+        # confirmation.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        _R=/cluster/data/users/yjy/FlowSpec/artifacts/task25z46_${TASK25Z46_TAG:-t25z46}_$$
+        mkdir -p "$_R"
+        export FLOWSPEC_PIN_CACHE_BASE="$_R"
+        export FLOWSPEC_BATCH=2
+        echo "=== task25z46 B=2 paired perf rerun (25z45 fix); artifact dir $_R ==="
+        rc=0
+        ( python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_b2_t25z38_exh_h1.json \
+            --ref-hash d83f056284da2262 \
+            --policy exh_h1_constraint --workload B=2 \
+            --tag "t25z46" --replays 1 --rounds 5 --forensics \
+            --kill-local-cache false ) || rc=$?
+        echo "=== task25z46 rc=$rc; artifacts=$_R ==="
+        grep -E "^\[V0\]|^\[P[0-9]\]|^VERDICT|neutralized" \
+            /cluster/data/users/yjy/FlowSpec/logs/task2_"${SLURM_JOB_ID}".out \
+            | tail -30 || true ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
