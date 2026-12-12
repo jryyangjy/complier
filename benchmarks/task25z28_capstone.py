@@ -56,8 +56,24 @@ Env: TORCHINDUCTOR_FX_GRAPH_CACHE=0;
 """
 from __future__ import annotations
 
-import argparse, gc, itertools, json, os, statistics, sys, time
+import argparse, gc, itertools, json, os, statistics, subprocess, sys, time
 from pathlib import Path
+
+
+def _clocks():
+    """nvidia-smi sample for THIS job's physical GPU (CVD index) — the
+    slow-mode attribution diagnostic (t25z47/49: bimodal 18-19ms vs
+    31-34ms executions with identical bitstreams; clock/power samples
+    around the timing loop distinguish clock-state explanations)."""
+    idx = (os.environ.get("CUDA_VISIBLE_DEVICES") or "0").split(",")[0].strip()
+    try:
+        return subprocess.run(
+            ["nvidia-smi", f"-i={idx}",
+             "--query-gpu=clocks.sm,clocks.mem,temperature.gpu,"
+             "power.draw,utilization.gpu", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10).stdout.strip() or "?"
+    except Exception as e:
+        return f"?({type(e).__name__})"
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -369,8 +385,12 @@ def main():
                 # 25z48: read-only CG state around the timing loop
                 # (only recorded when instrumenting — off = unchanged output)
                 _cg_pre = _cg_state()
+                # t25z49 follow-up: clock/power samples around the timing
+                # loop (slow-mode attribution; cheap, unconditional)
+                _clk_pre = _clocks()
                 p50, ts = _time_predict(policy, obs["A"][0], obs["A"][1],
                                         args.iters, args.warmup)
+                rec["clocks_pre"], rec["clocks_post"] = _clk_pre, _clocks()
                 rec["p50A"] = p50
                 rec["p95A"] = round(sorted(ts)[int(len(ts) * 0.95) - 1], 3)
                 if _CG_INSTRUMENT:
