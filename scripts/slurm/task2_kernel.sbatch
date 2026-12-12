@@ -1451,6 +1451,7 @@ case "$PHASE" in
         python benchmarks/task3_context_profile.py \
             --tag "${TASK3CP_TAG:-t3c}" \
             --table "${TASK3CP_TABLE:-results/autotune_pin_denoise_t25z33_realloc.json}" \
+            --batch "${TASK3CP_BATCH:-1}" \
             --iters "${TASK3CP_ITERS:-30}" \
             --warmup "${TASK3CP_WARMUP:-5}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
