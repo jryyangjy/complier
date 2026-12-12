@@ -1,0 +1,251 @@
+"""Phase VIII §3 (§10.92): the VERIFIED mechanism registry — the AI's
+measured history of what works, what is blocked, and how mechanisms
+interact. Every entry carries its evidence provenance (task / progress.md
+section / job where known). The one-shot AI decision reasons over this
+registry instead of guessing; a mechanism's recorded CONDITIONS (workload,
+stack, dependencies) are part of its validity — never assume transfer
+without them (the spec: 历史机制收益/失败/交互 as first-class context).
+
+Honesty rules: only entries with a REAL measurement live here; in-flight
+verifications are marked as such; blocked directions keep their failure
+evidence (they are decision-relevant: they close candidate corners)."""
+from __future__ import annotations
+
+
+def mechanism_registry() -> list:
+    """Verified mechanisms. verdict ∈ {win, blocked, toxic, contract}."""
+    return [
+        # ---------------- Runtime layer ----------------
+        {"id": "mark_step_begin", "layer": "Runtime",
+         "axis": "mark_step_begin", "verdict": "win",
+         "measured": "-0.64ms median, 5/5 paired wins vs frozen baseline "
+                     "(fs_msB), cross-job confirmed",
+         "evidence": "Task 13 §10.20 (jobs 29345/29346)",
+         "interactions": ["unlocks kv_clone=False (Task-4 config) — the "
+                          "combined system fs_msB_nokv measured -0.73ms"],
+         "conditions": None},
+        {"id": "kv_clone_off", "layer": "Runtime",
+         "axis": "kv_clone=False", "verdict": "win",
+         "measured": "with mark_step_begin: -0.73ms median (fs_msB_nokv, "
+                     "5/5); drops the ~4.71MB/request prefill KV boundary "
+                     "clone",
+         "evidence": "Task 13 §10.20 (fs_msB_nokv)",
+         "interactions": ["REQUIRES mark_step_begin=True: Task 4 (no clone, "
+                          "no msB) fails 15/15 hard cudagraph_trees "
+                          "errors; validate() encodes the dependency"],
+         "conditions": "prefill region CUDA-graph captured"},
+        # ---------------- Numerical layer ----------------
+        {"id": "fp32_tf32", "layer": "Numerical",
+         "axis": "fp32_precision=high", "verdict": "win",
+         "measured": "-0.35ms paired @ B=1 (TF32 tensor cores for fp32 "
+                     "GEMMs; the eager-attention fp32 QK^T stragglers "
+                     "partly convert)",
+         "evidence": "Task 20 §10.28",
+         "interactions": ["CHANGES the fp32 GEMM candidate space — pin "
+                          "tables are captured under one precision; "
+                          "table_compatibility() enforces the match"],
+         "conditions": "numerics convention change (NOT bit-identical); "
+                       "must pass the never-relaxed gate"},
+        {"id": "attn_qk_bf16", "layer": "Numerical",
+         "axis": "attention_qk_dtype=bf16", "verdict": "win",
+         "measured": "wall median -0.54ms 5/5 @ B=1; kernel GPU -0.75ms; "
+                     "fp32 sgemm launches 176->0 (expert-attention QK^T "
+                     "bmm -> bf16 tensorop, eager chain preserved)",
+         "evidence": "Task 24 §10.32 (job 29389)",
+         "interactions": ["QK^T dtype swap must be installed BEFORE the "
+                          "prefill compile + denoise capture (CUDA graph "
+                          "freezes the kernel choice at capture time)"],
+         "conditions": "numerics convention change (bf16 input rounding, "
+                       "NOT bit-identical); gate PASS measured"},
+        # ---------------- Region layer ----------------
+        {"id": "vision_batch_cameras", "layer": "Region",
+         "axis": "vision_batch_cameras=True", "verdict": "win",
+         "measured": "largest single lever since Task 6 @ B=1: 3xM256 -> "
+                     "1xM768 cuts the vision-MLP GEMM pair 35% (M=256 is "
+                     "wave-quantized at ~96 blocks / 170 SMs)",
+         "evidence": "Task 22 §10.30",
+         "interactions": ["skipped (with a report reason) for prefill "
+                          "scopes that compile/replace embed_prefix "
+                          "themselves (e.g. embed_export)"],
+         "conditions": "numerics change (batched GEMM tiling, NOT "
+                       "bit-identical); gate margin measured 4%"},
+        # ---------------- Kernel layer: autotune pinning ----------------
+        {"id": "pin_exhaustive_hybrid_b1", "layer": "Kernel",
+         "axis": "autotune_pin (policy exhaustive_hybrid, workload B=1)",
+         "verdict": "win",
+         "measured": "median -1.497ms vs reduce-overhead, 5/5 wins "
+                     "(AUTHORITATIVE B=1 perf claim, board 806baa89); "
+                     "bit-identical replays, zero runtime benchmarks, "
+                     "gate verified; cross-board golden reproduction "
+                     "(cf366ddb, 6/6 hybrid arms)",
+         "evidence": "task25z26/27/28 (§10.53-79); t25z47 numerics FINAL "
+                     "(§10.88) — note: t25z47 TIMING was contaminated by "
+                     "an execution-mode anomaly (bimodal, board-specific; "
+                     "probe 25z48 NO_REPRO, §10.90)",
+         "interactions": ["REQUIRES denoise.mode in the max-autotune "
+                          "family (validate coupling)",
+                          "REQUIRES the full cache robustness protocol "
+                          "(RobustSpec; three contamination mechanisms "
+                          "closed below)"],
+         "conditions": "EXHAUSTIVE search space at capture time; "
+                       "meta.workload must match the serving batch"},
+        {"id": "pin_exhaustive_hybrid_b2", "layer": "Kernel",
+         "axis": "autotune_pin (policy exhaustive_hybrid, workload B=2)",
+         "verdict": "win",
+         "measured": "median -0.94ms vs reduce-overhead, 5/5 wins; golden "
+                     "d83f056284da2262 reproduced 5/5 hybrid arms under "
+                     "the full protocol",
+         "evidence": "task25z46 (§10.86, job 29926)",
+         "interactions": ["same robustness + mode coupling as B=1"],
+         "conditions": "B=2 serving; table captured under EXHAUSTIVE"},
+        {"id": "budget_reallocation_b1", "layer": "Kernel",
+         "axis": "autotune_pin (policy budget_reallocation, workload B=1)",
+         "verdict": "win",
+         "measured": "median -0.089ms OVER the exhaustive_hybrid table, "
+                     "12/13 paired wins, 2 replays bit-identical, gate "
+                     "PASS (ref c6868ca4e929bd86) — the B=1 best measured "
+                     "so far; full-protocol rerun (t25z49) in flight",
+         "evidence": "task25z31/33 (§10.74-77)",
+         "interactions": ["mechanism: the numerics gate acts as a SHARED "
+                          "per-slot error budget — reverting one KEEP "
+                          "slot EXHAUSTIVE->DEFAULT frees headroom that "
+                          "funds a previously gate-blocked M=50 flip"],
+         "conditions": "adoptive unit is the VERIFIED FROZEN FULL table; "
+                       "never a re-freeze (a re-freeze is a new draw); "
+                       "additive per-slot error deltas do NOT predict "
+                       "combo gates (measured 5x)"},
+        # ---------------- Graph layer ----------------
+        {"id": "adopted_graph_passes", "layer": "Graph",
+         "axis": "graph_passes=[per_request_licm, fuse_shared_input_linears]",
+         "verdict": "win",
+         "measured": "adopted pair in every verified system. Evidence "
+                     "level per pass (passes registry): "
+                     "per_request_licm benefit_class='unknown' (Task 1.5 "
+                     "measured: legal+lossless, no isolated E2E win); "
+                     "fuse_shared_input_linears benefit_class='positive' "
+                     "(a priori, Task 18 census: fewer tiny-GEMM launches)",
+         "evidence": "passes registry (ai_compiler/passes) + Task 1.5/18",
+         "interactions": ["fuse_shared_input_linears must run AFTER "
+                          "per_request_licm (LICM removes the shared "
+                          "input first)",
+                          "changing the pass set CHANGES kernel shapes — "
+                          "pin-table slot keys may not apply (provenance "
+                          "check; regenerate via PinPipeline, never "
+                          "assume additive)"],
+         "conditions": None},
+        # ---------------- Blocked / toxic / contract (decision corners) ----
+        {"id": "m50_standalone_flips", "layer": "Kernel",
+         "axis": "single-slot cuBLAS->triton M=50 flips",
+         "verdict": "blocked",
+         "measured": "0/6 standalone flips gate-safe (greedy, 25z27): "
+                     "large flips break obsF, small flips break obsC "
+                     "(thinnest margin +0.000055 over); tile-diverse "
+                     "NON-argmin template probe (25z29) also recovered "
+                     "no gate-safe standalone flip",
+         "evidence": "task25z27/29 (§10.79-81)",
+         "interactions": ["the SAME flips become gate-safe as FUNDED "
+                          "combos under budget_reallocation (error-budget "
+                          "funding) — the direction was NOT closed, it "
+                          "was re-shaped"],
+         "conditions": "per-slot gate margins are draw-contingent (FRZ "
+                       "is a benchmark draw)"},
+        {"id": "liho_no_e2e_win", "layer": "Graph",
+         "axis": "graph_passes=[loop_invariant_hoisting]",
+         "verdict": "blocked",
+         "measured": "benefit_class='negative' — measured legal + lossless "
+                     "but no E2E speedup on this model; the per_request "
+                     "variant is the adopted licm axis",
+         "evidence": "passes registry (loop_invariant_hoisting.py:23)",
+         "interactions": [],
+         "conditions": None},
+        {"id": "h_m50_keep_all", "layer": "Kernel",
+         "axis": "H_M50 hybrid config (keep ALL cuBLAS->triton flips)",
+         "verdict": "blocked",
+         "measured": "obsF=0.03261 FAIL — the 6 cuBLAS->triton flips "
+                     "systematically break the obsF wall",
+         "evidence": "task25z26 attribution (§10.72)",
+         "interactions": ["H_triton7 = keep the 7 gate-safe triton->triton "
+                          "flips, revert the 6 cuBLAS->triton — the "
+                          "verified hybrid"],
+         "conditions": None},
+        {"id": "atlc_flag_toxic", "layer": "Contract",
+         "axis": "TORCHINDUCTOR autotune_local_cache=False",
+         "verdict": "toxic",
+         "measured": "the 'leak kill' flag is ITSELF toxic: it changes the "
+                     "inductor_meta codegen baked into generated template "
+                     "modules -> PyCodeCache key -> TritonTemplateCaller."
+                     "hash_key -> 113 GEMM partial-slot misses even with "
+                     "a private fresh dir (25z43 factorial)",
+         "evidence": "§10.83",
+         "interactions": ["RobustSpec.atlc_default=False makes a pinned "
+                          "plan invalid (validate + executor enforce)"],
+         "conditions": "never flip; contamination defenses are the "
+                       "private dir + .best_config neutralization"},
+        {"id": "shared_cache_dir_leak", "layer": "Contract",
+         "axis": "shared TORCHINDUCTOR_CACHE_DIR across pinned processes",
+         "verdict": "toxic",
+         "measured": "stale worker-side .best_config entries leak across "
+                     "jobs (13 prefill pw kernels silently leak, "
+                     "d83f->6733)",
+         "evidence": "25z41/43 (§10.82-83)",
+         "interactions": ["fix = fresh PRIVATE dir per pinned process, "
+                          "set at process STARTUP (SubprocPool workers "
+                          "inherit env at first pool creation — a later "
+                          "change cannot reach them); execute_plan now "
+                          "ENFORCES this at the unified entry for "
+                          "plan-field pins (§10.88)"],
+         "conditions": None},
+        {"id": "unpinned_bc_self_contamination", "layer": "Contract",
+         "axis": "unpinned arm writing .best_config in a shared process",
+         "verdict": "toxic",
+         "measured": "the base (unpinned) arm writes ITS OWN autotune "
+                     "decisions (27 files B=2 / 24 files B=1); the next "
+                     "pinned arm's compile workers read them at pw-module "
+                     "decoration -> single-launcher CachingAutotuner -> "
+                     "the parent atoc hook never fires for shared-module "
+                     "kernels -> 9597-class drift (gate correctly FAILed)",
+         "evidence": "25z44/45/46 (§10.84-86)",
+         "interactions": ["fix = AutotunePin.install() neutralizes all "
+                          "*.best_config from the active cache dir "
+                          "(pinned arms empirically write zero)"],
+         "conditions": None},
+        {"id": "robustness_contract", "layer": "Contract",
+         "axis": "RobustSpec (private_fresh_cache_dir + atlc_default + "
+                 "bc_neutralized)",
+         "verdict": "contract",
+         "measured": "the three preconditions are NOT free performance "
+                     "axes — validate() REQUIRES the full protocol for "
+                     "any pinned plan; the executor enforces the "
+                     "in-process halves and records the state",
+         "evidence": "§10.86-88",
+         "interactions": ["tables stamped with meta.robustness record the "
+                          "protocol standing (pin_table_info surfaces it)"],
+         "conditions": None},
+    ]
+
+
+def gpu_constraints() -> dict:
+    """Static GPU-stack facts the one-shot decision needs (measured on
+    this stack — the probe/capstone logs record capability + versions)."""
+    return {
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "arch": "sm_120 (Blackwell); torch.cuda capability (12, 0)",
+        "sms": 170,
+        "wave_quantization_note": "GEMM wave occupancy is SM-count-bound: "
+                                  "M=256 runs ~96 blocks < 170 SMs "
+                                  "(wave-quantized); cross-camera batching "
+                                  "to M=768 improves occupancy (Task 22 "
+                                  "measured -35% on the vision-MLP GEMM "
+                                  "pair)",
+        "torch": "2.9.1+cu128", "triton": "3.5.1",
+        "serving_note": "batch=1 inference, fixed benchmark inputs; the "
+                        "denoise loop is iterative flow-matching "
+                        "(DEFAULT_DENOISE_STEPS=10 steps), B=1 denoise "
+                        "GEMMs run at M=50 (the table slot keys confirm)",
+    }
+
+
+def static_knowledge() -> dict:
+    """The combined static context block for build_context()."""
+    return {"mechanisms": mechanism_registry(),
+            "gpu_constraints": gpu_constraints()}

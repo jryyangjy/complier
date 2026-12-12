@@ -113,6 +113,7 @@ def pin_table_info():
 
 def build_context(ir_summary, shapes, region_times_ms, hw, historical_perf):
     """Assemble the structured context the LLM reasons over. All inputs are REAL."""
+    from .mechanisms import mechanism_registry, gpu_constraints
     return {
         "ir": ir_summary,                       # {nodes, top_ops:[(op,count)], dtype}
         "shapes": shapes,                       # key tensors {name: [dims]}
@@ -122,6 +123,11 @@ def build_context(ir_summary, shapes, region_times_ms, hw, historical_perf):
         "legal_passes": legal_pass_info(),
         "kernel_verdicts": p1_3_kernel_verdicts(),   # REAL P1.3 Triton-vs-cuBLAS data
         "pin_tables": pin_table_info(),         # REAL captured autotune pin tables
+        # Phase VIII §3 (§10.92): the VERIFIED mechanism history — measured
+        # wins / blocked corners / toxicity / interactions, each with its
+        # evidence provenance; plus the static GPU-stack constraints.
+        "mechanisms": mechanism_registry(),
+        "gpu_constraints": gpu_constraints(),
     }
 
 
@@ -390,6 +396,13 @@ def render_prompt(ctx, arm, baseline):
         json.dumps(baseline.to_dict(), indent=2, ensure_ascii=False, default=str),
         "",
         "Use the legal_passes benefit_class (measured) to decide which passes are worth it.",
+        "Reason over the CONTEXT mechanisms[] history (verdicts win/blocked/toxic/"
+        "contract with measured evidence + interactions + conditions) and "
+        "gpu_constraints: a mechanism's recorded conditions (workload, stack, "
+        "dependencies) are part of its validity — never assume a mechanism "
+        "transfers to your plan without its recorded conditions; blocked "
+        "entries close candidate corners (e.g. toxic axes, gate-blocked "
+        "standalone flips).",
         "Prefer the strategy with the best latency among numerically-correct options.",
         'Output ONLY a JSON object with keys drawn from your scope (e.g. '
         '{"graph_passes": [...]}).',

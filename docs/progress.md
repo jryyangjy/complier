@@ -6870,3 +6870,81 @@ fp32 GEMM 候选空间；attention_qk_dtype 改变 QK^T 内核）的函数。把
 本节完成"统一候选合法性检查"的表侧。其余 §3 项（统一 AI Context
 增强——GPU 架构约束/历史机制收益/失败/交互；one-shot 离线决策 +
 确定性编译器执行——已有架构，无 agentic 环）待 t25z49 结果后继续。
+
+## §10.92 已验证机制注册表（Phase VIII §3 第二部分，2026-12-12）
+
+### 目标
+
+"历史机制收益/失败/交互"作为一等 AI 上下文（规格 §3）。此前这些
+知识分散在 prompt 的 scope_desc 长文中（autotune_pin 段尤其冗长），
+AI 无法结构化地按"机制"检索；本部分建立独立的机制注册表模块，
+每条记录带真实证据出处（task/job/§），并接入 build_context 与
+render_prompt。
+
+### 实现
+
+1. **ai_compiler/mechanisms.py**（新）：
+   - `mechanism_registry()`：15 条已验证机制记录，verdict ∈
+     {win, blocked, toxic, contract}：
+     - **win（9）**：mark_step_begin（−0.64ms 5/5，Task 13
+       §10.20）；kv_clone_off（与 msB 组合 −0.73ms；无 msB 时
+       15/15 硬失败——依赖关系入 interactions）；fp32_tf32
+       （−0.35ms，Task 20 §10.28，数值约定变更+表适用性耦合）；
+       attn_qk_bf16（wall −0.54ms 5/5、kernel −0.75ms、sgemm
+       176→0，Task 24 §10.32）；vision_batch_cameras（3xM256→1xM768，
+       Task 22 §10.30）；pin_exhaustive_hybrid_b1（−1.497ms 5/5，
+       806baa89 权威；t25z47 计时污染的教训写入 evidence）；
+       pin_exhaustive_hybrid_b2（−0.94ms 5/5，25z46）；
+       budget_reallocation_b1（−0.089ms 12/13，25z31/33，误差预算
+       资助机制；t25z49 全协议复验在途如实标注）；
+       adopted_graph_passes（证据级别如实分级：per_request_licm
+       benefit_class='unknown'（Task 1.5 实测无孤立 E2E 收益）、
+       fuse_linears 'positive'（a priori，Task 18 census）——
+       **不编造数字**）。
+     - **blocked（3）**：m50_standalone_flips（0/6 独立翻转
+       gate-safe，25z27/29；同一批翻转作为 funded combo 可行——
+       方向被重塑而非关闭）；h_m50_keep_all（obsF=0.03261 FAIL）；
+       liho_no_e2e_win（loop_invariant_hoisting benefit_class=
+       'negative'，legal+lossless 无 E2E 加速）。
+     - **toxic（3）**：atlc_flag_toxic（113 GEMM partial-slot
+       misses，25z43 factorial）；shared_cache_dir_leak
+       （d83f→6733，25z41/43）；unpinned_bc_self_contamination
+       （9597 漂移类，25z44/45/46）。
+     - **contract（1）**：robustness_contract（RobustSpec 三前提
+       是 validate+executor 强制的契约，不是自由性能轴）。
+   - `gpu_constraints()`：RTX 5090 sm_120 (capability (12,0))、
+     170 SMs、wave-quantization 注记（M=256 ~96 blocks；Task 22
+     实测）、torch 2.9.1+cu128 / triton 3.5.1、denoise 10 步、
+     B=1 denoise GEMM M=50。
+   - `static_knowledge()`：两者合并（build_context 分开取用）。
+2. **build_context**：新增 `mechanisms` 与 `gpu_constraints` 两键。
+3. **render_prompt**：新增指导行——推理必须基于 mechanisms[] 的
+   verdict+证据+interactions+conditions；机制的记录条件（workload/
+   stack/依赖）是其有效性的组成部分，**不得无据迁移**；blocked/
+   toxic 条目关闭候选角落。
+
+### 验证
+
+- tests/test_mechanisms.py（8 项）：条目字段完备性（id/layer/axis/
+  verdict/measured/evidence 非空、verdict 合法、id 唯一、evidence
+  必须含真实出处标记）；实测历史覆盖（9 win/3 blocked/3 toxic/1
+  contract 逐一在册）；win 条目必须含真实数字或显式声明定性证据
+  级别（'unknown'/'a priori'）；数值约定变更条目必须标注
+  conditions；gpu_constraints 字段完备（sms=170、sm_120）；
+  static_knowledge 形状；build_context 透出注册表；render_prompt
+  含 mechanisms[] 指导语。
+- 全套 9 文件 **79/79 PASS**（login node，含新文件）。
+
+### 进行中
+
+- job 30044（t25z49，t25z33_realloc 全协议 capstone 复验 + CG
+  仪表）：V0/V1 已落盘——两臂 gate=True clean=True，obsA=
+  c6868ca4e929bd86（golden 复现），ref_A_match=True，misses=0，
+  私有 cache 启动时隔离（flowspec_pin_ind_hn2irrtc）。13 配对轮 +
+  V×3 完成后按 §10.90 预注册判据核验。
+
+### 与 §3 其余部分的关系
+
+本节完成"历史机制收益/失败/交互"入上下文。§3 余项：GPU 侧
+gather_context 的真实 Graph/Region/Kernel profiling 数据增强
+（统一 AI Context 的最后一块）；one-shot 离线决策架构本身已就绪。
