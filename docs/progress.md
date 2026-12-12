@@ -7393,3 +7393,48 @@ t3c_r2/t3c_b2 的区域值一致）。numerics sanity finite=True。
 
 - results/task27_embed_breakdown_t27b1.json / _t27b2.json
   （force-add，随后提交）；探针脚本 + nn.Module hook 修复已提交。
+
+## §10.101 task29：vision 区域 max-autotune = 真实 −1.08ms 收益但 GATE_BLOCKED（选择随机性），方向不关闭（2026-12-12）
+
+### 实验（job 30766，B=1，5 轮交替配对，预注册判据）
+
+新 scope `cg_consolidated_ma`（同融合区域，编译期
+`config.patch(max_autotune=True)`，EXHAUSTIVE 空间）vs 现系统
+`cg_consolidated`；两臂均带 t25z33 pin 表（denoise 确定性不变）。
+
+### 结果：GATE_BLOCKED（预注册第三分支），但计时收益真实且极紧
+
+- **计时**：diffs(ma−cur) = [−1.076, −1.128, −0.992, −1.135, −1.001]，
+  **5/5 全赢，中位 −1.076ms**；embed 区域 cur 5.994–6.044 vs ma
+  4.920–4.950（**spread 仅 0.03ms**——远紧于 §10.96 噪声带，
+  信号可信度高于一般 E2E 差）。E2E cur ~17.77–17.89 vs ma
+  ~16.71–16.77。
+- **门控**：ma 臂 5 次独立安装中 **4 次 FAIL（obsC=0.043753 ≥
+  max(0.03, 0.030014+0.005)=0.035014，超 0.0087）、1 次（r1）PASS**
+  ——同一 plan 不同安装的 vision kernel 选择不同（max_autotune
+  时序依赖），r1 抽中了过门控的选择。cur 臂数值逐轮恒定
+  （pin 的 denoise 确定性正常，obs 值与 §5 best_manual 一致）。
+- **收益来源**（日志 autotune 统计）：混合胜者——部分 ViT GEMM
+  形状 **triton 模板获胜**（mm(3072x768) 系 best 0.0219ms，
+  快于 ATen），方形大形状 **ATen 启发式获胜**（mm(3072x3072)
+  0.0732 / mm(192x12288) 0.0385，954 个 triton 候选全败）。
+  obsC 的 +0.009 来自特定 triton 选择的舍入差异。
+- 安装成本：ma 臂 install ~220s（955 候选 × 多形状 EXHAUSTIVE）。
+
+### 判定与方向（预注册：GATE_BLOCKED 不关闭方向）
+
+失败模式与 denoise 表时代完全同构：**时序依赖选择 + 固定错误
+预算**——这正是 PinPipeline（25z27–33）解决过的问题。task30
+候选路线（复用现有机器）：
+1. CAPTURE：record 模式跑 ma 安装一次（EXHAUSTIVE），vision 槽位
+   进表（mm/addmm 全局钩子天然覆盖新形状键）；
+2. REPLAY：pin 模式 + ma plan → 确定性选择 → 门控复检 + 逐位
+   复现；
+3. 若捕获的抽取 FAIL：按 25z33 预算重分配方法论做槽位翻转——
+   `_penalize_family` 把失败形状的 triton 候选逐出 argmin →
+   回落 ATen 选择（"mm" 是 choice[0]，机制已存在且 25z33 用过）。
+
+### 提交
+
+- 结果 results/task29_vision_ma_t29b1.json（force-add）；
+  scope/harness/sbatch 已先行提交（compiler.py/plan.py/task29）。

@@ -1,0 +1,268 @@
+{
+ "format": "flowspec-task29-v1",
+ "verdict_PRE_REGISTERED": "GATE_BLOCKED",
+ "protocol": {
+  "rounds": 5,
+  "iters": 30,
+  "gate": "task25c never-relaxed B=1 envelope",
+  "harness_pin_install": false
+ },
+ "median_diff_ms": -1.076,
+ "diffs_ms": [
+  -1.076,
+  -1.128,
+  -0.992,
+  -1.135,
+  -1.001
+ ],
+ "wins": 5,
+ "rounds": [
+  {
+   "round": 0,
+   "order": [
+    "cur",
+    "ma"
+   ],
+   "arms": {
+    "cur": {
+     "label": "cur",
+     "install_s": 23.4,
+     "p50": 17.809,
+     "p95": 17.913,
+     "embed_ms": 5.994,
+     "obs_max_abs": {
+      "A": 0.027575,
+      "B": 0.054406,
+      "C": 0.034611,
+      "D": 0.035674,
+      "E": 0.022975,
+      "F": 0.023374
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0
+    },
+    "ma": {
+     "label": "ma",
+     "install_s": 289.2,
+     "p50": 16.733,
+     "p95": 16.925,
+     "embed_ms": 4.92,
+     "obs_max_abs": {
+      "A": 0.022723,
+      "B": 0.01485,
+      "C": 0.043753,
+      "D": 0.025939,
+      "E": 0.02163,
+      "F": 0.02213
+     },
+     "finite": true,
+     "gate_pass": false,
+     "gate_reason": "obsC=0.043753 >= max(0.03, env 0.030014+0.005)",
+     "pin_misses": 0
+    }
+   },
+   "diff_ma_minus_cur_ms": -1.076
+  },
+  {
+   "round": 1,
+   "order": [
+    "ma",
+    "cur"
+   ],
+   "arms": {
+    "ma": {
+     "label": "ma",
+     "install_s": 220.1,
+     "p50": 16.713,
+     "p95": 16.82,
+     "embed_ms": 4.924,
+     "obs_max_abs": {
+      "A": 0.026306,
+      "B": 0.05389,
+      "C": 0.026665,
+      "D": 0.02446,
+      "E": 0.026124,
+      "F": 0.018537
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0
+    },
+    "cur": {
+     "label": "cur",
+     "install_s": 21.0,
+     "p50": 17.841,
+     "p95": 17.924,
+     "embed_ms": 6.008,
+     "obs_max_abs": {
+      "A": 0.027575,
+      "B": 0.054406,
+      "C": 0.034611,
+      "D": 0.035674,
+      "E": 0.022975,
+      "F": 0.023374
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0
+    }
+   },
+   "diff_ma_minus_cur_ms": -1.128
+  },
+  {
+   "round": 2,
+   "order": [
+    "cur",
+    "ma"
+   ],
+   "arms": {
+    "cur": {
+     "label": "cur",
+     "install_s": 21.2,
+     "p50": 17.707,
+     "p95": 17.881,
+     "embed_ms": 5.994,
+     "obs_max_abs": {
+      "A": 0.027575,
+      "B": 0.054406,
+      "C": 0.034611,
+      "D": 0.035674,
+      "E": 0.022975,
+      "F": 0.023374
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0
+    },
+    "ma": {
+     "label": "ma",
+     "install_s": 216.3,
+     "p50": 16.715,
+     "p95": 16.839,
+     "embed_ms": 4.925,
+     "obs_max_abs": {
+      "A": 0.022723,
+      "B": 0.01485,
+      "C": 0.043753,
+      "D": 0.025939,
+      "E": 0.02163,
+      "F": 0.02213
+     },
+     "finite": true,
+     "gate_pass": false,
+     "gate_reason": "obsC=0.043753 >= max(0.03, env 0.030014+0.005)",
+     "pin_misses": 0
+    }
+   },
+   "diff_ma_minus_cur_ms": -0.992
+  },
+  {
+   "round": 3,
+   "order": [
+    "ma",
+    "cur"
+   ],
+   "arms": {
+    "ma": {
+     "label": "ma",
+     "install_s": 217.6,
+     "p50": 16.752,
+     "p95": 17.046,
+     "embed_ms": 4.95,
+     "obs_max_abs": {
+      "A": 0.022723,
+      "B": 0.01485,
+      "C": 0.043753,
+      "D": 0.025939,
+      "E": 0.02163,
+      "F": 0.02213
+     },
+     "finite": true,
+     "gate_pass": false,
+     "gate_reason": "obsC=0.043753 >= max(0.03, env 0.030014+0.005)",
+     "pin_misses": 0
+    },
+    "cur": {
+     "label": "cur",
+     "install_s": 26.2,
+     "p50": 17.887,
+     "p95": 18.016,
+     "embed_ms": 6.044,
+     "obs_max_abs": {
+      "A": 0.027575,
+      "B": 0.054406,
+      "C": 0.034611,
+      "D": 0.035674,
+      "E": 0.022975,
+      "F": 0.023374
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0
+    }
+   },
+   "diff_ma_minus_cur_ms": -1.135
+  },
+  {
+   "round": 4,
+   "order": [
+    "cur",
+    "ma"
+   ],
+   "arms": {
+    "cur": {
+     "label": "cur",
+     "install_s": 21.0,
+     "p50": 17.771,
+     "p95": 18.05,
+     "embed_ms": 6.013,
+     "obs_max_abs": {
+      "A": 0.027575,
+      "B": 0.054406,
+      "C": 0.034611,
+      "D": 0.035674,
+      "E": 0.022975,
+      "F": 0.023374
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0
+    },
+    "ma": {
+     "label": "ma",
+     "install_s": 219.6,
+     "p50": 16.77,
+     "p95": 16.846,
+     "embed_ms": 4.925,
+     "obs_max_abs": {
+      "A": 0.022723,
+      "B": 0.01485,
+      "C": 0.043753,
+      "D": 0.025939,
+      "E": 0.02163,
+      "F": 0.02213
+     },
+     "finite": true,
+     "gate_pass": false,
+     "gate_reason": "obsC=0.043753 >= max(0.03, env 0.030014+0.005)",
+     "pin_misses": 0
+    }
+   },
+   "diff_ma_minus_cur_ms": -1.001
+  }
+ ],
+ "provenance": {
+  "code_version": "574582a27842e1185e4fc580bdaef0507ab93e0d",
+  "device": "NVIDIA GeForce RTX 5090",
+  "batch": 1,
+  "table": "results/autotune_pin_denoise_t25z33_realloc.json",
+  "cache_dir_private": "/cluster/data/users/yjy/FlowSpec/artifacts/task29_t29b1_3721875/flowspec_pin_ind_2q18c59_"
+ }
+}
