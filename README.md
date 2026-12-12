@@ -9,83 +9,86 @@ This is a *compiler* project, not a robot-model project: no training, no agentic
 Read **[AGENTS.md](AGENTS.md)** first.
 
 ## Status
-**Phase VII — B=1 AND B=2 deliverables CONFIRMED; cache-robustness
-saga closed end-to-end (§10.53–10.86)**. The B=2 pin-table
-reproducibility mystery is closed: three INDEPENDENT contamination
-mechanisms were identified and fixed — (1) a shared
-`TORCHINDUCTOR_CACHE_DIR` feeds stale worker-side `.best_config`
-entries (25z41_a: 13 prefill pw kernels silently leak, d83f→6733);
-(2) the `autotune_local_cache=False` "leak kill" flag is ITSELF toxic
-(25z43 factorial: flag+private-dir still diverged with 113 GEMM
-partial-slot misses — the flag changes the inductor_meta baked into
-template modules → PyCodeCache key → `TritonTemplateCaller.hash_key` →
-table candidate hashes mismatch); (3) 25z45 probe (job 29925, §10.85):
-an UNPINNED arm in the same process (the capstone's reduce-overhead
-baseline) WRITES its own autotune decisions as 27 `.best_config` files;
-the next pinned arm's compile workers read them at pw-module decoration
-→ single-launcher CachingAutotuner → the parent atoc hook never fires
-for the 12 prefill/VLM kernels whose modules are identical across the
-two plans → 9597 drift in every paired-round hybrid arm (gate
-correctly FAILed). Cudagraph trees and cuBLAS workspace exonerated;
-H2 proved pinned runs are SELF-IDEMPOTENT (multi-request single-plan
-serving is safe). **Fixes = private fresh inductor cache dir per pinned
-process (startup) + atlc default + `AutotunePin.install()` neutralizes
-all `.best_config` in the active cache dir** (for pinned runs those
-entries can only harm: the table is the serving surface, pinned arms
-write zero).
+**Phase VIII in progress — B=1 AND B=2 deliverables VERIFIED
+(§10.53–10.95)**; unified AI-context machinery (arm scopes, candidate
+legality, mechanism registry, GPU-side profiling gather) landing in
+Phase VIII (§10.87–10.95). See **[docs/progress.md](docs/progress.md)**
+for the full continuity log.
 
-**Final B=2 confirmation (task25z46, job 29926, §10.86)**: with the
-fix, ALL 5 paired-round hybrid arms are golden bitstream
-(d83f056284da2262, zero misses, pw 2455/2455, GEMM 400/400, gate PASS
-never-relaxed); the neutralization fired exactly 3× (the base-first
-rounds) as pre-registered; **ROBUST_ADOPTED: median −0.94ms vs
-reduce-overhead, 5/5 wins**; table
-`autotune_pin_b2_t25z38_exh_h1.json` re-stamped with golden-bitstream
-validation. Both halves of the frozen promotion rule are now satisfied
-on the golden bitstream; B=2 stands alongside the B=1 H_triton7
-deliverable (−1.497ms). Golden reproduced 7× across the campaign
-(25z40/25z41-C/25z43-B/25z43-D/25z44-V/25z45-H1-H2/25z46-V+5×P).
+### B=1 deliverable (FINAL numerics; fast-board perf claims)
 
-The definitive deterministic system
-for B=1 is `t25z33_realloc`
-(`results/autotune_pin_denoise_t25z33_realloc.json`, policy `budget_reallocation`,
-workload B=1): the EXHAUSTIVE-hybrid `H_triton7` base **plus one funded M=50
-cuBLAS→triton flip** — reverting slot a5 (time_mlp-in f32_50_32_720)
-EXHAUSTIVE→DEFAULT frees error-budget headroom that funds the gate_up
-(bf16_50_720_4096) flip, the first previously gate-blocked M=50 flip to pass
-the **never-relaxed** numerics gate. Task 25z33 capstone (job 29899, board
-GPU-806baa89): **2 fresh-process replays bit-identical (obs-A hash c6868ca4,
-reproduced cross-job from the 29894 capture draw) + ZERO runtime benchmarks +
-gate PASS (all 6 obs under ceiling, tightest C +0.000403) + paired steady-state
-median -0.089ms vs H_triton7, 12/13 wins** (n=13 pre-registered, rule fixed).
-Combined with H_triton7's -1.497ms vs reduce-overhead (task 25z28, job 29864:
-3 replays bit-identical, 5/5 wins), the derived B=1 stack is ≈ -1.59ms vs
-reduce-overhead (not directly paired-measured). Methodology findings folded
-into the AI search space (§10.67–10.68): the gate is a **shared per-slot error
-budget**; **FRZ is a benchmark draw** — gate-safety of a combo structure is
-draw-contingent (same structure passed once, failed once on the same board),
-so the adopted unit is the **verified frozen FULL table** (portable,
-cross-job bit-identical), never a re-freeze; surgical slot edits are infeasible
-(GEMM winner changes cascade into the pw decomposition: 12 pw misses break pin
-cleanliness); additive error models do **not** predict combo gates (the
-predicted obsF wall never materialized in 5 measurements — obsC/obsA bind).
-Earlier deliverables remain valid and gate-verified: `H_triton7`
-(`t25z26_hybrid.json`, -1.497ms) and the fusion-pinned `t25z20_fusion.json`
-(-1.007ms, 15+ bit-identical replays across 4 boards). **The B=1 M=50
-denoise GEMM flip/funder space then CLOSED with data** (§10.70–10.72): the
-g0 down_proj option draw failed 0/4 draws across 3 structural variants
-(C violated 3/4, F 1/4, no draw satisfied both ceilings — the flip's error
-redistributes across C/F dimensions in a draw-unpredictable way; dual
-funders do not help), completing the chain 25z25 direct-EXHAUSTIVE 3/3
-FAIL → 25z27 greedy 0/6 → 25z29 non-argmin 0/6 → funded a5+g4 adopted →
-g0 0/4. **Pivot in progress: B=2 workload table family** (§10.71–10.73) —
-task 25z36 runs the B=1-proven EXHAUSTIVE adoption loop at B=2 (the 25z25
-harness is now B-parameterized via `FLOWSPEC_BATCH`; B=2 envelope from
-task25m_b2: C ceiling 0.033893 tighter, F ceiling 0.037088 looser than
-B=1); the B=2 DEFAULT-space reference (13 slots, winner-only) exists for
-the hybrid fallback. See **[docs/progress.md](docs/progress.md)**
-(§10.53–10.83) for the exact, current state and the next executable
-commands.
+- **System**: rules mechanisms (static cache + prefill reduce-overhead
+  + denoise max-autotune + per-unit CUDA graphs + mark_step_begin +
+  kv_clone off + TF32 fp32 + bf16 attention QK + cross-camera vision
+  batching + LICM/fuse-shared-input passes) + gate-verified pin table
+  **`results/autotune_pin_denoise_t25z33_realloc.json`** (policy
+  `budget_reallocation`: EXHAUSTIVE-hybrid H_triton7 base + one funded
+  M=50 cuBLAS→triton flip via cross-slot error-budget reallocation).
+- **Numerics/determinism (VERIFIED end-to-end)**: golden
+  `c6868ca4e929bd86` reproduced across 4 jobs (29894 capture → 29899
+  capstone → 30044 full-protocol rerun: 3 fresh-process replays
+  bit-identical, zero runtime benchmarks, 26 paired arms all gate PASS
+  under the never-relaxed gate, §10.95).
+- **Perf (authoritative, fast-board 806baa89)**: −1.497ms median 5/5
+  vs reduce-overhead (H_triton7 base, task25z28) and −0.089ms 12/13
+  over it (budget_reallocation, task25z33) → ≈ −1.59ms derived stack.
+- **Known platform issue (documented, does not affect the deliverable
+  claims above)**: a bimodal TIMING anomaly (identical bitstreams,
+  1.7–1.9× gap, fast ~17-19ms vs slow ~31-36ms, intra-round flips)
+  reproduced on 2 of 4 boards (cf366ddb t25z47 §10.88; cea0d2b9 t25z49
+  §10.94-95); cudagraph instrumentation clean in all 26 arms (not a
+  CG mechanism); probe on 3fe4797c did not reproduce (t25z48 §10.90).
+  Contaminated reruns are stamped `perf_status=TIMING_CONTAMINATED`
+  and their timing medians are NOT perf claims; clock-instrumented
+  attribution rerun (t25z50, job 30292) in flight.
+
+### B=2 deliverable (FINAL)
+
+- Pin table **`results/autotune_pin_b2_t25z38_exh_h1.json`** (policy
+  `exh_h1_constraint`): golden `d83f056284da2262` reproduced 5/5
+  hybrid arms under the full robustness protocol; **−0.94ms median
+  5/5 vs reduce-overhead** (task25z46, job 29926, §10.86).
+
+### Cache-robustness protocol (prerequisite for any pin table)
+
+Three INDEPENDENT contamination mechanisms were identified and fixed
+(§10.82–10.86): (1) a shared `TORCHINDUCTOR_CACHE_DIR` feeds stale
+worker-side `.best_config` entries (25z41_a: d83f→6733); (2) the
+`autotune_local_cache=False` "leak kill" flag is ITSELF toxic (25z43
+factorial: 113 GEMM partial-slot misses — the flag changes the
+inductor_meta baked into template modules → candidate-hash mismatch);
+(3) an UNPINNED arm in the same process WRITES its own autotune
+decisions (25z45/46: unpinned-arm `.best_config` writes → decoration-time
+worker reads → atoc bypass → 9597 drift). **Fixes = private fresh
+inductor cache dir per pinned process (at startup, before worker
+creation — enforced at the unified entry for plan-field pins) + atlc
+default + `AutotunePin.install()` neutralizes all `.best_config` in
+the active cache dir.** Tables stamped `meta.robustness` record the
+protocol standing; `ai_strategy.pin_table_info()` surfaces it.
+
+### Methodology findings (folded into the AI search space)
+
+- The numerics gate acts as a **shared per-slot error budget**: reverting
+  one KEEP slot EXHAUSTIVE→DEFAULT can fund a previously gate-blocked
+  M=50 cuBLAS→triton flip (the `budget_reallocation` mechanism, task
+  25z31/33). Standalone flips are 0/6 gate-safe (25z27 greedy; 25z29
+  non-argmin templates also 0/6) — the direction was re-shaped, not
+  closed; further funders (g0 down_proj) failed 0/4 draws (§10.70–72).
+- **FRZ is a benchmark draw** — combo gate-safety is draw-contingent, so
+  the adoptable unit is the **verified frozen FULL table**, never a
+  re-freeze; surgical slot edits break pin cleanliness (GEMM winner
+  changes cascade into the pointwise decomposition); additive per-slot
+  error deltas do **not** predict combo gates (obsC/obsA bind, obsF
+  never materialized in 5 measurements).
+- Earlier gate-verified deliverables remain valid: `H_triton7`
+  (`autotune_pin_denoise_t25z26_hybrid.json`, −1.497ms) and the
+  fusion-pinned `t25z20_fusion.json` (−1.007ms, 15+ bit-identical
+  replays across 4 boards).
+- Phase VIII AI-context machinery: arm-scoped search spaces
+  (§10.89), table candidate-legality pre-checks via capture
+  provenance (§10.91), the verified mechanism registry
+  (`ai_compiler/mechanisms.py`, §10.92), and GPU-side real profiling
+  gather into the AI context (§10.93, job 30293 in flight).
 
 ## Layout
 ```
