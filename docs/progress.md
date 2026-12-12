@@ -7290,4 +7290,6 @@ cudagraph=true + denoise kv_clone=true 组合）——这些是**真实的随机
 
 - 相同已提交 plans/prompts（隔离协议不变：计划文件零改动，
   仅 harness 代码修复），新私有 cache 目录 task26_eval2_B1|B2。
-- 作业：见下方"提交"节（本节点提交后回填 Job ID）。
+- 作业：**30500（B=1）/ 30501（B=2）**（提交 d3ee612/36cdcb9 之后）。
+- 注意：重跑结果写回同一路径 results/task26_p8_methods_B{1,2}.json；
+  首跑作废版已入 git 历史（36cdcb9），完成后新结果另行 force-add 提交。
