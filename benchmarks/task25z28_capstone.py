@@ -293,6 +293,41 @@ def main():
         res_path.write_text(json.dumps(out, indent=1))
     persist()
 
+    # Task 25z48 (§10.88-89): OPTIONAL read-only cudagraph instrumentation,
+    # enabled with TASK25Z28_CG_INSTRUMENT=1 (default OFF — arm records and
+    # protocol stay byte-for-byte unchanged when off). READ-ONLY: no
+    # patches, no behavior change; per timing loop it records the
+    # cudagraph_skips counter delta (torch._dynamo.utils.counters,
+    # cudagraph_utils.py:206) and the num_rerecord sum delta (silent
+    # per-iter re-records below the 128 limit are invisible to the skips
+    # counter). Purpose: the t25z47 bimodal timing anomaly attribution —
+    # a capstone rerun with this on is the pre-registered NO_REPRO
+    # escalation path.
+    _CG_INSTRUMENT = os.environ.get("TASK25Z28_CG_INSTRUMENT") == "1"
+    if _CG_INSTRUMENT:
+        out["protocol"]["cg_instrument"] = True
+
+    def _cg_state():
+        if not _CG_INSTRUMENT:
+            return None
+        st = {}
+        try:
+            from torch._dynamo.utils import counters as _dyn_counters
+            st["skips"] = int(_dyn_counters["inductor"].get(
+                "cudagraph_skips", 0))
+        except Exception as e:
+            st["skips"] = f"err:{type(e).__name__}"
+        try:
+            import torch._inductor.cudagraph_trees as _ct
+            cont = _ct.get_container(torch.cuda.current_device())
+            tm = cont.tree_manager
+            st["rerecord"] = (sum(sum(d.values())
+                                  for d in tm.num_rerecord.values())
+                              if tm is not None else 0)
+        except Exception as e:
+            st["rerecord"] = f"err:{type(e).__name__}"
+        return st
+
     import torch._functorch.aot_autograd as aot_mod
     orig_counter = aot_mod.AOT_COUNTER
     plans = {m: CompilePlan.from_dict(_plan(m, None))
@@ -331,10 +366,25 @@ def main():
                 _s, _report, cleanup = execute_plan(
                     policy, obs["A"][0], obs["A"][1], plans[mode])
                 rec["install_s"] = round(time.perf_counter() - t0, 1)
+                # 25z48: read-only CG state around the timing loop
+                # (only recorded when instrumenting — off = unchanged output)
+                _cg_pre = _cg_state()
                 p50, ts = _time_predict(policy, obs["A"][0], obs["A"][1],
                                         args.iters, args.warmup)
                 rec["p50A"] = p50
                 rec["p95A"] = round(sorted(ts)[int(len(ts) * 0.95) - 1], 3)
+                if _CG_INSTRUMENT:
+                    _cg_post = _cg_state()
+                    rec["cg_pre"], rec["cg_post"] = _cg_pre, _cg_post
+                    if _cg_pre and _cg_post:
+                        if isinstance(_cg_pre.get("skips"), int) and \
+                                isinstance(_cg_post.get("skips"), int):
+                            rec["cg_skips_delta"] = \
+                                _cg_post["skips"] - _cg_pre["skips"]
+                        if isinstance(_cg_pre.get("rerecord"), int) and \
+                                isinstance(_cg_post.get("rerecord"), int):
+                            rec["cg_rerecord_delta"] = \
+                                _cg_post["rerecord"] - _cg_pre["rerecord"]
                 bits, om, finite = numerics_check()
                 rec["obs_bit_hashes"] = bits
                 rec["obs_max_abs"] = om
