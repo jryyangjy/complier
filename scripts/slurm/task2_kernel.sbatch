@@ -1518,6 +1518,23 @@ case "$PHASE" in
             --base-table "${TASK30_BASE_TABLE:-results/autotune_pin_denoise_t25z33_realloc.json}" \
             --attempts "${TASK30_ATTEMPTS:-3}" \
             --tag "${TASK30_TAG:-t30}" ;;
+    task31_vision_pin_pair)
+        # §4 task31: IN-JOB paired confirmation of the task30 table
+        # (cur = t25z33 + cg_consolidated vs mapin = t30b1 +
+        # cg_consolidated_ma). No EXHAUSTIVE autotune needed at runtime
+        # (both arms replay pinned tables) but keep the env for cache
+        # hygiene; private fresh cache per §robustness protocol.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        export FLOWSPEC_PIN_CACHE_BASE="${FLOWSPEC_PIN_CACHE_BASE:-/cluster/data/users/yjy/FlowSpec/artifacts/task31_${TASK31_TAG:-t31}_$$}"
+        mkdir -p "$FLOWSPEC_PIN_CACHE_BASE"
+        python benchmarks/task31_vision_pin_pair.py \
+            --batch "${TASK31_BATCH:-1}" \
+            --cur-table "${TASK31_CUR_TABLE:-results/autotune_pin_denoise_t25z33_realloc.json}" \
+            --pin-table "${TASK31_PIN_TABLE:-results/autotune_pin_vision_ma_t30b1.json}" \
+            --rounds "${TASK31_ROUNDS:-5}" \
+            --iters "${TASK31_ITERS:-30}" --warmup "${TASK31_WARMUP:-5}" \
+            --tag "${TASK31_TAG:-t31}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
