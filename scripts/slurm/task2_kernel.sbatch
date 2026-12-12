@@ -1168,6 +1168,54 @@ case "$PHASE" in
             --tag "t25z41_c" --replays 1 --rounds 0 --forensics ) || rcC=$?
         echo "=== task25z41 arm C rc=$rcC ==="
         echo "=== task25z41 done: artifacts=$_R ===" ;;
+    task25z42)
+        # Phase VII Task 25z42: worker .best_config leak FIX validation.
+        # Root cause (25z41 + torch 2.9.1 source): the triton compile
+        # worker (SubprocPool = subprocess.Popen, fresh interpreter) runs
+        # the @pointwise decoration itself -> original check_autotune_cache
+        # -> AutotuneCache.read_best reads <inductor_dir>/*.best_config
+        # (autotune_local_cache DEFAULT ON; 857 stale files in the shared
+        # dir, 462 found_by_coordesc=true) -> configs shrink to [stale] ->
+        # pickled single-launcher autotuner -> parent atoc never fires;
+        # coordesc entries skip even the cdt hook (13 silent prefill pw
+        # kernels). FIX: config.autotune_local_cache=False at pin install +
+        # capstone startup; the flag rides codegen-baked inductor_meta into
+        # the worker (no env-var mapping exists).
+        # Arm A = EXACT 25z41 arm-A env (shared caches, no overrides) —
+        # expect golden d83f056284da2262 + gate PASS + pw keys=40 +
+        # atoc events > 0 (worker ships full candidate lists again).
+        # Arm B = B=1 generalization (25z26_hybrid table, fresh-cache
+        # golden 0bbe4907db1c94c4, 3/3 replays identical) under the same
+        # shared env — expect 0bbe4907db1c94c4 + gate PASS.
+        # Pre/post .best_config census: a fixed run must ADD ZERO entries
+        # (save_cache_hook=None once AutotuneCache.create returns None).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        _BC_CFG=$(ls /cluster/data/users/yjy/FlowSpec/cache/inductor/*/*.best_config 2>/dev/null | wc -l)
+        echo "=== task25z42 .best_config census BEFORE: $_BC_CFG ==="
+        export FLOWSPEC_BATCH=2
+        echo "=== task25z42 arm A: B=2 exact 25z41-armA env + fix ==="
+        rcA=0
+        ( python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_b2_t25z38_exh_h1.json \
+            --ref-hash d83f056284da2262 \
+            --policy exh_h1_constraint --workload B=2 \
+            --tag "t25z42_a" --replays 1 --rounds 0 --forensics ) || rcA=$?
+        echo "=== task25z42 arm A rc=$rcA ==="
+        _BC_CFG2=$(ls /cluster/data/users/yjy/FlowSpec/cache/inductor/*/*.best_config 2>/dev/null | wc -l)
+        echo "=== task25z42 .best_config census AFTER arm A: $_BC_CFG2 (delta $((_BC_CFG2 - _BC_CFG))) ==="
+        export FLOWSPEC_BATCH=1
+        echo "=== task25z42 arm B: B=1 generalization (t25z26_hybrid) ==="
+        rcB=0
+        ( python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_denoise_t25z26_hybrid.json \
+            --ref-hash 0bbe4907db1c94c4 \
+            --policy exhaustive_hybrid --workload B=1 \
+            --tag "t25z42_b" --replays 1 --rounds 0 --forensics ) || rcB=$?
+        echo "=== task25z42 arm B rc=$rcB ==="
+        _BC_CFG3=$(ls /cluster/data/users/yjy/FlowSpec/cache/inductor/*/*.best_config 2>/dev/null | wc -l)
+        echo "=== task25z42 .best_config census AFTER arm B: $_BC_CFG3 ==="
+        echo "=== task25z42 done ===" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

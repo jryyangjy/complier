@@ -5868,3 +5868,124 @@ PyCodeCache.load 不受 FX_GRAPH_CACHE 门控但内容寻址；codegen/triton
 已确认依赖缓存环境 —— 在肇事机制查明并中和（或正式声明缓存隔离
 运行约束）之前，不定为 B=2 deliverable；H1_top4（DEFAULT 空间，
 25p 验证）维持现状。性能对比设计在机制查明后一并预登记。
+
+## 10.81 Task 25z41（job 29907）—— 根因闭环：编译 worker 进程绕过
+## pin 读 `.best_config`（13 个 prefill kernel 静默泄漏）；库级修复 +
+## task25z42 双臂验证预登记
+
+### 25z41 因子实验结果（2×2，单 job 三臂）
+
+| arm | inductor | triton | XDG | obsA hash | gate |
+|---|---|---|---|---|---|
+| A（=25z39 环境） | shared | shared | shared | **6733d9122218f92c** | FAIL |
+| B | shared | fresh | shared | **6733d9122218f92c** | FAIL |
+| C | fresh | shared | shared | **d83f056284da2262** | PASS |
+
+- **肇事者 = 共享 TORCHINDUCTOR_CACHE_DIR**（B 复现失败 ⇒ triton
+  缓存清白；C 恢复 golden ⇒ inductor 目录是必要条件）。A==B 逐位
+  一致 ⇒ 共享状态随时间稳定（非偶发）。
+- 结果文件：results/task25z28_capstone_t25z41_{a,b,c}.json。
+
+### Arm A forensics（vs golden=25z40）—— 泄漏的精确画像
+
+- **GEMM 侧全同**：400/400 hits、零 drift、13 slot winner-set
+  diffs=0（两环境一致）。
+- **pw 侧**：A keys=27 ⊂ golden 40；**缺失的 13 个 key 恰好等于
+  golden 中 multiplicity=1 的 13 个 key**（集合相等，逐一核对）——
+  全部是 prefill/VLM 侧 kernel（addmm_gelu / native_layer_norm /
+  rope cos-sin / silu / permute-clone 族）。
+- **事件结构**：golden = 39 atoc + 2416 cdt；**arm A = 0 atoc +
+  404 cdt**。共享的 27 个 key 配置**零漂移**（全部被 cdt hook 以
+  表服务兜住）。
+- 解读：arm A 中**每个 pw CachingAutotuner 实例进入 run() 时
+  launchers==1**（atoc 分支永不触发）；13 个 prefill kernel 连
+  cdt 都不触发（零 hook、零 forensics、直接以非表配置发射）。
+
+### 根因链（torch 2.9.1 源码级闭环）
+
+1. **torch 2.9 新增 autotune 缓存面**：`config.autotune_local_cache`
+   **默认 True**（config.py:122）—— `runtime/autotune_cache.py` 的
+   `AutotuneCache`，把每个 kernel 的最优 config 存为
+   `<inductor_dir>/<2char-shard>/<key>.best_config`（key =
+   sha256(sha256(basename+":"+cache_key_tag) + torch_key())）。
+   读点在 `check_autotune_cache`（triton_heuristics.py:243-247）：
+   命中 ⇒ `configs=[best]` **短路整个 autotune**。共享目录实有
+   **857 个** `.best_config`（462 个 found_by_coordesc=true / 395
+   false；mtime 2026-11-29 → 12-11，两周运行的成熟缓存面）。
+2. **pin 的旁路只在父进程**：`check_autotune_cache_pin` 强制 miss
+   （arm A bypass=7922 > golden 7909，补丁确实生效）—— 但**真正的
+   kernel 装饰不在父进程**：`AsyncCompile.triton`（async_compile.py）
+   → `SubprocPool` = **subprocess.Popen 全新解释器**（subproc_pool.py:122
+   "to try to avoid issues with forking/spawning"；worker_start_method
+   默认 "subprocess"）→ `_worker_compile_triton`（compile_tasks.py:52）
+   → `load_kernel()` 在 worker 内亲自执行 `@triton_heuristics.pointwise`
+   装饰器 → `cached_autotune` → **原版** `check_autotune_cache`（父进
+   程的 monkeypatch 不可能传入 Popen 新进程）→ 读共享
+   `.best_config` → 命中 ⇒ `configs=[stale]` → worker 只编这**一个**
+   config → pickle 回**单 compile_result** 的 CachingAutotuner。
+3. **父进程侧后果**：`_precompile_worker` 见 compile_results 已存在
+   立即 return（triton_heuristics.py:459）→ run() 的
+   `len(launchers)!=1` 分支整体跳过 → **atoc 永不触发**（arm A
+   0 atoc 的直接解释）。
+4. **两条出口**：
+   - stale 条目 `found_by_coordesc=false`（395 个）→ run() 的 cdt
+     分支照常触发（cdt 不受 launchers 数门控）→ pin 的 cdt hook 以
+     表兜住 ⇒ 27 个 kernel **配置零漂移**（侥幸正确，事件数坍缩为
+     cdt-only）；
+   - stale 条目 `found_by_coordesc=true`（462 个）→ `_load_cached_autotuning`
+     重建的 Config 带 flag → run() **跳过 cdt** → **零 hook 静默以
+     stale 配置发射** ⇒ 13 个 prefill kernel 位发散（d83f→6733）。
+5. **三个旧谜团同时得解**：25z3 "15-freeze coverage gap"（capture
+   永远到不了 hook —— 装饰在 worker）、25z11 KC `.best_config` 载体
+   （B=1 时代 regime flip：同一机制）、"bypass 触发 205 次仍翻转"
+   的矛盾（旁路在父进程，读发生在 worker）。
+6. 排除项备忘：FxGraphCache（FX_GRAPH_CACHE=0 且 is_enabled 路径不
+   涉及）、TritonBundler/StaticAutotunerFuture（OSS 下 is_enabled()=
+   False）、`lookup_autotune_config`（autotune_lookup_table 空）、
+   PyCodeCache（纯内容寻址 content.strip() sha256，键含 extra 的
+   25z9 疑点为良性）、aotautograd/（25z11 KD 清白）、官方 SmolVLA
+   compile_model 默认 False（ref 前向为 eager，无 pre-pin 编译）。
+
+### 修复（库级，延续 25z8/25z20 缓存洞递进closure）
+
+- **传播通道 = codegen 内嵌**：`config.autotune_local_cache=False`
+  经 `codegen/triton.py inductor_meta_common()`（:3995）内嵌进每个
+  生成 kernel 的 inductor_meta；worker 的 `AutotuneCache.
+  _setup_local_cache` 检查 **inductor_meta**（autotune_cache.py:176）
+  → False ⇒ 不建 local cache ⇒ **不读不写 `.best_config`**，完整候选
+  列表直达父进程 atoc 路径。**无 env-var 映射**（实测
+  TORCHINDUCTOR_AUTOTUNE_LOCAL_CACHE=0 无效）—— 进程内 config 是
+  唯一通道，且必须在 codegen 之前设置。
+- **改动 1** `ai_compiler/autotune_pin.py install()`：pin/capture
+  模式设 `_inductor_config.autotune_local_cache = False`，恢复元组
+  加入 `_patches`（uninstall 还原）。覆盖 capstone V/P 臂、h26
+  child capture、一切 pin 消费者。
+- **改动 2** `benchmarks/task25z28_capstone.py`：启动即强制 False
+  （防线：覆盖未来任何 pre-pin 编译阶段）+ protocol 记录
+  `autotune_local_cache` 字段。
+- **附带正效应**：`AutotuneCache.create` 返回 None ⇒
+  `save_cache_hook=None` ⇒ pinned 运行**永不写** `.best_config`
+  （共享缓存零污染）。
+- **离线验证**（登录节点）：py_compile ✓、bash -n ✓、mock 测试 ✓
+  （pin install→False / uninstall→True 还原 / capture 同 /
+  check_autotune_cache bypass 完好）。fresh-cache 行为不变（miss
+  ⇒ 与原逻辑同路径），无既有结果回归。
+
+### task25z42 预登记（修复验证，双臂单 job，共享环境无覆盖）
+
+- **Arm A（决定性）**：B=2，完全 25z41-armA 环境（shared 缓存、
+  env.sh 默认、无 override）+ 修复。预期：**d83f056284da2262** +
+  gate PASS + pw keys=**40** + **atoc>0**（worker 恢复全候选）+
+  `_clean=True` + `.best_config` census pre/post **零增量**
+  （sbatch 内计数）。
+- **Arm B（泛化）**：B=1，t25z26_hybrid 表（fresh-cache golden
+  0bbe4907db1c94c4，25z28 3/3 replay 一致）。预期：
+  **0bbe4907db1c94c4** + gate PASS。
+- 判读：A+B 皆过 → 机制+修复闭环，**缓存环境无关性成立** → 解冻
+  deliverable 决策（进入性能对比预登记，EXH+H1 vs reduce-overhead
+  同空间设计）；A 不过 → 更深 forensics（entry-level I/O tracing，
+  候选：inductor 目录其余未审计读路径）；A 过 B 不过 → B=1 存在
+  独立泄漏面（单独隔离）。
+
+**deliverable 决策维持冻结**（§10.79/§10.80 规则不变）：task25z42
+双臂 V_OK 之前，EXH+H1 不定为 B=2 deliverable；H1_top4 维持现状。

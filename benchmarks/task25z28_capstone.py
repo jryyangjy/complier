@@ -167,6 +167,22 @@ def main():
     print("torch", torch.__version__, flush=True)
     torch.manual_seed(0); torch.cuda.manual_seed_all(0)
 
+    # Task 25z42: kill the worker .best_config leak at its source (see
+    # autotune_pin.install): codegen bakes autotune_local_cache=False into
+    # every kernel's inductor_meta -> the async_compile workers (fresh
+    # interpreter processes via subprocess.Popen) never read/write
+    # .best_config, so full candidate lists survive to the parent where
+    # the pin's atoc/cdt hooks serve the table. The pin install sets this
+    # too; setting it here covers any pre-pin compilation (the ref forward
+    # is eager today, but a future protocol change must not reopen the
+    # hole) and makes the run cache-dir independent (25z41: shared
+    # TORCHINDUCTOR_CACHE_DIR diverged without it — 13 prefill pw kernels
+    # served stale single-configs by the unpatched workers).
+    import torch._inductor.config as _inductor_config
+    _inductor_config.autotune_local_cache = False
+    print("autotune_local_cache forced False (25z42 worker-leak kill)",
+          flush=True)
+
     from p2_multilevel import load_policy
     from run_smolvla import build_batch
     from p6_graph_experiment import _time_predict
@@ -203,6 +219,9 @@ def main():
         "gate": "task25c.gate_check (never-relaxed)",
         "search_space": "EXHAUSTIVE (required for hybrid kept winners)",
         "fx_graph_cache": "0 (forced)",
+        # Task 25z42: the worker .best_config kill — recorded so a results
+        # JSON is self-describing about which cache surfaces were live.
+        "autotune_local_cache": _inductor_config.autotune_local_cache,
         # Task 25z40: record the ACTUAL cache dirs — the 25z39 V_FAIL
         # isolation hinges on shared-warm vs fresh-per-job cache state.
         "cache_dirs": {

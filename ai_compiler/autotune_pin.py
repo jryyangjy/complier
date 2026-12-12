@@ -529,6 +529,36 @@ class AutotunePin:
             _coordinate_descent_tuning
         _th.check_autotune_cache = check_autotune_cache_pin
 
+        # ---- worker-process .best_config kill (Task 25z41/42 root cause) --
+        # The triton compile worker (SubprocPool = subprocess.Popen, a FRESH
+        # interpreter — parent monkeypatches do NOT propagate into it) runs
+        # the @pointwise decorator ITSELF: cached_autotune ->
+        # check_autotune_cache -> AutotuneCache.read_best reads
+        # <inductor_dir>/<shard>/*.best_config (torch 2.9 autotune_local_cache,
+        # DEFAULT ON). Under a shared TORCHINDUCTOR_CACHE_DIR the worker
+        # shrinks the candidate list to a stale [best_config] and pickles a
+        # single-launcher CachingAutotuner back to the parent: parent run()
+        # sees launchers==1 -> atoc NEVER fires (25z41 arm A forensics:
+        # 0 atoc events vs golden's 39), and entries with
+        # found_by_coordesc=true even skip the cdt hook -> 13 prefill pw
+        # kernels launched with stale configs (d83f -> 6733 divergence).
+        # The parent-side check_autotune_cache bypass above CANNOT reach the
+        # worker (this also explains the 25z3 "15-freeze coverage gap" and
+        # the 25z11 KC .best_config-carrier finding). The flag travels via
+        # CODEGEN: config.autotune_local_cache=False is baked into
+        # inductor_meta of every generated kernel (codegen/triton.py
+        # inductor_meta_common), and the worker honors it
+        # (AutotuneCache._setup_local_cache checks inductor_meta) -> no
+        # .best_config reads OR writes in any worker, full candidate lists
+        # restored, the atoc path re-armed. There is NO env-var mapping for
+        # this flag (tested: TORCHINDUCTOR_AUTOTUNE_LOCAL_CACHE=0 is inert),
+        # so the in-process set is the only channel. Must happen at install
+        # time = before any codegen; restore on uninstall.
+        from torch._inductor import config as _inductor_config
+        orig_atlc = _inductor_config.autotune_local_cache
+        if pin.mode in ("pin", "capture"):
+            _inductor_config.autotune_local_cache = False
+
         # 25z8: the .kernel_perf FUSION-benchmark timing cache. The
         # ComboKernel fusion decision (scheduler can_fuse: fuse iff
         # ms2-clone < ms1) is benchmark-driven, and
@@ -648,6 +678,7 @@ class AutotunePin:
             (_th.CachingAutotuner, "autotune_to_one_config", orig_atoc),
             (_th.CachingAutotuner, "_coordinate_descent_tuning", orig_cdt),
             (_th, "check_autotune_cache", orig_check_atc),
+            (_inductor_config, "autotune_local_cache", orig_atlc),
             (_osp, "exists", orig_exists),
             (_triton_codegen, "write_atomic", orig_write_atomic),
             (_TritonScheduling, "benchmark_codegened_module", orig_bcm),
