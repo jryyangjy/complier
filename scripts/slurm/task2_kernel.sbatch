@@ -1118,6 +1118,56 @@ case "$PHASE" in
               --json-out "$_R/child/child_rerun_RP.json" ) || rc2=$?
         echo "=== task25z40 arm2 rc=$rc2 ==="
         echo "=== task25z40 done: artifacts=$_R ===" ;;
+    task25z41)
+        # Phase VII Task 25z41: shared-cache culprit isolation (2x2
+        # factorial, follow-up to task25z40 which CONFIRMED H1: fresh
+        # caches reproduce golden d83f056284da2262 gate PASS via the
+        # capstone path, and the h26 child rerun is stable — so the
+        # 25z39 V_FAIL was caused by the warm SHARED cache dirs).
+        # Which one? Arm A = exact 25z39 env (shared/shared, expect
+        # 6733d9122218f92c reproduction); arm B = shared inductor +
+        # FRESH triton; arm C = fresh inductor + shared triton. XDG
+        # stays shared (as in 25z39) in all arms. Fresh/fresh = golden
+        # already measured (25z40 arm1). Every arm: capstone V-only +
+        # forensics + ref-hash canary. Interpretation: B==golden &
+        # C==6733 -> triton file cache is the culprit; B==6733 &
+        # C==golden -> inductor dir; both diverge -> interaction;
+        # forensics (pw key sets / event multiplicities / GEMM drift)
+        # pinpoint the decision-level divergence per arm.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        export FLOWSPEC_BATCH=2
+        _SH_IND=/cluster/data/users/yjy/FlowSpec/cache/inductor
+        _SH_TRI=/cluster/data/users/yjy/FlowSpec/cache/triton
+        _R=/cluster/data/users/yjy/FlowSpec/artifacts/task25z41_${TASK25Z41_TAG:-t25z41}_$$
+        mkdir -p "$_R/b_tri" "$_R/c_ind"
+        echo "=== task25z41 arm A: shared/shared (25z39 repro) ==="
+        rcA=0
+        ( python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_b2_t25z38_exh_h1.json \
+            --ref-hash d83f056284da2262 \
+            --policy exh_h1_constraint --workload B=2 \
+            --tag "t25z41_a" --replays 1 --rounds 0 --forensics ) || rcA=$?
+        echo "=== task25z41 arm A rc=$rcA ==="
+        echo "=== task25z41 arm B: shared inductor + FRESH triton ==="
+        rcB=0
+        ( export TRITON_CACHE_DIR="$_R/b_tri"
+          python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_b2_t25z38_exh_h1.json \
+            --ref-hash d83f056284da2262 \
+            --policy exh_h1_constraint --workload B=2 \
+            --tag "t25z41_b" --replays 1 --rounds 0 --forensics ) || rcB=$?
+        echo "=== task25z41 arm B rc=$rcB ==="
+        echo "=== task25z41 arm C: FRESH inductor + shared triton ==="
+        rcC=0
+        ( export TORCHINDUCTOR_CACHE_DIR="$_R/c_ind"
+          python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_b2_t25z38_exh_h1.json \
+            --ref-hash d83f056284da2262 \
+            --policy exh_h1_constraint --workload B=2 \
+            --tag "t25z41_c" --replays 1 --rounds 0 --forensics ) || rcC=$?
+        echo "=== task25z41 arm C rc=$rcC ==="
+        echo "=== task25z41 done: artifacts=$_R ===" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

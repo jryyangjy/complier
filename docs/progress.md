@@ -5785,3 +5785,86 @@ B=2 特有因素，或共享缓存中某个 B=2 相关条目在作怪，或 gold
 才能把 EXH+H1 定为 B=2 deliverable；其余情形 B=2 deliverable 维持
 H1_top4，EXH+H1 归档。性能对比（修复后的设计）在 V 问题解决后
 另行预登记。
+
+## 10.80 Task 25z40 —— H1 证实：共享热缓存是 25z39 V_FAIL 根因；golden 稳定
+
+### 结果（job 29906，COMPLETED 12:24，双臂均 rc=0）
+
+**Arm 1**（capstone V-only，fresh per-job 缓存，forensics，ref-hash）：
+- **obsA=d83f056284da2262 == golden，gate=True，ref_A_match=True，
+  clean=True（扩展 _clean 亦通过）**；obs 全量与 golden 一致
+  {A 0.025977, B 0.021134, C 0.025405, D 0.018632, E 0.019589,
+  F 0.02352}。
+- 计数：gemm 400/400，pw **2455/2455**（2439 reuse + 16 recompile），
+  fusion 200/200，pad 336/336，**pw_cache_bypass=7909**（与共享缓存
+  25z39 V0 的 7922 同量级 —— codegen 照常发生，autotune cache 照常
+  被 bypass）。V 阶段 V_OK=True；整体 verdict V_FAIL 仅因 --rounds 0
+  无性能轮次（诊断 job 设计如此）。
+- **关键对比**：fresh 缓存 pw 事件 2455 vs 共享缓存 404 —— pw hook
+  事件数随缓存状态坍缩 ~6x，而 GEMM 侧恒为 400。
+
+**Arm 2**（h26 child RP 重跑同一 full_table.json，fresh 缓存）：
+- **A=d83f056284da2262 gate=True** —— golden 稳定复现（第 3 次，
+  跨 job：29904 FRZ、29904 RP、29906 arm2）。
+- pw 2455/2455（2439 reuse + 16 recompile）—— 注意 25z38 原 child
+  为 2941（其缓存目录被同 job 的 FRZ 预热过），本次真 fresh 为
+  2455 —— **事件数可变（2455 vs 2941）而位一致**，再次确认事件数
+  本身不是位载体。
+
+### Forensics 对比（arm1 vs arm2，均 fresh、均 golden）
+
+- GEMM：各 400 条 hit 记录，**subset/drift = 0**；13 槽获胜者集合
+  两臂完全一致。
+- pw：各 **40 个 distinct key**（表内 43，3 个未用到），key 集合
+  完全相同；per-key 事件重数分布逐值相同
+  {1:13, 2:8, 20:2, 22:4, 80:1, 140:2, 160:1, 162:7, 322:2}
+  （Σ=2455）；serve 全为 reuse/recompile（16）。
+- 解读：golden 配置在 fresh 环境下是**结构级稳定**的（决策、获胜者、
+  事件结构全同）。25z39 的 404 事件/44 recompile 是共享缓存下的
+  另一结构 —— 发散发生在 pin 决策点之外或候选集成员层面。
+
+### 缓存状态谱系（新事实）
+
+| 环境 | pw 事件 | recompile | hash | gate |
+|------|--------|-----------|------|------|
+| 真 fresh（25z40 arm1/arm2） | 2455 | 16 | d83f…（golden） | PASS |
+| FRZ 预热（25z38 child） | 2941 | 0 | d83f…（golden） | PASS |
+| 共享 mega-warm（25z39） | 404 | 44 | 6733… | **FAIL** |
+
+共享缓存目录构成（离线检查）：`cache/inductor` = fxgraph/ 1.2GB
+（FX_GRAPH_CACHE=0 已禁读）+ **aotautograd/ 225MB（standalone_compile
+产物，FlowSpec 从未使用 —— inert）** + 2 字符 shard 目录（PyCodeCache
+模块：内容寻址 `<sha256>.py`，`write()` 存在即跳过 —— 理论安全）；
+`cache/triton` = 海量编译二进制（du 超时级别）。torch 源码侧排查：
+PyCodeCache.load 不受 FX_GRAPH_CACHE 门控但内容寻址；codegen/triton
+两处 load 调用点均为 fusion benchmark 路径（已被 fusion timing pin
+覆盖，kernel_perf_bypass=0 佐证）。**静态排查到顶 —— 需要实验定位
+肇事目录。**
+
+### task25z41 预登记（2×2 因子隔离，3 arm 单 job）
+
+- **Arm A**：完全 25z39 环境（shared/shared/XDG）—— 预期复现
+  6733d9122218f92c（若不复现 → 共享缓存状态本身随时间漂移，更深
+  问题）。
+- **Arm B**：shared inductor + **fresh triton**（XDG shared 同 25z39）。
+- **Arm C**：**fresh inductor** + shared triton（XDG shared）。
+- fresh/fresh 格 = golden 已有（25z40 arm1）。
+- 每 arm：capstone V-only（--replays 1 --rounds 0 --forensics
+  --ref-hash d83f056284da2262），结果 results/task25z28_capstone_
+  t25z41_{a,b,c}.json。
+
+判读（预登记）：
+- B==golden 且 C==6733 → **triton 文件缓存肇事**（机制候选：warm
+  cache 改变 compile worker/precompile 路径 → pw 实例跳过 hook →
+  未 pin 的 kernel 配置泄漏）；
+- B==6733 且 C==golden → **inductor 目录肇事**（fxgraph/autotune/
+  PyCodeCache 某条未覆盖的读路径）；
+- 两者皆 6733 → 交互（或 XDG）；两者皆 golden → 25z39 为状态偶发
+  （与 8-arm 一致性矛盾，优先怀疑 A 臂未复现）。
+- forensics 逐臂对比（pw key 集合/重数/GEMM drift）定位决策级
+  发散点。
+
+**deliverable 决策保持冻结**（§10.79 规则）：EXH+H1 的 gate PASS
+已确认依赖缓存环境 —— 在肇事机制查明并中和（或正式声明缓存隔离
+运行约束）之前，不定为 B=2 deliverable；H1_top4（DEFAULT 空间，
+25p 验证）维持现状。性能对比设计在机制查明后一并预登记。
