@@ -188,8 +188,11 @@ def profile_arm(policy, model, batch, noise, label, plan_dict,
                 for _ in range(warmup):
                     policy.predict_action_chunk(batch, noise=noise)
                 torch.cuda.synchronize()
-                reg = {"embed": [], "vlmf_other": [], "denoise": [],
-                       "prefill": []}
+                # IN-PLACE clear: the wrappers close over THIS dict object;
+                # rebinding `reg` would silently orphan them (t3c first run
+                # recorded all-zero counts because of exactly that).
+                for _v in reg.values():
+                    _v.clear()
                 ts = []
                 for _ in range(iters):
                     s, e = torch.cuda.Event(True), torch.cuda.Event(True)

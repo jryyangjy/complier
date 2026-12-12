@@ -1,0 +1,478 @@
+{
+ "format": "flowspec-context-profile-v1",
+ "purpose": "Phase VIII §3 AI-context gather: real Graph/Region/Kernel profiling of the current best system",
+ "provenance": {
+  "code_version": "c34099e4e935acd74e97270e7b4d66bc7c5dd7fc",
+  "torch": "2.9.1+cu128",
+  "triton": "3.5.1",
+  "device": "NVIDIA GeForce RTX 5090",
+  "capability": [
+   12,
+   0
+  ],
+  "table": "results/autotune_pin_denoise_t25z33_realloc.json",
+  "table_sha256": "8232d0c6ce6f70ab9babb6149ee7a03b69353584f507c8081be9b9a298c4b7d2",
+  "table_meta": {
+   "torch": "2.9.1+cu128",
+   "gpu": "NVIDIA GeForce RTX 5090",
+   "fp32_precision": "high",
+   "captured_at": "2026-12-11T12:46:51",
+   "triton": "3.5.1",
+   "source": "task25z25 cap_exh EXHAUSTIVE capture",
+   "policy": "budget_reallocation",
+   "workload": "B=1",
+   "gate_verified": {
+    "max_abs_A": 0.027575,
+    "obs_max_abs": {
+     "A": 0.027575,
+     "B": 0.054406,
+     "C": 0.034611,
+     "D": 0.035674,
+     "E": 0.022975,
+     "F": 0.023374
+    },
+    "validated_by": "task25z28 t25z49: 3 fresh-process replays bit-identical (golden c6868ca4e929bd86, cross-job from the 29894 capture draw) + zero benchmarks + gate PASS (never-relaxed) x 26 paired arms; TIMING CONTAMINATED - see perf_caveat",
+    "n_replays": 3,
+    "perf_median_diff_ms": -0.564,
+    "perf_baseline": "pin table results/autotune_pin_denoise_t25z26_hybrid.json",
+    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-cea0d2b9-3644-3169-70af-c3fa2ca6fa51)",
+    "perf_status": "TIMING_CONTAMINATED_BY_BIMODAL_ANOMALY",
+    "perf_caveat": "t25z49 (job 30044, board cea0d2b9): the built-in verdict ROBUST_ADOPTED median -0.564ms (9/13 wins) is NOT a valid perf claim. Pre-registered protocol (§10.94): arm classification FAST<25ms; 11/13 rounds contaminated (6 intra-round FLIPs incl. -15.1/-17.5/-18.6ms artifacts, 5 both-slow); only 2 valid both-FAST rounds (P6 -0.080, P8 -1.008). CG instrumentation clean everywhere (skips=0, rerecord=0 all arms) - not a cudagraph mechanism. The AUTHORITATIVE perf claims remain the fast-board measurements: -0.089ms 12/13 (task25z33, board 806baa89) over this table; -1.497ms 5/5 (task25z28) for the H_triton7 base. Valid t25z49 contributions: numerics/determinism FINAL (golden x3 + 26 gate-PASS arms) + robustness stamp + board-generalization of the anomaly (2nd board, after cf366ddb).",
+    "perf_median_diff_ms_valid_rounds_only": {
+     "n": 2,
+     "diffs_ms": [
+      -0.08,
+      -1.008
+     ],
+     "note": "insufficient n for adoption"
+    }
+   },
+   "capture_provenance": {
+    "graph_passes": [
+     "fuse_shared_input_linears",
+     "per_request_licm"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "scope": "prefill",
+     "vision": "cg_consolidated",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "cudagraph_scope": "per-unit"
+    },
+    "fp32_precision": "high",
+    "attention_qk_dtype": "bf16",
+    "mark_step_begin": true,
+    "vision_batch_cameras": true,
+    "kernel_tier": "default"
+   },
+   "robustness": {
+    "protocol": "private_fresh_dir+atlc_default+bc_neutralized",
+    "private_fresh_cache_dir": true,
+    "atlc_default": true,
+    "bc_neutralized": true,
+    "components": "25z43 §10.83: private fresh TORCHINDUCTOR_CACHE_DIR at process startup + atlc left at default; 25z45/46 §10.85-86: AutotunePin.install() deletes all *.best_config from the active cache dir (pin arms write zero; unpinned-arm writes are the contamination)"
+   }
+  },
+  "cache_dir_private": "/cluster/data/users/yjy/FlowSpec/artifacts/task3_context_profile_t3c/flowspec_pin_ind_20vty_7y",
+  "cache_dir_ambient": "/cluster/data/users/yjy/FlowSpec/cache/inductor",
+  "batch": 1,
+  "iters": 30,
+  "warmup": 5,
+  "note": "profiler loops are separate from the benchmark loops; numerics fields are context sanity, not adoption claims"
+ },
+ "arms": {
+  "pinned_best": {
+   "label": "pinned_best",
+   "plan": {
+    "graph_passes": [
+     "per_request_licm",
+     "fuse_shared_input_linears"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "scope": "prefill",
+     "vision": "cg_consolidated",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "cudagraph_scope": "per-unit"
+    },
+    "cache": "static_cache",
+    "kernel_tier": "default",
+    "source": "rules",
+    "mark_step_begin": true,
+    "fp32_precision": "high",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "bf16",
+    "autotune_pin": "results/autotune_pin_denoise_t25z33_realloc.json"
+   },
+   "e2e": {
+    "p50_ms": 17.277,
+    "p95_ms": 25.655,
+    "min_ms": 16.945
+   },
+   "region_ms": {
+    "embed_prefix": null,
+    "prefill_vlmf": null,
+    "vlmf_other": null,
+    "denoise_step": null,
+    "counts": {
+     "embed": 0,
+     "vlmf_other": 0,
+     "denoise": 0,
+     "prefill": 0
+    },
+    "note": "CUDA-event attribution on the installed callables; null = the installed callable bypasses the model attribute (not fabricated)"
+   },
+   "profiler": {
+    "cpu_self_ms": 102.3,
+    "cuda_self_ms": 133.5,
+    "launch_bound_ratio": 1.305,
+    "graph_replays": 36.0,
+    "graph_replay_ms": 53.87,
+    "categories_ms": {
+     "cudagraph_replay": {
+      "count": 36,
+      "cuda_ms": 53.9,
+      "cpu_ms": 0.0
+     },
+     "other": {
+      "count": 388,
+      "cuda_ms": 39.0,
+      "cpu_ms": 11.3
+     },
+     "gemm": {
+      "count": 4743,
+      "cuda_ms": 32.5,
+      "cpu_ms": 1.3
+     },
+     "norm/math": {
+      "count": 2745,
+      "cuda_ms": 4.3,
+      "cpu_ms": 0.3
+     },
+     "copy/cast/alloc": {
+      "count": 3207,
+      "cuda_ms": 3.9,
+      "cpu_ms": 4.1
+     }
+    },
+    "top_kernels": [
+     [
+      "## Call CompiledFxGraph None ##",
+      36,
+      53.87,
+      "cudagraph_replay"
+     ],
+     [
+      "Torch-Compiled Region: 2/1",
+      27,
+      17.13,
+      "other"
+     ],
+     [
+      "Torch-Compiled Region: 0/0",
+      3,
+      13.83,
+      "other"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2",
+      1152,
+      6.48,
+      "gemm"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_",
+      144,
+      5.68,
+      "gemm"
+     ],
+     [
+      "Torch-Compiled Region: 1/0",
+      3,
+      4.14,
+      "other"
+     ],
+     [
+      "triton_tem_fused__to_copy__unsafe_view_add_addmm_mean_mm_mul_pow_rsqrt_t_view_17",
+      480,
+      3.0,
+      "gemm"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3",
+      36,
+      2.77,
+      "gemm"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_",
+      36,
+      2.58,
+      "gemm"
+     ],
+     [
+      "triton_tem_fused__unsafe_view_clone_mm_permute_t_view_15",
+      480,
+      2.09,
+      "gemm"
+     ],
+     [
+      "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, fa",
+      36,
+      1.95,
+      "gemm"
+     ],
+     [
+      "Torch-Compiled Region: 2/0",
+      3,
+      1.94,
+      "other"
+     ],
+     [
+      "aten::cudnn_convolution",
+      3,
+      1.21,
+      "other"
+     ],
+     [
+      "void cutlass__5x_cudnn::Kernel<cutlass_tensorop_bf16_s16816fprop_optimized_bf16_",
+      3,
+      1.1,
+      "gemm"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4",
+      99,
+      0.99,
+      "gemm"
+     ]
+    ]
+   },
+   "pin_stats": {
+    "lookups": 0,
+    "hits": 0,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 0,
+    "pad_hits": 0,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 0,
+    "pw_hits": 0,
+    "pw_freeze": 0,
+    "pw_native": 0,
+    "pw_reuse": 0,
+    "pw_recompile": 0,
+    "pw_cache_bypass": 0,
+    "kernel_perf_bypass": 0,
+    "fusion_lookups": 0,
+    "fusion_hits": 0,
+    "fusion_freeze": 0
+   },
+   "numerics": {
+    "finite": true,
+    "max_abs_vs_eager": 0.018536
+   },
+   "peak_mem_mb": 1125.5
+  },
+  "baseline_ro": {
+   "label": "baseline_ro",
+   "plan": {
+    "graph_passes": [
+     "per_request_licm",
+     "fuse_shared_input_linears"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "scope": "prefill",
+     "vision": "cg_consolidated",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": true,
+     "granularity": 1,
+     "cudagraph_scope": "per-unit"
+    },
+    "cache": "static_cache",
+    "kernel_tier": "default",
+    "source": "rules",
+    "mark_step_begin": true,
+    "fp32_precision": "high",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "bf16"
+   },
+   "e2e": {
+    "p50_ms": 37.736,
+    "p95_ms": 47.351,
+    "min_ms": 18.785
+   },
+   "region_ms": {
+    "embed_prefix": null,
+    "prefill_vlmf": null,
+    "vlmf_other": null,
+    "denoise_step": null,
+    "counts": {
+     "embed": 0,
+     "vlmf_other": 0,
+     "denoise": 0,
+     "prefill": 0
+    },
+    "note": "CUDA-event attribution on the installed callables; null = the installed callable bypasses the model attribute (not fabricated)"
+   },
+   "profiler": {
+    "cpu_self_ms": 58.9,
+    "cuda_self_ms": 161.5,
+    "launch_bound_ratio": 2.741,
+    "graph_replays": 36.0,
+    "graph_replay_ms": 57.13,
+    "categories_ms": {
+     "cudagraph_replay": {
+      "count": 36,
+      "cuda_ms": 57.1,
+      "cpu_ms": 0.0
+     },
+     "other": {
+      "count": 384,
+      "cuda_ms": 51.4,
+      "cpu_ms": 3.7
+     },
+     "gemm": {
+      "count": 4803,
+      "cuda_ms": 44.2,
+      "cpu_ms": 0.7
+     },
+     "norm/math": {
+      "count": 2745,
+      "cuda_ms": 4.5,
+      "cpu_ms": 0.2
+     },
+     "copy/cast/alloc": {
+      "count": 3685,
+      "cuda_ms": 4.3,
+      "cpu_ms": 2.4
+     }
+    },
+    "top_kernels": [
+     [
+      "## Call CompiledFxGraph None ##",
+      36,
+      57.13,
+      "cudagraph_replay"
+     ],
+     [
+      "Torch-Compiled Region: 2/1",
+      27,
+      26.57,
+      "other"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_128x2",
+      2112,
+      18.47,
+      "gemm"
+     ],
+     [
+      "Torch-Compiled Region: 0/0",
+      3,
+      16.31,
+      "other"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_",
+      144,
+      6.92,
+      "gemm"
+     ],
+     [
+      "Torch-Compiled Region: 1/0",
+      3,
+      4.15,
+      "other"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_",
+      36,
+      3.37,
+      "gemm"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_nn_align1>(c",
+      528,
+      3.31,
+      "gemm"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3",
+      36,
+      2.8,
+      "gemm"
+     ],
+     [
+      "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, fa",
+      36,
+      2.36,
+      "gemm"
+     ],
+     [
+      "Torch-Compiled Region: 2/0",
+      3,
+      2.36,
+      "other"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_",
+      528,
+      1.42,
+      "gemm"
+     ],
+     [
+      "aten::cudnn_convolution",
+      3,
+      1.21,
+      "other"
+     ],
+     [
+      "void cutlass__5x_cudnn::Kernel<cutlass_tensorop_bf16_s16816fprop_optimized_bf16_",
+      3,
+      1.11,
+      "gemm"
+     ],
+     [
+      "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4",
+      99,
+      1.0,
+      "gemm"
+     ]
+    ]
+   },
+   "numerics": {
+    "finite": true,
+    "max_abs_vs_eager": 0.01686
+   },
+   "peak_mem_mb": 1177.4
+  }
+ }
+}
