@@ -7351,3 +7351,45 @@ cudagraph=true + denoise kv_clone=true 组合）——这些是**真实的随机
 
 - §4 跨层研究选题（embed_prefix 最大区域 6.47/9.22ms 为首选目标，
   现在有了 §5 证据链支撑）；README Status 更新至 §5 完成。
+
+## §10.100 §4 探针结果：embed_prefix 的 92–95% 是批处理 vision tower 调用（task27，2026-12-12）
+
+### 探针（jobs 30734 B=1 / 30735 B=2，ExitCode 0）
+
+GPU 曾被 wmmrxu 的 7 天 8 卡作业（30552）占满 ~1h+（30706/30707
+排队后首跑，另遇 nn.Module 属性赋值崩溃——state_proj 是子 Module，
+改 forward hook 修复后 30734/30735 成功）。当前安装系统
+（B=1 t25z33 表 / B=2 exh 表 + 全套机制）下的 CUDA-event 子归因：
+
+| 部分 | B=1 ms（30 req） | B=2 ms |
+|---|---:|---:|
+| embed_prefix 全区 | 6.083 | 9.057 |
+| **vision tower（一次批处理调用）** | **5.637 (92.7%)** | **8.574 (94.7%)** |
+| lang embed lookups | 0.052 | 0.056 |
+| state_proj | 0.055 | 0.070 |
+| eager 装配残差（cat/mask/norm 胶水） | 0.339 | 0.357 |
+
+板卡：40c915e4（B=1）/ cea0d2b9（B=2），两窗口均正常（whole 与
+t3c_r2/t3c_b2 的区域值一致）。numerics sanity finite=True。
+
+### 结论
+
+1. **"eager 胶水"不是当前 embed 时间的所在**——Task 11 的
+   ~6.3ms host 残差假说对现状已失效：eager 部分（lang/state/装配）
+   合计仅 ~0.4ms。vision_batch（Task 22）+ cg_consolidated 已把
+   胶水压干净。
+2. **embed_prefix 的唯一剩余杠杆 = ViT 内核本身**（已编译已捕获
+   的批处理区域内部的 GEMM/attention 质量）。区域合并方向仍关闭
+   （§10.19），但**内核层覆盖是空白**：pin 表只覆盖 denoise GEMM
+   （B=1 M=50 / B=2 M=100 形状），vision tower 的 GEMM 形状
+   （M=768×… 批处理后）完全不在任何表中——autotune 选择仍是
+   随机的（B=2 基线跨作业漂移 §10.99 F3 同源机制）。
+3. 跨层候选（kernel×region）：**vision tower GEMM 的确定性
+   pin 覆盖**——EXHAUSTIVE 捕获 + 表回放锁定 ViT 内核选择，
+   消除选择随机性并可能收割跨槽位收益。这是当前画像证据下
+   唯一有真实 E2E 空间的 lever（B=1 ~5.6ms / B=2 ~8.6ms 区域内）。
+
+### 工件与提交
+
+- results/task27_embed_breakdown_t27b1.json / _t27b2.json
+  （force-add，随后提交）；探针脚本 + nn.Module hook 修复已提交。

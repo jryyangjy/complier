@@ -1,0 +1,63 @@
+{
+ "format": "flowspec-embed-breakdown-v1",
+ "purpose": "§4 probe: split embed_prefix (largest region, region-merge CLOSED per §10.19) into vision tower / lang+state embeds / eager-assembly residual under the CURRENT installed system",
+ "provenance": {
+  "code_version": "037dd0974d36b7ab5b7c7ac0ebf12f58a99cd4bb",
+  "device": "NVIDIA GeForce RTX 5090",
+  "batch": 2,
+  "iters": 30,
+  "warmup": 5,
+  "table": "results/autotune_pin_b2_t25z38_exh_h1.json",
+  "cache_dir_private": "/cluster/data/users/yjy/FlowSpec/artifacts/task27_embed_B2/flowspec_pin_ind_ud1zej30",
+  "note": "residual = whole minus parts (assembly cost, not a kernel); numerics are context sanity"
+ },
+ "e2e": {
+  "p50_ms": 23.381,
+  "p95_ms": 23.477
+ },
+ "embed_prefix_ms": {
+  "whole": 9.057,
+  "count": 30,
+  "vision_tower_batched": 8.574,
+  "count_vision": 30,
+  "lang_embed_lookups": 0.056,
+  "count_lang": 30,
+  "state_proj": 0.07,
+  "count_state": 30,
+  "assembly_residual": 0.357
+ },
+ "pin_report": {
+  "path": "results/autotune_pin_b2_t25z38_exh_h1.json",
+  "final_stats": {
+   "lookups": 400,
+   "hits": 400,
+   "misses": 0,
+   "rebmk": 0,
+   "passthrough": 0,
+   "pad_gets": 336,
+   "pad_hits": 336,
+   "pad_native": 0,
+   "pad_sets": 0,
+   "pad_unknown": 0,
+   "bmt_gets": 0,
+   "bmt_hits": 0,
+   "bmt_native": 0,
+   "bmt_sets": 0,
+   "pw_lookups": 2455,
+   "pw_hits": 2455,
+   "pw_freeze": 0,
+   "pw_native": 0,
+   "pw_reuse": 2439,
+   "pw_recompile": 16,
+   "pw_cache_bypass": 7909,
+   "kernel_perf_bypass": 0,
+   "fusion_lookups": 200,
+   "fusion_hits": 200,
+   "fusion_freeze": 0
+  }
+ },
+ "numerics": {
+  "finite": true,
+  "max_abs_vs_eager": 0.012241
+ }
+}
