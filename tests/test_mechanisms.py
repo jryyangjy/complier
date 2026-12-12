@@ -92,3 +92,54 @@ def test_render_prompt_mentions_mechanisms():
     prompt = ais.render_prompt(ctx, "ai-graph", ais.CompilePlan())
     assert "mechanisms[]" in prompt
     assert "never assume a mechanism" in prompt
+
+
+# ---- §10.93: GPU-side gather_context artifact consumption ----
+
+def test_profile_context_info_summarizes_artifact():
+    import json as _json
+    import os as _os
+    from pathlib import Path as _P
+    res = _P(__file__).resolve().parents[1] / "results"
+    # a name sorting after any real artifact name so cands[-1] picks it
+    p = res / "task3_context_profile_zz_unittest.json"
+    assert not p.exists()
+    art = {
+        "format": "flowspec-context-profile-v1",
+        "provenance": {"device": "RTX 5090", "code_version": "0" * 40,
+                       "table": "results/x.json"},
+        "arms": {"pinned_best": {
+            "e2e": {"p50_ms": 17.9},
+            "region_ms": {"embed_prefix": 3.5, "denoise_step": 1.3,
+                          "counts": {}},
+            "profiler": {"graph_replays": 30, "launch_bound_ratio": 0.4,
+                         "categories_ms": {"gemm": {"count": 400,
+                                                    "cuda_ms": 9.0},
+                                           "cudagraph_replay": {"count": 30,
+                                                                "cuda_ms": 13.0}},
+                         "top_kernels": [["k", 1, 2.0, "gemm"]] * 15},
+            "peak_mem_mb": 5432.1,
+            "pin_stats": {"misses": 0},
+            "numerics": {"finite": True, "max_abs_vs_eager": 0.027},
+        }},
+    }
+    try:
+        p.write_text(_json.dumps(art))
+        info = ais.profile_context_info()
+        assert info["artifact"] == "task3_context_profile_zz_unittest.json"
+        assert info["device"] == "RTX 5090"
+        a = info["arms"]["pinned_best"]
+        assert a["e2e_ms"] == {"p50_ms": 17.9}
+        assert a["pin_misses"] == 0
+        assert "gemm" in a["kernel_categories_ms"]
+        # full top_kernels excluded (prompt budget)
+        assert "top_kernels" not in _json.dumps(a)
+    finally:
+        p.unlink(missing_ok=True)
+    assert ais.profile_context_info().get(
+        "artifact") != "task3_context_profile_zz_unittest.json"
+
+
+def test_build_context_profile_key_absent_or_dict():
+    ctx = ais.build_context(**_dummy_ctx_kwargs())
+    assert isinstance(ctx["profile"], dict)

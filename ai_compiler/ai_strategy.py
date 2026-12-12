@@ -111,6 +111,55 @@ def pin_table_info():
     return out
 
 
+def profile_context_info():
+    """GPU-side gather_context (Phase VIII §3, §10.93): the REAL
+    Graph/Region/Kernel profiling of the CURRENT system, captured by
+    benchmarks/task3_context_profile.py (flowspec-context-profile-v1) and
+    persisted under results/task3_context_profile_*.json. Returns a
+    COMPACT summary of the newest artifact (per arm: e2e, region ms,
+    top kernel categories, graph replays, peak mem, pin stats, numerics
+    sanity) + provenance (device/code/table); {} when no artifact exists.
+    The full top_kernels list is deliberately excluded (prompt budget)."""
+    import json
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "results"
+    cands = sorted(root.glob("task3_context_profile_*.json"))
+    if not cands:
+        return {}
+    try:
+        t = json.loads(cands[-1].read_text())
+    except Exception:
+        return {}
+    if t.get("format") != "flowspec-context-profile-v1":
+        return {}
+    prov = t.get("provenance", {})
+    arms_out = {}
+    for name, arm in (t.get("arms") or {}).items():
+        prof = arm.get("profiler") or {}
+        cats = prof.get("categories_ms") or {}
+        arms_out[name] = {
+            "e2e_ms": arm.get("e2e"),
+            "region_ms": arm.get("region_ms"),
+            "kernel_categories_ms": {k: v for k, v in
+                                     list(cats.items())[:6]},
+            "graph_replays": prof.get("graph_replays"),
+            "launch_bound_ratio": prof.get("launch_bound_ratio"),
+            "peak_mem_mb": arm.get("peak_mem_mb"),
+            "pin_misses": (arm.get("pin_stats") or {}).get("misses"),
+            "numerics": arm.get("numerics"),
+        }
+    return {
+        "artifact": str(cands[-1].name),
+        "device": prov.get("device"),
+        "code_version": (prov.get("code_version") or "")[:12],
+        "table": prov.get("table"),
+        "arms": arms_out,
+        "note": "REAL profiling of the current system (profiler loops "
+                "separate from benchmark loops); numerics fields are "
+                "context sanity, not adoption claims",
+    }
+
+
 def build_context(ir_summary, shapes, region_times_ms, hw, historical_perf):
     """Assemble the structured context the LLM reasons over. All inputs are REAL."""
     from .mechanisms import mechanism_registry, gpu_constraints
@@ -128,6 +177,10 @@ def build_context(ir_summary, shapes, region_times_ms, hw, historical_perf):
         # evidence provenance; plus the static GPU-stack constraints.
         "mechanisms": mechanism_registry(),
         "gpu_constraints": gpu_constraints(),
+        # Phase VIII §3 (§10.93): REAL Graph/Region/Kernel profiling of
+        # the current system (GPU-side gather_context artifact; {} when
+        # not yet captured).
+        "profile": profile_context_info(),
     }
 
 

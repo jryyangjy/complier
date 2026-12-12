@@ -6948,3 +6948,54 @@ render_prompt。
 本节完成"历史机制收益/失败/交互"入上下文。§3 余项：GPU 侧
 gather_context 的真实 Graph/Region/Kernel profiling 数据增强
 （统一 AI Context 的最后一块）；one-shot 离线决策架构本身已就绪。
+
+## §10.93 GPU 侧 gather_context：真实 Graph/Region/Kernel profiling 工件（Phase VIII §3 第三部分，2026-12-12，进行中）
+
+### 实现（代码就绪，GPU 执行待 t25z49 释放 GPU 后进行）
+
+1. **benchmarks/task3_context_profile.py**（新）：对当前系统做真实三层
+   profiling 并持久化为 flowspec-context-profile-v1 工件：
+   - 双臂：pinned_best（B=1 最优 plan + t25z33 表）与 baseline_ro
+     （reduce-overhead 无 pin）。
+   - (A) Region 层：execute_plan 安装后在 model 属性面（与编译器自身
+     同一 hook 面）套事件计时透传包装——embed_prefix / prefill vlmf /
+     denoise_step；某 region 的安装调用绕过属性时如实记 null+note，
+     不虚构。
+   - (B) Kernel 层：torch.profiler 独立 3 迭代循环（profiler 与
+     benchmark 循环分离，协议要求）：kernel 类别（gemm/attention/
+     norm-math/copy-cast/cudagraph_replay/triton_fused/other）、top
+     kernel、graph replay 计数/时间、launch_bound_ratio。
+   - (C) E2E p50/p95 + peak memory + vs-eager max_abs（仅上下文健全
+     性，非采纳声明）。
+   - 健壮性协议第一前提照做：进程启动时私有全新 TORCHINDUCTOR_
+     CACHE_DIR（flowspec_pin_ind_ 前缀，artifacts 树下）。
+   - 完整出处：code version、board UUID、表 sha256+meta、torch/triton
+     版本、cache dirs。
+2. **ai_strategy.profile_context_info()**：离线消费端——取最新
+   task3_context_profile_*.json，返回紧凑摘要（每臂 e2e/region/top6
+   kernel 类别/graph replays/peak mem/pin misses/numerics + 出处）；
+   top_kernels 全表刻意排除（prompt 预算）。无工件 → {}。
+3. **build_context** 新增 `profile` 键。
+
+### 验证
+
+- py_compile OK；tests/test_mechanisms.py 新增 2 项（合成工件→摘要
+  正确 + top_kernels 排除；build_context profile 键类型）。
+- 全套 9 文件 **81/81 PASS**（login node）。
+
+### t25z49 中途观察（job 30044，尚未完成）
+
+- V0/V1/V2 全部 gate=True clean=True，obsA=c6868ca4e929bd86
+  （golden），**[V] V_OK=True identical=True** —— t25z33 数值终局
+  成立。
+- ⚠ [P1_base] p50=31.45 p95=46.144 —— 与 t25z47 异常慢模式
+  （31.8-34.6 / p95 46-47）签名一致。本 job 板卡 UUID cea0d2b9
+  （≠ cf366ddb ≠ 3fe4797c）。待 P1 配对臂（budget_reallocation）与
+  后续轮次判断：若两臂同慢 → 本板整板慢模式（计时不可与 806baa89
+  历史值比，配对差值仍有效）；若 base 慢/新表快 → 双模再现。CG
+  仪表已开启（skips/rerecord delta 入 JSON）。
+
+### 后续
+
+- t25z49 完成后：按 §10.90 预注册判据核验 + 提交 task3_context_
+  profile GPU 运行（本脚本）→ 真实 profiling 工件入上下文。
