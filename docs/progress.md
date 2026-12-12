@@ -7051,3 +7051,72 @@ gather_context 的真实 Graph/Region/Kernel profiling 数据增强
 
 - b8c8a9d：capstone clocks_pre/clocks_post（每臂计时循环前后
   nvidia-smi 采样）——升级路径重跑生效。
+
+## §10.95 t25z49 完成核验：数值/确定性终局 + TIMING_CONTAMINATED（预注册协议执行）
+
+### 结果（job 30044，board cea0d2b9，12:06–13:5x，ExitCode 0:0）
+
+**数值/确定性（终局成立）**：
+- V0/V1/V2：golden `c6868ca4e929bd86` ×3，gate=True，clean=True
+  （misses=0，pw 2404/2404，GEMM 400/400），ref_A_match=True。
+  **V_OK=True identical=True**。
+- 全部 26 个配对臂 gate=True（never-relaxed），base 臂 obsA hash
+  `0bbe4907db1c94c4`（=t25z26_hybrid golden），hybrid 臂 obsA
+  0.027575（=表 gate 值）——跨 job 一致。
+- robustness 盖章已写入（private_fresh_dir+atlc_default+
+  bc_neutralized），gate_verified 已盖章（capstone 自动）。
+
+**计时（按 §10.94 预注册协议判定 = TIMING_CONTAMINATED）**：
+
+| 轮 | base | hybrid | 模式 | diff |
+|----|--------|--------|------|--------|
+| P1 | 31.450 | 31.617 | SS | +0.167 |
+| P2 | 31.961 | 16.848 | FLIP | −15.113 |
+| P3 | 27.604 | 17.699 | FLIP | −9.905 |
+| P4 | 17.876 | 31.753 | FLIP | +13.877 |
+| P5 | 35.261 | 17.727 | FLIP | −17.534 |
+| **P6** | **17.839** | **17.759** | **FF** | **−0.080** |
+| P7 | 17.024 | 36.384 | FLIP | +19.360 |
+| **P8** | **17.821** | **16.813** | **FF** | **−1.008** |
+| P9 | 35.373 | 31.467 | SS | −3.906 |
+| P10 | 31.944 | 31.863 | SS | −0.081 |
+| P11 | 35.458 | 16.814 | FLIP | −18.644 |
+| P12 | 17.043 | 31.251 | FLIP | +14.208 |
+| P13 | 36.003 | 35.439 | SS | −0.564 |
+
+- 11/13 轮污染（6 FLIP + 5 SS）；仅 2 个有效双 FAST 轮
+  （P6 −0.080、P8 −1.008，n 不足以采纳）。
+- capstone 内置 verdict ROBUST_ADOPTED（median −0.564，9/13 wins）
+  **不作为性能声明**（其 median 被 FLIP 轮的 ±15-19ms 伪值主导）。
+- **CG 仪表全零**（26 臂 skips delta=0、rerecord delta=0）——慢模式
+  不是 cudagraph 重记录/跳过机制。
+- 混合窗证据：P3 base p50=27.6/p95=45.7、P7 base p50=17.0/p95=38.0、
+  P12 base p50=17.0/p95=45.8 —— 单循环内快慢迭代混合，模式是
+  **时间窗态**而非臂属性。
+- 双模现在有两块板的数据（cf366ddb: t25z47；cea0d2b9: t25z49），
+  3fe4797c 未复现（t25z48）；806baa89 历史全快。**非单坏板**。
+
+### 表盖章修正（已执行）
+
+t25z33_realloc.json meta.gate_verified：validated_by 改写为数值
+终局表述；新增 perf_status="TIMING_CONTAMINATED_BY_BIMODAL_ANOMALY"
++ perf_caveat（内置 −0.564 不作声明；权威性能声明保留快板出处：
+−0.089ms 12/13（25z33 @806baa89）、−1.497ms 5/5（25z28））+
+perf_median_diff_ms_valid_rounds_only {n:2, diffs:[−0.08,−1.008]}。
+
+### 升级路径（§10.94 第 5 条，已提交）
+
+- **job 30292（t25z50）**：带时钟仪表（b8c8a9d）的 5 轮 capstone
+  重跑（REPLAYS=1——数值已终局，本轮目的 = 慢模式时钟归因）。
+  判读：慢模式臂 clocks.sm <2000 MHz → 时钟/功率态归因（性能协议
+  改快模式门控采样）；时钟稳定 → CPU/驱动态方向。
+- **job 30293（t3c）**：task3_context_profile GPU 采集（§10.93
+  工件落地；双臂 region/kernel/E2E profiling + 出处）。
+
+### B=1 交付状态（Phase VIII §1 口径）
+
+t25z33_realloc：**数值/确定性/健壮性协议 FULLY VERIFIED**（golden
+跨 4 job：29894 capture → 29899 原 capstone → 30044 本复验；
+26 臂 gate）；性能权威声明 = 25z33 原快板配对（−0.089ms 12/13）
++ 25z28 H_triton7（−1.497ms 5/5）。计时异常作为**平台现象**记录在
+案，不影响交付判定（交付声明全部有快板出处）。
