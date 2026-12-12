@@ -1505,6 +1505,19 @@ case "$PHASE" in
             --rounds "${TASK29_ROUNDS:-5}" \
             --iters "${TASK29_ITERS:-30}" --warmup "${TASK29_WARMUP:-5}" \
             --tag "${TASK29_TAG:-t29}" ;;
+    task30_vision_pin)
+        # §4 task30: deterministic vision-slot pin capture/replay on top
+        # of the FROZEN t25z33 denoise table (capture serves denoise hits,
+        # records only new vision slots; build_table merges). EXHAUSTIVE
+        # required (vision autotune space + denoise candidate supersets).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        export FLOWSPEC_PIN_CACHE_BASE="${FLOWSPEC_PIN_CACHE_BASE:-/cluster/data/users/yjy/FlowSpec/artifacts/task30_${TASK30_TAG:-t30}_$$}"
+        mkdir -p "$FLOWSPEC_PIN_CACHE_BASE"
+        python benchmarks/task30_vision_pin.py \
+            --base-table "${TASK30_BASE_TABLE:-results/autotune_pin_denoise_t25z33_realloc.json}" \
+            --attempts "${TASK30_ATTEMPTS:-3}" \
+            --tag "${TASK30_TAG:-t30}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
