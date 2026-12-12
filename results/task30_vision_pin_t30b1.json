@@ -1,0 +1,187 @@
+{
+ "format": "flowspec-task30-v1",
+ "base_table": "results/autotune_pin_denoise_t25z33_realloc.json",
+ "envelope": {
+  "A": 0.029388,
+  "B": 0.059985,
+  "C": 0.030014,
+  "D": 0.032124,
+  "E": 0.020528,
+  "F": 0.015674
+ },
+ "attempts": [
+  {
+   "iter": 1,
+   "capture": {
+    "label": "capture1",
+    "install_s": 250.8,
+    "p50": 16.66,
+    "obs_bit_hashes": {
+     "A": "dd17b50fc6ea3215",
+     "B": "3c60604b6c23faf2",
+     "C": "3d4cef49f907065c",
+     "D": "34bd9c4e3fd1f668",
+     "E": "4bf59088ab6b8b50",
+     "F": "bf675eec295a1aa2"
+    },
+    "obs_max_abs": {
+     "A": 0.026534,
+     "B": 0.053411,
+     "C": 0.026645,
+     "D": 0.02446,
+     "E": 0.025838,
+     "F": 0.01951
+    },
+    "finite": true,
+    "gate_pass": true,
+    "gate_reason": "ok",
+    "wrapper_stats": {
+     "lookups": 546,
+     "hits": 400,
+     "misses": 0,
+     "rebmk": 0,
+     "passthrough": 73,
+     "pad_gets": 344,
+     "pad_hits": 344,
+     "pad_native": 0,
+     "pad_sets": 0,
+     "pad_unknown": 0,
+     "bmt_gets": 0,
+     "bmt_hits": 0,
+     "bmt_native": 0,
+     "bmt_sets": 0,
+     "pw_lookups": 78,
+     "pw_hits": 0,
+     "pw_freeze": 0,
+     "pw_native": 0,
+     "pw_reuse": 0,
+     "pw_recompile": 0,
+     "pw_cache_bypass": 11261,
+     "kernel_perf_bypass": 96,
+     "fusion_lookups": 96,
+     "fusion_hits": 0,
+     "fusion_freeze": 0
+    },
+    "wrapper_misses": []
+   },
+   "table": "/cluster/data/users/yjy/FlowSpec/artifacts/task30_t30b1_4068568/task30_t30b1_tables/table_iter1.json",
+   "new_vision_slots": 5,
+   "replay": {
+    "label": "replay1",
+    "install_s": 100.9,
+    "p50": 16.826,
+    "obs_bit_hashes": {
+     "A": "9fa37df3d834e562",
+     "B": "f9a0e01f86295ff3",
+     "C": "5ec39934035c6d92",
+     "D": "ac36b9eaf1759d22",
+     "E": "954f15cb58728603",
+     "F": "7c50444e728e3059"
+    },
+    "obs_max_abs": {
+     "A": 0.025995,
+     "B": 0.054804,
+     "C": 0.033309,
+     "D": 0.02446,
+     "E": 0.025838,
+     "F": 0.020211
+    },
+    "finite": true,
+    "gate_pass": true,
+    "gate_reason": "ok",
+    "pin_report": {
+     "lookups": 546,
+     "hits": 546,
+     "misses": 0,
+     "rebmk": 0,
+     "passthrough": 0,
+     "pad_gets": 344,
+     "pad_hits": 344,
+     "pad_native": 0,
+     "pad_sets": 0,
+     "pad_unknown": 0,
+     "bmt_gets": 0,
+     "bmt_hits": 0,
+     "bmt_native": 0,
+     "bmt_sets": 0,
+     "pw_lookups": 1114,
+     "pw_hits": 1114,
+     "pw_freeze": 0,
+     "pw_native": 0,
+     "pw_reuse": 1084,
+     "pw_recompile": 30,
+     "pw_cache_bypass": 0,
+     "kernel_perf_bypass": 5,
+     "fusion_lookups": 96,
+     "fusion_hits": 91,
+     "fusion_freeze": 5
+    }
+   },
+   "replay2": {
+    "label": "replay1_det",
+    "install_s": 100.0,
+    "p50": 16.795,
+    "obs_bit_hashes": {
+     "A": "9fa37df3d834e562",
+     "B": "f9a0e01f86295ff3",
+     "C": "5ec39934035c6d92",
+     "D": "ac36b9eaf1759d22",
+     "E": "954f15cb58728603",
+     "F": "7c50444e728e3059"
+    },
+    "obs_max_abs": {
+     "A": 0.025995,
+     "B": 0.054804,
+     "C": 0.033309,
+     "D": 0.02446,
+     "E": 0.025838,
+     "F": 0.020211
+    },
+    "finite": true,
+    "gate_pass": true,
+    "gate_reason": "ok",
+    "pin_report": {
+     "lookups": 546,
+     "hits": 546,
+     "misses": 0,
+     "rebmk": 0,
+     "passthrough": 0,
+     "pad_gets": 344,
+     "pad_hits": 344,
+     "pad_native": 0,
+     "pad_sets": 0,
+     "pad_unknown": 0,
+     "bmt_gets": 0,
+     "bmt_hits": 0,
+     "bmt_native": 0,
+     "bmt_sets": 0,
+     "pw_lookups": 1114,
+     "pw_hits": 1114,
+     "pw_freeze": 0,
+     "pw_native": 0,
+     "pw_reuse": 1084,
+     "pw_recompile": 30,
+     "pw_cache_bypass": 0,
+     "kernel_perf_bypass": 5,
+     "fusion_lookups": 96,
+     "fusion_hits": 91,
+     "fusion_freeze": 5
+    }
+   },
+   "bit_identical": true
+  }
+ ],
+ "ladder": [],
+ "provenance": {
+  "code_version": "75652da0a62bb2d4f63da5f40da56cd93c29c7ed",
+  "device": "NVIDIA GeForce RTX 5090",
+  "cache_dir_private": "/cluster/data/users/yjy/FlowSpec/artifacts/task30_t30b1_4068568/flowspec_pin_ind_qt0nfuvj",
+  "workdir": "/cluster/data/users/yjy/FlowSpec/artifacts/task30_t30b1_4068568/task30_t30b1_tables",
+  "torch": "2.9.1+cu128"
+ },
+ "verdict": "VISION_PIN_GATE_PASS",
+ "adopted": {
+  "table": "/cluster/data/users/yjy/FlowSpec/artifacts/task30_t30b1_4068568/task30_t30b1_tables/table_iter1.json",
+  "source": "1"
+ }
+}

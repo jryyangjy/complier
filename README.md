@@ -38,6 +38,16 @@ for the full continuity log.
 - **Perf (authoritative, fast-board 806baa89)**: −1.497ms median 5/5
   vs reduce-overhead (H_triton7 base, task25z28) and −0.089ms 12/13
   over it (budget_reallocation, task25z33) → ≈ −1.59ms derived stack.
+- **Post-denoise vision lever (§10.101–102, task29/30)**: vision-region
+  max-autotune (`cg_consolidated_ma`) wins **−1.076ms median 5/5**
+  (embed 6.01→4.93ms) but unpinned installs are gate-FAIL by selection
+  stochasticity (4/5); the pin-captured table
+  **`results/autotune_pin_vision_ma_t30b1.json`** (frozen-denoise
+  augment of t25z33, 5 vision GEMM slots, task30 job 30857) makes that
+  winning selection **deterministic + gate-clean**: replays ×2
+  bit-identical on 6/6 obs, 546/546 hits, never-relaxed gate PASS
+  (VISION_PIN_GATE_PASS). The −1.076ms paired claim remains task29's
+  (task30 was replay-only); in-job paired confirmation is the next probe.
 - **Known platform issue (documented, does not affect the deliverable
   claims above)**: a bimodal TIMING anomaly (identical bitstreams,
   1.7–1.9× gap, fast ~17-19ms vs slow ~31-36ms, intra-round flips)

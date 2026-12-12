@@ -7438,3 +7438,61 @@ t3c_r2/t3c_b2 的区域值一致）。numerics sanity finite=True。
 
 - 结果 results/task29_vision_ma_t29b1.json（force-add）；
   scope/harness/sbatch 已先行提交（compiler.py/plan.py/task29）。
+
+## §10.102 task30：vision 槽位 pin 捕获/重放 = VISION_PIN_GATE_PASS（确定性 vision 选择，门控干净）（2026-12-12）
+
+### 实验（job 30857，B=1，板卡 806baa89 快板，--time 02:30:00，约 21 分钟完成）
+
+harness：benchmarks/task30_vision_pin.py（预注册判据 VISION_PIN_GATE_PASS /
+GATE_BLOCKED_AFTER_LADDER / CAPTURE_ERROR）。基表 = 冻结的 t25z33 denoise
+表；plan = cg_consolidated_ma（§10.101 的新 scope）。capture1 用
+AutotunePin(t25z33, mode="capture", record=True)：denoise 槽位由种子表
+SERVED（数值冻结、不重抽），vision 槽位 miss → EXHAUSTIVE autotune →
+记录；build_table() 冻结 denoise ∪ 新 vision 槽位。随后 pin 重放 ×2
+（replay1 / replay1_det）验门控 + 逐位复现。
+
+### 结果：第 1 次迭代即通过，ladder 未动用
+
+- **捕获**：capture1 新增 **5 个 vision GEMM 槽位**（mm×4 + addmm×1；
+  base mm 7→11、addmm 2→3、bmm 4 不变）。denoise 侧 400/400 种子命中
+  SERVED、0 miss —— 冻结语义按构造保持。安装 250.8s（EXHAUSTIVE 955
+  候选 × 5 形状）。
+- **胜者格局 = task29 的混合模式复现**（槽位 `high` 为 name→time 字典，
+  取最小时间者为实际选择）：
+
+  | 槽位 | 选择 | 时间 | task29 对照 |
+  |---|---|---|---|
+  | mm 3072x768@768x3072 | **triton** | 0.0670ms | triton 0.0654 ✓ |
+  | mm 3072x768@768x768 | **triton** | 0.0219ms | triton 0.0215 ✓ |
+  | addmm 3072x768 | **triton** | 0.0220ms | — |
+  | mm 3072x3072@3072x768 | ATen mm | 0.0753ms | ATen ✓ |
+  | mm 192x12288@12288x960 | ATen mm | 0.0389ms | ATen 0.0385 ✓ |
+
+- **重放**：replay1 与 replay1_det **6/6 obs 逐位一致**
+  （bit_identical=true）；pin 命中 546/546、miss 0；门控 PASS（never
+  relaxed；worst C 0.033309 ≤ max(0.03, 0.030014+0.005)=0.035014；
+  B 0.054804 ≤ 0.064985）。p50 16.795/16.826ms，落在 task29 ma 臂区间
+  （16.71–16.77）内、低于 cur 臂（17.77–17.89）。
+- **判定**：`VISION_PIN_GATE_PASS`（预注册第一分支）。
+
+### 计时声明的边界（诚实注记）
+
+job 30857 是 replay-only（无 in-job 配对基线臂）。**权威配对计时声明
+仍是 task29 的 −1.076ms median 5/5**（同板 806baa89）；本表的价值是把
+那次获胜抽取**固化为确定性、门控干净、可复现的表**。重放 p50 与 ma 臂
+区间一致是跨作业一致性佐证，不是配对测量。in-job 配对确认（task31）
+是自然下一步，但不是采纳本表确定性/门控结果的前提。
+
+### 工件
+
+- 候选表（已盖章 gate_verified：obs_max_abs、n_replays=2、bit_identical、
+  板卡、task29 计时来源注记）：results/autotune_pin_vision_ma_t30b1.json
+  （3.5MB，force-add；原件在 artifacts/task30_t30b1_4068568/.../table_iter1.json）
+- 结果：results/task30_vision_pin_t30b1.json（force-add）
+- 机制注册表新增 `vision_slot_pin_capture`（Kernel/win，见 mechanisms.py）
+
+### 下一步
+
+task31（可选确认）：单作业内配对 cur（t25z33 + cg_consolidated）vs
+ma+t30b1 表，验证 −1.08ms 在配对 harness 下随表复现；若复现则按
+25z28 惯例做 ROBUST_ADOPTED 全套（workload meta 已有）。§4 收尾评估。

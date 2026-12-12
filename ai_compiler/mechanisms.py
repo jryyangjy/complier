@@ -268,6 +268,34 @@ def mechanism_registry() -> list:
                           "— do not transfer this conclusion to B=1"],
          "conditions": "gate envelope task25m_b2_t25m.json; never "
                        "relaxed; baselines reported as measured"},
+        {"id": "vision_slot_pin_capture", "layer": "Kernel",
+         "axis": "vision GEMM slots captured into the pin table "
+                 "(frozen-denoise-preserving augment of t25z33)",
+         "verdict": "win",
+         "measured": "task30 job 30857 (board 806baa89): capture1 over the "
+                     "frozen t25z33 denoise table served 400/400 seeded hits "
+                     "(denoise numerics frozen by construction) and recorded "
+                     "5 new vision GEMM slots; the draw REPRODUCES task29's "
+                     "mixed winners (triton on mm 3072x768@768x3072 0.0670 / "
+                     "@768x768 0.0219 / addmm 0.0220; ATen on 3072x3072 and "
+                     "192x12288). Replay x2 BIT-IDENTICAL on 6/6 obs, 546/546 "
+                     "hits 0 misses, never-relaxed gate PASS (worst C 0.0333 "
+                     "<= 0.0350). This converts task29's GATE_BLOCKED-by-"
+                     "stochasticity -1.076ms vision win into a deterministic, "
+                     "gate-clean table (the -1.076 paired claim itself remains "
+                     "task29's; task30 was replay-only)",
+         "evidence": "task30 §10.102 (job 30857) building on task29 §10.101 "
+                     "(job 30766); table results/"
+                     "autotune_pin_vision_ma_t30b1.json",
+         "interactions": ["REQUIRES vision=cg_consolidated_ma scope on top "
+                          "of the table (max_autotune compile produces the "
+                          "captured shapes); parent table must stay frozen "
+                          "for denoise determinism",
+                          "unpinned ma installs remain stochastic per install "
+                          "(task29: 4/5 gate FAILs) - the table is what makes "
+                          "the win reproducible"],
+         "conditions": "workload B=1; same board class (captured + verified "
+                       "on fast board 806baa89)"},
     ]
 
 
