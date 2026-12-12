@@ -6660,3 +6660,87 @@ t25z47 写入的 gate_verified.perf_median_diff_ms=-1.167 被双峰异常
 - 下一步顺序：(1) 提交本节 + 私有缓存工作；(2) 写并投 task25z48
   探针；(3) 归因后 t25z33_realloc 全协议复跑；(4) 整理 B=1/B=2
   交付方案；(5) Phase VIII §2 搜索空间审计。
+
+## §10.89 Phase VIII §2：AI 搜索空间对齐审计 —— arm scope 落后 CompilePlan 实际能力的全部缺口已闭合
+
+### 审计方法
+
+逐字段核验三件事：(1) 执行语义——字段在 ai_compiler/compiler.py 的
+真实执行点（装饰性字段 = 无执行点或无实测差）；(2) 历史实测收益
+（progress.md 证据行）；(3) 合法组合/依赖（validate() 已编码的 +
+仅靠约定的）。结论表：
+
+| CompilePlan 轴 | 执行点 | 历史实测 | arm 归属 | 判定 |
+|---|---|---|---|---|
+| graph_passes | passes 应用 | 各 pass benefit_class 实测 | ai-graph/full | 原已在 scope |
+| licm.hoist_chains | compiler.py:1183/1248（仅当 graph_passes 含 per_request_licm） | Task 1.5 受控臂（hoist vs promote-only）；采用 True | **ai-graph/full（新增）** | 加入 |
+| prefill.{compile,mode,cudagraph,granularity,scope,cudagraph_scope} | _install_prefill_scope | Tasks 5/6/12 | ai-region | 原已部分在 scope |
+| prefill.vision | compiler.py:647/1150（_VISION_INSTALLABLE） | Tasks 6/10/19；采用 cg_consolidated | **ai-region/full（新增 parse）** | parse 循环加 vision |
+| prefill.kv_clone | compiler.py:855-859 | Task 13 §10.20：msB+nokv −0.73ms 5/5；Task 4 无 msB 15/15 硬失败 | **ai-runtime（flat kv_clone）/full** | 新增 |
+| denoise.* | denoise 区编译 | 全程实测 | ai-region | 原已部分在 scope |
+| vision_batch_cameras | compiler.py:1164（vision_batch.install） | Task 22 §10.30：Task 6 以来最大单项 lever（3xM256→1xM768，vision-MLP GEMM 对 −35%） | **ai-region/full（新增）** | 加入 |
+| kernel_schedule | kernel_patch.apply_kernel_schedule | Task 2（TTIR/PTX 证据） | ai-kernel | 原已在 scope |
+| kernel_tier | kernel_patch | P1.3 逐形状实测 | ai-kernel | 原已在 scope |
+| fp32_precision | compiler.py:1068（allow_tf32，region 编译前） | Task 20 §10.28：−0.35ms paired @B=1；数值惯例变更 | **ai-kernel/full（新增）** | 加入 |
+| attention_qk_dtype | compiler.py:1140（attention.install） | Task 24 §10.32：wall −0.54ms 5/5，fp32 sgemm 176→0 | **ai-kernel/full（新增）** | 加入 |
+| mark_step_begin | compiler.py:1323 | Task 13 §10.20：−0.64ms 5/5 跨 job | **ai-runtime/full（新增）** | 加入 |
+| autotune_pin | compiler.py:1080+ | 25z 系列；B=1 −1.497ms / B=2 −0.94ms（权威口径） | ai-region/full（**保留原位**） | 不变：validate() 把 pin 耦合到 denoise.mode ∈ MA 族，region 臂能同臂设置 mode+pin；移入 ai-kernel 会使 pin 轴在基线非 MA 时永不可用 |
+| cache.functionalize | compiler.py:1055（**仅 static_cache 有实现**） | fixed_buffer 全仓库仅枚举无实现；none = 报告路径 no-op | **排除** | 装饰性：实现 + 验证前不进搜索空间（单值轴无决策价值） |
+| robust | validate() + executor 强制 | 协议契约（§10.86-88） | **排除（全部 arm）** | 非性能轴；AI 不可声明 |
+| source | 元数据 | — | 排除 | 元数据 |
+
+### 实施（commit 于本节）
+
+- plan.py：PLAN_SOURCES += "ai-runtime"（§5 的 11 方法对比需要
+  AI-Runtime 作为独立决策空间）。
+- ai_strategy.py：
+  - _ARM_SCOPE 重排：ai-graph [graph_passes, licm]；ai-region
+    [prefill, denoise, vision_batch_cameras, autotune_pin]；ai-kernel
+    [kernel_schedule, kernel_tier, fp32_precision, attention_qk_dtype]；
+    **ai-runtime [mark_step_begin, kv_clone]**；ai-full 全部 12 键。
+  - 新 flat 键：mark_step_begin / kv_clone（→ prefill.kv_clone）/
+    vision_batch_cameras / fp32_precision / attention_qk_dtype /
+    licm（{"hoist_chains": bool}，未知键拒绝）。
+  - parse_plan prefill/denoise 字段循环 += vision。
+  - render_prompt scope_desc：六个新键全部带执行语义 + 实测历史 +
+    依赖说明；prefill/denoise 描述更新为完整字段集。
+  - 模块 docstring：arm 列表 + 排除裁决（cache/robust/source）。
+- 数值层归属说明：§2 把 fp32_precision/attention_qk_dtype 列为
+  Numerical 层，但 §5 方法列表无独立 AI-Numerical 臂 → 折入
+  ai-kernel（两者都改变被执行内核 + 数值惯例，kernel-selection 语义）；
+  若后续阶段增设 AI-Numerical 臂再迁出。
+- 依赖编码状态：kv_clone=False→msB（validate 强制）；autotune_pin→
+  denoise.mode MA 族（validate 强制）；licm 仅对 per_request_licm
+  有意义（prompt 说明）；vision_batch 对替换 embed_prefix 的 scope
+  跳过并报告原因（executor + prompt）；fp32/qk dtype 必须在 region
+  编译前设定（executor 顺序保证，CUDA graph 冻结内核选择）。
+
+### 采用系统可表达性核验
+
+capstone _plan（历次实测最优系统 = fs_msB_nokv + fuse + fp32 high +
+vision_batch + bf16 QK + pin 表）现在 **ai-full 臂可完整表达**——
+此前该系统中 5 个轴（mark_step_begin/kv_clone/vision_batch/
+fp32_precision/attention_qk_dtype）AI 不可触及，只能靠 rules 硬编码。
+这正是 §2 指出的"装饰性落后"的实质：执行器能力 ≠ 搜索空间能力。
+
+### 测试
+
+tests/test_arm_scope_viii.py（新增 8 项）：ai-runtime 存在 +
+PLAN_SOURCES；无装饰性键不变量（每个 arm 键 ∈ execution_dict 或
+flat 别名；cache/robust/source 排除）；ai-runtime 设 msB+kv_clone；
+kv_clone=False 无 msB → validate 拒绝；ai-kernel 数值轴 + 成员检查 +
+越界拒绝；ai-graph licm 旋钮 + 未知键拒绝 + 越界拒绝；ai-region
+vision + vision_batch + 越界拒绝；ai-full 全轴；prompt 文档化新键。
+test_robust_plan.py arm 循环 += ai-runtime；test_ai_strategy.py
+test_prompt_scoped 更新为新 scope 列表（旧断言写死 ['graph_passes']，
+正是 §2 所指滞后）。全套 7 文件 58/58 PASS（login node）。
+
+### 在途
+
+- job 29999（task25z48 探针）运行中；早期数据：H1_hybrid p50=18.651
+  FAST golden gate PASS（skips_d=0, rerec_d=0, inv 全 SUCCESS,
+  clocks 2557→2647 上升）；B1_base p50=23.012（介于 t25z47 快 19.2
+  与慢 32.9 之间——阈值 25 判 FAST，原始数据在案）；base 臂写 24 个
+  .best_config，H2 前中和触发（24 files）——机制按预期工作。
+- 探针完成后：按预登记判读 → t25z33_realloc 全协议复跑（B=1 实际
+  最优，Phase VIII §1）。

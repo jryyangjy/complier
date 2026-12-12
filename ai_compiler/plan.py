@@ -65,7 +65,11 @@ VISION_MODES = {"off", "inductor", "cg", "cg_consolidated",
 COMPILE_MODES = {"eager", "default", "reduce-overhead",
                  "max-autotune", "max-autotune-no-cudagraphs"}
 CACHE_FUNC = {"none", "static_cache", "fixed_buffer"}
-PLAN_SOURCES = {"rules", "ai-graph", "ai-region", "ai-kernel", "ai-full", "autotune"}
+# Phase VIII §2 (§10.89): "ai-runtime" added — the Runtime layer (mark step
+# begin / KV-boundary clone) got its own AI arm alongside Graph/Region/Kernel
+# (the §5 11-method comparison needs AI-Runtime as a distinct decision space).
+PLAN_SOURCES = {"rules", "ai-graph", "ai-region", "ai-kernel", "ai-runtime",
+                "ai-full", "autotune"}
 # Phase V kernel tier: which low-level GEMM implementation the hot vision-tower
 # Linears use (measured verdicts in results/p1_triton_gemm.json; executor:
 # ai_compiler/kernel_patch.py). "default" = stock cuBLAS/addmm path.

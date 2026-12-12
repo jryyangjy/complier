@@ -83,7 +83,8 @@ def test_ai_strategy_parse_keeps_protocol_and_scope():
     assert p.robust.complete                            # contract carried
     # the robust field is a compiler-side contract, NOT an AI-decidable
     # axis in any arm:
-    for arm in ("ai-graph", "ai-region", "ai-kernel", "ai-full"):
+    for arm in ("ai-graph", "ai-region", "ai-kernel", "ai-runtime",
+                "ai-full"):
         try:
             ais.parse_plan({"robust": {"atlc_default": False}}, arm, base)
             raise AssertionError(f"arm {arm} accepted out-of-scope 'robust'")

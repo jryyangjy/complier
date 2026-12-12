@@ -108,7 +108,9 @@ def test_prompt_scoped():
     ctx = {"ir": {"nodes": 2592}, "legal_passes": {"loop_invariant_hoisting": {"benefit_class": "negative"}}}
     prompt = ai.render_prompt(ctx, "ai-graph", b)
     assert "ARM = ai-graph" in prompt
-    assert "You may ONLY set: ['graph_passes']" in prompt
+    # Phase VIII §2 (§10.89): ai-graph scope = graph_passes + licm (the
+    # per_request_licm pass knob); the prompt must document the live scope.
+    assert "You may ONLY set: ['graph_passes', 'licm']" in prompt
     assert "2592" in prompt and "negative" in prompt
     prompt2 = ai.render_prompt(ctx, "ai-kernel", b)
     assert "kernel_schedule" in prompt2 and "kernel_tier" in prompt2

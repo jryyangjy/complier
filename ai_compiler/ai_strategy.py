@@ -10,12 +10,29 @@ Pipeline (ONE-SHOT, no agentic loop):
      arm may only override its own decision dimension; everything else stays at baseline.
   5. The deterministic compiler executes the plan + verifies.
 
-Arms (what the AI may decide):
-  ai-graph : which graph passes to apply
-  ai-region: prefill/denoise region partitioning (mode, cudagraph, granularity)
-  ai-kernel: the kernel tier (default vs P1.3-tuned Triton vision GEMM) +
-             the TileLang kernel schedule
-  ai-full  : all of the above
+Arms (what the AI may decide) — Phase VIII §2 (§10.89) aligned the arm
+scopes with the CompilePlan's ACTUAL execution-affecting capabilities;
+every arm axis below is enforced in the executor (ai_compiler.compiler)
+and carries measured history (no decorative fields):
+  ai-graph  : graph passes + the per_request_licm pass knob (licm.hoist_chains)
+  ai-region : prefill/denoise region specs (mode, cudagraph, granularity,
+              scope, cudagraph_scope, prefill.vision) + vision_batch_cameras
+              + autotune_pin (kept here, not in ai-kernel: validate() couples
+              the pin to denoise.mode ∈ {max-autotune, max-autotune-no-cudagraphs})
+  ai-kernel : kernel_schedule + kernel_tier + the NUMERICAL layer
+              (fp32_precision, attention_qk_dtype — both change executed
+              kernels AND numerics; §2 lists them as the Numerical layer,
+              folded into this arm because §5's method list has no
+              separate AI-Numerical arm)
+  ai-runtime: mark_step_begin + prefill.kv_clone (flat 'kv_clone' key) —
+              the Runtime layer (boundary ownership / KV clone / step
+              boundaries; kv_clone=False REQUIRES mark_step_begin=True,
+              validate() enforces)
+  ai-full   : all of the above
+Deliberately NOT arms axes: cache.functionalize (executor implements only
+static_cache; 'fixed_buffer' is unimplemented and 'none' a no-op — no
+decision value until implemented; §10.89 audit), robust (a protocol
+contract, validate()-forced, not a performance axis), source (metadata).
 
 CPU-only (the LLM decision + parsing); the GPU side gathers the context.
 """
@@ -107,12 +124,23 @@ def build_context(ir_summary, shapes, region_times_ms, hw, historical_perf):
     }
 
 
+# Phase VIII §2 (§10.89): every key is an execution-affecting CompilePlan
+# capability with a real executor site (ai_compiler.compiler) — the audit
+# table is §10.89. 'kv_clone' is a FLAT alias for prefill.kv_clone (Runtime
+# layer); 'licm' carries the per_request_licm pass knob ({"hoist_chains":
+# bool}). 'cache'/'robust'/'source' are deliberately absent (audit verdicts
+# in the module docstring + §10.89).
 _ARM_SCOPE = {
-    "ai-graph":  ["graph_passes"],
-    "ai-region": ["prefill", "denoise", "autotune_pin"],
-    "ai-kernel": ["kernel_schedule", "kernel_tier"],
-    "ai-full":   ["graph_passes", "prefill", "denoise", "kernel_schedule",
-                  "kernel_tier", "autotune_pin"],
+    "ai-graph":  ["graph_passes", "licm"],
+    "ai-region": ["prefill", "denoise", "vision_batch_cameras",
+                  "autotune_pin"],
+    "ai-kernel": ["kernel_schedule", "kernel_tier", "fp32_precision",
+                  "attention_qk_dtype"],
+    "ai-runtime": ["mark_step_begin", "kv_clone"],
+    "ai-full":   ["graph_passes", "licm", "prefill", "denoise",
+                  "vision_batch_cameras", "kernel_schedule", "kernel_tier",
+                  "fp32_precision", "attention_qk_dtype", "mark_step_begin",
+                  "kv_clone", "autotune_pin"],
 }
 
 
@@ -120,8 +148,92 @@ def render_prompt(ctx, arm, baseline):
     scope = _ARM_SCOPE[arm]
     scope_desc = {
         "graph_passes": "the ordered list of graph passes to apply (from legal_passes)",
-        "prefill": "the prefill region spec: {compile, mode, cudagraph}",
-        "denoise": "the denoise region spec: {compile, mode, cudagraph, granularity}",
+        "licm": ("knob of the per_request_licm pass: {\"hoist_chains\": bool}. "
+                 "Only meaningful when graph_passes contains "
+                 "'per_request_licm' (executor: ai_compiler/compiler.py — "
+                 "otherwise ignored). hoist_chains=True (default) hoists the "
+                 "request-invariant projection chains out of the denoise loop "
+                 "body; False is the promote-only CONTROL arm (Task 1.5: keeps "
+                 "the request-correct explicit-input promotion but leaves the "
+                 "chains in the loop, isolating the LICM effect under the same "
+                 "backend). The measured adopted configuration is True."),
+        "prefill": ("the prefill region spec: {compile, mode, cudagraph, "
+                    "scope, vision}. scope ∈ "
+                    "{default, eager, embed, prefill, full, layerwise, "
+                    "selective, embed_export} (which sub-parts compile; "
+                    "embed_export = whole embed_prefix in ONE FX graph with "
+                    "functionalize_index_put + boundary clones — the Task-12 "
+                    "deliverable). vision ∈ {off, inductor, cg, "
+                    "cg_consolidated, cg_consolidated_full, "
+                    "cg_consolidated_export, cg_consolidated_export_fuse} — "
+                    "the vision-tower BODY axis, orthogonal to scope (Task 6: "
+                    "whole-embed capture is blocked by the vision tower's "
+                    "aten.index_put_; the ViT body is pure tensor math). "
+                    "Measured adopted configuration: scope=prefill, "
+                    "mode=reduce-overhead, vision=cg_consolidated (encoder + "
+                    "post_layernorm + connector fused into ONE captured "
+                    "region; Tasks 6/19). KV-boundary clone is the FLAT "
+                    "'kv_clone' key (ai-runtime axis), not a prefill field."),
+        "denoise": ("the denoise region spec: {compile, mode, cudagraph, "
+                    "granularity, cudagraph_scope}. granularity = denoise "
+                    "steps per compiled region; cudagraph_scope ∈ {per-unit, "
+                    "grouped, full-loop, full-chunk} = CUDA-graph capture "
+                    "scope (separate axis). Measured adopted configuration: "
+                    "mode=max-autotune (+ gate-verified pin table), "
+                    "granularity=1, cudagraph_scope=per-unit."),
+        "vision_batch_cameras": ("bool (default False): cross-camera vision "
+                                 "batching — the per-camera embed_image calls "
+                                 "become ONE vision-region call (Task 22 "
+                                 "§10.30: 3xM256 -> 1xM768 cuts the "
+                                 "vision-MLP GEMM pair 35%, M=256 is "
+                                 "wave-quantized at ~96 blocks/170 SMs; the "
+                                 "largest single lever since Task 6, part of "
+                                 "the adopted B=1 system). Changes execution "
+                                 "structure AND numerics (batched GEMM "
+                                 "tiling — not bit-identical). Skipped (with "
+                                 "a report reason) for prefill scopes that "
+                                 "compile/replace embed_prefix themselves "
+                                 "(e.g. embed_export)."),
+        "mark_step_begin": ("bool (default False): torch.compiler."
+                            "cudagraph_mark_step_begin() around EVERY "
+                            "predict_action_chunk call (Task 13 §10.20: "
+                            "measured −0.64ms median 5/5 paired, cross-job "
+                            "confirmed; makes cudagraph_trees generation "
+                            "bookkeeping explicit). ALSO unlocks "
+                            "kv_clone=False — measured together −0.73ms "
+                            "(fs_msB_nokv). Part of the adopted system."),
+        "kv_clone": ("bool (default True): the Task-4b prefill KV boundary "
+                     "clone (prefill CG output KV cloned eagerly OUTSIDE the "
+                     "capture before the denoise CG region consumes it, "
+                     "~4.71MB/request). False expresses the Task-4 "
+                     "configuration (no clone) — REQUIRES "
+                     "mark_step_begin=True: measured Task 4 without explicit "
+                     "step boundaries fails 15/15 hard cudagraph_trees "
+                     "errors; with msB it works and wins another −0.34~"
+                     "−0.42ms (Task 13). Maps to plan.prefill.kv_clone; "
+                     "only meaningful when the prefill region is CUDA-graph "
+                     "captured (compile=True, mode reduce-overhead/max-"
+                     "autotune)."),
+        "fp32_precision": ("enum {highest, high} (default highest): fp32-"
+                           "matmul precision (Task 20 §10.28). 'high' allows "
+                           "TF32 tensor cores for fp32 GEMMs "
+                           "(allow_tf32=True; measured −0.35ms paired @ B=1; "
+                           "the CUDA graph FREEZES the kernel choice at "
+                           "capture time, so this must be decided BEFORE "
+                           "region compile). NUMERICS CONVENTION CHANGE "
+                           "(10-bit mantissa), NOT bit-identical — must pass "
+                           "the numerics gate. 'highest' = IEEE fp32 "
+                           "(historical default)."),
+        "attention_qk_dtype": ("enum {fp32, bf16} (default fp32): attention "
+                               "QK^T dtype (Task 24 §10.32). 'bf16' runs "
+                               "QK^T on bf16 tensorop inputs (fp32 "
+                               "accumulate, fp32 mask/softmax) with the "
+                               "eager-chain structure preserved (measured: "
+                               "kernel GPU −0.75ms, wall median −0.54ms "
+                               "5/5, fp32 sgemm launches 176→0 @ B=1). "
+                               "NUMERICS CONVENTION CHANGE (bf16 input "
+                               "rounding), NOT bit-identical — must pass the "
+                               "numerics gate. 'fp32' = model default."),
         "kernel_schedule": ("the REAL per-op Triton GEMM schedule (Task 2 executor applies "
                             "it verbatim and dumps TTIR/PTX evidence). Set 'ops': "
                             "{shape_name: {backend, block_M, block_N, block_K, num_warps, "
@@ -300,12 +412,33 @@ def parse_plan(raw, arm, baseline: CompilePlan) -> CompilePlan:
             plan.autotune_pin = str(v)     # mode coupling checked by plan.validate()
         elif k == "graph_passes":
             plan.graph_passes = list(v)
+        # ---- Phase VIII §2 (§10.89): Runtime + Numerical + Region axes ----
+        elif k == "mark_step_begin":
+            plan.mark_step_begin = bool(v)
+        elif k == "kv_clone":
+            # flat alias for plan.prefill.kv_clone (Runtime layer); the
+            # mark_step_begin dependency is enforced by plan.validate()
+            plan.prefill.kv_clone = bool(v)
+        elif k == "vision_batch_cameras":
+            plan.vision_batch_cameras = bool(v)
+        elif k == "fp32_precision":
+            plan.fp32_precision = str(v)   # membership checked by plan.validate()
+        elif k == "attention_qk_dtype":
+            plan.attention_qk_dtype = str(v)  # membership checked by validate()
+        elif k == "licm":
+            if not isinstance(v, dict):
+                raise ValueError("licm must be an object {hoist_chains: bool}")
+            unknown = set(v) - {"hoist_chains"}
+            if unknown:
+                raise ValueError(f"licm: unknown keys {sorted(unknown)}")
+            if "hoist_chains" in v:
+                plan.licm.hoist_chains = bool(v["hoist_chains"])
         elif k in ("prefill", "denoise"):
             if not isinstance(v, dict):
                 raise ValueError(f"{k} must be an object")
             r = getattr(plan, k)
             for f in ("compile", "mode", "cudagraph", "granularity",
-                      "scope", "cudagraph_scope"):
+                      "scope", "cudagraph_scope", "vision"):
                 if f in v and hasattr(r, f):
                     setattr(r, f, v[f])
     probs = plan.validate()
