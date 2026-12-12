@@ -320,9 +320,19 @@ def do_eval(args):
                 launches = sum(ev.count for ev in prof.key_averages()
                                if ev.self_device_time_total > 0)
                 rec["kernel_launches_1req"] = launches
-                if wrapper is not None:
-                    rec["pin_misses"] = (getattr(wrapper, "stats", {})
+                # pin stats come from the EXECUTOR's report (the executor
+                # installs/uninstalls the table per plan; a harness-level
+                # install would LEAK the wrapper across subsequent methods
+                # — task26 jobs 30435/30436 forensic finding).
+                if isinstance(_rep, dict) and \
+                        isinstance(_rep.get("autotune_pin"), dict):
+                    _ap = _rep["autotune_pin"]
+                    rec["pin_stats"] = _ap.get("final_stats")
+                    rec["pin_misses"] = (_ap.get("final_stats")
                                          or {}).get("misses")
+                    rec["pin_bc_neutralized"] = (_ap.get("robustness")
+                                                 or {}).get(
+                                                     "bc_neutralized")
         except Exception as e:
             import traceback; traceback.print_exc()
             rec["error"] = f"{type(e).__name__}: {str(e)[:200]}"
@@ -345,19 +355,15 @@ def do_eval(args):
 
     # deterministic + search methods
     for name, pd in methods.items():
-        # ANY pinned method (best_manual, or an AI-full plan carrying a
-        # table) gets the explicit harness install — the executor enforces
-        # the robustness CONTRACT for plan-field pins but does not itself
-        # install the table. install() also neutralizes any .best_config
-        # left by earlier unpinned arms (25z45/46 self-contamination).
-        wrapper = None
-        if pd.get("autotune_pin"):
-            from ai_compiler.autotune_pin import AutotunePin
-            wrapper = AutotunePin(AutotunePin.load(pd["autotune_pin"],
-                                                   strict_meta=False),
-                                  mode="pin")
+        # NO harness-level AutotunePin install: execute_plan's executor
+        # installs/uninstalls the table per plan-field pin (with the
+        # robustness contract enforced + .best_config neutralization +
+        # stats in the report). A harness install here LEAKED the wrapper
+        # across all subsequent methods (jobs 30435/30436: the t25z33
+        # table stayed live during every unpinned arm — inverted mirror
+        # of the 25z41/42 unpinned-arm contamination).
         t0 = time.perf_counter()
-        results["methods"][name] = measure(name, pd, wrapper=wrapper)
+        results["methods"][name] = measure(name, pd)
         if name.startswith(("random_", "budgeted_")):
             results["search_costs"].setdefault(
                 name.split("_")[0], []).append(
@@ -369,14 +375,7 @@ def do_eval(args):
     for arm, frag in ai_plans.items():
         try:
             plan = ais.parse_plan(frag, arm, baseline)
-            wrapper = None
-            if plan.autotune_pin:
-                from ai_compiler.autotune_pin import AutotunePin
-                wrapper = AutotunePin(
-                    AutotunePin.load(plan.autotune_pin, strict_meta=False),
-                    mode="pin")
-            results["methods"][f"AI::{arm}"] = measure(f"AI::{arm}", plan,
-                                                       wrapper=wrapper)
+            results["methods"][f"AI::{arm}"] = measure(f"AI::{arm}", plan)
         except ValueError as e:
             results["methods"][f"AI::{arm}"] = {"error": f"illegal plan: {e}"}
 

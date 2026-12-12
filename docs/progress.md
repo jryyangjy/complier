@@ -7230,3 +7230,64 @@ B=2 交付系统（25z46 EXHAUSTIVE 混合表 4d9c10b09bb9）vs reduce-overhead
 - 作业：**30435（B=1）/ 30436（B=2）**，steps=10 iters=30
   warmup=5，各自独立私有 inductor cache
   （artifacts/task26_eval_B1|B2），--time=02:30:00。
+
+## §10.98 §5 首跑取证：harness pin 泄漏 + prescreen staticmethod 腐化；双修复后重跑（2026-12-12）
+
+### 首跑（jobs 30435/30436，均 ExitCode 0，结果已标 INVALIDATED 保留）
+
+结果表本身完整产出（B=1/B=2 各 22 方法记录），但取证发现两个
+互相叠加的 harness 缺陷，**best_manual 之后的所有臂被污染**：
+
+1. **wrapper 泄漏**：task26 measure() 为带 autotune_pin 的方法安装
+   AutotunePin wrapper（best_manual 是第一个），但**从不 uninstall**
+   ——W1（B=1 t25z33 表 / B=2 exh 表，mode=pin）在 best_manual 之后
+   全程存活，所有后续非 pin 臂（8 random + 4 budgeted + ai-graph/
+   region/kernel/runtime）都在表的 shadow 下运行。这是 25z41/42
+   "未 pin 臂经 worker 读绕过表"污染的**反向镜像**（这次是表主动
+   泄漏进未 pin 臂）。干净臂仅前 4 个（eager/tc_default/
+   tc_reduce_overhead/tc_stepwise，均在 best_manual 之前）。
+   旧注释"executor 只强制 contract 不安装表"是错的——
+   compiler.py:1115 明确 executor 对 plan-field pin 安装并回滚。
+2. **prescreen staticmethod 腐化**：torch 的
+   `AlgorithmSelectorCache.prescreen_choices` 是 @staticmethod；
+   install 经类属性捕获 orig 时 staticmethod 被解包成普通 4 参函数，
+   uninstall 原样 setattr 回去 → 类属性变成普通函数 → 下一次
+   `self.prescreen_choices(a,b,c,d)` 绑定调用带 self = 5 参
+   → "takes 4 positional arguments but 5 were given"。3 个臂
+   （random_778d/e0f3、budgeted_a9f5，均 max-autotune 触发
+   prescreen 路径）因此 BackendCompilerFailed。capstone/t3c 从未
+   触发仅因其后续无 autotune prescreen 路径——潜在 bug 一直存在。
+
+另有 3 个臂 AcceleratorError（cudaErrorStreamCaptureInvalidated，
+cudagraph=true + denoise kv_clone=true 组合）——这些是**真实的随机
+搜索负结果**（plan 轴合法但运行时 capture 失败），修复后重跑再确认。
+
+### 修复（离线验证后提交）
+
+- `ai_compiler/autotune_pin.py`：prescreen 捕获改经
+  `__dict__` 取原始描述符并记录 staticmethod 性；uninstall 按
+  记录重新包装。嵌套 install/uninstall（harness+executor 双保险
+  场景）与单次场景均验证：staticmethod 往返不变、绑定调用形状恢复。
+- `benchmarks/task26_p8_methods.py`：**删除 harness 级 wrapper
+  安装**——executor 对 plan-field pin 本就安装/回滚/记录
+  （含 .best_config neutralize 与 robustness report）；pin 统计
+  改从 execute_plan report 的 final_stats 读取。非 pin 臂彻底干净。
+- 验证：离线 staticmethod 往返 + 嵌套安装单测 PASS；py_compile
+  PASS；9 文件测试套件 **81/81 PASS**。
+
+### 首跑中仍然有效的观察（前 4 干净臂 + 定性结论）
+
+- B=1 干净基线：eager 151.6 → tc_default 60.8 → ro 29.99 →
+  stepwise 29.95ms（正常窗口）。
+- **B=2 官方 torch.compile 基线全部 gate=False**（obsB=0.042412 ≥
+  max(0.03, env 0.023455+0.005)）——B=2 错误预算下官方基线不过门控
+  是真实的门控行为（B=1 同臂 obsB=0.0264 通过）；三个基线
+  obsB 逐位一致（同一 fp32 管线）。不放宽、不改语义，如实报告。
+- AI one-shot 决策合法性全部成立（10/10 plan parse_plan 合法、
+  prompt→plan 隔离审计哈希完整）；ai-full 携带 per-B 验证表。
+
+### 重跑
+
+- 相同已提交 plans/prompts（隔离协议不变：计划文件零改动，
+  仅 harness 代码修复），新私有 cache 目录 task26_eval2_B1|B2。
+- 作业：见下方"提交"节（本节点提交后回填 Job ID）。

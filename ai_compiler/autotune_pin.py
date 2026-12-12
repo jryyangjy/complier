@@ -350,7 +350,18 @@ class AutotunePin:
         # prescreening OFF in both modes (see module docstring): the main
         # benchmark must see the full candidate set so captured slots are
         # complete for replay.
-        orig_prescreen = _sa.AlgorithmSelectorCache.prescreen_choices
+        # Capture the RAW class descriptor: torch defines prescreen_choices
+        # as @staticmethod, and class attribute access unwraps staticmethod
+        # to a plain function. Restoring that plain function would make the
+        # next `self.prescreen_choices(...)` call BOUND (self passed as the
+        # first arg -> "takes 4 positional arguments but 5 were given",
+        # task26 job 30435/30436 forensics). Same trap on nested installs
+        # (harness + executor): the inner uninstall restored the outer
+        # wrapper's unwrapped function. Capture + restore staticmethod-ness.
+        _ps_desc = _sa.AlgorithmSelectorCache.__dict__.get("prescreen_choices")
+        _orig_prescreen_static = isinstance(_ps_desc, staticmethod)
+        orig_prescreen = (_ps_desc.__func__ if _orig_prescreen_static
+                          else _ps_desc)
         orig_set_pad = _padmm.set_cached_should_pad
         orig_get_pad = _padmm.get_cached_should_pad
         orig_set_bmt = _padmm.set_cached_base_mm_benchmark_time
@@ -747,7 +758,8 @@ class AutotunePin:
             benchmark_codegened_module_pin
         self._patches = [
             (codecache.PersistentCache, "lookup", orig_lookup),
-            (_sa.AlgorithmSelectorCache, "prescreen_choices", orig_prescreen),
+            (_sa.AlgorithmSelectorCache, "prescreen_choices", orig_prescreen,
+             _orig_prescreen_static),
             (_padmm, "get_cached_should_pad", orig_get_pad),
             (_padmm, "set_cached_should_pad", orig_set_pad),
             (_padmm, "get_cached_base_mm_benchmark_time", orig_get_bmt),
@@ -764,8 +776,11 @@ class AutotunePin:
         return self
 
     def uninstall(self):
-        for obj, attr, orig in self._patches:
-            setattr(obj, attr, orig)
+        for entry in self._patches:
+            obj, attr, orig = entry[:3]
+            is_static = entry[3] if len(entry) > 3 else False
+            setattr(obj, attr,
+                    staticmethod(orig) if is_static else orig)
         self._patches = []
         self._installed = False
 
