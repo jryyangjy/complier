@@ -1420,6 +1420,23 @@ case "$PHASE" in
             --table "${TASK25D_TABLE:-results/autotune_pin_denoise_t25c.json}" \
             --iters "${TASK25D_ITERS:-10}" --warmup "${TASK25D_WARMUP:-3}" \
             --tag "${TASK25D_TAG:-t25d}" $TASK25D_EXTRA ;;
+    task25z48)
+        # Phase VIII §1 Task 25z48: B=1 TIMING-MODE attribution probe for
+        # the t25z47 bimodal anomaly (identical bitstream 32.9 vs 19.2ms,
+        # §10.88). 6 alternating H/B arms, per-arm: p50/p95 + full iter
+        # list, cudagraph_skips counter delta, skip-reason capture (patched
+        # cudagraph_trees skip logger), check_invariants status census,
+        # run_eager call count, num_rerecord delta (silent per-iter
+        # re-record below the 128 limit), nvidia-smi clocks, memory.
+        # Pre-registered verdict map in §10.88 + probe docstring.
+        # FLOWSPEC_PIN_CACHE_BASE set at submit (artifact dir).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        python benchmarks/task25z48_probe.py \
+            --tag "${TASK25Z48_TAG:-t25z48}" \
+            --table "${TASK25Z48_TABLE:-results/autotune_pin_denoise_t25z26_hybrid.json}" \
+            --iters "${TASK25Z48_ITERS:-30}" \
+            --warmup "${TASK25Z48_WARMUP:-5}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
