@@ -166,8 +166,22 @@ def main():
             saved["embed_lang"] = ve.embed_language_tokens
             ve.embed_language_tokens = reg.wrap(
                 "lang_embed", saved["embed_lang"])
-            saved["state_proj"] = model.state_proj
-            model.state_proj = reg.wrap("state_proj", saved["state_proj"])
+            # state_proj is a real child nn.Module — nn.Module.__setattr__
+            # rejects function assignment (jobs 30706/30707 crash); time it
+            # with forward hooks instead of an attribute rebind.
+            _st_starts = []
+
+            def _st_pre(mod, inp):
+                ev = torch.cuda.Event(True); ev.record(); _st_starts.append(ev)
+
+            def _st_post(mod, inp, out):
+                ev = torch.cuda.Event(True); ev.record()
+                if _st_starts:
+                    reg.buckets.setdefault("state_proj", []).append(
+                        (_st_starts.pop(), ev))
+
+            _h_pre = model.state_proj.register_forward_pre_hook(_st_pre)
+            _h_post = model.state_proj.register_forward_hook(_st_post)
             try:
                 for _ in range(args.warmup):
                     policy.predict_action_chunk(batch, noise=noise)
@@ -182,12 +196,10 @@ def main():
                     torch.cuda.synchronize()
                     ts.append(s.elapsed_time(e))
             finally:
-                for k, obj, attr in (
-                        ("embed_prefix", model, "embed_prefix"),
-                        ("state_proj", model, "state_proj")):
-                    setattr(obj, attr, saved[k])
+                model.embed_prefix = saved["embed_prefix"]
                 ve.embed_image = saved["embed_image"]
                 ve.embed_language_tokens = saved["embed_lang"]
+                _h_pre.remove(); _h_post.remove()
             xs = sorted(ts)
             e2e = {"p50_ms": round(xs[len(xs) // 2], 3),
                    "p95_ms": round(xs[int(0.95 * len(xs)) - 1], 3)}
