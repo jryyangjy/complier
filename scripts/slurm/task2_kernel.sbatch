@@ -1437,6 +1437,22 @@ case "$PHASE" in
             --table "${TASK25Z48_TABLE:-results/autotune_pin_denoise_t25z26_hybrid.json}" \
             --iters "${TASK25Z48_ITERS:-30}" \
             --warmup "${TASK25Z48_WARMUP:-5}" ;;
+    task3_context_profile)
+        # Phase VIII §3 (§10.93): GPU-side gather_context — REAL
+        # Graph/Region/Kernel profiling of the CURRENT best system
+        # (pinned_best vs baseline_ro) -> results/task3_context_profile_
+        # <tag>.json, consumed offline by ai_strategy.profile_context_info
+        # into build_context['profile']. EXHAUSTIVE required (pinned arm
+        # keeps EXHAUSTIVE triton winners; default space -> pin miss).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        export FLOWSPEC_PIN_CACHE_BASE="${FLOWSPEC_PIN_CACHE_BASE:-/cluster/data/users/yjy/FlowSpec/artifacts/task3_context_profile_${TASK3CP_TAG:-t3c}_$$}"
+        mkdir -p "$FLOWSPEC_PIN_CACHE_BASE"
+        python benchmarks/task3_context_profile.py \
+            --tag "${TASK3CP_TAG:-t3c}" \
+            --table "${TASK3CP_TABLE:-results/autotune_pin_denoise_t25z33_realloc.json}" \
+            --iters "${TASK3CP_ITERS:-30}" \
+            --warmup "${TASK3CP_WARMUP:-5}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
