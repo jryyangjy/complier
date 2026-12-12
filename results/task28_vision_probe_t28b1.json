@@ -1,0 +1,168 @@
+{
+ "format": "flowspec-vision-probe-v1",
+ "purpose": "§4 probe 2: kernel breakdown INSIDE the batched vision-tower embed call (decision input for extending pin coverage to ViT shapes; task27 showed it is 92-95% of embed_prefix)",
+ "provenance": {
+  "code_version": "d2c31cb2fe4f3f5ad6c9042e29d7950d99855a35",
+  "device": "NVIDIA GeForce RTX 5090",
+  "batch": 1,
+  "calls": 5,
+  "table": "results/autotune_pin_denoise_t25z33_realloc.json",
+  "note": "profiler window = direct embed_prefix calls with captured fixed args; context only"
+ },
+ "kernel_ms_total": 80.932,
+ "per_call_ms": 16.186,
+ "categories": {
+  "gemm": {
+   "count": 1190,
+   "ms": 43.96,
+   "pct": 54.3
+  },
+  "cudagraph_replay": {
+   "count": 5,
+   "ms": 30.45,
+   "pct": 37.6
+  },
+  "attention": {
+   "count": 60,
+   "ms": 3.16,
+   "pct": 3.9
+  },
+  "other": {
+   "count": 246,
+   "ms": 2.59,
+   "pct": 3.2
+  },
+  "copy/cast/alloc": {
+   "count": 260,
+   "ms": 0.56,
+   "pct": 0.7
+  },
+  "norm/math": {
+   "count": 80,
+   "ms": 0.23,
+   "pct": 0.3
+  }
+ },
+ "top_kernels": [
+  [
+   "## Call CompiledFxGraph None ##",
+   5,
+   30.448,
+   "cudagraph_replay"
+  ],
+  [
+   "aten::mm",
+   185,
+   11.334,
+   "gemm"
+  ],
+  [
+   "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_32x1_tn_align8>",
+   240,
+   9.338,
+   "gemm"
+  ],
+  [
+   "aten::addmm",
+   185,
+   7.036,
+   "gemm"
+  ],
+  [
+   "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8",
+   60,
+   4.572,
+   "gemm"
+  ],
+  [
+   "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x256_32x4_tn_align8>",
+   60,
+   4.278,
+   "gemm"
+  ],
+  [
+   "aten::_flash_attention_forward",
+   60,
+   3.159,
+   "attention"
+  ],
+  [
+   "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, false, false",
+   60,
+   3.159,
+   "gemm"
+  ],
+  [
+   "aten::cudnn_convolution",
+   5,
+   1.998,
+   "other"
+  ],
+  [
+   "void cutlass__5x_cudnn::Kernel<cutlass_tensorop_bf16_s16816fprop_optimized_bf16_128x128_32",
+   5,
+   1.824,
+   "gemm"
+  ],
+  [
+   "triton_poi_fused_addmm_gelu_view_6",
+   60,
+   0.472,
+   "gemm"
+  ],
+  [
+   "triton_poi_fused_addmm_gelu_view_6",
+   60,
+   0.472,
+   "gemm"
+  ],
+  [
+   "triton_per_fused_add_addmm_native_layer_norm_view_9",
+   50,
+   0.274,
+   "gemm"
+  ],
+  [
+   "triton_per_fused_add_addmm_native_layer_norm_view_9",
+   50,
+   0.274,
+   "gemm"
+  ],
+  [
+   "triton_per_fused_add_addmm_native_layer_norm_view_8",
+   55,
+   0.262,
+   "gemm"
+  ],
+  [
+   "triton_per_fused_add_addmm_native_layer_norm_view_8",
+   55,
+   0.262,
+   "gemm"
+  ],
+  [
+   "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4_tn_align8",
+   5,
+   0.159,
+   "gemm"
+  ],
+  [
+   "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native:",
+   10,
+   0.141,
+   "copy/cast/alloc"
+  ],
+  [
+   "void cudnn::engines_precompiled::nchwToNhwcKernel<__nv_bfloat16, __nv_bfloat16, float, fal",
+   10,
+   0.129,
+   "other"
+  ],
+  [
+   "aten::add",
+   10,
+   0.122,
+   "other"
+  ]
+ ]
+}
