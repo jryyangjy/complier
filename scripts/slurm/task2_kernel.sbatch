@@ -1437,6 +1437,17 @@ case "$PHASE" in
             --table "${TASK25Z48_TABLE:-results/autotune_pin_denoise_t25z26_hybrid.json}" \
             --iters "${TASK25Z48_ITERS:-30}" \
             --warmup "${TASK25Z48_WARMUP:-5}" ;;
+    task26_methods)
+        # Phase VIII §5: the 11-method comparison (eval on GPU; the prompt
+        # phase runs on the login node). EXHAUSTIVE + FX_GRAPH_CACHE=0
+        # required for the best_manual pin table (kept EXHAUSTIVE winners).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        python benchmarks/task26_p8_methods.py \
+            --phase eval --batch "${TASK26_BATCH:-1}" \
+            --iters "${TASK26_ITERS:-30}" --warmup "${TASK26_WARMUP:-5}" \
+            --random-k "${TASK26_RANDOM_K:-8}" \
+            --budget-k "${TASK26_BUDGET_K:-4}" ;;
     task3_context_profile)
         # Phase VIII §3 (§10.93): GPU-side gather_context — REAL
         # Graph/Region/Kernel profiling of the CURRENT best system
