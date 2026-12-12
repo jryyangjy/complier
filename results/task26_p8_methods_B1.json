@@ -5,7 +5,7 @@
  "warmup": 5,
  "seeds": "fixed (0 / OBS_SEEDS)",
  "gate": "task25c gate_check, never-relaxed, envelope task25c_pin_probe_t25c.json",
- "cache_dir_private": "/cluster/data/users/yjy/FlowSpec/artifacts/task26_eval_B1/flowspec_pin_ind_8ybeo8zt",
+ "cache_dir_private": "/cluster/data/users/yjy/FlowSpec/artifacts/task26_eval2_B1/flowspec_pin_ind_wc_vafid",
  "cache_dir_ambient": "/cluster/data/users/yjy/FlowSpec/cache/inductor",
  "methods": {
   "eager": {
@@ -59,8 +59,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 151.623,
-   "p95_ms": 153.858,
+   "p50_ms": 152.389,
+   "p95_ms": 152.824,
    "obs_max_abs": {
     "A": 0.0,
     "B": 0.0,
@@ -126,8 +126,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 60.765,
-   "p95_ms": 64.965,
+   "p50_ms": 57.405,
+   "p95_ms": 61.867,
    "obs_max_abs": {
     "A": 0.023503,
     "B": 0.026402,
@@ -193,8 +193,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 29.987,
-   "p95_ms": 30.572,
+   "p50_ms": 29.901,
+   "p95_ms": 29.982,
    "obs_max_abs": {
     "A": 0.023503,
     "B": 0.026402,
@@ -260,8 +260,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 29.949,
-   "p95_ms": 30.189,
+   "p50_ms": 30.019,
+   "p95_ms": 30.372,
    "obs_max_abs": {
     "A": 0.023503,
     "B": 0.026402,
@@ -273,7 +273,7 @@
    "finite": true,
    "gate_pass": true,
    "gate_reason": "ok",
-   "kernel_launches_1req": 6091,
+   "kernel_launches_1req": 6108,
    "peak_mem_mb": 985.9
   },
   "best_manual": {
@@ -329,9 +329,9 @@
      "backend": "triton"
     }
    },
-   "install_s": 20.9,
-   "p50_ms": 18.213,
-   "p95_ms": 18.272,
+   "install_s": 20.6,
+   "p50_ms": 18.203,
+   "p95_ms": 18.239,
    "obs_max_abs": {
     "A": 0.027575,
     "B": 0.054406,
@@ -344,7 +344,35 @@
    "gate_pass": true,
    "gate_reason": "ok",
    "kernel_launches_1req": 3664,
+   "pin_stats": {
+    "lookups": 400,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 344,
+    "pad_hits": 344,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 2404,
+    "pw_hits": 2404,
+    "pw_freeze": 0,
+    "pw_native": 0,
+    "pw_reuse": 2394,
+    "pw_recompile": 10,
+    "pw_cache_bypass": 6469,
+    "kernel_perf_bypass": 0,
+    "fusion_lookups": 72,
+    "fusion_hits": 72,
+    "fusion_freeze": 0
+   },
    "pin_misses": 0,
+   "pin_bc_neutralized": 20,
    "peak_mem_mb": 1137.3
   },
   "random_rand_95b8b093ff": {
@@ -398,8 +426,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 30.856,
-   "p95_ms": 30.974,
+   "p50_ms": 30.988,
+   "p95_ms": 31.089,
    "obs_max_abs": {
     "A": 0.024089,
     "B": 0.019388,
@@ -466,9 +494,22 @@
      "backend": "triton"
     }
    },
-   "install_s": 25.0,
-   "error": "BackendCompilerFailed: backend='inductor' raised:\nTypeError: AutotunePin.install.<locals>.prescreen() takes 4 positional arguments but 5 were given\n\nSet TORCHDYNAMO_VERBOSE=1 for the internal stack trace (please do this esp",
-   "peak_mem_mb": 1080.2
+   "install_s": 24.6,
+   "p50_ms": 27.227,
+   "p95_ms": 27.274,
+   "obs_max_abs": {
+    "A": 0.022079,
+    "B": 0.016872,
+    "C": 0.055655,
+    "D": 0.028041,
+    "E": 0.021477,
+    "F": 0.026749
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsC=0.055655 >= max(0.03, env 0.030014+0.005)",
+   "kernel_launches_1req": 5052,
+   "peak_mem_mb": 1081.3
   },
   "random_rand_0c8afc4c91": {
    "plan": {
@@ -521,8 +562,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 53.21,
-   "p95_ms": 57.35,
+   "p50_ms": 51.994,
+   "p95_ms": 52.398,
    "obs_max_abs": {
     "A": 0.023118,
     "B": 0.049822,
@@ -534,7 +575,7 @@
    "finite": true,
    "gate_pass": true,
    "gate_reason": "ok",
-   "kernel_launches_1req": 7627,
+   "kernel_launches_1req": 7601,
    "peak_mem_mb": 1072.8
   },
   "random_rand_cee8e1cec0": {
@@ -589,9 +630,9 @@
      "backend": "triton"
     }
    },
-   "install_s": 20.8,
+   "install_s": 24.9,
    "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
-   "peak_mem_mb": 1092.0
+   "peak_mem_mb": 1089.8
   },
   "random_rand_4cf3296e33": {
    "plan": {
@@ -646,9 +687,9 @@
      "backend": "triton"
     }
    },
-   "install_s": 21.8,
+   "install_s": 22.3,
    "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
-   "peak_mem_mb": 1110.8
+   "peak_mem_mb": 1107.9
   },
   "random_rand_e0f30ee7f5": {
    "plan": {
@@ -703,9 +744,22 @@
      "backend": "triton"
     }
    },
-   "install_s": 14.7,
-   "error": "BackendCompilerFailed: backend='inductor' raised:\nTypeError: AutotunePin.install.<locals>.prescreen() takes 4 positional arguments but 5 were given\n\nSet TORCHDYNAMO_VERBOSE=1 for the internal stack trace (please do this esp",
-   "peak_mem_mb": 1152.0
+   "install_s": 13.7,
+   "p50_ms": 19.22,
+   "p95_ms": 19.258,
+   "obs_max_abs": {
+    "A": 0.023454,
+    "B": 0.020104,
+    "C": 0.030446,
+    "D": 0.019884,
+    "E": 0.020306,
+    "F": 0.013269
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "kernel_launches_1req": 4021,
+   "peak_mem_mb": 1315.8
   },
   "random_rand_aee356bd06": {
    "plan": {
@@ -812,8 +866,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 23.833,
-   "p95_ms": 23.901,
+   "p50_ms": 23.554,
+   "p95_ms": 23.607,
    "obs_max_abs": {
     "A": 0.023628,
     "B": 0.028734,
@@ -825,7 +879,7 @@
    "finite": true,
    "gate_pass": true,
    "gate_reason": "ok",
-   "kernel_launches_1req": 4937,
+   "kernel_launches_1req": 4896,
    "peak_mem_mb": 1072.2
   },
   "budgeted_rand_38ad22808f": {
@@ -879,8 +933,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 33.241,
-   "p95_ms": 33.349,
+   "p50_ms": 33.545,
+   "p95_ms": 33.628,
    "obs_max_abs": {
     "A": 0.023503,
     "B": 0.026402,
@@ -892,7 +946,7 @@
    "finite": true,
    "gate_pass": true,
    "gate_reason": "ok",
-   "kernel_launches_1req": 6227,
+   "kernel_launches_1req": 6186,
    "peak_mem_mb": 991.0
   },
   "budgeted_rand_d7260eba79": {
@@ -946,8 +1000,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 31.17,
-   "p95_ms": 31.275,
+   "p50_ms": 31.227,
+   "p95_ms": 31.401,
    "obs_max_abs": {
     "A": 0.023503,
     "B": 0.026402,
@@ -959,7 +1013,7 @@
    "finite": true,
    "gate_pass": true,
    "gate_reason": "ok",
-   "kernel_launches_1req": 6006,
+   "kernel_launches_1req": 5964,
    "peak_mem_mb": 991.0
   },
   "budgeted_rand_104f77ef4f": {
@@ -1013,8 +1067,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 33.324,
-   "p95_ms": 33.385,
+   "p50_ms": 33.058,
+   "p95_ms": 33.161,
    "obs_max_abs": {
     "A": 0.023503,
     "B": 0.026402,
@@ -1026,7 +1080,7 @@
    "finite": true,
    "gate_pass": true,
    "gate_reason": "ok",
-   "kernel_launches_1req": 6220,
+   "kernel_launches_1req": 6178,
    "peak_mem_mb": 991.0
   },
   "budgeted_rand_a9f5f0a16c": {
@@ -1080,8 +1134,21 @@
     }
    },
    "install_s": 0.0,
-   "error": "BackendCompilerFailed: backend='inductor' raised:\nTypeError: AutotunePin.install.<locals>.prescreen() takes 4 positional arguments but 5 were given\n\nSet TORCHDYNAMO_VERBOSE=1 for the internal stack trace (please do this esp",
-   "peak_mem_mb": 991.0
+   "p50_ms": 29.982,
+   "p95_ms": 30.053,
+   "obs_max_abs": {
+    "A": 0.022098,
+    "B": 0.026815,
+    "C": 0.03056,
+    "D": 0.019244,
+    "E": 0.029606,
+    "F": 0.018768
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "kernel_launches_1req": 5440,
+   "peak_mem_mb": 1075.8
   },
   "AI::ai-graph": {
    "plan": {
@@ -1136,9 +1203,9 @@
      "backend": "triton"
     }
    },
-   "install_s": 27.4,
-   "p50_ms": 28.514,
-   "p95_ms": 28.597,
+   "install_s": 14.1,
+   "p50_ms": 28.394,
+   "p95_ms": 28.744,
    "obs_max_abs": {
     "A": 0.023503,
     "B": 0.026402,
@@ -1150,8 +1217,8 @@
    "finite": true,
    "gate_pass": true,
    "gate_reason": "ok",
-   "kernel_launches_1req": 5266,
-   "peak_mem_mb": 1200.9
+   "kernel_launches_1req": 5214,
+   "peak_mem_mb": 1199.9
   },
   "AI::ai-region": {
    "plan": {
@@ -1204,21 +1271,21 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 24.069,
-   "p95_ms": 24.105,
+   "p50_ms": 23.684,
+   "p95_ms": 23.731,
    "obs_max_abs": {
-    "A": 0.028293,
-    "B": 0.040662,
-    "C": 0.034319,
-    "D": 0.028811,
-    "E": 0.022679,
-    "F": 0.022858
+    "A": 0.031033,
+    "B": 0.041484,
+    "C": 0.024468,
+    "D": 0.023141,
+    "E": 0.020992,
+    "F": 0.018006
    },
    "finite": true,
-   "gate_pass": true,
-   "gate_reason": "ok",
-   "kernel_launches_1req": 4847,
-   "peak_mem_mb": 1127.4
+   "gate_pass": false,
+   "gate_reason": "obsA=0.031033>= 0.03",
+   "kernel_launches_1req": 4795,
+   "peak_mem_mb": 1131.1
   },
   "AI::ai-kernel": {
    "plan": {
@@ -1271,8 +1338,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 29.757,
-   "p95_ms": 29.856,
+   "p50_ms": 29.735,
+   "p95_ms": 29.8,
    "obs_max_abs": {
     "A": 0.022741,
     "B": 0.044687,
@@ -1284,8 +1351,8 @@
    "finite": true,
    "gate_pass": false,
    "gate_reason": "obsF=0.030878 >= max(0.03, env 0.015674+0.005)",
-   "kernel_launches_1req": 5849,
-   "peak_mem_mb": 991.0
+   "kernel_launches_1req": 5775,
+   "peak_mem_mb": 995.9
   },
   "AI::ai-runtime": {
    "plan": {
@@ -1338,8 +1405,8 @@
     }
    },
    "install_s": 0.0,
-   "p50_ms": 30.175,
-   "p95_ms": 30.383,
+   "p50_ms": 30.116,
+   "p95_ms": 30.207,
    "obs_max_abs": {
     "A": 0.023503,
     "B": 0.026402,
@@ -1351,8 +1418,8 @@
    "finite": true,
    "gate_pass": true,
    "gate_reason": "ok",
-   "kernel_launches_1req": 5270,
-   "peak_mem_mb": 991.0
+   "kernel_launches_1req": 5218,
+   "peak_mem_mb": 995.9
   },
   "AI::ai-full": {
    "plan": {
@@ -1407,9 +1474,9 @@
      "backend": "triton"
     }
    },
-   "install_s": 22.2,
-   "p50_ms": 18.598,
-   "p95_ms": 18.649,
+   "install_s": 24.3,
+   "p50_ms": 18.312,
+   "p95_ms": 18.398,
    "obs_max_abs": {
     "A": 0.027575,
     "B": 0.054406,
@@ -1421,27 +1488,55 @@
    "finite": true,
    "gate_pass": true,
    "gate_reason": "ok",
-   "kernel_launches_1req": 3518,
+   "kernel_launches_1req": 3459,
+   "pin_stats": {
+    "lookups": 400,
+    "hits": 400,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 344,
+    "pad_hits": 344,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 2404,
+    "pw_hits": 2404,
+    "pw_freeze": 0,
+    "pw_native": 0,
+    "pw_reuse": 2394,
+    "pw_recompile": 10,
+    "pw_cache_bypass": 0,
+    "kernel_perf_bypass": 0,
+    "fusion_lookups": 72,
+    "fusion_hits": 72,
+    "fusion_freeze": 0
+   },
    "pin_misses": 0,
-   "peak_mem_mb": 1143.2
+   "pin_bc_neutralized": 116,
+   "peak_mem_mb": 1144.1
   }
  },
  "search_costs": {
   "random": [
-   58.8,
-   200.7,
-   51.3,
-   21.3,
-   21.8,
-   213.9,
-   53.3,
-   44.1
+   55.1,
+   484.3,
+   50.9,
+   24.9,
+   22.3,
+   424.6,
+   56.8,
+   42.9
   ],
   "budgeted": [
-   47.7,
-   46.0,
-   48.3,
-   133.5
+   51.6,
+   49.6,
+   51.5,
+   259.6
   ]
  },
  "isolation": {
@@ -1481,9 +1576,5 @@
   "problems": [],
   "note": "deterministic; gate-filtered min-cost over the measured non-AI pool (latency scenario)"
  },
- "best_measured_reference": "best_manual",
- "invalidated": {
-  "status": "INVALIDATED_HARNESS_PIN_LEAK",
-  "invalidated_by": "jobs 30435/30436 forensic finding (task26 §10.98): the harness installed an AutotunePin wrapper for the first pinned method (best_manual) and never uninstalled it, so the t25z33/t25z38-exh table stayed LIVE during every subsequent arm; plus the nested harness+executor install/uninstall corrupted AlgorithmSelectorCache.prescreen_choices staticmethod-ness (3 arms died with the prescreen 5-arg TypeError). Clean arms: only the four pre-pin baselines (eager/tc_default/tc_reduce_overhead/tc_stepwise). Kept as record; rerun committed as task26_eval2 jobs."
- }
+ "best_measured_reference": "best_manual"
 }
