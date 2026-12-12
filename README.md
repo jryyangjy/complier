@@ -10,9 +10,15 @@ Read **[AGENTS.md](AGENTS.md)** first.
 
 ## Status
 **Phase VIII in progress — B=1 AND B=2 deliverables VERIFIED
-(§10.53–10.95)**; unified AI-context machinery (arm scopes, candidate
-legality, mechanism registry, GPU-side profiling gather) landing in
-Phase VIII (§10.87–10.95). See **[docs/progress.md](docs/progress.md)**
+(§10.53–10.95); §3 AI-context machinery COMPLETE (§10.91–93); §5
+11-method comparison COMPLETE (§10.98–99,
+[docs/phase8_p8_methods_report.md](docs/phase8_p8_methods_report.md))**:
+AI one-shot (ai-full) reaches the best-measured oracle within platform
+noise in both batches (+0.1ms, zero GPU search budget vs random
+search's ~20–28 GPU-min), single-layer arms are insufficient and/or
+gate-FAIL (cross-layer coupling quantified), and the B=2 official
+torch.compile baselines fail the never-relaxed error budget across two
+independent jobs. See **[docs/progress.md](docs/progress.md)**
 for the full continuity log.
 
 ### B=1 deliverable (FINAL numerics; fast-board perf claims)
