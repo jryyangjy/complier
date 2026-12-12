@@ -7177,3 +7177,56 @@ t25z33_realloc：**数值/确定性/健壮性协议 FULLY VERIFIED**（golden
   task3_context_profile 工件 + 跨层研究选题）。
 - §5：11 方法对比实验设计（复用 p5_ai_experiment/p3_search/
   task25l 架构；arm 已含 ai-runtime；one-shot vs 多候选成本分报）。
+
+## §10.97 §4 进展：B=2 端到端重画像（t3c_b2，job 30411）+ §5 对比实验开工（2026-12-12）
+
+### t3c_b2（job 30411，ExitCode 0:0，快板 806baa89，a64c218）
+
+B=2 交付系统（25z46 EXHAUSTIVE 混合表 4d9c10b09bb9）vs reduce-overhead
+基线，同一脚本同一协议（iters=30，profiler 独立 3-iter 循环）：
+
+- **E2E**：pinned_best p50 **24.087**（p95 24.904）vs baseline_ro
+  **26.068**（p95 26.816）→ 单会话差 **−1.98ms**。注意：这不是新的
+  采纳声明——B=2 的稳健声明仍是 25z46 的 −0.94ms（5/5）；本工件是
+  §4 重画像上下文，且本会话执行态未知（单会话，见 §10.96 结论：
+  亚毫秒差不可跨会话复现，>1ms 差方向可信）。
+- **Region 归因**（三层齐发，counts 30/30/300/30 全中）：
+  embed_prefix **9.219**（≈B=1 6.47 的 1.43 倍，B=2 最大单区域）；
+  prefill_vlmf 2.482；denoise_step **1.000 vs 1.175**（−0.175ms/步
+  ×10 ≈ −1.75ms，方向与 25z46 一致，幅度受执行态方差影响）。
+- **Kernel 类别**：pinned gemm 48.2 vs baseline 52.7（/3it，差
+  −4.5ms），cudagraph_replay 61.5 vs 67.5，与 denoise 层一致。
+- **数值 sanity**：finite=True，max_abs_vs_eager 0.0122/0.0129。
+- pin_stats 全零（lookups=0）：B=2 pinned 路径未在该包装面记录查询
+  （executor 层 pin 强制与 wrapper 查询面不同），不编造解释；
+  misses=0 且 Region/Kernel 证据独立支撑差值方向。
+- peak：1198.3 vs 1202.6 MB。
+
+### §4 选题线索（按画像证据）
+
+1. **embed_prefix 是最大单区域**（B=1 6.47 / B=2 9.22ms）——跨层
+   候选：kernel 层（其内部 GEMM 是否受 pin 表覆盖）×region 层
+   （是否可并入 prefill cudagraph 域）。
+2. denoise_step 已被 pin 覆盖（B=1 佐证 −1.4ms ≈ 25z28 声明），
+   剩余空间在 embed/prefill。
+3. 跨层研究将等 §5 对比结果出来后按"真实 E2E 收益优先"选题。
+
+### §5 开工（P8 方法对比，隔离协议执行中）
+
+- harness：benchmarks/task26_p8_methods.py（prompt 阶段渲染 5 个
+  AI 提示词；eval 阶段测 ~22 方法：eager/tc_default/tc_reduce_overhead/
+  tc_stepwise/best_manual + 8 random + 4 budgeted + 5 AI 臂；
+  每方法 install_s/p50/p95/peak_mem/kernel_launches/6-obs 门控；
+  rules_auto_select 在过门控非 AI 池上跑 Scenario.latency_bound；
+  best_measured_reference 事后 oracle；隔离审计 = 各 prompt/plan
+  文件的 git commit hash）。
+- 隔离步骤已执行：5 prompts（configs/task26_prompts/）与 10 个
+  AI one-shot plans（configs/task26_plans/）均在 eval 提交前
+  commit+push；AI 决策只基于校准上下文 + 机制注册表。
+- **耦合发现**：ai-region 不能合法搭配 fp32-high pin 表
+  （fp32_precision 在 ai-kernel 作用域，parse_plan 预检拒绝）——
+  已验证的交付栈只有 ai-full 能完整表达，这正是 §5 要量化的
+  跨层论据。
+- 作业：**30435（B=1）/ 30436（B=2）**，steps=10 iters=30
+  warmup=5，各自独立私有 inductor cache
+  （artifacts/task26_eval_B1|B2），--time=02:30:00。
