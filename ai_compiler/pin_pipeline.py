@@ -88,6 +88,13 @@ class PinPipeline:
         self.obs = obs
         self.ref = ref
         self.plans = {"base": plan_base, "ma": plan_ma}
+        # Phase VIII §3 (§10.91): stamp the capture context into every
+        # table this pipeline builds — the MA plan IS the capture context
+        # (capture_loop installs under plans["ma"]). Tables without
+        # provenance cannot be structure-applicability-checked (historical
+        # tables warn-only in table_compatibility).
+        from .autotune_pin import capture_provenance
+        self.provenance = capture_provenance(plan_ma)
         self.gate_check = gate_check
         self.bit_hash = bit_hash
         self.workdir = Path(workdir)
@@ -208,7 +215,9 @@ class PinPipeline:
             attempts.append(att)
             if rc.get("error"):
                 break
-            table = cap.build_table(extra_meta={"pipeline_iter": it})
+            table = cap.build_table(
+                extra_meta={"pipeline_iter": it,
+                            "capture_provenance": self.provenance})
             path = self.workdir / f"table_iter{it}.json"
             AutotunePin.save(table, path)
             att["table"] = str(path)
@@ -355,7 +364,9 @@ class PinPipeline:
         rc = self.install("recapture", "ma", cap)
         if rc.get("error"):
             raise RuntimeError(f"recapture failed: {rc['error']}")
-        derived = cap.build_table(extra_meta=extra_meta)
+        derived = cap.build_table(
+            extra_meta={**(extra_meta or {}),
+                        "capture_provenance": self.provenance})
         path = self.workdir / "table_derived.json"
         AutotunePin.save(derived, path)
         self.report["recapture"] = {"install": rc, "table": str(path)}

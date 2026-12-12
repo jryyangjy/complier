@@ -6808,3 +6808,65 @@ CG instrument 逐臂归因；若不现 → 干净交付数据 + 异常记录为
 判读风险：若双峰再现且 CG instrument 显示 skips/rerec 均 0 →
 OTHER_MODE 分支（profiler launch census 下一层）；性能数被污染则
 盖章附 perf_caveat（同 t25z47 处理）。
+
+## §10.91 Phase VIII §3（一）：候选合法性检查 —— capture provenance 记录 + table_compatibility + parse_plan 决策期预检
+
+### 缺口（§3 规格："对结构/内核选择改变的组合，验证表适用性"）
+
+pin 表的槽位以**生成内核形状**为键，而形状是图结构（graph_passes 重构
+denoise IR：fuse_shared_input_linears 合并 q/k/v 投影为不同 GEMM 形状；
+per_request_licm 重提循环体）、区域轴与数值轴（fp32_precision 改变
+fp32 GEMM 候选空间；attention_qk_dtype 改变 QK^T 内核）的函数。把表
+配对到**不同**的 plan 只有在结构匹配被验证时才有效。现状：
+- AutotunePin.load(strict_meta) 只查 torch/gpu/fp32_precision（运行时）；
+- meta.workload 存在但无人机器可读地检查（capstone 靠 env 约定）；
+- **graph_passes/区域 provenance 完全没有记录**——所有历史表
+  （10/10 核验：prov=False）无法做结构适用性检查。
+
+### 实现
+
+1. **autotune_pin.capture_provenance(plan)**：从 CompilePlan 提取捕获
+   上下文（graph_passes 排序 + prefill {compile,mode,scope,vision,
+   kv_clone} + denoise {compile,mode,cudagraph,granularity,
+   cudagraph_scope} + fp32_precision/attention_qk_dtype/mark_step_begin/
+   vision_batch_cameras/kernel_tier）。纯函数，无 torch。
+2. **autotune_pin.table_compatibility(meta, plan, batch=None) ->
+   (problems, warnings)**：problems = 不可运行（torch/gpu 栈、
+   fp32_precision、workload（batch 已知时）、provenance 存在时的
+   graph_passes/denoise.mode/granularity/cudagraph_scope/fp32 不匹配）；
+   warnings = 适用性未验证（无 provenance 的历史表——警告而非拒绝，
+   保持后向兼容；结构改变的 plan 需经确定性 PinPipeline 重生成，
+   绝不假设可加性配对）。
+3. **parse_plan 决策期预检**：autotune_pin 指向磁盘上存在的表时，
+   先 table_compatibility——problems → ValueError（决策期清晰报错，
+   早于 execute_plan 的 load()）；文件不存在 → 留给 execute_plan
+   （AI 可能命名只在 GPU 侧 artifact 树的表）。render_prompt 的
+   autotune_pin scope_desc 增加 CANDIDATE LEGALITY 段（含"历史表
+   警告而非拒绝"的语义）。
+4. **PinPipeline provenance 注入**：__init__ 计算 self.provenance =
+   capture_provenance(plans["ma"])（MA plan 即捕获上下文）；
+   capture_loop 与 recapture 的两处 build_table 均把 provenance 并入
+   extra_meta——**今后 PinPipeline 产出的每张表自带可检查的结构
+   provenance**。capstone ROBUST_ADOPTED 盖章块同步加
+   meta.capture_provenance（对后续盖章生效；t25z49 进程已加载旧
+   代码，其表盖章不含 provenance——后续可手工补）。
+
+### 验证
+
+- tests/test_table_compat.py（13 项）：provenance 全轴记录；fp32
+  不匹配=problem/匹配=无；workload 不匹配（batch 已知/未知）；
+  无 provenance 仅警告；空 meta；provenance 匹配零告警；
+  graph_passes/denoise.granularity 不匹配；parse_plan 预检拒绝
+  不兼容表（fp32）/接受兼容表与无 provenance 表/缺失表延迟；
+  PinPipeline.provenance 注入。
+- 全套 8 文件 **71/71 PASS**（login node）。
+- 真实表场景：task25l 兼容（baseline fp32=high + t25jA4 表 → 通过，
+  无 provenance 仅警告）；highest-baseline + high 表 → 决策期拒绝
+  （报错含 fp32_precision mismatch）。既有 task25l/p3_search 行为
+  保持（匹配即通过）。
+
+### 与 §3 其余部分的关系
+
+本节完成"统一候选合法性检查"的表侧。其余 §3 项（统一 AI Context
+增强——GPU 架构约束/历史机制收益/失败/交互；one-shot 离线决策 +
+确定性编译器执行——已有架构，无 agentic 环）待 t25z49 结果后继续。

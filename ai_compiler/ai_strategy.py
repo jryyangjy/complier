@@ -38,6 +38,7 @@ CPU-only (the LLM decision + parsing); the GPU side gathers the context.
 """
 from __future__ import annotations
 import json
+from pathlib import Path
 from .plan import CompilePlan
 from .strategy import KernelSchedule
 
@@ -354,7 +355,25 @@ def render_prompt(ctx, arm, baseline):
                          "unpinned-arm .best_config self-contamination "
                          "25z45/46). The plan contract (robust field) and "
                          "the executor enforce it; prefer tables whose "
-                         "meta.robustness records the full protocol."),
+                         "meta.robustness records the full protocol. "
+                         "CANDIDATE LEGALITY (Phase VIII §3, §10.91): "
+                         "parse_plan PRE-CHECKS a table that exists on "
+                         "disk against the plan it is paired with — "
+                         "torch/gpu stack, fp32_precision (the plan's "
+                         "Numerical axis MUST match the table's capture "
+                         "precision: TF32 vs IEEE changes the fp32 GEMM "
+                         "candidate space), and — when the table records "
+                         "meta.capture_provenance — the captured "
+                         "graph_passes/denoise structure; mismatches are "
+                         "REJECTED at decision time. Tables without "
+                         "capture_provenance (all historical tables) are "
+                         "accepted with an applicability WARNING: their "
+                         "slot keys were captured under the rules-plan "
+                         "structure, so a structure-changing plan "
+                         "(graph_passes / denoise axes) needs a "
+                         "regenerated table via the deterministic "
+                         "PinPipeline — never assume a stale table is "
+                         "additive on a new structure."),
     }
     lines = [
         "You are the strategy generator for an application-specific VLA inference compiler.",
@@ -441,6 +460,27 @@ def parse_plan(raw, arm, baseline: CompilePlan) -> CompilePlan:
                       "scope", "cudagraph_scope", "vision"):
                 if f in v and hasattr(r, f):
                     setattr(r, f, v[f])
+    # Phase VIII §3 (§10.91): candidate legality pre-check — a table that
+    # EXISTS on disk must be compatible with the plan it is paired with
+    # (stack / fp32_precision / recorded capture provenance). Problems ->
+    # ValueError at DECISION time (clearer than the later execute_plan
+    # load() failure); warnings (missing provenance on historical tables)
+    # are informational and deliberately not surfaced here. A missing
+    # file is left to execute_plan (the AI may name a table that exists
+    # only on the GPU-side artifact tree).
+    if plan.autotune_pin:
+        from .autotune_pin import table_compatibility
+        _tp = Path(__file__).resolve().parents[1] / plan.autotune_pin
+        if _tp.exists():
+            try:
+                _meta = json.loads(_tp.read_text()).get("meta", {})
+            except Exception:
+                _meta = {}
+            _probs, _warns = table_compatibility(_meta, plan)
+            if _probs:
+                raise ValueError(
+                    f"autotune_pin={plan.autotune_pin!r} is incompatible "
+                    "with this plan: " + "; ".join(_probs))
     probs = plan.validate()
     if probs:
         raise ValueError("illegal plan: " + "; ".join(probs))

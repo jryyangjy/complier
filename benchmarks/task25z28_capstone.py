@@ -514,6 +514,13 @@ def main():
             meta = table.setdefault("meta", {})
             meta["policy"] = args.policy
             meta["workload"] = args.workload
+            # Phase VIII §3 (§10.91): record the plan context this table
+            # was validated under (graph structure + region/numerics axes)
+            # — table_compatibility() can then check future pairings
+            # against the recorded structure instead of warning-only.
+            from ai_compiler.autotune_pin import capture_provenance
+            meta["capture_provenance"] = capture_provenance(
+                plans["max-autotune"])
             # Task 25z46 (§10.86): record the verified cache robustness
             # protocol standing in the table meta — the three components
             # close the three INDEPENDENT contamination mechanisms

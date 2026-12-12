@@ -922,3 +922,117 @@ class AutotunePin:
 def lib_stub(s: str) -> int:
     import hashlib
     return int(hashlib.sha256(s.encode()).hexdigest()[:8], 16)
+
+
+# ---- Phase VIII §3 (§10.91): capture provenance + candidate legality -----
+# A pin table's slots are keyed by GENERATED KERNEL SHAPES, which are a
+# function of the graph structure (graph_passes restructure the denoise IR:
+# fuse_shared_input_linears merges q/k/v projections into different GEMM
+# shapes; per_request_licm re-hoists the loop body), the region axes, and
+# the numerics axes (fp32_precision changes the fp32 GEMM candidate space;
+# attention_qk_dtype changes the QK^T kernels). Pairing a table with a
+# DIFFERENT plan is only valid when the structure match is verified — the
+# spec's rule: verify table applicability for structure/kernel-selection-
+# changing combos; regenerate via the deterministic PinPipeline when
+# needed; NEVER edit local winners or assume additive gains.
+def capture_provenance(plan) -> dict:
+    """Record the plan context a pin table was captured under (stamp into
+    meta.capture_provenance). Pure over CompilePlan — no torch needed."""
+    return {
+        "graph_passes": sorted(plan.graph_passes),
+        "prefill": {"compile": plan.prefill.compile,
+                    "mode": plan.prefill.mode,
+                    "scope": plan.prefill.scope,
+                    "vision": plan.prefill.vision,
+                    "kv_clone": plan.prefill.kv_clone},
+        "denoise": {"compile": plan.denoise.compile,
+                    "mode": plan.denoise.mode,
+                    "cudagraph": plan.denoise.cudagraph,
+                    "granularity": plan.denoise.granularity,
+                    "cudagraph_scope": plan.denoise.cudagraph_scope},
+        "fp32_precision": plan.fp32_precision,
+        "attention_qk_dtype": plan.attention_qk_dtype,
+        "mark_step_begin": plan.mark_step_begin,
+        "vision_batch_cameras": plan.vision_batch_cameras,
+        "kernel_tier": plan.kernel_tier,
+    }
+
+
+def table_compatibility(meta: dict, plan, batch: int | None = None
+                        ) -> tuple[list, list]:
+    """(problems, warnings) for pairing a table's meta with a plan.
+
+    problems: MUST NOT run (stack / numerics / workload / structure
+    mismatch — the table's recorded decisions do not describe this
+    execution). warnings: applicability UNVERIFIED (historical tables
+    predate capture_provenance recording — they may still be valid, but
+    a structure-changing plan needs a regenerated table, never an
+    assumed-additive pairing).
+
+    The strict stack checks mirror AutotunePin.load(strict_meta=True)
+    (torch/gpu/fp32_precision) but add the axes load() cannot see
+    (workload batch, graph/region provenance) and run WITHOUT raising so
+    callers (parse_plan pre-check, AI context) can report all gaps at
+    once. batch=None skips the workload check (the caller may not know
+    the serving batch at decision time)."""
+    problems: list = []
+    warnings: list = []
+    if not meta:
+        return ["table has no meta"], warnings
+    try:
+        import torch
+        cur_torch = torch.__version__
+        if meta.get("torch") and meta["torch"] != cur_torch:
+            problems.append(
+                f"torch mismatch: table captured under {meta['torch']!r}, "
+                f"current {cur_torch!r}")
+        if meta.get("gpu") and torch.cuda.is_available():
+            cur_gpu = torch.cuda.get_device_name(0)
+            if meta["gpu"] != cur_gpu:
+                problems.append(
+                    f"gpu mismatch: table captured on {meta['gpu']!r}, "
+                    f"current {cur_gpu!r}")
+    except ImportError:
+        pass
+    if (meta.get("fp32_precision")
+            and plan.fp32_precision != meta["fp32_precision"]):
+        problems.append(
+            f"fp32_precision mismatch: table captured under "
+            f"{meta['fp32_precision']!r}, plan is {plan.fp32_precision!r} "
+            "(TF32 vs IEEE changes the fp32 GEMM candidate space AND "
+            "timings — replay across precisions is invalid)")
+    if batch is not None and meta.get("workload"):
+        want = f"B={batch}"
+        if meta["workload"] != want:
+            problems.append(
+                f"workload mismatch: table captured at "
+                f"{meta['workload']!r}, target {want!r} (fresh GEMM "
+                "shapes at another batch re-benchmark => nondeterministic)")
+    prov = meta.get("capture_provenance")
+    if prov is None:
+        warnings.append(
+            "table records no capture_provenance — graph/region "
+            "applicability UNVERIFIED (predates §10.91 provenance "
+            "recording); structure-changing plans need a regenerated "
+            "table via the deterministic PinPipeline, never an "
+            "assumed-additive pairing")
+    else:
+        gp_t = sorted(prov.get("graph_passes", []))
+        gp_p = sorted(plan.graph_passes)
+        if gp_t != gp_p:
+            problems.append(
+                f"graph_passes mismatch: table captured under {gp_t}, "
+                f"plan has {gp_p} (structure change => slot keys may not "
+                "apply)")
+        dn_t = prov.get("denoise", {})
+        for f in ("mode", "granularity", "cudagraph_scope"):
+            if f in dn_t and dn_t[f] != getattr(plan.denoise, f):
+                problems.append(
+                    f"denoise.{f} mismatch: table captured "
+                    f"{dn_t[f]!r}, plan {getattr(plan.denoise, f)!r}")
+        if (prov.get("fp32_precision")
+                and prov["fp32_precision"] != plan.fp32_precision):
+            problems.append(
+                f"provenance fp32_precision mismatch: captured "
+                f"{prov['fp32_precision']!r}, plan {plan.fp32_precision!r}")
+    return problems, warnings
