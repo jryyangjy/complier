@@ -158,6 +158,57 @@ class LicmSpec:
         return cls(hoist_chains=bool(d.get("hoist_chains", True)))
 
 
+# Phase VII Task 25z46 (§10.83-86): the VERIFIED cache robustness protocol —
+# the three preconditions for deterministic pin-table serving, each
+# discovered as an INDEPENDENT contamination mechanism across the
+# 25z41-25z46 arc:
+#   private_fresh_cache_dir — 25z41_a/25z43 (§10.82-83): a shared
+#     TORCHINDUCTOR_CACHE_DIR feeds stale worker-side .best_config
+#     entries (13 prefill pw kernels silently leak, d83f->6733). The
+#     fix is a fresh private dir per pinned process, set at process
+#     startup (SubprocPool workers inherit the env at first pool
+#     creation; later in-process changes do not reach them).
+#   atlc_default — 25z43 factorial (§10.83): the
+#     autotune_local_cache=False "leak kill" flag is ITSELF toxic — it
+#     changes the inductor_meta codegen bakes into generated template
+#     modules -> PyCodeCache key -> TritonTemplateCaller.hash_key ->
+#     the table's candidate hashes mismatch (113 GEMM partial-slot
+#     misses even with a private fresh dir). Never flip it.
+#   bc_neutralized — 25z45/46 probe (§10.85-86): an UNPINNED arm in
+#     the same process (a paired-benchmark baseline) writes ITS OWN
+#     autotune decisions as .best_config files; the next pinned arm's
+#     compile workers read them at pw-module decoration ->
+#     single-launcher CachingAutotuner -> the parent atoc hook never
+#     fires for kernels whose modules are identical across plans ->
+#     9597-class drift (gate correctly FAILed). AutotunePin.install()
+#     (pin/capture) deletes all *.best_config from the active cache
+#     dir before any codegen; pinned arms empirically write zero.
+# NOT free performance axes: validate() REQUIRES the full protocol for
+# any plan carrying an autotune_pin table; the executor (execute_plan)
+# enforces the in-process halves at install time and records the state
+# in its report.
+@dataclass
+class RobustSpec:
+    private_fresh_cache_dir: bool = True
+    atlc_default: bool = True
+    bc_neutralized: bool = True
+
+    def to_dict(self): return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d):
+        d = d or {}
+        return cls(
+            private_fresh_cache_dir=bool(d.get("private_fresh_cache_dir", True)),
+            atlc_default=bool(d.get("atlc_default", True)),
+            bc_neutralized=bool(d.get("bc_neutralized", True)))
+
+    @property
+    def complete(self) -> bool:
+        return (self.private_fresh_cache_dir and self.atlc_default
+                and self.bc_neutralized)
+
+
 @dataclass
 class CompilePlan:
     graph_passes: list = field(default_factory=list)
@@ -216,6 +267,11 @@ class CompilePlan:
     # kernels AND numerics vs unpinned max-autotune (freezes one draw of
     # the distribution). Default "" = native behavior.
     autotune_pin: str = ""
+    # Phase VII Task 25z46 (§10.86): the verified cache robustness
+    # protocol (RobustSpec above) — inert without autotune_pin; REQUIRED
+    # by validate() when a pin table is carried. Defaults to the full
+    # protocol so every emitted plan carries the contract.
+    robust: RobustSpec = field(default_factory=RobustSpec)
     source: str = "rules"
 
     @classmethod
@@ -236,6 +292,7 @@ class CompilePlan:
             vision_batch_cameras=bool(d.get("vision_batch_cameras", False)),
             attention_qk_dtype=str(d.get("attention_qk_dtype", "fp32")),
             autotune_pin=str(d.get("autotune_pin", "")),
+            robust=RobustSpec.from_dict(d.get("robust")),
             source=str(source or d.get("source", "rules")),
         )
 
@@ -252,6 +309,7 @@ class CompilePlan:
                 # a different executed program (fixed kernel draw) than
                 # unpinned max-autotune; distinct fingerprint required.
                 "autotune_pin": self.autotune_pin,
+                "robust": self.robust.to_dict(),
                 "kernel_schedule": self.kernel_schedule.to_dict()}
 
     def execution_dict(self):
@@ -282,6 +340,12 @@ class CompilePlan:
                 # kernel selection (Task 25c) — a different executed program
                 # than unpinned max-autotune; distinct fingerprint required.
                 "autotune_pin": self.autotune_pin,
+                # robust (Task 25z46) is deliberately NOT part of the
+                # execution fingerprint: with a pin it is validate()-forced
+                # to the full protocol (no execution variance can exist
+                # between valid pinned plans), and without a pin it is
+                # inert — two plans differing only in `robust` run the same
+                # program and must share one measurement.
                 # kernel_schedule is execution-relevant: the Task-2 executor
                 # (kernel_patch.apply_kernel_schedule) consumes it, so two plans with
                 # different schedules run different kernels and MUST get distinct
@@ -322,6 +386,22 @@ class CompilePlan:
                 f"autotune_pin={self.autotune_pin!r} requires denoise.mode in "
                 "(max-autotune, max-autotune-no-cudagraphs) (got "
                 f"{self.denoise.mode!r}); pinning is a no-op elsewhere")
+        # Task 25z46 (§10.86): a pinned plan REQUIRES the full verified
+        # cache robustness protocol — the three preconditions are not
+        # optional performance axes; serving a table with any gap
+        # re-opens a proven contamination mechanism (25z41 shared-dir
+        # worker leak / 25z43 atlc-flag toxicity / 25z45 unpinned-arm
+        # .best_config self-contamination).
+        if self.autotune_pin and not self.robust.complete:
+            rb = self.robust
+            missing = [n for n, v in (
+                ("private_fresh_cache_dir", rb.private_fresh_cache_dir),
+                ("atlc_default", rb.atlc_default),
+                ("bc_neutralized", rb.bc_neutralized)) if not v]
+            problems.append(
+                f"autotune_pin={self.autotune_pin!r} requires the full "
+                f"verified robustness protocol; missing: {missing} "
+                "(RobustSpec; see §10.83-86)")
         for rname in ("prefill", "denoise"):
             r = getattr(self, rname)
             if r.mode not in COMPILE_MODES:

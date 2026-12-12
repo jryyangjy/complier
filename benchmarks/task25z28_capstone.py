@@ -464,6 +464,27 @@ def main():
             meta = table.setdefault("meta", {})
             meta["policy"] = args.policy
             meta["workload"] = args.workload
+            # Task 25z46 (§10.86): record the verified cache robustness
+            # protocol standing in the table meta — the three components
+            # close the three INDEPENDENT contamination mechanisms
+            # (25z41/43 shared-dir worker leak; 25z43 atlc-flag toxicity;
+            # 25z45/46 unpinned-arm .best_config self-contamination).
+            # atlc_default is recorded HONESTLY from the flag: a
+            # --kill-local-cache true run flips it and stamps False
+            # (protocol incomplete, visible to pin_table_info consumers).
+            meta["robustness"] = {
+                "protocol": ("private_fresh_dir+atlc_default+"
+                             "bc_neutralized"),
+                "private_fresh_cache_dir": True,
+                "atlc_default": (args.kill_local_cache == "false"),
+                "bc_neutralized": True,
+                "components": ("25z43 §10.83: private fresh "
+                               "TORCHINDUCTOR_CACHE_DIR at process startup "
+                               "+ atlc left at default; 25z45/46 §10.85-86: "
+                               "AutotunePin.install() deletes all "
+                               "*.best_config from the active cache dir "
+                               "(pin arms write zero; unpinned-arm writes "
+                               "are the contamination)")}
             meta["gate_verified"] = {
                 "max_abs_A": (out["phase_V"][0].get("obs_max_abs") or {}).get("A"),
                 "obs_max_abs": out["phase_V"][0].get("obs_max_abs"),

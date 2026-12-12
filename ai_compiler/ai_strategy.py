@@ -52,10 +52,15 @@ def pin_table_info():
     """REAL captured autotune pin tables (flowspec-autotune-pin-v1) under
     results/, with their capture meta — so the AI reasons over tables that
     actually exist on this stack instead of inventing paths. Returns
-    {path: {meta, n_gemm_slots, n_pointwise, n_pad, gate}}; {} when absent.
+    {path: {meta, n_gemm_slots, n_pointwise, n_pad, gate, robustness}};
+    {} when absent.
     'gate' exposes the table's numerics-gate standing (task25z6/25z7:
     meta.gate_verified records the observed max_abs per obs + validation
-    provenance) — prefer tables whose gate is recorded as passing."""
+    provenance) — prefer tables whose gate is recorded as passing.
+    'robustness' exposes the table's verified cache robustness protocol
+    standing (task25z46, §10.86: meta.robustness, stamped by full-
+    protocol capstones t25z44+) — a table is only deterministic under
+    the full protocol; None = not (yet) stamped."""
     import json
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / "results"
@@ -81,6 +86,7 @@ def pin_table_info():
                 "n_gemm_slots": sum(len(v) for v in t.get("choices", {}).values()),
                 "n_pointwise": len(t.get("pointwise", {})),
                 "n_pad": len(t.get("pad", {})),
+                "robustness": meta.get("robustness"),
             }
         except Exception:
             continue
@@ -224,7 +230,19 @@ def render_prompt(ctx, arm, baseline):
                          "band (measured 0.022-0.048 across draws). A table "
                          "without a recorded gate has NOT been gate-verified "
                          "and may fail numerics even though it is "
-                         "deterministic."),
+                         "deterministic. ROBUSTNESS CONTRACT (task25z46, "
+                         "§10.86): a pin table is deterministic ONLY under "
+                         "the verified cache robustness protocol — a fresh "
+                         "private TORCHINDUCTOR_CACHE_DIR per pinned "
+                         "process (set at startup), autotune_local_cache "
+                         "left at its default, and .best_config "
+                         "neutralization at pin install. These close three "
+                         "INDEPENDENT contamination mechanisms (shared-dir "
+                         "worker leak 25z41/43; atlc-flag toxicity 25z43; "
+                         "unpinned-arm .best_config self-contamination "
+                         "25z45/46). The plan contract (robust field) and "
+                         "the executor enforce it; prefer tables whose "
+                         "meta.robustness records the full protocol."),
     }
     lines = [
         "You are the strategy generator for an application-specific VLA inference compiler.",

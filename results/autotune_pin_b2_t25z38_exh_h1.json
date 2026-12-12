@@ -40,7 +40,15 @@
    "E": 0.019589,
    "F": 0.02352
   },
-  "hash_A": "d83f056284da2262"
+  "hash_A": "d83f056284da2262",
+  "robustness": {
+   "protocol": "private_fresh_dir+atlc_default+bc_neutralized",
+   "private_fresh_cache_dir": true,
+   "atlc_default": true,
+   "bc_neutralized": true,
+   "components": "25z43 \u00a710.83: private fresh TORCHINDUCTOR_CACHE_DIR at process startup + atlc left at default; 25z45/46 \u00a710.85-86: AutotunePin.install() deletes all *.best_config from the active cache dir (pin arms write zero; unpinned-arm writes are the contamination)",
+   "validated_by": "backfilled from job 29926 (t25z46) protocol record: private dir flowspec_pin_ind_tqqzlm0y, atlc=True, 3 neutralization events (27 files each), 0 .best_config remaining; stamp code landed with the 25z46-robustness contract commit \u2014 this run preceded the automatic stamp"
+  }
  },
  "choices": {
   "mm": {

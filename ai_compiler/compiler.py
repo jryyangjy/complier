@@ -1003,12 +1003,52 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
         # raises rather than silently running unpinned.
         if plan.autotune_pin:
             from .autotune_pin import AutotunePin
+            # Task 25z46 (§10.86): enforce the verified cache robustness
+            # contract at the executor. (1) The plan itself must carry
+            # the full protocol (validate() enforces at parse time; this
+            # catches callers that skip it). (2) atlc MUST be at its
+            # default — 25z43 factorial (§10.83) proved the flag is
+            # toxic to table replay (inductor_meta changes -> candidate
+            # hash mismatch -> GEMM partial-slot misses); fail loudly
+            # instead of serving a non-reproducible table. (3) Record
+            # the contamination-relevant state (cache dir, .best_config
+            # neutralization count from install) in the report for
+            # forensics on every pinned run.
+            if not plan.robust.complete:
+                raise RuntimeError(
+                    f"autotune_pin={plan.autotune_pin!r} requires the full "
+                    "verified robustness protocol (RobustSpec: "
+                    "private_fresh_cache_dir + atlc_default + "
+                    "bc_neutralized; §10.83-86)")
+            from torch._inductor import config as _ind_cfg
+            if not _ind_cfg.autotune_local_cache:
+                raise RuntimeError(
+                    "autotune_pin requires autotune_local_cache=True "
+                    "(25z43 verdict §10.83: the flag is toxic to table "
+                    "replay — inductor_meta changes -> TritonTemplateCaller."
+                    "hash_key mismatch -> GEMM partial-slot misses). The "
+                    "supported contamination defenses are the private "
+                    "fresh TORCHINDUCTOR_CACHE_DIR (process startup) + "
+                    "the .best_config neutralization inside "
+                    "AutotunePin.install().")
+            import os as _os_env
             _table = AutotunePin.load(plan.autotune_pin)
             _pin = AutotunePin(_table, mode="pin")
             _pin.install()
             uninstall_pin = _pin.uninstall
             _pin_report = {"path": plan.autotune_pin,
                            "meta": _table.get("meta", {}),
+                           "robustness": {
+                               "protocol_complete": bool(plan.robust.complete),
+                               "atlc_default": bool(
+                                   _ind_cfg.autotune_local_cache),
+                               "cache_dir": _os_env.environ.get(
+                                   "TORCHINDUCTOR_CACHE_DIR"),
+                               "cache_dir_env_set": bool(
+                                   _os_env.environ.get(
+                                       "TORCHINDUCTOR_CACHE_DIR")),
+                               "bc_neutralized": int(
+                                   getattr(_pin, "bc_neutralized", 0))},
                            **_pin.summary(),
                            "final_stats": _pin.stats}
             report["autotune_pin"] = _pin_report

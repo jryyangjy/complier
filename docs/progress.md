@@ -6459,3 +6459,83 @@ atlc flag 毒性 / 无 pin 臂 .best_config 自污染）全部闭环，
 .best_config。下一步方向：将 .best_config 中和机制与三机制
 判别流程纳入 AI CompilePlan 搜索空间（robustness 维度），
 继续 Graph/Region/Kernel/Runtime 联合优化。
+
+## 10.87 Task 25z47 预备——robustness 契约纳入 CompilePlan
+## 搜索空间（常设指令"将验证有效的机制纳入 AI CompilePlan
+## 搜索空间"）+ B=1 全协议复跑预登记
+
+### 机制纳入（离线，已实施并测试）
+
+25z43/45/46 验证有效的三组件 robustness 协议成为编译契约的
+一等公民（不是可选性能轴）：
+
+1. **plan.py**：`RobustSpec`（private_fresh_cache_dir /
+   atlc_default / bc_neutralized，默认全 True）+
+   `CompilePlan.robust` 字段（from_dict/to_dict 往返）。
+   `validate()`：**携带 autotune_pin 的 plan 强制要求完整协议**
+   （缺任一组件 → problem 并指名缺失项）；无 pin 时协议惰性。
+   `execution_dict()` **不含** robust：pin plan 被 validate()
+   强制为完整协议（有效 pin plan 之间不存在执行方差），无 pin
+   时惰性——仅 robust 不同的两个 plan 运行同一程序，必须共享
+   一个测量（Task 0.1 语义）。
+2. **compiler.py execute_plan**（执行侧强制 + 取证）：pin 安装
+   前 (a) plan.robust 不完整 → RuntimeError（兜住跳过 validate
+   的调用方）；(b) `torch._inductor.config.autotune_local_cache`
+   非默认 → RuntimeError（25z43 判决：flag 对表回放有毒）；
+   (c) report 记录 robustness 块（协议状态、atlc、cache_dir、
+   env 是否设置、install 中和的 .best_config 计数）。
+3. **ai_strategy.py**：`pin_table_info()` 暴露表的
+   `meta.robustness`（None = 未经全协议盖章）；autotune_pin
+   scope_desc 追加 ROBUSTNESS CONTRACT 段落（三机制 + 三组件，
+   AI 据此优先选择带完整协议记录的表）。robust 字段**不在**
+   任何 arm 的决策 scope 内——它是编译器侧契约，AI 无法
+   （也无需）削弱它。
+4. **task25z28_capstone.py**：ROBUST_ADOPTED 盖章追加
+   `meta.robustness`（三组件状态**诚实记录**：
+   `--kill-local-cache true` 会盖出 atlc_default=False，
+   协议不完整状态对 pin_table_info 消费者可见）。
+5. **B=2 表回填**：`autotune_pin_b2_t25z38_exh_h1.json` 的
+   meta.robustness 由 job 29926 真实协议记录回填（私有目录
+   flowspec_pin_ind_tqqzlm0y、atlc=True、3 次中和事件各 27 个
+   文件、目录残留 0），validated_by 注明"回填自 t25z46 运行
+   记录"（该运行先于自动盖章代码落地）。B=1 表**不回填**——
+   25z28/25z33 运行于中和修复之前，未在全协议下验证，诚实
+   状态 = None，待 t25z47 复跑盖章。
+
+### 离线测试（login node，CPU-only，18/18 PASS）
+
+tests/test_robust_plan.py（新增 8 项）：RobustSpec 默认/往返/
+不完整；plan 默认携带完整协议 + 序列化往返；无 pin 协议惰性
+（不触发校验、不移动指纹）；pin + 完整协议合法；pin + 任一
+组件 False → problem 且指名缺失项；execution_dict 排除 robust；
+ai_strategy parse_plan 携带契约且 robust 键在全部 4 个 arm 均
+越界拒绝；render_prompt 含 ROBUSTNESS CONTRACT；
+pin_table_info 含 robustness 键。回归：tests/test_plan.py 10 项
+全过。验证方式：环境无 pytest，内联 runner 逐函数执行
+（importlib file-path 加载）；py_compile 覆盖 plan/compiler/
+ai_strategy/capstone。compiler.py 执行侧强制（atlc raise +
+robustness report）由下一次 GPU 运行（t25z47）实测验证。
+
+### task25z47 预登记（B=1 H_triton7 全协议复跑）
+
+目的：(1) 新 install() 代码（.best_config 中和）对 B=1 golden
+的回归检查——B=1 deliverable 的盖章（25z28/25z33）先于该代码；
+(2) 用新盖章代码给 B=1 交付表盖 meta.robustness，完成双工作
+负载的协议闭环。协议 = 25z28 原样（复用 task25z28 sbatch
+case，提交时注入）：table
+`results/autotune_pin_denoise_t25z26_hybrid.json`、ref-hash
+0bbe4907db1c94c4、policy exhaustive_hybrid、workload B=1、
+tag t25z47、replays 3、rounds 5、iters 30、warmup 5、win-ms
+-0.3、FX_GRAPH_CACHE=0、EXHAUSTIVE；另设 FLOWSPEC_PIN_CACHE_BASE
+指向 artifact 目录（取证可查）。
+
+预期：V 臂 golden 0bbe4907db1c94c4 ×3 replays（B=1 第 N 次
+复现）；5 个 P-hybrid 臂全 golden（B=1 从未漂移，中和修复下
+不应漂移）；ROBUST_ADOPTED，median ≤ −0.3ms（25z28 实测
+−1.497ms）；表盖章 meta.robustness（atlc_default=True，私有
+目录）+ gate_verified 更新为 t25z47 provenance。
+
+判读：V != golden → install() 回归（查日志中和行与 cache_dir
+解析——25z46 已实测该代码路径在 B=2 正常）；P 臂漂移 →
+25z44 类（中和下不应发生，升级取证）；性能显著异于 −1.497ms
+→ 板间/时段差异记录在案，不改判据。
