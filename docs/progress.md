@@ -6744,3 +6744,67 @@ test_prompt_scoped 更新为新 scope 列表（旧断言写死 ['graph_passes']�
   .best_config，H2 前中和触发（24 files）——机制按预期工作。
 - 探针完成后：按预登记判读 → t25z33_realloc 全协议复跑（B=1 实际
   最优，Phase VIII §1）。
+
+## §10.90 Task 25z48 探针 CLOSED：NO_REPRO（第三块板全 FAST）；t25z49 = t25z33_realloc 全协议复跑 + instrument（双目的提交）
+
+### 探针结果（job 29999，板 3fe4797c——第三块板，墙钟 17:46，exit 0）
+
+| 臂 | p50/p95 | 分类 | hash | gate | skips_d | rerec_d | eager | inv |
+|---|---|---|---|---|---|---|---|---|
+| H1_hybrid | 18.651/18.779 | FAST | golden | PASS | 0 | 0 | 12 | 全 SUCCESS |
+| B1_base | 23.012/27.462 | FAST | ec76d77a | PASS | 0 | 0 | 12 | 全 SUCCESS |
+| H2_hybrid | 18.195/18.286 | FAST | golden | PASS | 0 | 0 | 12 | 全 SUCCESS |
+| B2_base | 18.735/27.109 | FAST | ec76d77a | PASS | 0 | 0 | 12 | 全 SUCCESS |
+| H3_hybrid | 18.658/23.394 | FAST | golden | PASS | 0 | 0 | 12 | 全 SUCCESS |
+| B3_base | 20.096/27.391 | FAST | e7e61706 | PASS | 0 | 0 | 12 | 全 SUCCESS |
+
+判读（预登记）：**NO_REPRO** —— 全臂 FAST（p50<25ms），t25z47 双峰未
+复现。所有 instrument 面安静：cudagraph_skips 增量全 0、num_rerecord
+增量全 0、check_invariants 全 SUCCESS（无 *IdxMismatch）、run_eager
+恒 12（warmup 相位常量 = 健康 replay 模式）、时钟稳定/上升（无 drop）、
+显存正常。数值侧：H 臂 golden×3、gate PASS×6、numerics_anomaly=false。
+中和机制 3 次触发（各 24 files，B=1 计数）。
+
+### 解读
+
+1. t25z47 双峰不是确定性机制在相同结构下必现的现象。候选解释（未
+   判别）：(a) 板 cf366ddb 特有瞬态状态；(b) 需要 capstone 更长序列
+   （11 臂 + V×3 + base 重 autotune 交错）才触发的状态累积；(c) 随机。
+2. 探针内 base 臂 p50 散布 18.7-23.0（同板同代码）：base 臂无 pin、
+   每臂重 benchmark → 内核抽取不同 → 时序差异属正常 autotune 方差，
+   与双峰异常（同比特流 1.72×）形态不同。hybrid 臂（pin，内核固定）
+   18.2-18.7 紧分布——与 25z28/25z46 的紧模式一致。
+3. 统一入口私有缓存路径实测确认：harness 约定目录（flowspec_pin_ind_
+   前缀）被 execute_plan 入口接受（plan.autotune_pin 为空的 harness
+   安装模式下入口惰性——设计如此；plan 字段模式才触发入口建立/raise）。
+
+### 升级路径（预登记 NO_REPRO 分支）：t25z49
+
+按预登记升级 = 带 instrument 的完整 capstone 复跑。t25z33_realloc
+全协议复跑（Phase VIII §1 要求，B=1 实际最优）本就是完整 capstone
+复跑 → 合并为一个作业（双目的），开 TASK25Z28_CG_INSTRUMENT=1
+（只读 skips/rerecord 增量，每臂时序循环前后）。若 t25z49 再现双峰，
+CG instrument 逐臂归因；若不现 → 干净交付数据 + 异常记录为
+板/瞬态相关（cf366ddb）。
+
+参数（复刻 t25z33 原声明结构）：
+- TABLE=results/autotune_pin_denoise_t25z33_realloc.json（policy
+  budget_reallocation，workload B=1，robustness=None 待本次盖章）
+- REF_HASH=c6868ca4e929bd86（t25z33 golden，与原 t25z33 capstone
+  protocol 一致）
+- BASE_TABLE=results/autotune_pin_denoise_t25z26_hybrid.json（配对
+  基线 = exhaustive_hybrid 表，复刻原 −0.089ms 声明的对比结构）
+- WIN_MS=−0.05（t25z33 原 win rule：细粒度对比定制阈值，非标准
+  −0.3；在结果 protocol 中自描述）
+- ROUNDS=13（原 13 轮 12/13 wins）、REPLAYS=3（标准协议，原为 2）、
+  ITERS=30、WARMUP=5、EXHAUSTIVE、FX_GRAPH_CACHE=0、私有目录
+  FLOWSPEC_PIN_CACHE_BASE=artifacts/task25z49_t25z49、
+  --time=03:00:00（13 轮 ≈ 105min，2h 上限不够）
+
+预期：V×3 golden c6868ca4e929bd86 + _clean + gate + obsA==ref；
+13 配对轮 hybrid−base median ≤ −0.05ms（原 −0.089）→ ROBUST_ADOPTED
++ 表盖章 meta.robustness/gate_verified（补齐 robustness=None）；
+每臂 cg_skips_delta/cg_rerecord_delta 在案（双峰判别）。
+判读风险：若双峰再现且 CG instrument 显示 skips/rerec 均 0 →
+OTHER_MODE 分支（profiler launch census 下一层）；性能数被污染则
+盖章附 perf_caveat（同 t25z47 处理）。
