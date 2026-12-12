@@ -1067,6 +1067,57 @@ case "$PHASE" in
             --warmup "${TASK25Z39_WARMUP:-5}" \
             --replays "${TASK25Z39_REPLAYS:-3}" \
             --win-ms "${TASK25Z39_WIN_MS:--0.05}" ;;
+    task25z40)
+        # Phase VII Task 25z40: task25z39 V_FAIL root-cause ISOLATION
+        # (diagnostic, pre-registered in §10.79). 25z39 facts: the EXH+H1
+        # table replayed deterministically (8 arms bit-identical, fully
+        # table-served: 400/400 GEMM + 404/404 pw + 200/200 fusion +
+        # 336/336 pad, ZERO native fallback) yet its hash diverged from
+        # the golden d83f056284da2262 produced by the 25z38 RP child;
+        # B=1 precedent says the child-vs-capstone env gap alone is NOT
+        # fatal (25z28 capstone reproduced its golden bit-identically).
+        # Arm 1: capstone V-only (1 replay, no P rounds — the 25z39 P
+        # base arm was INVALID anyway: H1_top4 under EXHAUSTIVE = 113
+        # misses/13 rebmks) with FRESH per-job cache dirs (child-env
+        # equivalent) + --forensics + ref-hash canary.
+        # Arm 2: h26 child RP rerun against the SAME full_table.json in
+        # fresh cache dirs (golden-stability control; h26.child now dumps
+        # forensics too).
+        # Interpretation: arm1==d83f -> warm SHARED cache state caused the
+        # divergence; arm1==6733 & arm2==d83f -> the child env is the
+        # outlier; forensics (served-vs-recorded winners, subset flags, pw
+        # census) pinpoint decision-level drift in either case.
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        export FLOWSPEC_BATCH=2
+        _R=/cluster/data/users/yjy/FlowSpec/artifacts/task25z40_${TASK25Z40_TAG:-t25z40}_$$
+        mkdir -p "$_R/cap/triton" "$_R/cap/inductor" "$_R/cap/xdg" \
+                 "$_R/child/triton" "$_R/child/inductor" "$_R/child/xdg"
+        echo "=== task25z40 arm1: capstone V-only, fresh caches, forensics ==="
+        rc1=0
+        ( export TRITON_CACHE_DIR="$_R/cap/triton" \
+                  TORCHINDUCTOR_CACHE_DIR="$_R/cap/inductor" \
+                  XDG_CACHE_HOME="$_R/cap/xdg"
+          python benchmarks/task25z28_capstone.py \
+              --table results/autotune_pin_b2_t25z38_exh_h1.json \
+              --ref-hash d83f056284da2262 \
+              --policy exh_h1_constraint \
+              --workload B=2 \
+              --tag "${TASK25Z40_TAG:-t25z40}" \
+              --replays "${TASK25Z40_REPLAYS:-1}" \
+              --rounds 0 \
+              --forensics ) || rc1=$?
+        echo "=== task25z40 arm1 rc=$rc1 ==="
+        echo "=== task25z40 arm2: h26 child RP rerun (golden stability) ==="
+        rc2=0
+        ( export TRITON_CACHE_DIR="$_R/child/triton" \
+                  TORCHINDUCTOR_CACHE_DIR="$_R/child/inductor" \
+                  XDG_CACHE_HOME="$_R/child/xdg"
+          python benchmarks/task25z26_hybrid_attrib.py --child --role RP \
+              --table /cluster/data/users/yjy/FlowSpec/artifacts/task25z26_t25z38_H1exh_att1_1797025718/full_table.json \
+              --json-out "$_R/child/child_rerun_RP.json" ) || rc2=$?
+        echo "=== task25z40 arm2 rc=$rc2 ==="
+        echo "=== task25z40 done: artifacts=$_R ===" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,

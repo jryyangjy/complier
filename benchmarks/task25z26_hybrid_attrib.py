@@ -279,6 +279,11 @@ def child(json_out: Path, role: str, table: str):
         rec["fusion_timings"] = {
             k: v for k, v in (p.table.get("fusion_timings") or {}).items()}
         rec["n_pw_frozen"] = len(p.table.get("pointwise") or {})
+        # Task 25z40: dump the forensic sink (GEMM hit served-vs-recorded
+        # winner drift + pw census). The child env always enables it
+        # (_patched __init__ sets forensics=[]); 25z38 captured it but
+        # never wrote it out, which blocked the 25z39 V_FAIL diagnosis.
+        rec["forensics"] = (p.forensics or [])[:5000]
         if role == "FRZ":
             # dump the FULL served table (forced GEMM + frozen pw + fusion)
             full = {"format": PIN_FORMAT, "meta": dict(p.meta),

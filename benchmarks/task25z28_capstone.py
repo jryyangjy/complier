@@ -97,11 +97,26 @@ def _plan(denoise_mode: str, table: dict | None) -> dict:
 
 
 def _clean(ps: dict) -> bool:
+    # Task 25z40: strict zero-native requirement. A deterministic pin
+    # replay must serve EVERY decision from the table; ANY native fallback
+    # (passthrough/pw_native/pad_native/bmt_native/pad_unknown) reads
+    # environment state (on-disk caches) and silently breaks cross-job
+    # reproducibility — 25z39 showed the old _clean missed these holes.
+    # (pw_recompile / pw_cache_bypass are NOT violations: recompile is
+    # bit-safe per the B=1 25z28 capstone, and cache_bypass is the
+    # expected pin-mode forced-miss counter.)
     return (ps.get("misses", 1) == 0 and ps.get("pw_freeze", 1) == 0
             and ps.get("rebmk", 1) == 0
             and ps.get("hits") == ps.get("lookups")
             and ps.get("pw_hits") == ps.get("pw_lookups")
-            and ps.get("fusion_freeze", 1) == 0)
+            and ps.get("fusion_freeze", 1) == 0
+            and ps.get("passthrough", 1) == 0
+            and ps.get("pw_native", 1) == 0
+            and ps.get("pad_native", 1) == 0
+            and ps.get("bmt_native", 1) == 0
+            and ps.get("pad_unknown", 1) == 0
+            and ps.get("fusion_hits") == ps.get("fusion_lookups")
+            and ps.get("pad_hits") == ps.get("pad_gets"))
 
 
 def main():
@@ -131,6 +146,13 @@ def main():
                          "table vs H_triton7). Requires the EXHAUSTIVE env "
                          "(already asserted). The stamp records which "
                          "baseline the median diff is against.")
+    ap.add_argument("--forensics", action="store_true",
+                    help="Task 25z40: enable the AutotunePin forensic sinks "
+                         "(GEMM hit served-vs-recorded winner drift + pw "
+                         "census) and dump them per arm into the results "
+                         "JSON. Diagnoses silent subset-drift / pw "
+                         "provenance when a replay is deterministic but "
+                         "hash-divergent from its golden.")
     args = ap.parse_args()
 
     global torch
@@ -181,6 +203,13 @@ def main():
         "gate": "task25c.gate_check (never-relaxed)",
         "search_space": "EXHAUSTIVE (required for hybrid kept winners)",
         "fx_graph_cache": "0 (forced)",
+        # Task 25z40: record the ACTUAL cache dirs — the 25z39 V_FAIL
+        # isolation hinges on shared-warm vs fresh-per-job cache state.
+        "cache_dirs": {
+            "torchinductor": os.environ.get("TORCHINDUCTOR_CACHE_DIR"),
+            "triton": os.environ.get("TRITON_CACHE_DIR"),
+            "xdg": os.environ.get("XDG_CACHE_HOME")},
+        "forensics": args.forensics,
         "perf_base": str(args.base_table) if args.base_table
                      else "reduce-overhead",
         "win_rule": f"median (hybrid-base) p50A <= {args.win_ms}ms AND "
@@ -199,6 +228,13 @@ def main():
              for m in ("reduce-overhead", "max-autotune")}
     for p in plans.values():
         assert not p.validate()
+
+    def _mk_pin(path):
+        pin = AutotunePin(AutotunePin.load(path, strict_meta=False),
+                          mode="pin")
+        if args.forensics:
+            pin.forensics = []
+        return pin
 
     def numerics_check():
         bits, om, finite = {}, {}, True
@@ -248,6 +284,8 @@ def main():
             gc.collect(); torch.cuda.empty_cache()
         if wrapper is not None:
             rec["pin_stats"] = dict(wrapper.stats)
+            if wrapper.forensics is not None:
+                rec["forensics"] = wrapper.forensics[:5000]
         torch.cuda.synchronize()
         time.sleep(2)
         return rec
@@ -257,9 +295,7 @@ def main():
         # ---- phase V: robustness (N fresh pin replays) -------------------
         v_hashes = []
         for i in range(args.replays):
-            pin = AutotunePin(AutotunePin.load(table_path,
-                                               strict_meta=False),
-                              mode="pin")
+            pin = _mk_pin(table_path)
             r = one_arm(f"V_pin{i}", "max-autotune", pin)
             out["phase_V"].append(r)
             persist()
@@ -299,15 +335,12 @@ def main():
             for aname in order:
                 if aname == "base":
                     if args.base_table:
-                        bpin = AutotunePin(AutotunePin.load(
-                            args.base_table, strict_meta=False), mode="pin")
+                        bpin = _mk_pin(args.base_table)
                         r = one_arm(f"P{rnd}_base", "max-autotune", bpin)
                     else:
                         r = one_arm(f"P{rnd}_base", "reduce-overhead", None)
                 else:
-                    pin = AutotunePin(AutotunePin.load(table_path,
-                                                       strict_meta=False),
-                                      mode="pin")
+                    pin = _mk_pin(table_path)
                     r = one_arm(f"P{rnd}_hybrid", "max-autotune", pin)
                 rrec["arms"][aname] = r
                 persist()

@@ -5682,3 +5682,106 @@ vs H1_top4（B=2，交替轮次，CUDA-event p50，n≥5）：
 - capstone（job 29905，win-ms −0.05 预登记）将实测 e2e paired
   median diff；predicted 16.70µs 是 per-slot-sum 口径，e2e 影响
   取决于每 predict 的 kernel 调用次数（denoise 10 步）。
+
+## 10.79 Task 25z39 capstone V_FAIL（job 29905）—— 全量诊断 → task25z40 隔离实验预登记
+
+### 结果（results/task25z28_capstone_t25z39.json，未提交 → 本节随附提交）
+
+**V 阶段**：EXH+H1 表 3 次重放位一致（hash 6733d9122218f92c，
+V0=V1=V2=P 全部 5 个 hybrid arm 共 8 arm 位一致），**但 ≠ golden
+d83f056284da2262**，gate=False（obsA=0.034481≥0.03，obsB=0.047367
+—— unconstrained 样貌甚至更差：B 高于 25z36 任何一次 unconstrained
+draw 的 0.0339）。ref_A_match=False → V_FAIL。
+
+**P 阶段**：hybrid p50 ≈ 23.9ms vs base(H1_top4) ≈ 22.4ms，
+median diff +1.526ms（预测 −16.70µs）—— 但 **P 对比整体无效**（见下）。
+
+### 诊断一：P 阶段 base arm 结构性无效（新发现的 harness 缺陷）
+
+P-base（H1_top4 表）在 EXHAUSTIVE 下：**gemm 287/400，miss=113，
+rebmk=13** —— job 日志中 13 个实时 "AUTOTUNE mm/addmm/bmm …
+benchmarking takes 4.7–19.1s … 265–841 choices" 块全部来自 P-base。
+H1_top4 的槽是 DEFAULT 空间捕获的；EXHAUSTIVE 候选集是其**超集**
+→ 命中要求"当前全部候选都在记录槽内"→ KeyError → miss（100 个
+benchmark=None 返回空 timings + 13 个 rebmk 实时基准）。base arm
+的选择是随机基准驱动的（obsA 逐轮漂移 0.0426/0.0433/0.0397×3，
+全部 gate FAIL）。**+1.5ms 是"表驱动确定性 arm vs 随机重基准 arm"
+的无效对比。** sbatch 注释假设" winners 在 EXHAUSTIVE 下都存在"
+对 winner 成立、对**全候选覆盖**不成立 —— 预登记的 paired 设计
+本身有缺陷（两个表的捕获空间不同，不能在同一 search-space 进程
+里 paired）。修复方向（V 解决后再定）：分空间分 job 比较，或
+EXH+H1 vs reduce-overhead 基线 + 引用 25p H1_top4 的 DEFAULT 空间
+历史数字。
+
+### 诊断二：V 阶段离线穷尽排查（全部排除）
+
+| # | 假设 | 证据 | 结论 |
+|---|------|------|------|
+| 1 | 表内容不一致 | adopted == FRZ full_table == 子进程内存态（choices/pointwise/fusion/pad/bmt/descriptions 全等） | 排除 |
+| 2 | 代码栈差异 | 29904=1b95e70 vs 29905=9a91534：diff 仅 capstone/25z38 harness + docs + results + sbatch；ai_compiler/*、task25c、p2、run_smolvla 零改动 | 排除 |
+| 3 | 板卡差异 | 两 job 同 GPU-806baa89 | 排除 |
+| 4 | obs 输入差异 | build_batch 全部 generator= 驱动（rand/randint/randn），无全局 RNG；capstone 的 manual_seed(0) 无影响 | 排除 |
+| 5 | GEMM 候选数漂移 | 记录槽 13 槽尺寸（265/426/387×2/494×2/625×2/841×5）== capstone 环境 EXHAUSTIVE 实测候选数（P-base rebmk 日志逐 shape 对齐） | 排除（尺寸维度） |
+| 6 | 原生回退读共享缓存 | V0 全计数：passthrough=0 pw_native=0 pad_native=0 bmt_native=0 pad_unknown=0 freeze=0 rebmk=0 miss=0 —— 零回退，全表驱动 | 排除 |
+| 7 | pw_recompile 位不安全 | B=1 先例：25z28 capstone 42 recomp（child 0 recomp）位一致复现 golden 0bbe4907；B=2 capstone 44 recomp | 排除 |
+| 8 | pw lookup 计数差（child 2941 vs capstone 404） | B=1 同样量级差（child 2701 vs capstone 263）位一致 | 排除 |
+| 9 | plan 差异 | h26._plan_dict(B=2) == capstone._plan()（逐字段） | 排除 |
+
+V0 计数全干净但位发散 → 发散只能在**pin 决策点之外**，或**候选集
+成员（非尺寸）差异**（silent subset-drift：命中要求当前候选 ⊆ 记录
+槽，但 argmin 在子集上可能选出与记录 winner 不同的核 —— forensics
+探针正是为此设计，25z39 未启用）。
+
+### 诊断三：child-vs-capstone 环境差本身在 B=1 是无害的
+
+B=1 25z28：golden 来自 fresh-cache h26 child（25z26 H_triton7 RP），
+capstone（共享缓存 env.sh 默认 + 进程内多 arm + 42 recomp）位一致
+复现 —— child↔capstone 的环境差（fresh vs shared cache、子进程 vs
+进程内、hook 计数 profile）**单独不是致命因素**。B=2 却发散 →
+B=2 特有因素，或共享缓存中某个 B=2 相关条目在作怪，或 golden 本身
+是 29904 环境的偶发。
+
+### 附带发现（harness 备注）
+
+- V0 pw_cache_bypass=7922 vs V1/V2=0：V1/V2 未重新 codegen（进程内
+  复用 V0 编译产物）—— **"N 次 fresh-process 重放"名不副实**，是
+  进程内重放（只测进程内确定性，测不出跨环境漂移）。V0 本身是
+  进程内首个 arm（真 fresh），其发散是事实核心。
+- 旧 _clean 漏检 native 回退族（passthrough/pw_native/pad_native/
+  bmt_native/pad_unknown）—— 已扩展（25z39 数据回归：V/hybrid arm
+  仍 clean=True，P-base 翻为 False，B=1 25z28 无回归）。
+- h26.child 一直启用 forensics（_patched __init__）但从未写出 →
+  25z38 的 forensics 丢失；已加转储。
+
+### 剩余假设 + task25z40 预登记（隔离实验，双臂单 job）
+
+- **H1 共享缓存状态**：shared cache 中某条目（非已 patch 的决策点）
+  影响 B=2 位级结果。
+- **H2 golden 偶发**：d83f… 是 29904 环境（fresh cache + 子进程）
+  的偶发产物，表本身在标准部署环境不过 gate。
+- **H3 候选集成员漂移**（尺寸同、成员异 → subset-drift）。
+- **H4 进程内结构**（AOT_COUNTER 重置/共享 policy/多 arm）—— 对
+  V0（首 arm）不适用，优先级最低。
+
+**Arm 1**：capstone V-only（--replays 1 --rounds 0 --forensics
+--ref-hash d83f056284da2262）+ **fresh per-job 缓存目录**
+（Triton/Inductor/XDG 指向 task25z40 artifact 子目录，child-env
+等价）。**Arm 2**：h26 child RP 重跑同一 full_table.json（fresh
+缓存，golden 稳定性对照，含 forensics 转储）。
+
+判读：
+- arm1 == d83f… → **H1 证实**（缓存状态是根因）→ 查共享缓存中何
+  物作怪 + deliverable 需声明缓存环境约束；
+- arm1 == 6733… 且 arm2 == d83f… → **H2/H4**（child 环境是离群值，
+  golden 不稳）→ 表不作为 deliverable，EXH+H1 归档为机制证据，
+  B=2 deliverable 维持 H1_top4（DEFAULT 空间）；
+- arm1 == 6733… 且 arm2 ≠ d83f… → golden 不可复现，同上归档；
+- forensics（served-vs-recorded winner + subset 标志 + pw census）
+  在两臂中直接定位决策级漂移（H3 判据：winner_drift=True 或
+  n_cur < n_slot）。
+
+预登记结论规则（与 §10.78 stage-2b 一致，不放宽门限）：只有
+**fresh-cache capstone V_OK（位一致 + gate PASS + ref-hash 命中）**
+才能把 EXH+H1 定为 B=2 deliverable；其余情形 B=2 deliverable 维持
+H1_top4，EXH+H1 归档。性能对比（修复后的设计）在 V 问题解决后
+另行预登记。
