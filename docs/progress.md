@@ -7293,3 +7293,61 @@ cudagraph=true + denoise kv_clone=true 组合）——这些是**真实的随机
 - 作业：**30500（B=1）/ 30501（B=2）**（提交 d3ee612/36cdcb9 之后）。
 - 注意：重跑结果写回同一路径 results/task26_p8_methods_B{1,2}.json；
   首跑作废版已入 git 历史（36cdcb9），完成后新结果另行 force-add 提交。
+
+## §10.99 §5 完成：11 方法对比正式结果（jobs 30500/30501，2026-12-12）
+
+重跑（修复后）双批完成，ExitCode 0:0。报告全文：
+**docs/phase8_p8_methods_report.md**。要点：
+
+### 修复验证（§10.98 修复生效）
+
+- prescreen 崩溃消失：原 3 个 TypeError 臂全部正常编译
+  （random_778d 27.2 / random_e0f3 19.2 / budgeted_a9f5 30.0 @B=1，
+  316 候选 autotune 完整跑完）；
+- pin 泄漏消失：非 pin 臂无任何 pin 统计；pinned 臂 pin=Y 来自
+  executor report（B=1 best_manual lookups 400/400 hits, misses 0,
+  pw 2404/2404）；
+- 3 个 AcceleratorError 臂（cudagraph+denoise kv_clone=true）**跨
+  作业跨批次复现** → 确认为真实随机搜索负结果（capture 非法组合），
+  非 harness 缺陷。
+
+### 核心数字（p50，正常窗口）
+
+- **B=1**：eager 152.4 → tc_default 57.4 → ro 29.90 → stepwise 30.02
+  → **best_manual 18.20**（oracle）≈ **ai-full 18.31**（+0.109ms，
+  §10.96 噪声带内；launches 3459 < 3664 全场最低）。
+- **B=2**：官方三基线全部 gate=False（obsB 0.0489 ≥ 0.03，**跨两
+  作业复现**：首跑 0.0424 / 重跑 0.0489——B=2 基线数值还随作业
+  漂移 = Inductor autotune 选择随机性，pin 的可复现性论据）；
+  **best_manual 24.26** ≈ **ai-full 24.35**（+0.097ms；两臂
+  max_abs 逐位一致 0.0260——两条独立编写的 plan 路径产出相同
+  数值，互证）。
+- rules_auto_select 两批都独立选中 best_manual（= oracle）。
+
+### §5 论断（对应报告 F1–F6）
+
+1. **AI one-shot 达 oracle**：ai-full 与 best_manual 差 +0.1ms
+   （噪声带内），且 launches 更低、B=2 数值逐位一致；GPU 搜索
+   预算为 **0**（对比 random ~1213/1653s、budgeted ~412/470s 每批）。
+2. **跨层耦合量化**：单层臂全部不足——ai-region 快（−6.3ms）但
+   gate-FAIL（无数值轴，obsA 0.0310>0.03，且 parse_plan 合法上
+   禁止 region+高精度 pin 表搭配）；ai-kernel 无提速且 gate-FAIL；
+   ai-runtime 本会话≈中性；ai-graph −1.6ms。只有 ai-full 同时
+   满足快+过门控+launch 最低——这正是多层联合优化论据。
+3. **B=2 门控发现**：官方 torch.compile 基线在 B=2 错误预算下
+   系统性不过门控（两作业复现）；机制栈在 B=2 不仅是提速，
+   是通过正确性门控的必要条件。门限未动。
+4. 随机搜索最优 gate-pass 臂（B=1 19.22ms）仍高于 oracle ~1.0ms
+   且峰值内存最高（1315.8MB）；budgeted 轴未触及承重设置。
+5. 决策成本分离已按规格分报（one-shot vs 多候选搜索 + GPU 预算
+   + 最终性能三列分开）。
+
+### 提交
+
+- d3ee612/36cdcb9（§10.98 修复 + 作废保留）；本节 + 报告 + 新
+  结果 JSON（随后提交）。
+
+### 下一步（§4 收尾 + §6）
+
+- §4 跨层研究选题（embed_prefix 最大区域 6.47/9.22ms 为首选目标，
+  现在有了 §5 证据链支撑）；README Status 更新至 §5 完成。
