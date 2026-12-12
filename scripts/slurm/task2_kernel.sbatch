@@ -1479,6 +1479,18 @@ case "$PHASE" in
             --batch "${TASK27_BATCH:-1}" \
             --iters "${TASK27_ITERS:-30}" \
             --warmup "${TASK27_WARMUP:-5}" ;;
+    task28_vision)
+        # §4 probe 2: kernel breakdown INSIDE the batched vision-tower
+        # embed call (pin-coverage extension decision input).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        export FLOWSPEC_PIN_CACHE_BASE="${FLOWSPEC_PIN_CACHE_BASE:-/cluster/data/users/yjy/FlowSpec/artifacts/task28_vision_${TASK28_TAG:-t28}_$$}"
+        mkdir -p "$FLOWSPEC_PIN_CACHE_BASE"
+        python benchmarks/task28_vision_probe.py \
+            --table "${TASK28_TABLE:-results/autotune_pin_denoise_t25z33_realloc.json}" \
+            --tag "${TASK28_TAG:-t28}" \
+            --batch "${TASK28_BATCH:-1}" \
+            --calls "${TASK28_CALLS:-5}" ;;
     accept|diag|micro|paired|task3|task4|task5|task6|task6pass|task7)
         # TASK7_VISION (if set in the submit environment) is read directly from
         # os.environ by the task7 phase; no CLI plumbing needed.
