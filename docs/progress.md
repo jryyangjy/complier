@@ -7496,3 +7496,54 @@ job 30857 是 replay-only（无 in-job 配对基线臂）。**权威配对计时
 task31（可选确认）：单作业内配对 cur（t25z33 + cg_consolidated）vs
 ma+t30b1 表，验证 −1.08ms 在配对 harness 下随表复现；若复现则按
 25z28 惯例做 ROBUST_ADOPTED 全套（workload meta 已有）。§4 收尾评估。
+
+## §10.103 task31：VISION_PIN_ROBUST_ADOPTED — 配对确认 −1.237ms median 5/5，vision-pin 表正式采纳（2026-12-12）
+
+### 实验（job 30888，B=1，板卡 40c915e4，5 轮交替配对，约 51 分钟）
+
+harness：benchmarks/task31_vision_pin_pair.py（预注册判据
+VISION_PIN_ROBUST_ADOPTED / DET_UNSTABLE / NO_REPRO / GATE_BLOCKED）。
+臂：cur = t25z33 + cg_consolidated（现交付系统）；mapin =
+autotune_pin_vision_ma_t30b1 + cg_consolidated_ma（§10.102 的确定性
+vision 表）。每安装记录 E2E p50/p95、embed 区域、6-obs 位哈希 +
+never-relaxed 门控、executor pin 统计（无 harness 级安装，§10.98）。
+新增 in-job 检查：mapin 与 cur 各自的位哈希跨全部 5 次独立安装一致。
+
+### 结果：ROBUST_ADOPTED，且一致性超出预期
+
+- **计时**：diffs(mapin−cur) = [−1.310, −1.331, −1.189, −1.237, −1.202]，
+  **5/5 全赢，中位 −1.237ms**（与 task29 快板 −1.076 同向且略大；
+  ≥1ms 差按 §10.96 属方向稳健区）。embed 区域 cur 6.005–6.067 vs
+  mapin 4.922–4.946（spread 0.024ms）。
+- **门控**：10/10 安装 PASS，两臂 misses=0（cur 400/400、mapin 546/546）。
+- **确定性（新证据）**：mapin 与 cur 的 6-obs 位哈希**各自跨全部 5 次
+  独立安装一致**；mapin 的 obs_max_abs 与位哈希和 task30 重放
+  **完全相同**（9fa37df3d834e562... —— 跨 2 作业、2 块板
+  806baa89+40c915e4 的金标准复现）；cur 的 obs 与 t25z33 表内记录的
+  gate_verified 值逐项一致。
+- **板卡注记**：本作业落在 40c915e4（此前未表征的板）；全程无
+  双峰异常迹象（所有臂 fast 区间、spread 紧）。权威快板配对声明
+  仍并列记录 task29 的 −1.076ms（806baa89）。
+- **判定**：`VISION_PIN_ROBUST_ADOPTED`（预注册第一分支）。
+
+### 采纳（25z28 惯例）
+
+- 表 `results/autotune_pin_vision_ma_t30b1.json` meta.gate_verified 追加
+  `paired_confirmation` / `n_paired_rounds=5` / `paired_median_diff_ms=−1.237`；
+  policy/workload/parent_table meta 此前已有。
+- **B=1 交付栈更新**：denoise 侧不变（t25z33）+ 新增 vision 层
+  （cg_consolidated_ma scope + t30b1 表）→ 在既有 −1.59ms 派生栈之上
+  再 −1.24ms（配对，板 40c915e4；task29 快板佐证 −1.08ms）。
+- 机制注册表 `vision_slot_pin_capture` 条目更新为含配对确认。
+
+### 工件与提交
+
+- 结果 results/task31_vision_pin_pair_t31.json（force-add）；
+  harness+sbatch 先行提交（3d64427）；表盖章更新随本提交。
+
+### 下一步
+
+§4 收尾评估：embed/vision 跨层线（task27→28→29→30→31）已闭环
+（归因→探针→ma 收益→确定性表→配对采纳）。候选后续：B=2 的
+vision-pin 复制（B=2 embed 8.57ms 占比更高，但需先建 B=2 门控
+envelope 下的捕获/验证流程）；或转向 §4 其余未动线。
