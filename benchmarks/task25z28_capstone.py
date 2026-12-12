@@ -153,6 +153,18 @@ def main():
                          "JSON. Diagnoses silent subset-drift / pw "
                          "provenance when a replay is deterministic but "
                          "hash-divergent from its golden.")
+    ap.add_argument("--kill-local-cache", choices=("true", "false"),
+                    default="true",
+                    help="Task 25z43 factorial axis: 'true' (25z42 fix) "
+                         "forces config.autotune_local_cache=False at "
+                         "startup AND in every pin install (kills the "
+                         "worker .best_config / PersistentCache-local read "
+                         "surfaces, at the cost of a codegen-visible meta "
+                         "change); 'false' restores the golden-run default "
+                         "(25z40/25z41-C both ran atlc=True). The private "
+                         "inductor cache dir (below) is ALWAYS on — it is "
+                         "the proven golden condition; this flag isolates "
+                         "whether the meta change itself has side effects.")
     args = ap.parse_args()
 
     global torch
@@ -175,13 +187,43 @@ def main():
     # the pin's atoc/cdt hooks serve the table. The pin install sets this
     # too; setting it here covers any pre-pin compilation (the ref forward
     # is eager today, but a future protocol change must not reopen the
-    # hole) and makes the run cache-dir independent (25z41: shared
-    # TORCHINDUCTOR_CACHE_DIR diverged without it — 13 prefill pw kernels
-    # served stale single-configs by the unpatched workers).
+    # hole). NOTE (25z43): the leak kill alone is NOT sufficient — the
+    # 25z42_a replay (flag on, shared cache) still diverged (bcec) because
+    # the ambient shared TORCHINDUCTOR_CACHE_DIR contaminates compile-time
+    # autotune decisions through several surfaces (stale .best_config for
+    # prefill pw, PersistentCache-local GEMM timings, era-mixed template
+    # module keys). The private fresh cache dir below is the proven golden
+    # condition (25z40 arm1 / 25z41 armC); --kill-local-cache is the
+    # factorial axis that isolates any residual meta-change side effect.
     import torch._inductor.config as _inductor_config
-    _inductor_config.autotune_local_cache = False
-    print("autotune_local_cache forced False (25z42 worker-leak kill)",
-          flush=True)
+    if args.kill_local_cache == "true":
+        _inductor_config.autotune_local_cache = False
+    print(f"autotune_local_cache={_inductor_config.autotune_local_cache} "
+          f"(--kill-local-cache={args.kill_local_cache})", flush=True)
+
+    # Task 25z43: PRIVATE fresh inductor cache dir, set at process startup.
+    # Why startup (not AutotunePin.install): AsyncCompile.process_pool() is
+    # lru_cache(1) — the SubprocPool workers are spawned ONCE per process
+    # and inherit TORCHINDUCTOR_CACHE_DIR at first pool creation; a later
+    # per-install redirect would leave the workers on the stale dir.
+    # Evidence chain: fresh inductor dir reproduces the golden hash twice
+    # (25z40 arm1 all-fresh; 25z41 armC fresh-ind + shared-triton), while
+    # every shared-dir run diverged under BOTH atlc states (25z41_a=6733,
+    # 25z42_a=bcec; 25z39-era modules show 27pw+8tem -> 26pw+13tem /
+    # 27pw+12tem structure drift with atlc=True). Structure is a function
+    # of compile-time autotune winners: tem kernels bake config_args into
+    # the module source, TritonTemplateCaller.hash_key = name + template
+    # module PyCodeCache key — so warm-era contamination flips template-vs
+    # -ATen picks and cascades (candidate-hash partial-slot misses ->
+    # rebmk -> flips -> new kernel names -> table keys miss). Triton cubin
+    # cache stays shared (25z41 armC proved it benign; keeps compiles fast).
+    import tempfile as _tempfile
+    _AMBIENT_IND = os.environ.get("TORCHINDUCTOR_CACHE_DIR")
+    _ISO_BASE = os.environ.get("FLOWSPEC_PIN_CACHE_BASE")
+    _IND_ISO = _tempfile.mkdtemp(prefix="flowspec_pin_ind_", dir=_ISO_BASE)
+    os.environ["TORCHINDUCTOR_CACHE_DIR"] = _IND_ISO
+    print(f"inductor cache isolated: ambient={_AMBIENT_IND} "
+          f"-> private={_IND_ISO}", flush=True)
 
     from p2_multilevel import load_policy
     from run_smolvla import build_batch
@@ -222,10 +264,14 @@ def main():
         # Task 25z42: the worker .best_config kill — recorded so a results
         # JSON is self-describing about which cache surfaces were live.
         "autotune_local_cache": _inductor_config.autotune_local_cache,
+        "kill_local_cache_flag": args.kill_local_cache,
         # Task 25z40: record the ACTUAL cache dirs — the 25z39 V_FAIL
         # isolation hinges on shared-warm vs fresh-per-job cache state.
+        # Task 25z43: torchinductor is the PRIVATE isolated dir; the
+        # ambient value is recorded alongside for the isolation record.
         "cache_dirs": {
             "torchinductor": os.environ.get("TORCHINDUCTOR_CACHE_DIR"),
+            "torchinductor_ambient": _AMBIENT_IND,
             "triton": os.environ.get("TRITON_CACHE_DIR"),
             "xdg": os.environ.get("XDG_CACHE_HOME")},
         "forensics": args.forensics,
@@ -250,7 +296,9 @@ def main():
 
     def _mk_pin(path):
         pin = AutotunePin(AutotunePin.load(path, strict_meta=False),
-                          mode="pin")
+                          mode="pin",
+                          isolate_local_cache=(
+                              args.kill_local_cache == "true"))
         if args.forensics:
             pin.forensics = []
         return pin
@@ -305,6 +353,10 @@ def main():
             rec["pin_stats"] = dict(wrapper.stats)
             if wrapper.forensics is not None:
                 rec["forensics"] = wrapper.forensics[:5000]
+            # Task 25z43: persist GEMM miss detail — the 25z42_a replay had
+            # 113 misses (100 benchmark=None partial-slot + 13 rebmk) that
+            # were undiagnosable because miss_detail stayed in-process.
+            rec["miss_detail"] = wrapper.miss_detail[:500]
         torch.cuda.synchronize()
         time.sleep(2)
         return rec

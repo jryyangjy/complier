@@ -5989,3 +5989,137 @@ PyCodeCache.load 不受 FX_GRAPH_CACHE 门控但内容寻址；codegen/triton
 
 **deliverable 决策维持冻结**（§10.79/§10.80 规则不变）：task25z42
 双臂 V_OK 之前，EXH+H1 不定为 B=2 deliverable；H1_top4 维持现状。
+
+## 10.82 Task 25z42 V_FAIL（job 29908）—— 泄漏修复有效但共享 inductor 目录仍是
+## 污染源；结构漂移归因（flag 无辜）+ 私有缓存目录修复 + task25z43 因子预登记
+
+### 25z42 实测结果（双臂均 V_FAIL）
+
+- **Arm A（B=2，atlc=False，共享缓存）**：obsA=**bcec5b8f77f44533**
+  （golden d83f056284da2262 未复现）；gate FAIL 首个违规
+  **obsB=0.034246 >= max(0.03, env 0.023455+0.005)**；misses=113、
+  pw_freeze=26、rebmk=13、fus_freeze=8、pw=2493/2519、gemm=287/400；
+  install_s=22.6、wall_s=498.6。
+- **Arm B（B=1，atlc=False，共享缓存）**：obsA=**2b0e03ea886bb0fd**
+  （golden 0bbe4907db1c94c4 未复现）；gate FAIL **obsC=0.036092 >=
+  max(0.03, env 0.030014+0.005)**；misses=113、pw_freeze=21、
+  rebmk=13、fus_freeze=4、pw=2276/2297、gemm=287/400；
+  install_s=22.2、wall_s=440.3。
+- 结果 JSON 已提交：`results/task25z28_capstone_t25z42_{a,b}.json`。
+
+### 再诊断 1 —— 25z42 修复**机械上完全生效**（泄漏面已闭合）
+
+- `.best_config` census pre/post **零增量**（sbatch 内计数，
+  save_cache_hook=None 生效，pinned 运行不写共享缓存）。
+- atoc hook 重新武装；pw lookups 恢复 **2519/2297**（25z41_a 仅
+  404）——worker 不再用 stale 单候选绕过 hook；**零静默 kernel**。
+- 即：§10.81 的 worker `.best_config` 泄漏修复本身无误。两臂仍
+  发散 ⇒ 存在**第二个独立污染面**（共享 inductor 目录本体）。
+
+### 再诊断 2 —— flag 无辜：结构漂移与 atlc 无关（决定性证据）
+
+- 25z39-era 共享缓存模块 `3f/c3fpl3` + `4z`（**atlc=TRUE** 时代产物）
+  携带与 25z42_a 的 `vu/cvue2oxg` + `7v/c7vepzpz`（atlc=False）**完全
+  相同的 26pw+13tem 模板 stem 集合** ⇒ 结构漂移在两种 flag 状态下
+  都出现，flag 不是原因。
+- torch 2.9.1 源码审计：`autotune_local_cache` 仅 7 个使用点
+  （codecache.py:307 PersistentCache local JSON；autotune_cache.py:
+  83/176/357；config.py:122；codegen/triton.py:3995 inductor_meta
+  bake；mock_cache 测试专用）——**无任何点 gate 模板生成/codegen
+  结构**。flag 只影响 `.best_config`/local-JSON 的读写。
+- 初版假设"flag 改变 fn.src ⇒ _pw_key 变化"**被证伪**：25z42_a 中
+  仅 3 个 kernel 同名 key 不匹配；`_pw_key = sha256(name+fn.src+
+  size_hints)` 对 flag 稳定。
+
+### 再诊断 3 —— 结构 = f(编译期 autotune 获胜者)；级联机制
+
+- tem kernel 把获胜 `config_args`（BLOCK_M/N/K、GROUP_M）**烘进模块
+  源码**的 inductor_meta（FixedGrid）；pw kernel 以
+  `@triton_heuristics.pointwise/persistent_reduction/template` 装饰
+  于模块加载期；pw benchmark 在 parent 侧首次 run() 执行（atoc hook
+  在此触发）。
+- **级联链**：`TritonTemplateCaller.hash_key`（select_algorithm.py:
+  2002）= `name.rsplit("_",1)[0]` + **模板模块的 PyCodeCache key**
+  ⇒ 候选 hash 依赖生成模板模块内容 ⇒ 共享缓存时代混杂（era
+  contamination）翻转候选 hash ⇒ 部分槽 miss ⇒ rebmk（现场 benchmark）
+  ⇒ template-vs-ATen 翻转 ⇒ 新 kernel 名 ⇒ 表 key miss ⇒ 结构级联
+  （27pw+8tem → 26pw+13tem / 27pw+12tem）。
+- 25z42_a miss 分解：113 = **100 benchmark=None partial**
+  （make_precompile_fn 的 precompile-skip 检查，select_algorithm.py:
+  2706，selection-harmless）+ **13 rebmk**（日志 benchmark 行
+  841×5、625×2、494×2、387×2、426×1、265×1）；26 pw freezes（23 个
+  新名字，via=greedy/coordesc）；8 fusion freezes（15 个 fusion 源
+  vs golden 7）；287 GEMM hits 全为 full-slot **winner_drift=0**
+  （与 golden 同 13 个 key）。
+- 共享缓存考古：golden artifact 键 `pe/cpe4guq`（27pw+8tem）**不存在**
+  于共享缓存；但共享缓存中存在 **4 个 golden 结构（27pw+tem=8）模块
+  位于不同 key**（b4/cb44giy、kh/ckhdiv6、72/c72mmy、pe/cpegvous）
+  ——PyCodeCache key = code_hash(source)，同构不同键 ⇒ era 混杂。
+  25z41_a 零写入窗口即 PyCodeCache-hit 了其中一个。
+
+### 再诊断 4 —— 共享 inductor 目录 = 唯一根因（证据链闭合）
+
+- **fresh inductor 目录两次复现 golden**：25z40 arm1（全 fresh）与
+  25z41 armC（fresh-ind + **shared-triton**）均 d83f V_OK ⇒ 共享
+  **triton cubin 缓存无辜**，污染面在 inductor 目录（PersistentCache
+  local JSON 的 GEMM timings、era 混杂模板模块键、.kernel_perf
+  fusion timings 等多表面）。
+- 共享目录运行在**两种 flag 状态下全部发散**：25z39 / 25z41_a=6733
+  （atlc=True）、25z42_a=bcec / 25z42_b=2b0e（atlc=False）。
+- **实现约束**：`AsyncCompile.process_pool()` 是 `lru_cache(1)`
+  （async_compile.py:240）——SubprocPool worker 每进程仅 spawn 一次、
+  在首次 pool 创建时继承 `TORCHINDUCTOR_CACHE_DIR` ⇒ **缓存隔离必须
+  在进程启动期、首次编译之前**，不能在 pin install 时做。
+
+### 修复实现（task25z43，已离线验证）
+
+- **改动 1** `benchmarks/task25z28_capstone.py`：
+  - 启动期（args 解析后、任何 torch 编译前）**无条件**创建私有
+    fresh `TORCHINDUCTOR_CACHE_DIR`：`tempfile.mkdtemp(prefix=
+    "flowspec_pin_ind_", dir=FLOWSPEC_PIN_CACHE_BASE)` 并覆写 env；
+    protocol 记录 `kill_local_cache_flag` 与
+    `cache_dirs.torchinductor_ambient`（原环境值）。
+  - 新参数 `--kill-local-cache true|false`（默认 true）：true =
+    25z42 行为（启动 + pin install 双重 atlc=False）；false = 恢复
+    golden-run 默认（25z40/25z41-C 均以 atlc=True 复现 golden）。
+    私有目录**恒开**——它是已证实的 golden 条件；flag 仅用于隔离
+    "meta 变更本身是否有副作用"这一残余变量。
+  - `one_arm` 增 `rec["miss_detail"] = wrapper.miss_detail[:500]`
+    落盘——闭合 25z42_a 的 113 misses 无法归因的盲区（partial vs
+    absent、具体 key/节点）。
+- **改动 2** `ai_compiler/autotune_pin.py`：`AutotunePin(...,
+  isolate_local_cache: bool = True)`；install() 仅在
+  `mode in ("pin","capture") and isolate_local_cache` 时翻 atlc；
+  `(_inductor_config, "autotune_local_cache", orig)` 还原条目
+  **无条件**保留。全部 **55 个调用点**核查兼容（全部关键字
+  mode=/record= 或 ≤3 位置参数；生产路径 compiler.py:1007 不受
+  影响；默认 True 保持 25z42 行为）。
+- **离线验证**：py_compile ✓（两文件）、bash -n ✓（sbatch）。
+
+### task25z43 预登记（4 臂因子设计，单 job）
+
+| 臂 | workload | --kill-local-cache | 预期 |
+|---|---|---|---|
+| A | B=2（exh_h1 表，golden d83f056284da2262） | true | d83f + V_OK |
+| B | B=2 | false | d83f + V_OK |
+| C | B=1（t25z26_hybrid 表，golden 0bbe4907db1c94c4） | true | 0bbe + V_OK |
+| D | B=1 | false | 0bbe + V_OK |
+
+全部 V-only（--replays 1 --rounds 0 --forensics）；exports：
+`TORCHINDUCTOR_FX_GRAPH_CACHE=0`、`TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_
+SEARCH_SPACE=EXHAUSTIVE`、`FLOWSPEC_PIN_CACHE_BASE=$_R`（artifact
+目录，私有缓存落此以便 forensics）。gate 永不放宽。
+
+**判读图（预登记）**：
+- A∧B 皆 golden → 目录隔离充分、flag 中性 → 最终修复 = 私有目录 +
+  flag 开（纵深防御）→ 解冻 deliverable 决策（进入性能对比）。
+- ¬A∧B golden → flag 的 meta 变更有副作用 → 回退 flag（最终修复 =
+  私有目录 + atlc 默认）。
+- A∧¬B golden → flag 意外必需 → 保持 flag+目录。
+- ¬A∧¬B → 目录隔离不充分或存在更深层污染 → 用新落盘的 miss_detail
+  定位残余污染面（partial vs absent、具体 GEMM key/模板模块）。
+- B=1 两臂镜像胜者配置（C/D 各自独立判读）。
+
+**deliverable 决策维持冻结**（§10.79/§10.80 规则不变）：环境无关
+capstone V_OK + 性能收益之前，EXH+H1 不定为 B=2 deliverable；
+H1_top4 维持现状。

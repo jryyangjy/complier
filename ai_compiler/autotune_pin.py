@@ -199,10 +199,20 @@ class AutotunePin:
     """
 
     def __init__(self, table: dict | None = None, mode: str = "pin",
-                 record: bool = False):
+                 record: bool = False, isolate_local_cache: bool = True):
         assert mode in ("capture", "pin")
         self.mode = mode
         self.record = record  # capture mode: append full decision records
+        # Task 25z43: factor axis for the 25z42 leak kill (see install()).
+        # True (default, 25z42 behavior): force
+        # config.autotune_local_cache=False so the compile workers never
+        # read/write .best_config and PersistentCache skips its local JSON
+        # — kills both stale-read surfaces of a dirty inductor cache dir.
+        # False: leave the golden-run default (25z40/25z41-C ran atlc=True;
+        # with a private fresh cache dir the flag is redundant, and the
+        # factorial run can exclude its codegen-visible meta change as a
+        # variable).
+        self.isolate_local_cache = isolate_local_cache
         t = table or {}
         self.table = {
             "choices": t.get("choices", {}),
@@ -556,7 +566,7 @@ class AutotunePin:
         # time = before any codegen; restore on uninstall.
         from torch._inductor import config as _inductor_config
         orig_atlc = _inductor_config.autotune_local_cache
-        if pin.mode in ("pin", "capture"):
+        if pin.mode in ("pin", "capture") and pin.isolate_local_cache:
             _inductor_config.autotune_local_cache = False
 
         # 25z8: the .kernel_perf FUSION-benchmark timing cache. The

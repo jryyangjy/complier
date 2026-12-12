@@ -1216,6 +1216,88 @@ case "$PHASE" in
         _BC_CFG3=$(ls /cluster/data/users/yjy/FlowSpec/cache/inductor/*/*.best_config 2>/dev/null | wc -l)
         echo "=== task25z42 .best_config census AFTER arm B: $_BC_CFG3 ==="
         echo "=== task25z42 done ===" ;;
+    task25z43)
+        # Phase VII Task 25z43: private inductor-cache isolation — FIX
+        # VALIDATION (factorial). 25z42 (job 29908) both arms V_FAIL: A
+        # bcec5b8f77f44533 (B=2), B 2b0e03ea886bb0fd (B=1) — the atlc=False
+        # leak kill worked mechanically (census delta=0, atoc re-armed, pw
+        # lookups restored, zero silent kernels) yet BOTH hashes are new.
+        # Root-cause re-analysis (25z42 forensics + shared-cache module
+        # census + torch 2.9.1 source):
+        #  * The FLAG IS INNOCENT: 25z39-era module 3f/4z (atlc=TRUE,
+        #    shared dir) carries the IDENTICAL 26pw+13tem template stem set
+        #    as 25z42_a's vu/7v — structure drift exists under BOTH flags.
+        #  * Structure = f(compile-time autotune winners): tem kernels bake
+        #    config_args into the module source; TritonTemplateCaller.
+        #    hash_key = name + template-module PyCodeCache key
+        #    (select_algorithm.py:2002). Shared-dir contamination ->
+        #    template-vs-ATen flips -> cascade (25z42_a: 13 GEMM
+        #    partial-slot rebmks + 8 fusion freezes + 26 pw freezes;
+        #    25z41_a: the 13 missing hooked kernels are ALL prefill/small
+        #    graphs — worker .best_config leak, denoise 27/27 hooked).
+        #  * FRESH INDUCTOR DIR = proven golden condition: 25z40 arm1
+        #    (all-fresh) AND 25z41 armC (fresh-ind + shared-triton) both
+        #    reproduce d83f V_OK; every shared-dir run diverged
+        #    (25z39 / 25z41_a=6733 / 25z42_a=bcec), under both flags.
+        # FIX: capstone creates a PRIVATE fresh TORCHINDUCTOR_CACHE_DIR at
+        # process startup — SubprocPool is lru_cache(1) (workers inherit
+        # env at first pool creation) so the redirect MUST precede any
+        # compile; triton cubin cache stays shared (25z41 armC proved
+        # benign). Factorial isolates the residual flag variable:
+        #   arm A: B=2 kill=true  (atlc=False + private dir)
+        #   arm B: B=2 kill=false (atlc=True  + private dir)
+        #   arm C: B=1 kill=true  (golden 0bbe4907db1c94c4)
+        #   arm D: B=1 kill=false (golden 0bbe4907db1c94c4)
+        # Pre-registered (golden B=2=d83f056284da2262; gate never relaxed):
+        #   A&B golden -> dir isolation sufficient, flag neutral -> final
+        #     fix = private dir + flag on (defense in depth); promote.
+        #   !A&B golden -> flag meta-change has side effects -> revert
+        #     flag (final fix = private dir + atlc default).
+        #   A&!B golden -> flag unexpectedly needed -> keep flag + dir.
+        #   !A&!B golden -> dir isolation insufficient -> escalate via the
+        #     NEW miss_detail dump (pin_stats miss keys / partial vs absent).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        _R=/cluster/data/users/yjy/FlowSpec/artifacts/task25z43_${TASK25Z43_TAG:-t25z43}_$$
+        mkdir -p "$_R"
+        export FLOWSPEC_PIN_CACHE_BASE="$_R"
+        echo "=== task25z43 factorials; private-cache base $_R ==="
+        rcA=0; rcB=0; rcC=0; rcD=0
+        echo "=== task25z43 arm A: B=2 kill-local-cache=true ==="
+        export FLOWSPEC_BATCH=2
+        ( python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_b2_t25z38_exh_h1.json \
+            --ref-hash d83f056284da2262 \
+            --policy exh_h1_constraint --workload B=2 \
+            --tag "t25z43_a" --replays 1 --rounds 0 --forensics \
+            --kill-local-cache true ) || rcA=$?
+        echo "=== task25z43 arm A rc=$rcA ==="
+        echo "=== task25z43 arm B: B=2 kill-local-cache=false ==="
+        ( python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_b2_t25z38_exh_h1.json \
+            --ref-hash d83f056284da2262 \
+            --policy exh_h1_constraint --workload B=2 \
+            --tag "t25z43_b" --replays 1 --rounds 0 --forensics \
+            --kill-local-cache false ) || rcB=$?
+        echo "=== task25z43 arm B rc=$rcB ==="
+        echo "=== task25z43 arm C: B=1 kill-local-cache=true ==="
+        export FLOWSPEC_BATCH=1
+        ( python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_denoise_t25z26_hybrid.json \
+            --ref-hash 0bbe4907db1c94c4 \
+            --policy exhaustive_hybrid --workload B=1 \
+            --tag "t25z43_c" --replays 1 --rounds 0 --forensics \
+            --kill-local-cache true ) || rcC=$?
+        echo "=== task25z43 arm C rc=$rcC ==="
+        echo "=== task25z43 arm D: B=1 kill-local-cache=false ==="
+        ( python benchmarks/task25z28_capstone.py \
+            --table results/autotune_pin_denoise_t25z26_hybrid.json \
+            --ref-hash 0bbe4907db1c94c4 \
+            --policy exhaustive_hybrid --workload B=1 \
+            --tag "t25z43_d" --replays 1 --rounds 0 --forensics \
+            --kill-local-cache false ) || rcD=$?
+        echo "=== task25z43 arm D rc=$rcD ==="
+        echo "=== task25z43 done: artifacts=$_R ===" ;;
     task25e)
         # Phase VI Task 25e: structure-drift vs runtime-state arbitration for
         # the MA execution jitter (25d: intra-install stable, base stable,
