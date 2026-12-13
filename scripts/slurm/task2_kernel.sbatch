@@ -1572,6 +1572,7 @@ case "$PHASE" in
             --envelope-src "${TASK31_ENV_SRC:-results/task25c_pin_probe_t25c.json}" \
             --envelope-path "${TASK31_ENV_PATH:-phases.A0_base.obs_max_abs}" \
             --pin-prefill-mode "${TASK31_PIN_PREFILL_MODE:-reduce-overhead}" \
+            --cur-vision-mode "${TASK31_CUR_VISION_MODE:-cg_consolidated}" \
             --adopt-threshold "${TASK31_ADOPT_THRESHOLD:--0.5}" \
             --rounds "${TASK31_ROUNDS:-5}" \
             --iters "${TASK31_ITERS:-30}" --warmup "${TASK31_WARMUP:-5}" \

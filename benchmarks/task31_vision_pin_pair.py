@@ -87,6 +87,12 @@ def main():
     # mode than cur (e.g. max-autotune for the prefill-backbone lever);
     # default keeps the historical both-arms-reduce-overhead behaviour.
     ap.add_argument("--pin-prefill-mode", default="reduce-overhead")
+    # task34b (§10.110): the CUR arm's vision mode must default to the
+    # verified deliverable config; task34's first attempt used the
+    # cg_consolidated default with a t30b1 table = an UNVERIFIED hybrid
+    # (pointwise entries of the merged table shifted its numerics into
+    # a gate FAIL). Default preserves the historical task31/31b2 arms.
+    ap.add_argument("--cur-vision-mode", default="cg_consolidated")
     # §10.109: adoption threshold is lever-specific; default -0.5 keeps
     # the vision-line history, task34 passes -0.2 (task32 POTENTIAL level)
     ap.add_argument("--adopt-threshold", type=float, default=-0.5)
@@ -140,7 +146,7 @@ def main():
 
     plans = {
         "cur": CompilePlan.from_dict(
-            _plan("cg_consolidated", abspath(args.cur_table))),
+            _plan(args.cur_vision_mode, abspath(args.cur_table))),
         "mapin": CompilePlan.from_dict(
             _plan("cg_consolidated_ma", abspath(args.pin_table),
                   prefill_mode=args.pin_prefill_mode)),

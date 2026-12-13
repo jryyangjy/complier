@@ -7830,3 +7830,59 @@ VISION_PIN_ROBUST_ADOPTED 家族（≤−0.5ms 阈值对 −0.35ms 预期偏严
   指向 task32 计时来源）：results/autotune_pin_prefill_ma_t33b1.json
   （force-add）
 - results/task33_prefill_pin_t33b1.json（force-add）
+
+## §10.110 task34 首跑 INVALIDATED（设计缺陷）+ 关键方法论发现：build_table 合并会覆盖 pointwise 条目（2026-12-13）
+
+### task34 首跑（job 31382，快板 806baa89，61 分钟）：判定 GATE_BLOCKED，但对 prefill 杠杆无效
+
+设计缺陷（我方错误）：task31 harness 的 cur 臂硬编码
+`cg_consolidated`（非 ma vision），传 cur_table=t30b1 得到的 cur 臂
+= "t30b1 表 + 非 ma vision + ro-prefill" —— **不是任何已验证的
+交付配置**（已验证 B=1 基线是 t25z33+cg_consolidated；已验证当前
+栈是 t30b1+**ma** vision+ro-prefill）。diffs
+[−1.338,−1.502,−1.476,−3.009,+0.365] 混合了 vision+prefill 两层
+且 r3/r4 撞上板卡双态异常（cur 19.5 / mapin 18.26）。
+
+- mapin 臂本身完美：5/5 门控 PASS、跨 5 安装逐位一致、位哈希与
+  task33 重放**完全相同**（金标准第 4 次复现，跨 2 作业）。
+- cur 臂 5/5 门控 FAIL（确定性：om 跨轮一致）：A 0.032799≥0.03、
+  C 0.039014≥0.035014——与 t25z33-cur 历史值（A 0.0276/C 0.0346）
+  不同。
+
+### 根因取证：pointwise 条目被捕获事件覆盖（重要方法论发现）
+
+逐字段 diff t25z33 vs t30b1：**GEMM 槽位（mm/addmm/bmm choices）
+0 差异、descriptions/pad/bmt 全同——denoise GEMM 冻结确实保持**；
+但 **pointwise 映射 22 键被改 + 7 键新增**（39→46）。样例：
+layer_norm 融合 kernel 的 tile 配置 XBLOCK/YBLOCK 256x16→32x32
+（不同 tile = 不同规约顺序 = 不同数值）。机制：task30 的 ma 捕获
+也调优 pointwise，build_table 的 last-write-wins 事件合并把冻结
+表的 pointwise 条目一并覆盖。
+
+**结论与边界**：
+1. "frozen-preserving capture" 的冻结语义**只覆盖 GEMM 槽位**；
+   pointwise 选择在合并表中会被捕获运行重抽。
+2. 已采纳的 vision/prefill 表**不受此影响**——它们的门控是在
+   合并表自身数值上验证的（golden 链一致：task30/31/33/34 全部
+   PASS 且互相同位）；受影响的只是"以 t30b1 表跑非 ma 栈"这种
+   未验证混合（= task34 首跑的 cur 臂）。
+3. t25z33 基线本身无恙（task29 在 806baa89 上 5/5 PASS 佐证）。
+4. 教训入库：任何"表 A ∪ 捕获事件 → 表 B"的产物，其数值声明
+   必须在表 B 上重新验证，不能继承表 A 的验证——本例中我们恰好
+   一直这么做了（每次 capture 后都 replay+gate），所以采纳链
+   未被污染。
+
+### 修正版 task34b（已投，见下）
+
+task31 harness 加 `--cur-vision-mode`（默认 cg_consolidated 保持
+历史行为）。task34b：cur = **t30b1 + cg_consolidated_ma +
+ro-prefill（= 已验证的当前 B=1 交付栈，task31-orig 的 mapin 臂）**
+vs pin = t33b1 + ma + ma-prefill——干净隔离 prefill 层，预期
+≈−0.35ms（task32），阈值 −0.2（§10.109 修正值），判据家族不变
+（10/10 门控 + pin 臂跨轮逐位一致）。
+
+### 工件
+
+- results/task31_vision_pin_pair_t34b1.json（force-add，首跑存档，
+  verdict=GATE_BLOCKED 但如上所述对杠杆无效）；harness 修正随本
+  提交。
