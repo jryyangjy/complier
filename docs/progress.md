@@ -7633,3 +7633,16 @@ cg_consolidated_ma；B=2 never-relaxed envelope（task25m）。
 
 - 结果 results/task31_vision_pin_pair_t31b2.json（force-add）；
   表盖章更新、§10.105、README、注册表随本提交。
+
+### 附记：AI one-shot 上下文接入 vision 表（同日）
+
+`ai_strategy.pin_table_info()` 的 glob 原只匹配
+`autotune_pin_denoise_*.json`，vision 表对 AI 不可见。修复：
++`autotune_pin_vision_ma_*.json` glob；gate 摘要增补
+obs_max_abs/paired_median_diff_ms；prompt 的 vision 枚举补
+`cg_consolidated_ma`（含配对要求说明：需 vision pin 表 + workload
+匹配）；autotune_pin 描述同步。验证：pin_table_info 现列出 13 张表
+（含 t30b1 B=1 paired −1.237 / t30b2 B=2 paired −0.933）；全测试
+套件 147/147 PASS（内联 runner，22 个测试文件）。至此 §5 式 AI
+one-shot 在原理上可选中完整 vision 栈（prefill.vision +
+autotune_pin 均在 ai-region/ai-full 可设字段内）。

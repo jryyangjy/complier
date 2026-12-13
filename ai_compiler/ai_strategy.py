@@ -83,6 +83,10 @@ def pin_table_info():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / "results"
     cands = sorted(root.glob("autotune_pin_denoise_*.json"))
+    # task30/31 (§10.102-105): vision-layer tables (frozen-denoise
+    # augments); they pair with prefill.vision=cg_consolidated_ma and
+    # carry their own workload stamp (B=1 / B=2)
+    cands += sorted(root.glob("autotune_pin_vision_ma_*.json"))
     cands += sorted(p for p in root.glob("*table_pass*.json")
                     if p not in cands)
     out = {}
@@ -99,6 +103,9 @@ def pin_table_info():
                 "workload": meta.get("workload"),
                 "policy": meta.get("policy"),
                 "gate": ({"max_abs_A": gv.get("max_abs_A"),
+                          "obs_max_abs": gv.get("obs_max_abs"),
+                          "paired_median_diff_ms":
+                              gv.get("paired_median_diff_ms"),
                           "validated_by": gv.get("validated_by")}
                          if gv else None),
                 "n_gemm_slots": sum(len(v) for v in t.get("choices", {}).values()),
@@ -225,10 +232,19 @@ def render_prompt(ctx, arm, baseline):
                     "functionalize_index_put + boundary clones — the Task-12 "
                     "deliverable). vision ∈ {off, inductor, cg, "
                     "cg_consolidated, cg_consolidated_full, "
-                    "cg_consolidated_export, cg_consolidated_export_fuse} — "
+                    "cg_consolidated_ma, cg_consolidated_export, "
+                    "cg_consolidated_export_fuse} — "
                     "the vision-tower BODY axis, orthogonal to scope (Task 6: "
                     "whole-embed capture is blocked by the vision tower's "
                     "aten.index_put_; the ViT body is pure tensor math). "
+                    "cg_consolidated_ma = the cg_consolidated region compiled "
+                    "with max_autotune=True (task29 §10.101: -1.076ms median "
+                    "5/5 @ B=1 paired, but selection is timing-dependent -> "
+                    "ONLY adoptable together with a vision pin table, i.e. "
+                    "autotune_pin=autotune_pin_vision_ma_* whose workload "
+                    "matches; tasks 30/31 §10.102-105 made it deterministic "
+                    "and gate-clean: -1.24ms B=1, -0.93ms B=2 paired "
+                    "ROBUST_ADOPTED). "
                     "Measured adopted configuration: scope=prefill, "
                     "mode=reduce-overhead, vision=cg_consolidated (encoder + "
                     "post_layernorm + connector fused into ONE captured "
@@ -312,6 +328,11 @@ def render_prompt(ctx, arm, baseline):
                          "(context: pin_tables), or \"\" for native stochastic "
                          "autotune. Setting it REQUIRES denoise.mode = "
                          "max-autotune and freezes the whole kernel selection "
+                         "(vision-layer tables autotune_pin_vision_ma_* "
+                         "additionally REQUIRE prefill.vision = "
+                         "cg_consolidated_ma and a matching meta.workload — "
+                         "tasks 30/31 §10.102-105: -1.24ms B=1 / -0.93ms "
+                         "B=2 paired ROBUST_ADOPTED) "
                          "(GEMM templates + pointwise/reduction configs + pad "
                          "decisions) => bit-reproducible inference on this "
                          "stack. Tables MAY ALSO carry a fusion_timings "
