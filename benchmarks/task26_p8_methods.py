@@ -58,26 +58,34 @@ AI_ARMS = ("ai-graph", "ai-region", "ai-kernel", "ai-runtime", "ai-full")
 OBS_NAMES = ("A", "B", "C", "D", "E", "F")
 
 # The best_manual table per workload (verified deliverables).
-BEST_TABLE = {1: "results/autotune_pin_denoise_t25z33_realloc.json",
-              2: "results/autotune_pin_b2_t25z38_exh_h1.json"}
-BEST_POLICY = {1: "budget_reallocation", 2: "exh_h1_constraint"}
+# §5 v3 FINALIZATION: best_manual = the current verified best stack —
+# B=1 three-layer (denoise-pin t25z33 lineage U vision t30b1 U prefill
+# t33b1, ma vision + ma prefill; task34b §10.111 ROBUST_ADOPTED),
+# B=2 two-layer (denoise t25z38 U vision t30b2; task31b2 §10.105).
+# B=2 prefill layer NOT adopted (thin 8e-6 gate margin; recorded as
+# future work in §10.112).
+BEST_TABLE = {1: "results/autotune_pin_prefill_ma_t33b1.json",
+              2: "results/autotune_pin_vision_ma_t30b2.json"}
+BEST_POLICY = {1: "prefill_ma_augment", 2: "vision_ma_augment"}
+BEST_VISION = {1: "cg_consolidated_ma", 2: "cg_consolidated_ma"}
+BEST_PREFILL_MODE = {1: "max-autotune", 2: "reduce-overhead"}
 
 
-def _mechanism_plan(denoise_mode: str, table: str | None) -> dict:
+def _mechanism_plan(batch: int) -> dict:
     d = {"graph_passes": ["per_request_licm", "fuse_shared_input_linears"],
-         "prefill": {"compile": True, "mode": "reduce-overhead",
-                     "scope": "prefill", "vision": "cg_consolidated",
+         "prefill": {"compile": True,
+                     "mode": BEST_PREFILL_MODE[batch],
+                     "scope": "prefill", "vision": BEST_VISION[batch],
                      "kv_clone": False},
-         "denoise": {"compile": True, "mode": denoise_mode,
+         "denoise": {"compile": True, "mode": "max-autotune",
                      "cudagraph": True, "granularity": 1,
                      "cudagraph_scope": "per-unit"},
          "cache": "static_cache", "kernel_tier": "default",
          "source": "rules", "mark_step_begin": True,
          "fp32_precision": "high",
          "vision_batch_cameras": True,
-         "attention_qk_dtype": "bf16"}
-    if table is not None:
-        d["autotune_pin"] = table
+         "attention_qk_dtype": "bf16",
+         "autotune_pin": BEST_TABLE[batch]}
     return d
 
 
@@ -112,28 +120,33 @@ def fixed_methods(batch: int) -> dict:
                                     "cudagraph": True, "granularity": 1,
                                     "cudagraph_scope": "per-unit"},
                         "cache": "static_cache", "source": "rules"},
-        "best_manual": _mechanism_plan("max-autotune",
-                                       BEST_TABLE.get(batch)),
+        "best_manual": _mechanism_plan(batch),
     }
 
 
 # ---- random / budgeted search spaces (legal CompilePlan axes) -----------
+# §5 v3: search arms get the SAME legal candidate space as the AI —
+# prefill max-autotune (task32 §10.108), the vision axis (tasks 6/19/29),
+# and the verified pin tables (validate() rejects pin+non-max-autotune
+# combos, so legality is enforced by the compiler, not by us).
 _RAND_AXES = {
     "prefill_scope": ["default", "prefill", "full"],
-    "prefill_mode": ["default", "reduce-overhead"],
+    "prefill_mode": ["default", "reduce-overhead", "max-autotune"],
+    "prefill_vision": ["off", "cg_consolidated", "cg_consolidated_ma"],
     "denoise_mode": ["default", "reduce-overhead", "max-autotune"],
     "denoise_cudagraph": [True, False],
     "mark_step_begin": [True, False],
     "fp32_precision": ["highest", "high"],
     "attention_qk_dtype": ["fp32", "bf16"],
     "vision_batch_cameras": [True, False],
+    "pin_table": ["", "verified"],   # "verified" -> BEST_TABLE[batch]
     "graph_passes": [[], ["per_request_licm"],
                      ["fuse_shared_input_linears"],
                      ["per_request_licm", "fuse_shared_input_linears"]],
 }
 # budgeted: the high-value subspace only (compile modes + cudagraph)
 _BUDGET_AXES = {
-    "prefill_mode": ["default", "reduce-overhead"],
+    "prefill_mode": ["default", "reduce-overhead", "max-autotune"],
     "denoise_mode": ["default", "reduce-overhead", "max-autotune"],
     "denoise_cudagraph": [True, False],
 }
@@ -143,7 +156,7 @@ def _rand_plan(sample: dict, batch: int) -> dict:
     # axes absent from `sample` keep their baseline defaults (the budgeted
     # subspace only varies the compile-mode axes)
     kv = sample.get("mark_step_begin", False)
-    return {
+    d = {
         "graph_passes": sample.get("graph_passes", []),
         "prefill": {"compile": True,
                     "scope": sample.get("prefill_scope", "prefill"),
@@ -161,6 +174,11 @@ def _rand_plan(sample: dict, batch: int) -> dict:
         "attention_qk_dtype": sample.get("attention_qk_dtype", "fp32"),
         "vision_batch_cameras": sample.get("vision_batch_cameras", False),
     }
+    if "prefill_vision" in sample:
+        d["prefill"]["vision"] = sample["prefill_vision"]
+    if sample.get("pin_table") == "verified":
+        d["autotune_pin"] = BEST_TABLE[batch]
+    return d
 
 
 def search_methods(axes: dict, k: int, seed: int, batch: int) -> dict:

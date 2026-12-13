@@ -1,0 +1,29 @@
+{
+ "_comment": "FlowSpec frozen B=2 deliverable (two-layer stack): denoise-pin t25z38 + vision ma (t30b2). Verified: task31b2 §10.105 job 31146 ROBUST_ADOPTED (-0.933ms median vs one-layer; 10/10 gate PASS; cross-job golden across 2 boards). B=2 prefill layer NOT adopted: the t30b2 gate margin is thin (obsB 0.029992 vs 0.03, 8e-6) and an additional numeric layer risks the budget; recipe is proven (task32/33/34b) and recorded as future work (§10.112).",
+ "graph_passes": [
+  "per_request_licm",
+  "fuse_shared_input_linears"
+ ],
+ "prefill": {
+  "compile": true,
+  "mode": "reduce-overhead",
+  "scope": "prefill",
+  "vision": "cg_consolidated_ma",
+  "kv_clone": false
+ },
+ "denoise": {
+  "compile": true,
+  "mode": "max-autotune",
+  "cudagraph": true,
+  "granularity": 1,
+  "cudagraph_scope": "per-unit"
+ },
+ "cache": "static_cache",
+ "kernel_tier": "default",
+ "source": "rules",
+ "mark_step_begin": true,
+ "fp32_precision": "high",
+ "vision_batch_cameras": true,
+ "attention_qk_dtype": "bf16",
+ "autotune_pin": "results/autotune_pin_vision_ma_t30b2.json"
+}

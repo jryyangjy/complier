@@ -1,0 +1,29 @@
+{
+ "_comment": "FlowSpec frozen B=1 deliverable (three-layer stack): denoise-pin (t25z33 lineage) + vision ma (t30b1) + prefill ma (t33b1). Verified: task34b §10.111 job 31383 ROBUST_ADOPTED (-0.272ms median vs two-layer; 10/10 gate PASS; both arms bit-identical x5; 5th golden reproduction). Stack derivation vs no-pin: -1.59 (denoise) -1.24 (vision) -0.27 (prefill) ~ -3.1ms.",
+ "graph_passes": [
+  "per_request_licm",
+  "fuse_shared_input_linears"
+ ],
+ "prefill": {
+  "compile": true,
+  "mode": "max-autotune",
+  "scope": "prefill",
+  "vision": "cg_consolidated_ma",
+  "kv_clone": false
+ },
+ "denoise": {
+  "compile": true,
+  "mode": "max-autotune",
+  "cudagraph": true,
+  "granularity": 1,
+  "cudagraph_scope": "per-unit"
+ },
+ "cache": "static_cache",
+ "kernel_tier": "default",
+ "source": "rules",
+ "mark_step_begin": true,
+ "fp32_precision": "high",
+ "vision_batch_cameras": true,
+ "attention_qk_dtype": "bf16",
+ "autotune_pin": "results/autotune_pin_prefill_ma_t33b1.json"
+}
