@@ -7702,3 +7702,52 @@ autotune_pin 均在 ai-region/ai-full 可设字段内）。
 - results/task26_p8_methodsv2_B{1,2}.json（force-add）；
   prompts+plans（421f9ae，先行提交）；task26 --out + sbatch
   hostname/nvidia-smi 合规修复随本提交。
+
+## §10.107 §4 收尾盘点：全部研究线的处置状态 + EV 排序（2026-12-13）
+
+### 盘点依据
+
+§10.97 §4 选题线索（profile 画像）、optimization_opportunities.md
+四机会（★1–★4）、机制注册表 19 条 verdict、§10.93/§10.100 区域
+分解（pinned_best：B=1 embed 6.47/prefill_vlmf 1.96/denoise_step
+0.803；B=2 9.22/2.48/1.00）。
+
+### 已闭环/已采纳线（不再投入）
+
+| 线 | 状态 | 证据 |
+|---|---|---|
+| ★1 KV-projection hoisting | 闭环（负/中性） | Core Task 2（diff=0 但 E2E 负/中性）；注册表 liho_no_e2e_win=blocked |
+| ★4 编译粒度研究 | 完成 | Phase III/V；B4/stepwise 已入基线族 |
+| denoise kernel 线 | 深挖后饱和 | t25z26→33（B=1）/t25z38（B=2）；m50_standalone_flips blocked；再进=kernel 生成器，超出边界 |
+| embed/vision 跨层线 | **闭环采纳** | task27→31：−1.24ms B=1 / −0.93ms B=2 配对 ROBUST_ADOPTED；§5 v2 AI 独立选中 |
+| region-merge 子问题（embed 并入 prefill CG 域） | 早已闭环 | §10.19 Task 12 CLOSED |
+| ★3 mask/position 特化 | 被采纳机制吸收 | static_cache + per_request_licm 在栈内；热路径无残余 per-step mask 构建证据 |
+| eager 胶水（~0.4ms） | 无杠杆 | Task 11 host-residual 假设过时（§10.100：embed 占 92.7%/94.7%） |
+
+### 未动线（EV 排序）
+
+- **A. prefill VLM backbone GEMM autotune 线（最高 EV，启动）**：
+  prefill_vlmf 区域 B=1 1.96ms / B=2 2.48ms。现状 prefill.mode=
+  "reduce-overhead" → max_autotune OFF → inductor 启发式选择
+  （compiler.py:854 `torch.compile(vlmf, mode=spec.mode)`）——与
+  vision 在 task29 之前完全同构；且搜索空间 _RAND_AXES 的
+  prefill_mode 从来只有 {default, reduce-overhead}，**该轴从未被
+  探测过**。vision 配方已证明可迁移（区域 −18%）；预期
+  −0.2~−0.4ms；已知失败模式（选择随机性→门控）已有 pin 协议
+  对策（task30/31 流水线直接复用）。探针 = task32（配对
+  prefill.mode=max-autotune，t30b1 表保持 denoise+vision 确定性，
+  prefill 轴 miss→EXHAUSTIVE 直通）。
+- **B. ★2 embed_suffix 时间维部分求值（低 EV，搁置）**：
+  time_mlp_in 1440→720 GEMM 代数减半——fp32 胶水 FLOPs 仅占
+  denoise step ~1.5%（10.6G/step 中 0.16G），减半上限 <0.05ms/步
+  量级；且该 GEMM 的 kernel 选择已被 pin 表覆盖（25z30 的 g5
+  time_mlp 槽）。上限太小，不启动。
+- **C. ViT kernel 质量线（中低 EV，研究性搁置）**：embed 经
+  ma+pin 后 4.93ms；剩余杠杆=更好的 triton 模板/kernel 质量
+  （task28 的 direct-call 窗口异常未解释）。开放问题，非近期
+  可兑现收益。
+
+### 决定
+
+启动 A（task32 探针）；B/C 记入 backlog。预注册判据见 §10.108
+（task32 harness docstring 同步）。

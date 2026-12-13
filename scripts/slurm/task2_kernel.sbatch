@@ -1524,6 +1524,21 @@ case "$PHASE" in
             --envelope-path "${TASK30_ENV_PATH:-phases.A0_base.obs_max_abs}" \
             --attempts "${TASK30_ATTEMPTS:-3}" \
             --tag "${TASK30_TAG:-t30}" ;;
+    task32_prefill_ma)
+        # §4 task32 (§10.107 line A): prefill VLM backbone max-autotune
+        # probe — cur (reduce-overhead) vs pma (max-autotune), both on
+        # the t30b1-class table (denoise+vision pinned; prefill backbone
+        # misses -> EXHAUSTIVE passthrough, stochastic by design).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        export FLOWSPEC_PIN_CACHE_BASE="${FLOWSPEC_PIN_CACHE_BASE:-/cluster/data/users/yjy/FlowSpec/artifacts/task32_${TASK32_TAG:-t32}_$$}"
+        mkdir -p "$FLOWSPEC_PIN_CACHE_BASE"
+        python benchmarks/task32_prefill_ma.py \
+            --batch "${TASK32_BATCH:-1}" \
+            --table "${TASK32_TABLE:-results/autotune_pin_vision_ma_t30b1.json}" \
+            --rounds "${TASK32_ROUNDS:-5}" \
+            --iters "${TASK32_ITERS:-30}" --warmup "${TASK32_WARMUP:-5}" \
+            --tag "${TASK32_TAG:-t32}" ;;
     task31_vision_pin_pair)
         # §4 task31: IN-JOB paired confirmation of the task30 table
         # (cur = t25z33 + cg_consolidated vs mapin = t30b1 +
