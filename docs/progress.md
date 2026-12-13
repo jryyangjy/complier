@@ -7792,3 +7792,41 @@ ROBUST_ADOPTED 惯例。
 
 - results/task32_prefill_ma_t32b1.json（force-add，随本提交）；
   harness+sbatch 先行提交（eb78a26/42c0bb0）。
+
+## §10.109 task33：PREFILL_PIN_GATE_PASS — 6 个 prefill 槽位全 triton 胜者，重放 ×2 逐位一致（2026-12-13）
+
+### 实验（job 31368，B=1，快板 806baa89，约 28 分钟，第 1 次迭代即通过）
+
+task30 配方扩展到 prefill backbone：capture1 在冻结 t30b1 之上
+（denoise+vision 槽位 SERVED），prefill backbone GEMM miss →
+EXHAUSTIVE → 记录；build_table 合并 = 冻结(denoise∪vision) ∪ 新
+prefill。
+
+### 结果
+
+- **6 个新 prefill 槽位，全部 triton 胜者**：4×mm（241-token prefix
+  流：960 系三个形状 0.0119/0.0078/0.0057ms + 2560@960 0.0158ms）
+  + 2×bmm（15 头注意力 qk 0.0041 / pv 0.0061ms）。
+- **重放**：replay1/replay1_det **6/6 obs 逐位一致**；834/834 命中
+  0 miss；never-relaxed 门控 PASS（worst C 0.034437 ≤ 0.035014，
+  边际 0.0006——比 task32 r0 抽取薄但通过；B 0.021023 宽裕）。
+- p50 16.42/16.45ms，与 task32 pma 臂（16.43–16.56）一致、低于
+  cur（16.79–16.83）。
+- **判定**：`PREFILL_PIN_GATE_PASS`（预注册第一分支，ladder 未动用）。
+
+### 下一步（已启动）
+
+task34 = task31 式 in-job 配对确认（task31 harness 已加
+--pin-prefill-mode：cur 臂保持 reduce-overhead+t30b1，pin 臂
+max-autotune+t33b1 表；默认值保持历史行为，离线验证）。判据沿用
+VISION_PIN_ROBUST_ADOPTED 家族（≤−0.5ms 阈值对 −0.35ms 预期偏严
+——**预注册修正**：本配对的中期判据改为 ≤−0.2ms（task32 POTENTIAL
+阈值同值），因预期增益 ~−0.35ms；其余判据不变：10/10 门控 + pin
+臂跨轮逐位一致）。若通过则按惯例 ROBUST_ADOPTED + 盖章。
+
+### 工件
+
+- 表（盖章 gate_verified：obs、6 槽位、attempts=1、板卡、perf_note
+  指向 task32 计时来源）：results/autotune_pin_prefill_ma_t33b1.json
+  （force-add）
+- results/task33_prefill_pin_t33b1.json（force-add）

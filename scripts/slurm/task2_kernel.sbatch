@@ -1571,6 +1571,7 @@ case "$PHASE" in
             --pin-table "${TASK31_PIN_TABLE:-results/autotune_pin_vision_ma_t30b1.json}" \
             --envelope-src "${TASK31_ENV_SRC:-results/task25c_pin_probe_t25c.json}" \
             --envelope-path "${TASK31_ENV_PATH:-phases.A0_base.obs_max_abs}" \
+            --pin-prefill-mode "${TASK31_PIN_PREFILL_MODE:-reduce-overhead}" \
             --rounds "${TASK31_ROUNDS:-5}" \
             --iters "${TASK31_ITERS:-30}" --warmup "${TASK31_WARMUP:-5}" \
             --tag "${TASK31_TAG:-t31}" ;;

@@ -46,9 +46,10 @@ sys.path.insert(0, str(ROOT / "benchmarks")); sys.path.insert(0, str(ROOT))
 import torch
 
 
-def _plan(vision: str, table: str | None) -> dict:
+def _plan(vision: str, table: str | None,
+          prefill_mode: str = "reduce-overhead") -> dict:
     d = {"graph_passes": ["per_request_licm", "fuse_shared_input_linears"],
-         "prefill": {"compile": True, "mode": "reduce-overhead",
+         "prefill": {"compile": True, "mode": prefill_mode,
                      "scope": "prefill", "vision": vision,
                      "kv_clone": False},
          "denoise": {"compile": True, "mode": "max-autotune",
@@ -82,6 +83,10 @@ def main():
     ap.add_argument("--envelope-src", default=str(
         ROOT / "results" / "task25c_pin_probe_t25c.json"))
     ap.add_argument("--envelope-path", default="phases.A0_base.obs_max_abs")
+    # task34 (§10.109): the PIN arm may compile prefill with a different
+    # mode than cur (e.g. max-autotune for the prefill-backbone lever);
+    # default keeps the historical both-arms-reduce-overhead behaviour.
+    ap.add_argument("--pin-prefill-mode", default="reduce-overhead")
     args = ap.parse_args()
     print("hostname:", subprocess.run(["hostname"], capture_output=True,
                                       text=True).stdout.strip(), flush=True)
@@ -134,7 +139,8 @@ def main():
         "cur": CompilePlan.from_dict(
             _plan("cg_consolidated", abspath(args.cur_table))),
         "mapin": CompilePlan.from_dict(
-            _plan("cg_consolidated_ma", abspath(args.pin_table))),
+            _plan("cg_consolidated_ma", abspath(args.pin_table),
+                  prefill_mode=args.pin_prefill_mode)),
     }
     for p in plans.values():
         assert not p.validate(), p.validate()

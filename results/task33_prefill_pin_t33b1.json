@@ -1,0 +1,191 @@
+{
+ "format": "flowspec-task33-v1",
+ "base_table": "results/autotune_pin_vision_ma_t30b1.json",
+ "prefill_mode": "max-autotune",
+ "batch": 1,
+ "envelope_src": "results/task25c_pin_probe_t25c.json",
+ "envelope_path": "phases.A0_base.obs_max_abs",
+ "envelope": {
+  "A": 0.029388,
+  "B": 0.059985,
+  "C": 0.030014,
+  "D": 0.032124,
+  "E": 0.020528,
+  "F": 0.015674
+ },
+ "attempts": [
+  {
+   "iter": 1,
+   "capture": {
+    "label": "capture1",
+    "install_s": 341.7,
+    "p50": 16.407,
+    "obs_bit_hashes": {
+     "A": "d242a3bfacf20ec6",
+     "B": "3f827724f478380d",
+     "C": "a99465698066b323",
+     "D": "3cdc0a3622855cd9",
+     "E": "7ec2cbbf4366c5d8",
+     "F": "6e5176d4a81a05d0"
+    },
+    "obs_max_abs": {
+     "A": 0.024634,
+     "B": 0.020973,
+     "C": 0.032433,
+     "D": 0.021045,
+     "E": 0.024755,
+     "F": 0.019485
+    },
+    "finite": true,
+    "gate_pass": true,
+    "gate_reason": "ok",
+    "wrapper_stats": {
+     "lookups": 834,
+     "hits": 546,
+     "misses": 0,
+     "rebmk": 0,
+     "passthrough": 144,
+     "pad_gets": 344,
+     "pad_hits": 344,
+     "pad_native": 0,
+     "pad_sets": 0,
+     "pad_unknown": 0,
+     "bmt_gets": 0,
+     "bmt_hits": 0,
+     "bmt_native": 0,
+     "bmt_sets": 0,
+     "pw_lookups": 94,
+     "pw_hits": 0,
+     "pw_freeze": 0,
+     "pw_native": 0,
+     "pw_reuse": 0,
+     "pw_recompile": 0,
+     "pw_cache_bypass": 16503,
+     "kernel_perf_bypass": 160,
+     "fusion_lookups": 160,
+     "fusion_hits": 0,
+     "fusion_freeze": 0
+    },
+    "wrapper_misses": []
+   },
+   "table": "/cluster/data/users/yjy/FlowSpec/artifacts/task33_t33b1_1230183/task33_t33b1_tables/table_iter1.json",
+   "new_slots": 6,
+   "replay": {
+    "label": "replay1",
+    "install_s": 193.0,
+    "p50": 16.452,
+    "obs_bit_hashes": {
+     "A": "f49549e794f41d69",
+     "B": "e9cb7e0850bf2518",
+     "C": "301e6302d7f33eac",
+     "D": "07ee9075f7d2cb2f",
+     "E": "633392c095664d1e",
+     "F": "1f0a3a244f7b4c2a"
+    },
+    "obs_max_abs": {
+     "A": 0.025258,
+     "B": 0.021023,
+     "C": 0.034437,
+     "D": 0.022942,
+     "E": 0.023572,
+     "F": 0.018706
+    },
+    "finite": true,
+    "gate_pass": true,
+    "gate_reason": "ok",
+    "pin_report": {
+     "lookups": 834,
+     "hits": 834,
+     "misses": 0,
+     "rebmk": 0,
+     "passthrough": 0,
+     "pad_gets": 344,
+     "pad_hits": 344,
+     "pad_native": 0,
+     "pad_sets": 0,
+     "pad_unknown": 0,
+     "bmt_gets": 0,
+     "bmt_hits": 0,
+     "bmt_native": 0,
+     "bmt_sets": 0,
+     "pw_lookups": 950,
+     "pw_hits": 950,
+     "pw_freeze": 0,
+     "pw_native": 0,
+     "pw_reuse": 898,
+     "pw_recompile": 52,
+     "pw_cache_bypass": 0,
+     "kernel_perf_bypass": 9,
+     "fusion_lookups": 160,
+     "fusion_hits": 151,
+     "fusion_freeze": 9
+    }
+   },
+   "replay2": {
+    "label": "replay1_det",
+    "install_s": 190.3,
+    "p50": 16.42,
+    "obs_bit_hashes": {
+     "A": "f49549e794f41d69",
+     "B": "e9cb7e0850bf2518",
+     "C": "301e6302d7f33eac",
+     "D": "07ee9075f7d2cb2f",
+     "E": "633392c095664d1e",
+     "F": "1f0a3a244f7b4c2a"
+    },
+    "obs_max_abs": {
+     "A": 0.025258,
+     "B": 0.021023,
+     "C": 0.034437,
+     "D": 0.022942,
+     "E": 0.023572,
+     "F": 0.018706
+    },
+    "finite": true,
+    "gate_pass": true,
+    "gate_reason": "ok",
+    "pin_report": {
+     "lookups": 834,
+     "hits": 834,
+     "misses": 0,
+     "rebmk": 0,
+     "passthrough": 0,
+     "pad_gets": 344,
+     "pad_hits": 344,
+     "pad_native": 0,
+     "pad_sets": 0,
+     "pad_unknown": 0,
+     "bmt_gets": 0,
+     "bmt_hits": 0,
+     "bmt_native": 0,
+     "bmt_sets": 0,
+     "pw_lookups": 950,
+     "pw_hits": 950,
+     "pw_freeze": 0,
+     "pw_native": 0,
+     "pw_reuse": 898,
+     "pw_recompile": 52,
+     "pw_cache_bypass": 0,
+     "kernel_perf_bypass": 9,
+     "fusion_lookups": 160,
+     "fusion_hits": 151,
+     "fusion_freeze": 9
+    }
+   },
+   "bit_identical": true
+  }
+ ],
+ "ladder": [],
+ "provenance": {
+  "code_version": "42c0bb058e56dd7e58be8d9aae19a745ceead71e",
+  "device": "NVIDIA GeForce RTX 5090",
+  "cache_dir_private": "/cluster/data/users/yjy/FlowSpec/artifacts/task33_t33b1_1230183/flowspec_pin_ind_rgmvwiq5",
+  "workdir": "/cluster/data/users/yjy/FlowSpec/artifacts/task33_t33b1_1230183/task33_t33b1_tables",
+  "torch": "2.9.1+cu128"
+ },
+ "verdict": "PREFILL_PIN_GATE_PASS",
+ "adopted": {
+  "table": "/cluster/data/users/yjy/FlowSpec/artifacts/task33_t33b1_1230183/task33_t33b1_tables/table_iter1.json",
+  "source": "1"
+ }
+}
