@@ -7751,3 +7751,44 @@ autotune_pin 均在 ai-region/ai-full 可设字段内）。
 
 启动 A（task32 探针）；B/C 记入 backlog。预注册判据见 §10.108
 （task32 harness docstring 同步）。
+
+## §10.108 task32：PREFILL_MA_POTENTIAL — prefill backbone max-autotune −0.35ms median 5/5，线 A 进入捕获/重放阶段（2026-12-13）
+
+### 实验（job 31367，B=1，快板 806baa89，5 轮交替配对，约 74 分钟）
+
+臂：cur = 现栈（t30b1 表 + cg_consolidated_ma + prefill.mode=
+reduce-overhead）；pma = 同栈 + prefill.mode=max-autotune（backbone
+GEMM 首次 EXHAUSTIVE 调优，miss 直通 → 选择随机；denoise+vision
+仍钉扎确定性）。每臂记录 E2E p50/p95 + embed 区域 + **prefill 区域
+（vlmf forward 事件计时）** + 6-obs 门控。
+
+### 结果：POTENTIAL 成立，归因干净，且有意外数值红利
+
+- **计时**：diffs = [−0.308, −0.350, −0.249, −0.392, −0.356]，
+  **5/5 全赢，中位 −0.350ms**（阈值 −0.15 的 2.3 倍）。
+- **区域归因 1:1**：prefill 区域 cur 1.795–1.828 vs pma
+  1.446–1.535（−0.28~−0.38ms/轮，−17%相对，与 vision 的 −18%
+  同比例）；embed 区域两臂相同（~5.0）——E2E 差全部来自 backbone。
+- **门控（信息性）**：cur 5/5 PASS 且位哈希跨轮一致；pma 4/5
+  PASS、跨轮不确定（r2 FAIL）——task29 式随机性如期出现，这正是
+  task33 pin 协议要解决的。
+- **意外红利**：pma 的 6-obs 误差普遍**低于** cur（r0：A 0.0207 vs
+  0.0260，B 0.0261 vs 0.0548）——triton backbone kernel 相对 eager
+  参考反而更准，B 的 0.0548（预算内最紧 obs）在 pma 下几乎减半。
+  门控余量因此更宽，task33 通过概率上升。
+- backbone 形状样例（日志）：mm(241x2560, 2560x960) 等 241-token
+  prefix 流 GEMM，triton 与 ATen 互有胜负（多数 triton 胜）。
+- install 代价：pma 臂 ~270–360s（backbone 形状 EXHAUSTIVE 首调）。
+- **判定**：`PREFILL_MA_POTENTIAL`（预注册第一分支）。
+
+### 下一步（已启动）
+
+task33（job 31368，快板，已投）：t30b1 之上捕获 prefill 槽位
+（frozen denoise∪vision ∪ 新 prefill），重放 ×2 + never-relaxed
+门控 + ladder 兜底；通过后 task34 = task31 式配对确认，再走
+ROBUST_ADOPTED 惯例。
+
+### 工件
+
+- results/task32_prefill_ma_t32b1.json（force-add，随本提交）；
+  harness+sbatch 先行提交（eb78a26/42c0bb0）。
