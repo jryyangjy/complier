@@ -159,3 +159,34 @@ replay = the launch-bound regime this project targets.
   robust, F1's +0.1 ms is explicitly "within noise".
 - Invalidated first run (§10.98): harness pin leak + prescreen
   staticmethod corruption; both fixed, 81/81 tests pass, rerun above.
+## 4. Postscript — §5 v2 after the vision lever (§10.106, jobs 31365/31366, 2026-12-13)
+
+After the vision-layer pin tables landed (§10.102–105) and were
+surfaced to the AI context (d0b886a), the §5 protocol was re-run in
+a reduced form (fixed 5 arms + AI 5 arms; search arms skipped, so
+this is an AI-arm validation, NOT a comparable 11-method rerun; the
+original record above is untouched, results in
+`task26_p8_methodsv2_B{1,2}.json`):
+
+- Prompts re-rendered from the updated context; ai-full plans
+  (vision=cg_consolidated_ma + autotune_pin=autotune_pin_vision_ma_
+  t30b{1,2}) committed BEFORE eval (421f9ae); eval's isolation audit
+  confirms plan/prompt provenance.
+- **AI::ai-full becomes the oracle in both batches**: B=1 17.072ms
+  vs best_manual 18.363 (−1.291ms), B=2 23.008 vs 23.895 (−0.887ms);
+  both gate PASS, pin 546/546 hits 0 misses, launches 3665→3577 /
+  3591→3505.
+- 6-obs values item-identical to the task30/31 records (3rd golden
+  reproduction); deltas match task31's paired measurements
+  (−1.237/−0.933). rules_auto_select still picks best_manual by
+  design (non-AI pool only). B=2 official tc baselines still fail
+  the gate (third independent reproduction).
+- Caveat: board UUIDs unrecorded for these two jobs (task26 sbatch
+  case lacked the mandated hostname/nvidia-smi prints — fixed in
+  528a049); absolute p50s are session-dependent, the deltas and
+  goldens are the load-bearing evidence.
+
+The F1 conclusion ("AI one-shot reaches the oracle with zero GPU
+search budget") is therefore reinforced: with a richer mechanism +
+table context, the same one-shot AI now selects a configuration that
+BEATS the previous deliverable oracle by ~1.3ms (B=1) / ~0.9ms (B=2).
