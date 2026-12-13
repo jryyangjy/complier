@@ -18,8 +18,14 @@ noise in both batches (+0.1ms, zero GPU search budget vs random
 search's ~20–28 GPU-min), single-layer arms are insufficient and/or
 gate-FAIL (cross-layer coupling quantified), and the B=2 official
 torch.compile baselines fail the never-relaxed error budget across two
-independent jobs. See **[docs/progress.md](docs/progress.md)**
-for the full continuity log.
+independent jobs. **§5 v2 (§10.106, jobs 31365/31366)**: after the
+vision lever landed, the AI one-shot — from the updated mechanism +
+table context alone — independently selects the FULL vision stack and
+becomes the new oracle in both batches: **−1.291ms (B=1) / −0.887ms
+(B=2) vs best_manual**, gate PASS, 6-obs goldens identical to the
+task30/31 records (3rd reproduction), fewer kernel launches; strict
+prompt→plan→eval isolation preserved. See
+**[docs/progress.md](docs/progress.md)** for the full continuity log.
 
 ### B=1 deliverable (FINAL numerics; fast-board perf claims)
 

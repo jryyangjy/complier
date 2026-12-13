@@ -7646,3 +7646,59 @@ obs_max_abs/paired_median_diff_ms；prompt 的 vision 枚举补
 套件 147/147 PASS（内联 runner，22 个测试文件）。至此 §5 式 AI
 one-shot 在原理上可选中完整 vision 栈（prefill.vision +
 autotune_pin 均在 ai-region/ai-full 可设字段内）。
+
+## §10.106 §5 v2：AI one-shot 独立选中完整 vision 栈 = 双 workload 新 oracle（jobs 31365/31366）（2026-12-13）
+
+### 实验（§5 v2 评估，B=1/B=2 各一作业，各约 17 分钟）
+
+严格按 §5 隔离协议执行：
+1. prompt 阶段在 d0b886a（AI 上下文接入 vision 表）之后重渲染——
+   验证渲染产物含两张 vision 表（paired 数据）与 cg_consolidated_ma
+   配对要求文档；
+2. ai-full 方案（B=1/B=2）基于该上下文一次性写成：
+   `prefill.vision=cg_consolidated_ma` + `autotune_pin=autotune_pin_
+   vision_ma_t30b{1,2}`；parse_plan+validate+table_compatibility 离线
+   验证干净；**先提交（421f9ae）后评估**，评估记录的 isolation 审计
+   显示 plan/prompt 均为 421f9ae；
+3. 评估臂 = 固定 5 臂 + AI 5 臂（搜索臂 --random-k 0/--budget-k 0
+   跳过，v2 定位是 AI 臂验证而非完整 11 方法重跑）；输出
+   results/task26_p8_methodsv2_B{1,2}.json（新增 --out，§5 原记录
+   未动）。
+
+### 结果：ai-full 双 workload 门控 PASS 且成为 oracle
+
+| | best_manual | AI::ai-full | Δ | launches | 门控 |
+|---|---|---|---|---|---|
+| B=1 | 18.363ms | **17.072ms** | **−1.291** | 3665→3577 | PASS/PASS |
+| B=2 | 23.895ms | **23.008ms** | **−0.887** | 3591→3505 | PASS/PASS |
+
+- **金标准第 3 次复现**：ai-full 的 6-obs obs_max_abs 与 task30/31
+  记录**逐项一致**（B=1 A 0.025995/B 0.054804/C 0.033309...；B=2
+  A 0.028855/B 0.029992...）——同一确定性表经完整 §5 管线第三次
+  产出相同数值；pin 命中 546/546、0 miss。
+- **Δ 与配对测量一致**：−1.291（vs task31 配对 −1.237）、−0.887
+  （vs −0.933）；kernel launches 下降与 §5 的 ai-full 叙事一致。
+- **oracle 反转**：best_measured_reference 两批均为 AI::ai-full；
+  rules_auto_select 仍选 best_manual（设计使然：确定性规则只看
+  非 AI 测量池）——与 §5 的"AI 信息类更高"结论一致且更强。
+- **B=2 官方基线依旧全挂**：tc_default/tc_reduce_overhead/tc_stepwise
+  gate=False（复现 §5 发现，跨作业稳定）。
+- **诚实注记**：① 两作业板卡 UUID 未记录——task26 sbatch 案例违反
+  AGENTS.md 的 hostname+nvidia-smi 打印要求，**已修复**（本提交）；
+  绝对 p50（best_manual 18.36 vs task31 cur 17.8-17.9）提示会话板
+  状态不同，但 Δ 与金标准 om 才是承重的可复现证据。② v2 无搜索臂，
+  不与 §5 原报告直接可比；原记录完整保留。
+
+### 判定
+
+§5 v2 验证**通过**：AI one-shot（基于机制注册表+表上下文，零 GPU
+搜索预算）独立选中完整 vision 栈，双 workload 门控干净、数值
+金标准复现、计时增益与配对测量一致，并成为新 oracle。①②（AI
+验证 + 双栈总计时协议指标：install/p50/p95/mem/launches/门控）
+由同一评估覆盖。
+
+### 工件与提交
+
+- results/task26_p8_methodsv2_B{1,2}.json（force-add）；
+  prompts+plans（421f9ae，先行提交）；task26 --out + sbatch
+  hostname/nvidia-smi 合规修复随本提交。

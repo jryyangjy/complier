@@ -1441,6 +1441,8 @@ case "$PHASE" in
         # Phase VIII §5: the 11-method comparison (eval on GPU; the prompt
         # phase runs on the login node). EXHAUSTIVE + FX_GRAPH_CACHE=0
         # required for the best_manual pin table (kept EXHAUSTIVE winners).
+        hostname
+        nvidia-smi --query-gpu=name,uuid --format=csv,noheader
         export TORCHINDUCTOR_FX_GRAPH_CACHE=0
         export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
         python benchmarks/task26_p8_methods.py \
