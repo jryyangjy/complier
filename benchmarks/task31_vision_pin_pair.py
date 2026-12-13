@@ -87,6 +87,9 @@ def main():
     # mode than cur (e.g. max-autotune for the prefill-backbone lever);
     # default keeps the historical both-arms-reduce-overhead behaviour.
     ap.add_argument("--pin-prefill-mode", default="reduce-overhead")
+    # §10.109: adoption threshold is lever-specific; default -0.5 keeps
+    # the vision-line history, task34 passes -0.2 (task32 POTENTIAL level)
+    ap.add_argument("--adopt-threshold", type=float, default=-0.5)
     args = ap.parse_args()
     print("hostname:", subprocess.run(["hostname"], capture_output=True,
                                       text=True).stdout.strip(), flush=True)
@@ -238,7 +241,7 @@ def main():
         verdict = "GATE_BLOCKED"
     elif not mapin_det:
         verdict = "DET_UNSTABLE"
-    elif med <= -0.5:
+    elif med <= args.adopt_threshold:
         verdict = "VISION_PIN_ROBUST_ADOPTED"
     else:
         verdict = "NO_REPRO"
@@ -252,7 +255,9 @@ def main():
                         "cur_table": args.cur_table,
                         "pin_table": args.pin_table,
                         "envelope_src": args.envelope_src,
-                        "envelope_path": args.envelope_path},
+                        "envelope_path": args.envelope_path,
+                        "pin_prefill_mode": args.pin_prefill_mode,
+                        "adopt_threshold_ms": args.adopt_threshold},
            "median_diff_ms": round(med, 3),
            "diffs_ms": [e["diff_mapin_minus_cur_ms"] for e in rounds],
            "wins": sum(1 for d in diffs if d < 0),
