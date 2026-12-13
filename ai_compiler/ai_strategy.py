@@ -87,6 +87,10 @@ def pin_table_info():
     # augments); they pair with prefill.vision=cg_consolidated_ma and
     # carry their own workload stamp (B=1 / B=2)
     cands += sorted(root.glob("autotune_pin_vision_ma_*.json"))
+    # task33/34b (§10.109-111): prefill-backbone tables (frozen
+    # denoise U vision augments); they pair with prefill.mode=
+    # max-autotune on top of the vision-table stack
+    cands += sorted(root.glob("autotune_pin_prefill_ma_*.json"))
     cands += sorted(p for p in root.glob("*table_pass*.json")
                     if p not in cands)
     out = {}
@@ -332,7 +336,11 @@ def render_prompt(ctx, arm, baseline):
                          "additionally REQUIRE prefill.vision = "
                          "cg_consolidated_ma and a matching meta.workload — "
                          "tasks 30/31 §10.102-105: -1.24ms B=1 / -0.93ms "
-                         "B=2 paired ROBUST_ADOPTED) "
+                         "B=2 paired ROBUST_ADOPTED; prefill-layer tables "
+                         "autotune_pin_prefill_ma_* REQUIRE prefill.mode = "
+                         "max-autotune on top of a vision-table stack — "
+                         "tasks 33/34b §10.109-111: -0.27ms B=1 paired "
+                         "ROBUST_ADOPTED) "
                          "(GEMM templates + pointwise/reduction configs + pad "
                          "decisions) => bit-reproducible inference on this "
                          "stack. Tables MAY ALSO carry a fusion_timings "

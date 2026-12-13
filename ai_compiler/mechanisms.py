@@ -304,6 +304,36 @@ def mechanism_registry() -> list:
                           "the win reproducible"],
          "conditions": "workload B=1; same board class (captured + verified "
                        "on fast board 806baa89)"},
+        {"id": "prefill_backbone_ma_pin", "layer": "Kernel",
+         "axis": "prefill VLM backbone GEMMs: max-autotune compile + "
+                 "pin-captured slots on the frozen vision table",
+         "verdict": "win",
+         "measured": "task32 §10.108 (job 31367): isolated probe "
+                     "-0.350ms median 5/5, region prefill_vlmf "
+                     "1.80->1.45ms (-17%), stochastic-gate pattern as "
+                     "expected; triton backbone kernels ALSO lower obs "
+                     "errors (B 0.0261 vs 0.0548). task33 §10.109 (job "
+                     "31368): capture on t30b1 -> 6 new slots ALL triton "
+                     "(4 mm 241-token prefix-flow + 2 bmm attention), "
+                     "replays x2 bit-identical, gate PASS. task34b "
+                     "§10.111 (job 31383): paired vs the VERIFIED current "
+                     "deliverable -0.272ms median (threshold -0.2), "
+                     "10/10 gate PASS, both arms bit-identical x5, 5th "
+                     "golden reproduction -> ROBUST_ADOPTED. task34 "
+                     "first run (§10.110) INVALIDATED: unverified-hybrid "
+                     "cur arm exposed that build_table's merge also "
+                     "overwrites POINTWISE entries (22 changed) - "
+                     "frozen-preservation covers GEMM slots only",
+         "evidence": "results/autotune_pin_prefill_ma_t33b1.json + "
+                     "task31_vision_pin_pair_t34b1fix.json; jobs "
+                     "31367/31368/31383 (board 806baa89)",
+         "interactions": ["REQUIRES prefill.mode=max-autotune on top of "
+                          "the pinned table (parent t30b1 chain); "
+                          "unpinned installs stochastic (task32 4/5)",
+                          "merged tables re-validated on themselves; "
+                          "never inherit a parent table's numerics "
+                          "claim (§10.110 lesson)"],
+         "conditions": "workload B=1; fast board 806baa89"},
     ]
 
 

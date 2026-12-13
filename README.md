@@ -56,6 +56,17 @@ prompt→plan→eval isolation preserved. See
   bit-identical across all installs, mapin bits a cross-job golden
   across 2 boards. B=1 stack: −1.59ms denoise-pin derivation + this
   −1.24ms vision layer.
+- **Prefill-backbone layer — ADOPTED (§10.108–111, task32/33/34b)**:
+  the prefill VLM backbone GEMMs were the last never-autotuned region
+  (1.96ms @ B=1). Isolated probe −0.350ms median 5/5 (region −17%,
+  triton kernels also LOWER obs errors); deterministic table
+  **`results/autotune_pin_prefill_ma_t33b1.json`** (6 slots, all
+  triton; task33 job 31368) paired-confirmed at **−0.272ms median**
+  vs the verified deliverable (task34b job 31383, 10/10 gate PASS,
+  5th golden reproduction). **B=1 three-layer stack: −1.59 (denoise)
+  −1.24 (vision) −0.27 (prefill) ≈ −3.1ms derived.** Side finding
+  (§10.110): table merges overwrite POINTWISE tuning entries — merged
+  tables must be re-validated on themselves (all adopted tables are).
 - **Known platform issue (documented, does not affect the deliverable
   claims above)**: a bimodal TIMING anomaly (identical bitstreams,
   1.7–1.9× gap, fast ~17-19ms vs slow ~31-36ms, intra-round flips)

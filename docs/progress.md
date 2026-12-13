@@ -7886,3 +7886,45 @@ vs pin = t33b1 + ma + ma-prefill——干净隔离 prefill 层，预期
 - results/task31_vision_pin_pair_t34b1.json（force-add，首跑存档，
   verdict=GATE_BLOCKED 但如上所述对杠杆无效）；harness 修正随本
   提交。
+
+## §10.111 task34b：VISION_PIN_ROBUST_ADOPTED −0.272ms — prefill 层采纳，B=1 三层栈齐备（2026-12-13）
+
+### 实验（job 31383，快板 806baa89，5 轮交替配对，约 71 分钟）
+
+修正版配对（§10.110）：cur = **已验证的当前 B=1 交付栈**
+（t30b1 + cg_consolidated_ma + reduce-overhead prefill）vs
+pin = t33b1 表 + prefill max-autotune。干净隔离 prefill 层。
+
+### 结果：ROBUST_ADOPTED，金标准链第 5 次复现
+
+- **计时**：diffs = [−0.495, +0.036, −0.272, −0.268, −0.322]，
+  **中位 −0.272ms**（阈值 −0.2 通过）；4/5 胜——r1 异常轮为双臂
+  同撞板卡慢态（cur 18.447 / mapin 18.483，+1.6ms episode），非
+  杠杆效应。与 task32 隔离探针的 −0.350ms 同板类一致。
+- **门控/确定性**：10/10 PASS、0 miss（cur 546/546、pin 834/834）；
+  **双臂位哈希各自跨全部 5 安装一致**；pin 位哈希/om 与 task33
+  重放**完全相同**（金标准第 5 次复现）；**cur om 与 t30b1 栈历史
+  记录逐项一致**（A 0.025995/B 0.054804/C 0.033309...）——反向
+  印证 §10.110 诊断（首跑 cur 臂失败的根源是非 ma 混合读到了被
+  覆盖的 pointwise 条目，而非栈本身有问题）。
+- **判定**：`VISION_PIN_ROBUST_ADOPTED`（预注册判据家族，阈值
+  按 §10.109 修正为 −0.2）。
+
+### 采纳与 B=1 三层栈状态
+
+- 表 t33b1 盖章追加 paired_confirmation / n_paired_rounds=5 /
+  paired_median_diff_ms=−0.272。
+- **B=1 交付栈（三层）**：denoise-pin −1.59ms（t25z33）→ +vision
+  层 −1.24ms（t30b1，§10.103）→ +prefill 层 −0.27ms（t33b1，本
+  节；task32 隔离探针 −0.35 佐证）≈ **累计 −3.1ms vs 无 pin 栈**
+  （各层配对测量基线不同，累加为派生声明）。
+- AI 上下文接入：pin_table_info glob 扩展 prefill 表；prompt 补
+  prefill.mode 配对要求。注册表新增 prefill_backbone_ma_pin。
+- **遗留（诚实记录）**：§10.110 的 pointwise 覆盖发现对"捕获合并
+  表"的通用警示仍开放——若未来要"冻结一切"，build_table 需要
+  pointwise 冻结选项；当前所有已采纳表都在自身上重验过，链干净。
+
+### 工件
+
+- results/task31_vision_pin_pair_t34b1fix.json（force-add）；
+  表盖章更新、注册表、README、AI 上下文随本提交。

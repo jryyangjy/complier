@@ -28,7 +28,10 @@
    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
    "scope": "requires prefill.mode=max-autotune + vision=cg_consolidated_ma on top of the pinned table",
    "parent_table": "results/autotune_pin_vision_ma_t30b1.json",
-   "workload": "B=1"
+   "workload": "B=1",
+   "paired_confirmation": "task34b job 31383 (5 alternating paired rounds; cur = VERIFIED current B=1 deliverable t30b1+cg_consolidated_ma+reduce-overhead, pin = this table + prefill max-autotune): VERDICT VISION_PIN_ROBUST_ADOPTED — median(pin-cur) -0.272ms (threshold -0.2 per §10.109), diffs [-0.495,+0.036,-0.272,-0.268,-0.322] 4/5 wins (r1 = both arms in the same board slow-state, +1.6ms episode); 10/10 gate PASS; BOTH arms bit-identical across all 5 installs; pin bits/obs IDENTICAL to task33's replay (5th golden reproduction); cur om identical to the t30b1 stack's recorded values — corroborating §10.110's diagnosis that the first task34 run's cur arm was an unverified hybrid. Consistent with task32's -0.350ms isolated potential (same board class).",
+   "n_paired_rounds": 5,
+   "paired_median_diff_ms": -0.272
   }
  },
  "choices": {
