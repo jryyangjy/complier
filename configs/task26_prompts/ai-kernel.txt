@@ -329,6 +329,8 @@ CONTEXT (real, measured):
       "policy": "latency_winners",
       "gate": {
         "max_abs_A": 0.028455,
+        "obs_max_abs": null,
+        "paired_median_diff_ms": null,
         "validated_by": "task25z20 job 29792 (CAP/PIN1/PIN2 bit-identical REF_A4, zero benchmarks in PIN arms) + task25z21 job 29795 (R0F/R1F/R0S/R1S reseed x cache grid + production task25l arm PLAN_AXIS_E2E=true; fusion 76/76 table-served, 0 freezes, live keys==4; pw 0 freezes; GEMM 400/400)"
       },
       "n_gemm_slots": 13,
@@ -407,6 +409,15 @@ CONTEXT (real, measured):
       "policy": "exhaustive_hybrid",
       "gate": {
         "max_abs_A": 0.029272,
+        "obs_max_abs": {
+          "A": 0.029272,
+          "B": 0.059053,
+          "C": 0.034869,
+          "D": 0.03669,
+          "E": 0.024874,
+          "F": 0.022304
+        },
+        "paired_median_diff_ms": null,
         "validated_by": "task25z28 t25z47: 3 fresh-process replays bit-identical + zero benchmarks + gate PASS (numerics/protocol side FINAL; perf side see perf_caveat)"
       },
       "n_gemm_slots": 13,
@@ -498,6 +509,15 @@ CONTEXT (real, measured):
       "policy": "budget_reallocation",
       "gate": {
         "max_abs_A": 0.027575,
+        "obs_max_abs": {
+          "A": 0.027575,
+          "B": 0.054406,
+          "C": 0.034611,
+          "D": 0.035674,
+          "E": 0.022975,
+          "F": 0.023374
+        },
+        "paired_median_diff_ms": null,
         "validated_by": "task25z28 t25z49: 3 fresh-process replays bit-identical (golden c6868ca4e929bd86, cross-job from the 29894 capture draw) + zero benchmarks + gate PASS (never-relaxed) x 26 paired arms; TIMING CONTAMINATED - see perf_caveat"
       },
       "n_gemm_slots": 13,
@@ -510,6 +530,115 @@ CONTEXT (real, measured):
         "bc_neutralized": true,
         "components": "25z43 §10.83: private fresh TORCHINDUCTOR_CACHE_DIR at process startup + atlc left at default; 25z45/46 §10.85-86: AutotunePin.install() deletes all *.best_config from the active cache dir (pin arms write zero; unpinned-arm writes are the contamination)"
       }
+    },
+    "results/autotune_pin_vision_ma_t30b1.json": {
+      "meta": {
+        "torch": "2.9.1+cu128",
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "fp32_precision": "high",
+        "captured_at": "2026-12-13T04:58:39",
+        "triton": "3.5.1",
+        "policy": "vision_ma_augment",
+        "pipeline_iter": 1,
+        "workload": "B=1",
+        "parent_table": "results/autotune_pin_denoise_t25z33_realloc.json",
+        "gate_verified": {
+          "obs_max_abs": {
+            "A": 0.025995,
+            "B": 0.054804,
+            "C": 0.033309,
+            "D": 0.02446,
+            "E": 0.025838,
+            "F": 0.020211
+          },
+          "max_abs_worst": "B 0.054804 (budget 0.064985)",
+          "validated_by": "task30 job 30857 (board 806baa89 fast): capture1 over frozen t25z33 denoise table (400/400 seeded hits SERVED, 0 misses, denoise numerics frozen) + 5 new vision GEMM slots; replay1 + replay1_det BIT-IDENTICAL on all 6 obs; 546/546 pin hits, 0 misses; never-relaxed gate PASS (worst C 0.033309 <= 0.035014)",
+          "n_replays": 2,
+          "bit_identical": true,
+          "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+          "scope": "requires vision=cg_consolidated_ma (max_autotune compile) on top of the pinned table",
+          "parent_table": "results/autotune_pin_denoise_t25z33_realloc.json",
+          "perf_note": "task30 job 30857 was REPLAY-ONLY (no in-job paired baseline). The captured draw pins the SAME winning selections task29's ma arm drew (§10.101, same board 806baa89): triton on mm 3072x768@768x3072 (0.0670 vs task29 0.0654), triton on mm 3072x768@768x768 (0.0219 vs 0.0215), triton addmm 3072x768 (0.0220); ATen on mm 3072x3072 (0.0753) and mm 192x12288 (0.0389) - the mixed triton/ATen pattern. Replay p50 16.795-16.826ms is inside task29's ma-arm range (16.71-16.77) vs cur 17.77-17.89. The AUTHORITATIVE paired perf claim remains task29's -1.076ms median 5/5; this table makes that selection deterministic + gate-clean. An in-job paired confirmation (task31) is the natural next probe but not required for adoption of the determinism/gate result.",
+          "paired_confirmation": "task31 job 30888 (board 40c915e4, 5 alternating paired rounds): VERDICT VISION_PIN_ROBUST_ADOPTED — median(mapin-cur) -1.237ms, diffs [-1.310,-1.331,-1.189,-1.237,-1.202] 5/5 wins; embed 6.02 vs 4.94ms; 10/10 installs gate PASS, 0 misses both arms; mapin AND cur bit-identical across ALL 5 installs each; mapin obs_max_abs and bit hashes IDENTICAL to task30's replays (cross-job golden across 2 boards 806baa89+40c915e4); cur obs identical to t25z33's recorded gate_verified values. Board 40c915e4 showed no bimodal anomaly in this job (all arms fast, tight spreads). Consistent with and slightly larger than task29's -1.076ms on the fast board.",
+          "n_paired_rounds": 5,
+          "paired_median_diff_ms": -1.237
+        }
+      },
+      "workload": "B=1",
+      "policy": "vision_ma_augment",
+      "gate": {
+        "max_abs_A": null,
+        "obs_max_abs": {
+          "A": 0.025995,
+          "B": 0.054804,
+          "C": 0.033309,
+          "D": 0.02446,
+          "E": 0.025838,
+          "F": 0.020211
+        },
+        "paired_median_diff_ms": -1.237,
+        "validated_by": "task30 job 30857 (board 806baa89 fast): capture1 over frozen t25z33 denoise table (400/400 seeded hits SERVED, 0 misses, denoise numerics frozen) + 5 new vision GEMM slots; replay1 + replay1_det BIT-IDENTICAL on all 6 obs; 546/546 pin hits, 0 misses; never-relaxed gate PASS (worst C 0.033309 <= 0.035014)"
+      },
+      "n_gemm_slots": 18,
+      "n_pointwise": 46,
+      "n_pad": 19,
+      "robustness": null
+    },
+    "results/autotune_pin_vision_ma_t30b2.json": {
+      "meta": {
+        "torch": "2.9.1+cu128",
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "fp32_precision": "high",
+        "captured_at": "2026-12-13T07:09:57",
+        "triton": "3.5.1",
+        "policy": "vision_ma_augment",
+        "pipeline_iter": 3,
+        "workload": "B=2",
+        "parent_table": "results/autotune_pin_b2_t25z38_exh_h1.json",
+        "gate_verified": {
+          "obs_max_abs": {
+            "A": 0.028855,
+            "B": 0.029992,
+            "C": 0.018907,
+            "D": 0.022498,
+            "E": 0.020662,
+            "F": 0.01976
+          },
+          "max_abs_worst": "B 0.029992 (threshold 0.03) — MARGIN 8e-6, THIN; A 0.028855 also close",
+          "validated_by": "task30 job 30991 (board 806baa89 fast), B=2: 3 capture attempts — iters 1/2 correctly GATE_BLOCKED by the never-relaxed B=2 envelope (obsB 0.033374 / obsA 0.037249 vs 0.03); iter3 replay + replay_det BIT-IDENTICAL on 6/6 obs, 546/546 hits, 0 misses, gate PASS. Denoise frozen: 400/400 seeded hits served from t25z38.",
+          "n_replays": 2,
+          "bit_identical": true,
+          "attempts_used": "3 (stochastic draws; the never-relaxed B=2 budget rejected 2 of 3 — the gate did its job)",
+          "winners": "4/5 new vision slots triton (mm 6144x768@768x3072 0.1307, mm 6144x768@768x768 0.0385, mm 6144x3072@... 0.1485, addmm 6144x768 0.0384); ATen on mm 384x12288 (0.0528) — same mixed pattern as B=1 with M doubled (batched cameras)",
+          "perf_note": "REPLAY-ONLY job (no in-job paired baseline): the B=2 timing win of cg_consolidated_ma + this table is UNMEASURED here; B=1's paired analogue is task31's -1.237ms median 5/5 (§10.103). B=2 embed share is higher (8.57/9.06ms per task27), so a paired probe is warranted (task31 --batch 2).",
+          "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+          "scope": "requires vision=cg_consolidated_ma on top of the pinned table",
+          "parent_table": "results/autotune_pin_b2_t25z38_exh_h1.json",
+          "workload": "B=2",
+          "paired_confirmation": "task31 job 31146 (board 40c915e4, 5 alternating paired rounds, B=2 envelope task25m): VERDICT VISION_PIN_ROBUST_ADOPTED — median(mapin-cur) -0.933ms, diffs [-0.933,-0.869,-0.858,-0.987,-0.993] 5/5 wins; embed 9.00-9.07 vs 8.20-8.23ms (spread 0.03ms); 10/10 installs gate PASS, 0 misses; mapin AND cur bit-identical across all 5 installs; mapin bits/obs IDENTICAL to task30 job 30991's iter3 replay (cross-job golden, boards 806baa89+40c915e4). CAVEAT: E2E diffs are sub-1ms (§10.96 execution-state band) — the 5/5 consistency + tight embed-region spreads + pre-registered <=-0.5ms threshold support adoption; B=1's paired analogue was -1.237ms.",
+          "n_paired_rounds": 5,
+          "paired_median_diff_ms": -0.933
+        }
+      },
+      "workload": "B=2",
+      "policy": "vision_ma_augment",
+      "gate": {
+        "max_abs_A": null,
+        "obs_max_abs": {
+          "A": 0.028855,
+          "B": 0.029992,
+          "C": 0.018907,
+          "D": 0.022498,
+          "E": 0.020662,
+          "F": 0.01976
+        },
+        "paired_median_diff_ms": -0.933,
+        "validated_by": "task30 job 30991 (board 806baa89 fast), B=2: 3 capture attempts — iters 1/2 correctly GATE_BLOCKED by the never-relaxed B=2 envelope (obsB 0.033374 / obsA 0.037249 vs 0.03); iter3 replay + replay_det BIT-IDENTICAL on 6/6 obs, 546/546 hits, 0 misses, gate PASS. Denoise frozen: 400/400 seeded hits served from t25z38."
+      },
+      "n_gemm_slots": 18,
+      "n_pointwise": 49,
+      "n_pad": 15,
+      "robustness": null
     },
     "results/task25z6_table_pass.json": {
       "meta": {
@@ -545,6 +674,8 @@ CONTEXT (real, measured):
       "policy": "fidelity_hybrid_top4",
       "gate": {
         "max_abs_A": 0.021984,
+        "obs_max_abs": null,
+        "paired_median_diff_ms": null,
         "validated_by": "task25z7 (job 29667): two independent fresh runs V1==V2 bit-identical == D1 draw hashes, 70/70 pw table-served, 0 freeze draws, gate reproduced"
       },
       "n_gemm_slots": 13,
@@ -644,7 +775,7 @@ CONTEXT (real, measured):
       "layer": "Kernel",
       "axis": "autotune_pin (policy budget_reallocation, workload B=1)",
       "verdict": "win",
-      "measured": "median -0.089ms OVER the exhaustive_hybrid table, 12/13 paired wins, 2 replays bit-identical, gate PASS (ref c6868ca4e929bd86) — the B=1 best measured so far; full-protocol rerun (t25z49) in flight",
+      "measured": "median -0.089ms OVER the exhaustive_hybrid table, 12/13 paired wins, 2 replays bit-identical, gate PASS (ref c6868ca4e929bd86) — the B=1 best measured so far. t25z49 full-protocol rerun FINAL: numerics/determinism VERIFIED cross-job, timing TIMING_CONTAMINATED (bimodal anomaly, §10.95); t25z50 (§10.96): the -0.089 did NOT reproduce in a noisy window -> treat as single tight-session upper bound, NOT a cross-session-robust claim",
       "evidence": "task25z31/33 (§10.74-77)",
       "interactions": [
         "mechanism: the numerics gate acts as a SHARED per-slot error budget — reverting one KEEP slot EXHAUSTIVE->DEFAULT frees headroom that funds a previously gate-blocked M=50 flip"
@@ -745,6 +876,43 @@ CONTEXT (real, measured):
         "tables stamped with meta.robustness record the protocol standing (pin_table_info surfaces it)"
       ],
       "conditions": null
+    },
+    {
+      "id": "cross_layer_full_stack_only",
+      "layer": "Contract",
+      "axis": "arm-scope completeness (graph/region/kernel/runtime/full)",
+      "verdict": "contract",
+      "measured": "11-method comparison (§5): the AI one-shot FULL plan matches the best-measured oracle within platform noise in BOTH workloads (+0.109ms B=1, +0.097ms B=2; fewest kernel launches; bit-identical B=2 numerics 0.0260 vs the manual stack; ZERO GPU search budget vs random search's ~20-28 GPU-min). NO single-layer arm reproduces the win: ai-region -6.3ms but gate-FAIL (obsA 0.0310 > 0.03 — numerics axes unreachable from region scope), ai-kernel gate-FAIL + no speedup, ai-runtime ~neutral, ai-graph -1.6ms",
+      "evidence": "task26 §5 (§10.99, jobs 30500/30501, docs/phase8_p8_methods_report.md)",
+      "interactions": [
+        "fp32_precision lives in ai-KERNEL scope while pin tables live in ai-REGION scope: parse_plan legally forbids pairing them across scopes — the verified deliverable stack is only expressible by a full-scope plan"
+      ],
+      "conditions": "differences < ~1ms are execution-state noise (§10.96); compare at >=1ms resolution"
+    },
+    {
+      "id": "b2_error_budget_needs_stack",
+      "layer": "Numerical",
+      "axis": "error-budget feasibility at B=2 (M=100 denoise)",
+      "verdict": "contract",
+      "measured": "all three official torch.compile baselines FAIL the B=2 never-relaxed gate in TWO independent jobs (obsB 0.0424 / 0.0489 vs budget 0.03), with bit-identical obsB across the three baselines per job; B=2 baseline numerics also DRIFT across jobs (0.0424 -> 0.0489) = Inductor autotune-selection stochasticity. The pinned+mechanism stack passes (0.0260) — at B=2 it is the condition for passing correctness at all, not just a speed optimization",
+      "evidence": "task26 §5 jobs 30435(first, baselines clean)/30436 + 30500/30501 (§10.98-99)",
+      "interactions": [
+        "B=1 official baselines DO pass (obsB 0.0264) — do not transfer this conclusion to B=1"
+      ],
+      "conditions": "gate envelope task25m_b2_t25m.json; never relaxed; baselines reported as measured"
+    },
+    {
+      "id": "vision_slot_pin_capture",
+      "layer": "Kernel",
+      "axis": "vision GEMM slots captured into the pin table (frozen-denoise-preserving augment of t25z33)",
+      "verdict": "win",
+      "measured": "task30 job 30857 (board 806baa89): capture1 over the frozen t25z33 denoise table served 400/400 seeded hits (denoise numerics frozen by construction) and recorded 5 new vision GEMM slots; the draw REPRODUCES task29's mixed winners (triton on mm 3072x768@768x3072 0.0670 / @768x768 0.0219 / addmm 0.0220; ATen on 3072x3072 and 192x12288). Replay x2 BIT-IDENTICAL on 6/6 obs, 546/546 hits 0 misses, never-relaxed gate PASS (worst C 0.0333 <= 0.0350). task31 §10.103 (job 30888, board 40c915e4) confirmed IN-JOB PAIRED: median(mapin-cur) -1.237ms 5/5 (diffs -1.31..-1.19), 10/10 gate PASS, mapin AND cur bit-identical across all 5 installs each, mapin bits/obs identical to task30's replays (cross-job golden across 2 boards) -> VISION_PIN_ROBUST_ADOPTED",
+      "evidence": "task30 §10.102 (job 30857) + task31 §10.103 (job 30888) building on task29 §10.101 (job 30766); table results/autotune_pin_vision_ma_t30b1.json. B=2 replication §10.104-105 (jobs 30991+31146): gate PASS on draw 3/3 (the tight B=2 0.03-threshold budget rejected draws 1-2), paired-confirmed -0.933ms median 5/5 ROBUST_ADOPTED (sub-1ms E2E, embed -0.8ms tight), cross-job golden, results/autotune_pin_vision_ma_t30b2.json",
+      "interactions": [
+        "REQUIRES vision=cg_consolidated_ma scope on top of the table (max_autotune compile produces the captured shapes); parent table must stay frozen for denoise determinism",
+        "unpinned ma installs remain stochastic per install (task29: 4/5 gate FAILs) - the table is what makes the win reproducible"
+      ],
+      "conditions": "workload B=1; same board class (captured + verified on fast board 806baa89)"
     }
   ],
   "gpu_constraints": {

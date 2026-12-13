@@ -10,7 +10,7 @@
   "compile": true,
   "mode": "reduce-overhead",
   "scope": "prefill",
-  "vision": "cg_consolidated"
+  "vision": "cg_consolidated_ma"
  },
  "denoise": {
   "compile": true,
@@ -24,5 +24,5 @@
  "kv_clone": false,
  "fp32_precision": "high",
  "attention_qk_dtype": "bf16",
- "autotune_pin": "results/autotune_pin_denoise_t25z33_realloc.json"
+ "autotune_pin": "results/autotune_pin_vision_ma_t30b1.json"
 }

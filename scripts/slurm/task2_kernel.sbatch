@@ -1447,7 +1447,8 @@ case "$PHASE" in
             --phase eval --batch "${TASK26_BATCH:-1}" \
             --iters "${TASK26_ITERS:-30}" --warmup "${TASK26_WARMUP:-5}" \
             --random-k "${TASK26_RANDOM_K:-8}" \
-            --budget-k "${TASK26_BUDGET_K:-4}" ;;
+            --budget-k "${TASK26_BUDGET_K:-4}" \
+            --out "${TASK26_OUT:-}" ;;
     task3_context_profile)
         # Phase VIII §3 (§10.93): GPU-side gather_context — REAL
         # Graph/Region/Kernel profiling of the CURRENT best system

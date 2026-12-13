@@ -412,7 +412,8 @@ def do_eval(args):
             "prompt_last_commit": git_hash(PROMPT_DIR / f"{arm}.txt")
             if (PROMPT_DIR / f"{arm}.txt").exists() else None}
 
-    out = ROOT / "results" / f"task26_p8_methods_B{batch}.json"
+    out = Path(args.out) if args.out else \
+        ROOT / "results" / f"task26_p8_methods_B{batch}.json"
     out.write_text(json.dumps(results, indent=1, default=str))
     print("wrote", out, flush=True)
 
@@ -465,6 +466,10 @@ def main():
     ap.add_argument("--warmup", type=int, default=5)
     ap.add_argument("--random-k", type=int, default=8)
     ap.add_argument("--budget-k", type=int, default=4)
+    ap.add_argument("--out", default="",
+                    help="result JSON path (default results/task26_p8_"
+                         "methods_B<batch>.json; use a v2 name to preserve "
+                         "the original §5 record)")
     args = ap.parse_args()
     (do_prompt if args.phase == "prompt" else do_eval)(args)
 
