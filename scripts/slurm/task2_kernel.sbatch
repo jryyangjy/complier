@@ -1524,6 +1524,22 @@ case "$PHASE" in
             --envelope-path "${TASK30_ENV_PATH:-phases.A0_base.obs_max_abs}" \
             --attempts "${TASK30_ATTEMPTS:-3}" \
             --tag "${TASK30_TAG:-t30}" ;;
+    task33_prefill_pin)
+        # §4 task33 (§10.107 line A, conditional on task32 POTENTIAL):
+        # deterministic prefill-backbone slot pin capture/replay on the
+        # frozen vision table (task30 recipe extended to prefill slots).
+        export TORCHINDUCTOR_FX_GRAPH_CACHE=0
+        export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_SEARCH_SPACE=EXHAUSTIVE
+        export FLOWSPEC_PIN_CACHE_BASE="${FLOWSPEC_PIN_CACHE_BASE:-/cluster/data/users/yjy/FlowSpec/artifacts/task33_${TASK33_TAG:-t33}_$$}"
+        mkdir -p "$FLOWSPEC_PIN_CACHE_BASE"
+        python benchmarks/task33_prefill_pin.py \
+            --base-table "${TASK33_BASE_TABLE:-results/autotune_pin_vision_ma_t30b1.json}" \
+            --prefill-mode "${TASK33_PREFILL_MODE:-max-autotune}" \
+            --batch "${TASK33_BATCH:-1}" \
+            --envelope-src "${TASK33_ENV_SRC:-results/task25c_pin_probe_t25c.json}" \
+            --envelope-path "${TASK33_ENV_PATH:-phases.A0_base.obs_max_abs}" \
+            --attempts "${TASK33_ATTEMPTS:-3}" \
+            --tag "${TASK33_TAG:-t33}" ;;
     task32_prefill_ma)
         # §4 task32 (§10.107 line A): prefill VLM backbone max-autotune
         # probe — cur (reduce-overhead) vs pma (max-autotune), both on
