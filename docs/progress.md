@@ -7596,3 +7596,40 @@ B=1（B=1 worst C 余量 0.0017），任何数值环境变化都可能翻车，�
 task31 B=2 配对确认（harness 需同样参数化 envelope；cur = t25z38 +
 cg_consolidated vs mapin = t30b2 表 + cg_consolidated_ma，B=2
 envelope）；若 ROBUST_ADOPTED 则 B=1/B=2 双交付栈均含 vision 层。
+
+## §10.105 task31 B=2 配对：VISION_PIN_ROBUST_ADOPTED −0.933ms median 5/5 — vision 层双 workload 闭环（2026-12-13）
+
+### 实验（job 31146，B=2，板卡 40c915e4，5 轮交替配对，约 60 分钟）
+
+task31 harness 已参数化 envelope（§10.104 提交 cd52600）。臂：cur =
+t25z38 + cg_consolidated；mapin = autotune_pin_vision_ma_t30b2 +
+cg_consolidated_ma；B=2 never-relaxed envelope（task25m）。
+
+### 结果：ROBUST_ADOPTED，一致性证据完整
+
+- **计时**：diffs = [−0.933, −0.869, −0.858, −0.987, −0.993]，
+  **5/5 全赢，中位 −0.933ms**；embed 区域 cur 9.001–9.067 vs
+  mapin 8.204–8.234（spread 0.03ms，−0.8ms 区域差与 §10.100 的
+  B=2 embed 8.57ms 量级吻合）。
+- **诚实注记**：E2E 差为 sub-1ms（§10.96 执行状态带）——采纳依据是
+  5/5 一致性 + embed 区域紧 spread + 预注册 ≤−0.5ms 阈值，而非单轮
+  E2E 差本身。
+- **门控/确定性**：10/10 安装 PASS、0 miss；mapin 与 cur 位哈希各自
+  跨全部 5 次安装一致；**mapin 位哈希与 obs 与 task30 job 30991
+  iter3 重放完全相同**（跨 2 作业 2 板卡 806baa89+40c915e4 金标准）。
+  cur om（A 0.0260/B 0.0211...）与 t25z38 栈既往记录一致。
+- **判定**：`VISION_PIN_ROBUST_ADOPTED`（预注册第一分支）。
+
+### 采纳与交付栈状态
+
+- 表 t30b2 盖章追加 paired_confirmation / n_paired_rounds=5 /
+  paired_median_diff_ms=−0.933（含 sub-1ms caveat）。
+- **B=1 栈**：−1.59ms denoise-pin 派生 + **−1.24ms vision 层**（§10.103）。
+- **B=2 栈**：−0.94ms denoise-pin（t25z46）+ **−0.93ms vision 层**（本
+  节）。vision 层在两个 workload 均完成 捕获→门控→确定性→配对采纳
+  全链路——task27→31 的 embed/vision 跨层线**双 workload 闭环**。
+
+### 工件与提交
+
+- 结果 results/task31_vision_pin_pair_t31b2.json（force-add）；
+  表盖章更新、§10.105、README、注册表随本提交。

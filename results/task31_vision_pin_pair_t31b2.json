@@ -1,0 +1,373 @@
+{
+ "format": "flowspec-task31-v1",
+ "verdict_PRE_REGISTERED": "VISION_PIN_ROBUST_ADOPTED",
+ "protocol": {
+  "rounds": 5,
+  "iters": 30,
+  "gate": "never-relaxed envelope from results/task25m_b2_t25m.json @ phases.A0_base.envelope",
+  "harness_pin_install": false,
+  "cur_table": "results/autotune_pin_b2_t25z38_exh_h1.json",
+  "pin_table": "results/autotune_pin_vision_ma_t30b2.json",
+  "envelope_src": "results/task25m_b2_t25m.json",
+  "envelope_path": "phases.A0_base.envelope"
+ },
+ "median_diff_ms": -0.933,
+ "diffs_ms": [
+  -0.933,
+  -0.869,
+  -0.858,
+  -0.987,
+  -0.993
+ ],
+ "wins": 5,
+ "mapin_bit_identical_across_rounds": true,
+ "cur_bit_identical_across_rounds": true,
+ "rounds": [
+  {
+   "round": 0,
+   "order": [
+    "cur",
+    "mapin"
+   ],
+   "arms": {
+    "cur": {
+     "label": "cur",
+     "install_s": 22.2,
+     "p50": 23.47,
+     "p95": 23.551,
+     "embed_ms": 9.001,
+     "obs_bit_hashes": {
+      "A": "d83f056284da2262",
+      "B": "e09b8de8d14446af",
+      "C": "e72317a3e5459171",
+      "D": "8ac273b2d3105912",
+      "E": "410425e5db2cc760",
+      "F": "8420ba4882c0a433"
+     },
+     "obs_max_abs": {
+      "A": 0.025977,
+      "B": 0.021134,
+      "C": 0.025405,
+      "D": 0.018632,
+      "E": 0.019589,
+      "F": 0.02352
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0,
+     "pin_hits": 400,
+     "pin_lookups": 400
+    },
+    "mapin": {
+     "label": "mapin",
+     "install_s": 118.6,
+     "p50": 22.537,
+     "p95": 22.663,
+     "embed_ms": 8.204,
+     "obs_bit_hashes": {
+      "A": "8bb8992883241648",
+      "B": "1549bb85ea76b185",
+      "C": "3049650fa7cade79",
+      "D": "36d06ffb6f75338c",
+      "E": "516c279da46242ee",
+      "F": "1050cf85f6e31ae6"
+     },
+     "obs_max_abs": {
+      "A": 0.028855,
+      "B": 0.029992,
+      "C": 0.018907,
+      "D": 0.022498,
+      "E": 0.020662,
+      "F": 0.01976
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0,
+     "pin_hits": 546,
+     "pin_lookups": 546
+    }
+   },
+   "diff_mapin_minus_cur_ms": -0.933
+  },
+  {
+   "round": 1,
+   "order": [
+    "mapin",
+    "cur"
+   ],
+   "arms": {
+    "mapin": {
+     "label": "mapin",
+     "install_s": 99.3,
+     "p50": 22.587,
+     "p95": 22.672,
+     "embed_ms": 8.225,
+     "obs_bit_hashes": {
+      "A": "8bb8992883241648",
+      "B": "1549bb85ea76b185",
+      "C": "3049650fa7cade79",
+      "D": "36d06ffb6f75338c",
+      "E": "516c279da46242ee",
+      "F": "1050cf85f6e31ae6"
+     },
+     "obs_max_abs": {
+      "A": 0.028855,
+      "B": 0.029992,
+      "C": 0.018907,
+      "D": 0.022498,
+      "E": 0.020662,
+      "F": 0.01976
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0,
+     "pin_hits": 546,
+     "pin_lookups": 546
+    },
+    "cur": {
+     "label": "cur",
+     "install_s": 19.7,
+     "p50": 23.456,
+     "p95": 23.554,
+     "embed_ms": 9.021,
+     "obs_bit_hashes": {
+      "A": "d83f056284da2262",
+      "B": "e09b8de8d14446af",
+      "C": "e72317a3e5459171",
+      "D": "8ac273b2d3105912",
+      "E": "410425e5db2cc760",
+      "F": "8420ba4882c0a433"
+     },
+     "obs_max_abs": {
+      "A": 0.025977,
+      "B": 0.021134,
+      "C": 0.025405,
+      "D": 0.018632,
+      "E": 0.019589,
+      "F": 0.02352
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0,
+     "pin_hits": 400,
+     "pin_lookups": 400
+    }
+   },
+   "diff_mapin_minus_cur_ms": -0.869
+  },
+  {
+   "round": 2,
+   "order": [
+    "cur",
+    "mapin"
+   ],
+   "arms": {
+    "cur": {
+     "label": "cur",
+     "install_s": 19.7,
+     "p50": 23.492,
+     "p95": 23.638,
+     "embed_ms": 9.03,
+     "obs_bit_hashes": {
+      "A": "d83f056284da2262",
+      "B": "e09b8de8d14446af",
+      "C": "e72317a3e5459171",
+      "D": "8ac273b2d3105912",
+      "E": "410425e5db2cc760",
+      "F": "8420ba4882c0a433"
+     },
+     "obs_max_abs": {
+      "A": 0.025977,
+      "B": 0.021134,
+      "C": 0.025405,
+      "D": 0.018632,
+      "E": 0.019589,
+      "F": 0.02352
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0,
+     "pin_hits": 400,
+     "pin_lookups": 400
+    },
+    "mapin": {
+     "label": "mapin",
+     "install_s": 99.8,
+     "p50": 22.634,
+     "p95": 22.744,
+     "embed_ms": 8.234,
+     "obs_bit_hashes": {
+      "A": "8bb8992883241648",
+      "B": "1549bb85ea76b185",
+      "C": "3049650fa7cade79",
+      "D": "36d06ffb6f75338c",
+      "E": "516c279da46242ee",
+      "F": "1050cf85f6e31ae6"
+     },
+     "obs_max_abs": {
+      "A": 0.028855,
+      "B": 0.029992,
+      "C": 0.018907,
+      "D": 0.022498,
+      "E": 0.020662,
+      "F": 0.01976
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0,
+     "pin_hits": 546,
+     "pin_lookups": 546
+    }
+   },
+   "diff_mapin_minus_cur_ms": -0.858
+  },
+  {
+   "round": 3,
+   "order": [
+    "mapin",
+    "cur"
+   ],
+   "arms": {
+    "mapin": {
+     "label": "mapin",
+     "install_s": 100.1,
+     "p50": 22.541,
+     "p95": 22.651,
+     "embed_ms": 8.206,
+     "obs_bit_hashes": {
+      "A": "8bb8992883241648",
+      "B": "1549bb85ea76b185",
+      "C": "3049650fa7cade79",
+      "D": "36d06ffb6f75338c",
+      "E": "516c279da46242ee",
+      "F": "1050cf85f6e31ae6"
+     },
+     "obs_max_abs": {
+      "A": 0.028855,
+      "B": 0.029992,
+      "C": 0.018907,
+      "D": 0.022498,
+      "E": 0.020662,
+      "F": 0.01976
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0,
+     "pin_hits": 546,
+     "pin_lookups": 546
+    },
+    "cur": {
+     "label": "cur",
+     "install_s": 24.3,
+     "p50": 23.528,
+     "p95": 23.68,
+     "embed_ms": 9.067,
+     "obs_bit_hashes": {
+      "A": "d83f056284da2262",
+      "B": "e09b8de8d14446af",
+      "C": "e72317a3e5459171",
+      "D": "8ac273b2d3105912",
+      "E": "410425e5db2cc760",
+      "F": "8420ba4882c0a433"
+     },
+     "obs_max_abs": {
+      "A": 0.025977,
+      "B": 0.021134,
+      "C": 0.025405,
+      "D": 0.018632,
+      "E": 0.019589,
+      "F": 0.02352
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0,
+     "pin_hits": 400,
+     "pin_lookups": 400
+    }
+   },
+   "diff_mapin_minus_cur_ms": -0.987
+  },
+  {
+   "round": 4,
+   "order": [
+    "cur",
+    "mapin"
+   ],
+   "arms": {
+    "cur": {
+     "label": "cur",
+     "install_s": 25.3,
+     "p50": 23.545,
+     "p95": 23.64,
+     "embed_ms": 9.029,
+     "obs_bit_hashes": {
+      "A": "d83f056284da2262",
+      "B": "e09b8de8d14446af",
+      "C": "e72317a3e5459171",
+      "D": "8ac273b2d3105912",
+      "E": "410425e5db2cc760",
+      "F": "8420ba4882c0a433"
+     },
+     "obs_max_abs": {
+      "A": 0.025977,
+      "B": 0.021134,
+      "C": 0.025405,
+      "D": 0.018632,
+      "E": 0.019589,
+      "F": 0.02352
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0,
+     "pin_hits": 400,
+     "pin_lookups": 400
+    },
+    "mapin": {
+     "label": "mapin",
+     "install_s": 102.2,
+     "p50": 22.552,
+     "p95": 22.684,
+     "embed_ms": 8.218,
+     "obs_bit_hashes": {
+      "A": "8bb8992883241648",
+      "B": "1549bb85ea76b185",
+      "C": "3049650fa7cade79",
+      "D": "36d06ffb6f75338c",
+      "E": "516c279da46242ee",
+      "F": "1050cf85f6e31ae6"
+     },
+     "obs_max_abs": {
+      "A": 0.028855,
+      "B": 0.029992,
+      "C": 0.018907,
+      "D": 0.022498,
+      "E": 0.020662,
+      "F": 0.01976
+     },
+     "finite": true,
+     "gate_pass": true,
+     "gate_reason": "ok",
+     "pin_misses": 0,
+     "pin_hits": 546,
+     "pin_lookups": 546
+    }
+   },
+   "diff_mapin_minus_cur_ms": -0.993
+  }
+ ],
+ "provenance": {
+  "code_version": "cd52600f36d00064ef9151b9ff680c3421b113e0",
+  "device": "NVIDIA GeForce RTX 5090",
+  "batch": 2,
+  "cache_dir_private": "/cluster/data/users/yjy/FlowSpec/artifacts/task31_t31b2_439110/flowspec_pin_ind__b9b4exc"
+ }
+}

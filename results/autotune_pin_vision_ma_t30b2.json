@@ -29,7 +29,10 @@
    "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
    "scope": "requires vision=cg_consolidated_ma on top of the pinned table",
    "parent_table": "results/autotune_pin_b2_t25z38_exh_h1.json",
-   "workload": "B=2"
+   "workload": "B=2",
+   "paired_confirmation": "task31 job 31146 (board 40c915e4, 5 alternating paired rounds, B=2 envelope task25m): VERDICT VISION_PIN_ROBUST_ADOPTED — median(mapin-cur) -0.933ms, diffs [-0.933,-0.869,-0.858,-0.987,-0.993] 5/5 wins; embed 9.00-9.07 vs 8.20-8.23ms (spread 0.03ms); 10/10 installs gate PASS, 0 misses; mapin AND cur bit-identical across all 5 installs; mapin bits/obs IDENTICAL to task30 job 30991's iter3 replay (cross-job golden, boards 806baa89+40c915e4). CAVEAT: E2E diffs are sub-1ms (§10.96 execution-state band) — the 5/5 consistency + tight embed-region spreads + pre-registered <=-0.5ms threshold support adoption; B=1's paired analogue was -1.237ms.",
+   "n_paired_rounds": 5,
+   "paired_median_diff_ms": -0.933
   }
  },
  "choices": {
