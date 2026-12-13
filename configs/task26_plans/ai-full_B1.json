@@ -8,9 +8,10 @@
  },
  "prefill": {
   "compile": true,
-  "mode": "reduce-overhead",
+  "mode": "max-autotune",
   "scope": "prefill",
-  "vision": "cg_consolidated_ma"
+  "vision": "cg_consolidated_ma",
+  "kv_clone": false
  },
  "denoise": {
   "compile": true,
@@ -24,5 +25,5 @@
  "kv_clone": false,
  "fp32_precision": "high",
  "attention_qk_dtype": "bf16",
- "autotune_pin": "results/autotune_pin_vision_ma_t30b1.json"
+ "autotune_pin": "results/autotune_pin_prefill_ma_t33b1.json"
 }

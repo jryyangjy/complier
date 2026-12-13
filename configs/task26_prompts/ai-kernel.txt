@@ -640,6 +640,61 @@ CONTEXT (real, measured):
       "n_pad": 15,
       "robustness": null
     },
+    "results/autotune_pin_prefill_ma_t33b1.json": {
+      "meta": {
+        "torch": "2.9.1+cu128",
+        "gpu": "NVIDIA GeForce RTX 5090",
+        "fp32_precision": "high",
+        "captured_at": "2026-12-13T15:06:06",
+        "triton": "3.5.1",
+        "policy": "prefill_ma_augment",
+        "pipeline_iter": 1,
+        "workload": "B=1",
+        "parent_table": "results/autotune_pin_vision_ma_t30b1.json",
+        "gate_verified": {
+          "obs_max_abs": {
+            "A": 0.025258,
+            "B": 0.021023,
+            "C": 0.034437,
+            "D": 0.022942,
+            "E": 0.023572,
+            "F": 0.018706
+          },
+          "max_abs_worst": "C 0.034437 (threshold 0.035014, margin 0.0006)",
+          "validated_by": "task33 job 31368 (board 806baa89 fast), B=1: capture1 over frozen t30b1 (denoise+vision slots served; 6 NEW prefill backbone slots: 4 mm 241-token prefix-flow GEMMs + 2 bmm attention qk/pv, ALL triton winners); replay1 + replay1_det BIT-IDENTICAL on 6/6 obs; 834/834 hits, 0 misses; never-relaxed gate PASS",
+          "n_replays": 2,
+          "bit_identical": true,
+          "attempts_used": "1",
+          "perf_note": "REPLAY-ONLY (no in-job paired arm). Timing potential from task32 §10.108 (job 31367, same board): prefill max-autotune -0.350ms median 5/5, region 1.80->1.45ms (-17%), replay p50 16.42-16.45 consistent. In-job paired confirmation = task34 (next). Bonus from task32: triton backbone kernels LOWER obs errors vs cur (B 0.0261 vs 0.0548 r0 draw); this table's draw lands worst-C 0.0344 (margin 0.0006) - thinner than task32's r0 but passing.",
+          "board": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-806baa89-0e21-add2-8b16-d0956234353f)",
+          "scope": "requires prefill.mode=max-autotune + vision=cg_consolidated_ma on top of the pinned table",
+          "parent_table": "results/autotune_pin_vision_ma_t30b1.json",
+          "workload": "B=1",
+          "paired_confirmation": "task34b job 31383 (5 alternating paired rounds; cur = VERIFIED current B=1 deliverable t30b1+cg_consolidated_ma+reduce-overhead, pin = this table + prefill max-autotune): VERDICT VISION_PIN_ROBUST_ADOPTED — median(pin-cur) -0.272ms (threshold -0.2 per §10.109), diffs [-0.495,+0.036,-0.272,-0.268,-0.322] 4/5 wins (r1 = both arms in the same board slow-state, +1.6ms episode); 10/10 gate PASS; BOTH arms bit-identical across all 5 installs; pin bits/obs IDENTICAL to task33's replay (5th golden reproduction); cur om identical to the t30b1 stack's recorded values — corroborating §10.110's diagnosis that the first task34 run's cur arm was an unverified hybrid. Consistent with task32's -0.350ms isolated potential (same board class).",
+          "n_paired_rounds": 5,
+          "paired_median_diff_ms": -0.272
+        }
+      },
+      "workload": "B=1",
+      "policy": "prefill_ma_augment",
+      "gate": {
+        "max_abs_A": null,
+        "obs_max_abs": {
+          "A": 0.025258,
+          "B": 0.021023,
+          "C": 0.034437,
+          "D": 0.022942,
+          "E": 0.023572,
+          "F": 0.018706
+        },
+        "paired_median_diff_ms": -0.272,
+        "validated_by": "task33 job 31368 (board 806baa89 fast), B=1: capture1 over frozen t30b1 (denoise+vision slots served; 6 NEW prefill backbone slots: 4 mm 241-token prefix-flow GEMMs + 2 bmm attention qk/pv, ALL triton winners); replay1 + replay1_det BIT-IDENTICAL on 6/6 obs; 834/834 hits, 0 misses; never-relaxed gate PASS"
+      },
+      "n_gemm_slots": 24,
+      "n_pointwise": 62,
+      "n_pad": 19,
+      "robustness": null
+    },
     "results/task25z6_table_pass.json": {
       "meta": {
         "torch": "2.9.1+cu128",
@@ -913,6 +968,19 @@ CONTEXT (real, measured):
         "unpinned ma installs remain stochastic per install (task29: 4/5 gate FAILs) - the table is what makes the win reproducible"
       ],
       "conditions": "workload B=1; same board class (captured + verified on fast board 806baa89)"
+    },
+    {
+      "id": "prefill_backbone_ma_pin",
+      "layer": "Kernel",
+      "axis": "prefill VLM backbone GEMMs: max-autotune compile + pin-captured slots on the frozen vision table",
+      "verdict": "win",
+      "measured": "task32 §10.108 (job 31367): isolated probe -0.350ms median 5/5, region prefill_vlmf 1.80->1.45ms (-17%), stochastic-gate pattern as expected; triton backbone kernels ALSO lower obs errors (B 0.0261 vs 0.0548). task33 §10.109 (job 31368): capture on t30b1 -> 6 new slots ALL triton (4 mm 241-token prefix-flow + 2 bmm attention), replays x2 bit-identical, gate PASS. task34b §10.111 (job 31383): paired vs the VERIFIED current deliverable -0.272ms median (threshold -0.2), 10/10 gate PASS, both arms bit-identical x5, 5th golden reproduction -> ROBUST_ADOPTED. task34 first run (§10.110) INVALIDATED: unverified-hybrid cur arm exposed that build_table's merge also overwrites POINTWISE entries (22 changed) - frozen-preservation covers GEMM slots only",
+      "evidence": "results/autotune_pin_prefill_ma_t33b1.json + task31_vision_pin_pair_t34b1fix.json; jobs 31367/31368/31383 (board 806baa89)",
+      "interactions": [
+        "REQUIRES prefill.mode=max-autotune on top of the pinned table (parent t30b1 chain); unpinned installs stochastic (task32 4/5)",
+        "merged tables re-validated on themselves; never inherit a parent table's numerics claim (§10.110 lesson)"
+      ],
+      "conditions": "workload B=1; fast board 806baa89"
     }
   ],
   "gpu_constraints": {

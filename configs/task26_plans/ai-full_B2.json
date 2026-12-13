@@ -10,7 +10,8 @@
   "compile": true,
   "mode": "reduce-overhead",
   "scope": "prefill",
-  "vision": "cg_consolidated_ma"
+  "vision": "cg_consolidated_ma",
+  "kv_clone": false
  },
  "denoise": {
   "compile": true,
