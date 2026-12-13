@@ -7928,3 +7928,122 @@ pin = t33b1 表 + prefill max-autotune。干净隔离 prefill 层。
 
 - results/task31_vision_pin_pair_t34b1fix.json（force-add）；
   表盖章更新、注册表、README、AI 上下文随本提交。
+
+## §10.112 结题：§5 v3 最终方法对比（12 方法 × B=1/B=2）+ 结题文档
+
+**日期**：2026-12-13。**作业**：31384（B=1，板卡 806baa89 快板）、
+31385（B=2，板卡 40c915e4），代码版本 b8d88b4，均记录 hostname +
+nvidia-smi + 私有 inductor 缓存。输出
+`results/task26_p8_methodsv3_B{1,2}.json`（force-add）。
+
+### 配置（结题规格 §1–2）
+
+- 冻结交付：configs/final_plans/{B1,B2}.json（validate 干净，
+  32a1b1d）。best_manual := 冻结交付栈（B=1 三层 t33b1；B=2 两层
+  t30b2）。
+- 搜索空间对齐：_RAND_AXES/_BUDGET_AXES 增加 prefill_mode
+  （含 max-autotune）、prefill_vision（off/cg_consolidated/
+  cg_consolidated_ma）、pin_table（""/verified）轴——AI、Rules、
+  Search 三类方法访问同一合法候选空间（legality 由 validate() +
+  AutotunePin.load 的运行时 meta 检查双层保证）。
+- AI one-shot：prompt→plan→eval 隔离（isolation 字段记录各臂
+  plan/prompt 文件与 commit；ai-full 计划 = 冻结交付，b8d88b4 在
+  评测前提交）。
+
+### 结果（p50/p95 ms，gate=never-relaxed task25c/25m 门控）
+
+**B=1**（iters=30, warmup=5）：
+
+| 方法 | p50 | p95 | gate | launches | peakMB | install_s |
+|---|---|---|---|---|---|---|
+| eager | 157.142 | 165.463 | PASS | 29161 | 985.9 | 0 |
+| tc_default | 61.990 | 80.738 | PASS | 8760 | 1071.9 | 0 |
+| tc_reduce_overhead | 30.378 | 30.634 | PASS | 6098 | 985.9 | 0 |
+| tc_stepwise | 30.243 | 30.314 | PASS | 6091 | 985.9 | 0 |
+| best_manual（冻结三层栈） | 23.190 | 27.770 | PASS | 3540 | 1187.2 | 230.0 |
+| random ×8 | 18.762–50.494 | — | **0/5 可测全 FAIL**（另 3 ERR） | — | — | — |
+| budgeted ×4 | 30.204–33.485 | — | 3/4 PASS | ~5.6–5.9k | — | 0 |
+| AI::ai-graph | 28.059 | 28.337 | PASS | 5061 | 1193.8 | 14.6 |
+| AI::ai-region | 23.943 | 23.992 | FAIL | 4590 | 1247.4 | 0 |
+| AI::ai-kernel | 29.151 | 29.216 | FAIL | 5508 | 1075.1 | 0 |
+| AI::ai-runtime | 29.689 | 29.971 | PASS | 5188 | 990.6 | 0 |
+| **AI::ai-full** | **16.830** | **17.071** | **PASS** | 3343 | 1193.2 | 190.0 |
+
+加速比（B=1，直接实测）：ai-full vs eager **9.34×**；vs tc_ro
+1.81×；vs tc_stepwise 1.80×。ai-full worst_obs 0.034437 =
+t33b1 表盖章值 → **金标准第 6 次跨作业复现**；pin 834/834 命中、
+0 miss。
+
+**B=2**：
+
+| 方法 | p50 | p95 | gate | launches | peakMB | install_s |
+|---|---|---|---|---|---|---|
+| eager | 169.048 | 182.323 | PASS | 30009 | 1031.9 | 0 |
+| tc_default | 62.909 | 75.401 | **FAIL**（0.045339） | 9445 | 1108.8 | 0 |
+| tc_reduce_overhead | 35.880 | 36.451 | **FAIL** | 6317 | 1026.7 | 0 |
+| tc_stepwise | 49.916 | 60.329 | **FAIL** | 6310 | 1026.7 | 0 |
+| best_manual（冻结两层栈） | 23.337 | 24.207 | PASS（0.029992=t30b2 金标准） | 3564 | 1236.5 | 122.6 |
+| random ×8 | 22.159–60.583 | — | **0/5 可测全 FAIL**（另 3 ERR） | — | — | — |
+| budgeted ×4 | 35.250–37.260 | — | **0/4 PASS** | — | — | 0 |
+| AI::ai-graph | 33.277 | 33.345 | FAIL | 5377 | 1237.3 | 14.9 |
+| AI::ai-region | 29.702 | 29.894 | FAIL | 4908 | 1362.2 | 0 |
+| AI::ai-kernel | 34.017 | 34.100 | FAIL | 5637 | 1110.0 | 0 |
+| AI::ai-runtime | 35.029 | 41.266 | FAIL | 5411 | 1045.0 | 0 |
+| **AI::ai-full** | **22.910** | **22.969** | **PASS** | 3367 | 1229.0 | 94.3 |
+
+加速比（B=2）：ai-full vs eager **7.38×**；官方 tc 各 mode gate
+FAIL（B=2 第 3 次独立复现），无 gate 合法对照可谈加速比。
+ai-full pin 546/546、worst_obs 0.029992 = t30b2 金标准。
+
+### GPU 搜索成本（直接实测，install+eval 累计）
+
+- random ×8：B=1 4022s ≈ 67 GPU-min；B=2 4624s ≈ 77 GPU-min
+  （含 3 个快速失败臂）。
+- budgeted ×4：B=1 419s ≈ 7.0 GPU-min；B=2 443s ≈ 7.4 GPU-min。
+- **AI：0 GPU 搜索预算**（one-shot；install/编译时间 190s/94.3s
+  不是搜索成本）。
+
+### 核心结论（诚实版）
+
+1. **AI one-shot 与人工最优在计划级完全一致**：ai-full 与
+   best_manual 的 plan 逐字段相同（仅 source 标签不同）——AI 从
+   prompt 上下文独立命中冻结交付栈，两批皆是。这是比"±噪声内
+   达到"更强的结论。
+2. **同计划计时差是平台噪声，不是性能优势**：B=1 best_manual
+   23.19 vs ai-full 16.83（−6.36ms）与 B=2 −0.43ms 均为执行状态
+   波动（§10.96 双峰发现；B=1 best_manual 本轮处于慢态区间）。
+   **不得**把 −6.36ms 报为 AI 性能收益。
+3. 随机搜索在扩宽后的空间里 0/10 可测臂过门控（两批合计），
+   budgeted B=1 3/4、B=2 0/4——**未经钉扎的 max-autotune 随机
+   配置大概率撞数值预算**，与 task29 的 4/5 FAIL 一致；门控是
+   真实的过滤器而非橡皮图章。
+4. 单层 AI 臂（graph/region/kernel/runtime）在 B=1 至多 2/4 过
+   门控、B=2 全 FAIL——跨层耦合再次量化：只有 full 栈（区域 +
+   kernel 钉扎 + 运行时协同）同时拿到性能与数值合法性。
+5. rules_auto_select（gate 过滤 + 成本模型）选择确定且可本地
+   重放复核（B=1 → tc_stepwise；B=2 → best_manual；重放与记录
+   一致）。注意成本模型中 install 权重 0.05、p50×n_runs 主导。
+6. **新发现的合法空间缺口（如实记录）**：harness 随机轴允许
+   pin_table="verified" 与 fp32_precision≠high 组合，validate()
+   不检查该配对，由 AutotunePin.load 的运行时 meta 检查拒绝
+   （每批 2 臂 ERR——护栏正确工作，但候选空间应收紧为
+   pin⇒fp32=high；future work）。另有 1 臂 CUDA capture 失效
+   （scope=full + cg_consolidated + kv_clone 交互）。
+
+### 结题文档（本次提交）
+
+- docs/compiler_architecture.md（规格 §3：流水线、模块 I/O/算法/
+  正确性、自研 vs PyTorch/Inductor/Triton 边界）。
+- docs/final_report.md（规格 §4：课程概念组织 + 三核心贡献 +
+  v3 数据 + 诚实局限）。
+- docs/presentation_guide.md（规格 §5：编译器概念从零 + 必答
+  11 问 + 20 预设问答 + 演示动线）。
+- scripts/run_tests_inline.py：内联测试 runner；最终套件
+  **147/147 PASS（22 文件）**（2026-12-13 本机复跑）。
+
+### 结题状态
+
+研究阶段关闭。冻结交付 = configs/final_plans/{B1,B2}.json；
+Future Work（不启动）：B=2 prefill 层（8e-6 裕度）、pointwise
+freeze、pin 轴 fp32 配对收紧、CSE/cast-elim 收益测量、ViT
+kernel 质量线。

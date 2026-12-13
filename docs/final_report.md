@@ -107,16 +107,62 @@ B=2 8e-6 薄裕度拒绝采纳案例（门控真的在咬人）。
 strategy.py（one-shot JSON schema + REGISTERED_PASSES）、
 plan.py（schema + validate）。
 
-**实验支撑**：§5 方法对比实验（task26 v3，12 方法 × 2 batch）。
-[待填：v3 最终数据表]
+**实验支撑**：§5 v3 方法对比（task26，jobs 31384/31385，§10.112）：
+AI one-shot 与人工最优**计划级完全一致**（plan 逐字段相同），
+GPU 搜索预算为零（对照：随机搜索 67–77 GPU-min 且 0/10 可测臂
+过门控；budgeted 7 GPU-min）。
 
 ## 4. 实验总结
 
-### 4.1 §5 方法对比（v3 最终）
+### 4.1 §5 方法对比（v3 最终，jobs 31384/31385，§10.112）
 
-[待填：任务 31384/31385 结果——12 方法 E2E P50/P95、加速比、
-Numerics Gate、Peak Memory、Kernel Launch Count、Compile Time、
-GPU Search Cost、确定性重放]
+协议：30 iters / 5 warmup，固定种子，never-relaxed 门控，私有
+Inductor 缓存，AI 臂 prompt→plan→eval 隔离（计划先于评测提交）。
+所有方法（AI/Rules/Search）访问同一合法候选空间（含 prefill_mode、
+prefill_vision、pin_table 轴）。
+
+**B=1**（eager p50=157.14ms）：
+
+| 方法 | p50/p95 ms | Gate | Launches | Peak MB | Compile s | 备注 |
+|---|---|---|---|---|---|---|
+| Eager | 157.14/165.46 | PASS | 29161 | 986 | 0 | 基线 |
+| TC Default | 61.99/80.74 | PASS | 8760 | 1072 | 0 | |
+| TC Reduce-overhead | 30.38/30.63 | PASS | 6098 | 986 | 0 | |
+| TC Stepwise | 30.24/30.31 | PASS | 6091 | 986 | 0 | |
+| Best Manual（冻结三层栈） | 23.19/27.77 | PASS | 3540 | 1187 | 230 | 本轮处慢态区间（见下） |
+| Random Search ×8 | 18.76–50.49 | 0/5 可测全 FAIL | — | — | — | 另 3 臂 ERR（2× pin-meta 护栏、1× capture） |
+| Budgeted Autotuning ×4 | 30.20–33.49 | 3/4 PASS | ~5.6–5.9k | — | 0 | |
+| AI ai-graph / region / kernel / runtime | 28.06/23.94/29.15/29.69 | PASS/FAIL/FAIL/PASS | — | — | ≤15 | 单层不足 |
+| **AI ai-full** | **16.83/17.07** | **PASS** | 3343 | 1193 | 190 | = 冻结交付 |
+
+**B=2**（eager p50=169.05ms）：
+
+| 方法 | p50/p95 ms | Gate | Launches | Peak MB | Compile s | 备注 |
+|---|---|---|---|---|---|---|
+| Eager | 169.05/182.32 | PASS | 30009 | 1032 | 0 | |
+| TC Default / RO / Stepwise | 62.91/35.88/49.92 | **全 FAIL**（0.045） | — | — | 0 | B=2 第 3 次独立复现 |
+| Best Manual（冻结两层栈） | 23.34/24.21 | PASS | 3564 | 1237 | 123 | |
+| Random Search ×8 | 22.16–60.58 | 0/5 可测全 FAIL | — | — | — | 另 3 臂 ERR |
+| Budgeted ×4 | 35.25–37.26 | 0/4 PASS | — | — | 0 | |
+| AI 单层 ×4 | 29.70–35.03 | 全 FAIL | — | — | ≤15 | |
+| **AI ai-full** | **22.91/22.97** | **PASS** | 3367 | 1229 | 94 | = 冻结交付 |
+
+**加速比**（直接实测）：B=1 ai-full vs Eager **9.34×**、vs TC
+RO **1.81×**；B=2 vs Eager **7.38×**（TC 无 gate 合法对照）。
+
+**GPU 搜索成本**：Random 67/77 GPU-min，Budgeted 7.0/7.4 GPU-min，
+**AI 0**（one-shot；编译安装 190s/94s 非搜索成本）。
+
+**确定性/重放**：ai-full 与 best_manual 计划逐字段相同；两者
+worst_obs 与对应 pin 表金标准一致（B=1 0.034437=t33b1 第 6 次
+跨作业复现；B=2 0.029992=t30b2）；pin 命中 834/834 与 546/546、
+零 miss；rules_auto_select 本地重放复核一致。
+
+**实测 vs 派生**：上表全部为直接实测；三层栈 −3.1ms 累计与各层
+−1.59/−1.24/−0.27 为跨作业配对测量**派生**值（各层基线不同）。
+**诚实声明**：B=1 best_manual 23.19 vs ai-full 16.83 的 6.36ms
+差是**同一计划**下的执行状态噪声（§10.96 双峰），不构成 AI 性能
+优势；AI 的结论是"计划级命中人工最优 + 零搜索成本"。
 
 ### 4.2 最终交付配置（冻结）
 

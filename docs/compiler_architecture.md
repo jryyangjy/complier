@@ -103,10 +103,12 @@ Correctness Verification    task25c 门控（6 观测 obs A–F，never-relaxed
   （如 autotune_pin ⇒ denoise max-autotune + RobustSpec 完整性；
   kv_clone=False ⇒ mark_step_begin=True）；决策时刻还做表兼容性检查
   （`table_compatibility`）。
-- **为什么有效**（§5 实验结论）：AI 的信息类 = 程序结构 + 实测优化知识，
-  使其 one-shot 即达/超人工最优，而随机搜索需要 ~1200–1650s GPU 预算；
-  单层策略不足或门控 FAIL（跨层耦合被量化）。
-- **实测**：§5 v2/v3（task26）——ai-full 双批 oracle、零 GPU 搜索预算。
+- **为什么有效**（§5 v3 实验结论）：AI 的信息类 = 程序结构 + 实测优化
+  知识，使其 one-shot 即命中人工最优计划（与 best_manual 逐字段一致），
+  而随机搜索花 67–77 GPU-min 仍 0/10 可测臂过门控；单层 AI 臂不足或
+  门控 FAIL（跨层耦合被量化）。
+- **实测**：§5 v3（task26，§10.112）——ai-full 双批 = 冻结交付、
+  零 GPU 搜索预算、金标准位哈希复现。
 
 ### 2.4 中端优化 Pass（`ai_compiler/passes/`，共 ~1450 行）
 
@@ -211,14 +213,16 @@ tc 各 mode 在 B=2 全部撞误差预算）。
 | kernel | 钉扎协议（捕获/重放/归因 ladder）、选择性 Triton patch | Inductor lowering、模板 GEMM、Triton 编译、cuBLAS/cutlass |
 | 验证 | 门控协议、位哈希、RobustSpec、配对 harness | torch 数值原语 |
 
-## 4. 关键实测结果（摘要）
+## 4. 关键实测结果（摘要，§5 v3 最终，§10.112）
 
-- B=1：eager 153ms → 冻结三层栈 ~16.5ms（≈9.3×）；相对 torch.compile
-  reduce-overhead（~30ms 步级配置）约 −45%。三层 pin 派生增益
-  −1.59（denoise）−1.24（vision）−0.27（prefill）≈ −3.1ms。
-- B=2：pin 栈 −0.94（denoise）−0.93（vision）ms；官方 torch.compile
-  各 mode 在 B=2 全部 FAIL never-relaxed 门控（三个独立作业复现）。
-- §5 方法对比：AI one-shot 零 GPU 搜索预算达/超 oracle；随机搜索
-  ~1200–1650s GPU 预算；单层 AI 臂不足/门控 FAIL（跨层耦合量化）。
+- B=1：eager 157.14ms → ai-full（= 冻结三层栈）16.83ms（**9.34×**）；
+  相对 torch.compile reduce-overhead 30.38ms **1.81×**。三层 pin
+  派生增益 −1.59（denoise）−1.24（vision）−0.27（prefill）≈ −3.1ms。
+- B=2：eager 169.05ms → ai-full（= 冻结两层栈）22.91ms（**7.38×**）；
+  官方 torch.compile 各 mode 在 B=2 全部 FAIL never-relaxed 门控
+  （本次第 3 次独立复现）。pin 层派生增益 −0.94 −0.93ms。
+- §5 方法对比：AI one-shot 与人工最优**计划级一致**、零 GPU 搜索
+  预算；随机搜索 67–77 GPU-min 仍 0/10 可测臂过门控；单层 AI 臂
+  不足/门控 FAIL（跨层耦合量化）。
 - 完整数据：results/task26_p8_methodsv3_B{1,2}.json（最终）、
   docs/progress.md §10.1–10.111。

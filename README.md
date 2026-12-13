@@ -8,24 +8,47 @@ denoising loop of **SmolVLA** (Hugging Face LeRobot) on a single **NVIDIA RTX 50
 This is a *compiler* project, not a robot-model project: no training, no agentic loop.
 Read **[AGENTS.md](AGENTS.md)** first.
 
-## Status
-**Phase VIII in progress — B=1 AND B=2 deliverables VERIFIED
-(§10.53–10.95); §3 AI-context machinery COMPLETE (§10.91–93); §5
-11-method comparison COMPLETE (§10.98–99,
-[docs/phase8_p8_methods_report.md](docs/phase8_p8_methods_report.md))**:
-AI one-shot (ai-full) reaches the best-measured oracle within platform
-noise in both batches (+0.1ms, zero GPU search budget vs random
-search's ~20–28 GPU-min), single-layer arms are insufficient and/or
-gate-FAIL (cross-layer coupling quantified), and the B=2 official
-torch.compile baselines fail the never-relaxed error budget across two
-independent jobs. **§5 v2 (§10.106, jobs 31365/31366)**: after the
-vision lever landed, the AI one-shot — from the updated mechanism +
-table context alone — independently selects the FULL vision stack and
-becomes the new oracle in both batches: **−1.291ms (B=1) / −0.887ms
-(B=2) vs best_manual**, gate PASS, 6-obs goldens identical to the
-task30/31 records (3rd reproduction), fewer kernel launches; strict
-prompt→plan→eval isolation preserved. See
-**[docs/progress.md](docs/progress.md)** for the full continuity log.
+## Status — FINALIZED (2026-12-13)
+
+**Research phase CLOSED.** Frozen deliverables:
+**[configs/final_plans/B1.json](configs/final_plans/B1.json)** (three-layer
+stack: denoise-pin t25z33 lineage + vision ma t30b1 + prefill ma t33b1) and
+**[configs/final_plans/B2.json](configs/final_plans/B2.json)** (two-layer:
+denoise-pin t25z38 + vision ma t30b2).
+
+**§5 v3 final method comparison (§10.112, jobs 31384/31385,
+results/task26_p8_methodsv3_B{1,2}.json)** — 12 methods × 2 batches over the
+SAME legal candidate space (incl. prefill_mode / prefill_vision / pin_table
+axes):
+
+- **B=1**: Eager 157.14ms → ai-full **16.83ms (9.34×)**; vs torch.compile
+  reduce-overhead 30.38ms (**1.81×**). ai-full gate PASS, pin 834/834 hits,
+  worst_obs = t33b1 golden (**6th cross-job bit-hash reproduction**).
+- **B=2**: Eager 169.05ms → ai-full **22.91ms (7.38×)**; official
+  torch.compile modes all gate-FAIL (3rd independent reproduction).
+  ai-full gate PASS, pin 546/546.
+- **AI one-shot = human-best at PLAN level** (ai-full plan field-identical
+  to best_manual) with **zero GPU search budget**, vs random search's
+  67–77 GPU-min yielding 0/10 measurable gate-passes and budgeted
+  autotuning's 3/4 (B=1) / 0/4 (B=2). Single-layer AI arms insufficient /
+  gate-FAIL (cross-layer coupling quantified). Timing diffs between the
+  identical plans (−6.36ms B=1) are execution-state noise, NOT a perf win
+  (honest reporting per §10.96).
+- Final test suite: **147/147 PASS** (22 files, inline runner
+  scripts/run_tests_inline.py).
+
+**Deliverable docs**:
+[docs/compiler_architecture.md](docs/compiler_architecture.md) (pipeline,
+module I/O/algorithms/correctness, FlowSpec-vs-PyTorch/Inductor/Triton
+split) · [docs/final_report.md](docs/final_report.md) (course-concept
+organization, 3 core contributions, v3 data, honest limitations) ·
+[docs/presentation_guide.md](docs/presentation_guide.md) (compiler concepts
+from scratch, 11 mandated questions, 20 Q&As, demo flow) ·
+**[docs/progress.md](docs/progress.md)** (full continuity log §10.1–10.112).
+
+Future work (recorded, NOT to start): B=2 prefill layer (8e-6 margin),
+pointwise freeze in build_table, pin-axis fp32 pairing tightening,
+CSE/cast-elim benefit measurement, ViT kernel quality line.
 
 ### B=1 deliverable (FINAL numerics; fast-board perf claims)
 
