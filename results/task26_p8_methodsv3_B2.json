@@ -1,0 +1,1616 @@
+{
+ "batch": 2,
+ "steps": 10,
+ "iters": 30,
+ "warmup": 5,
+ "seeds": "fixed (0 / OBS_SEEDS)",
+ "gate": "task25c gate_check, never-relaxed, envelope task25m_b2_t25m.json",
+ "cache_dir_private": "/cluster/data/users/yjy/FlowSpec/artifacts/flowspec_pin_ind_jk6vtdxa",
+ "cache_dir_ambient": "/cluster/data/users/yjy/FlowSpec/cache/inductor",
+ "methods": {
+  "eager": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": false,
+     "mode": "default",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "eager",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": false,
+     "mode": "eager",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "none",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "p50_ms": 169.048,
+   "p95_ms": 182.323,
+   "obs_max_abs": {
+    "A": 0.0,
+    "B": 0.0,
+    "C": 0.0,
+    "D": 0.0,
+    "E": 0.0,
+    "F": 0.0
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "kernel_launches_1req": 30009,
+   "peak_mem_mb": 1031.9
+  },
+  "tc_default": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": true,
+     "mode": "default",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "default",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "p50_ms": 62.909,
+   "p95_ms": 75.401,
+   "obs_max_abs": {
+    "A": 0.019505,
+    "B": 0.042412,
+    "C": 0.020518,
+    "D": 0.045339,
+    "E": 0.021706,
+    "F": 0.01711
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsB=0.042412 >= max(0.03, env 0.023455+0.005)",
+   "kernel_launches_1req": 9445,
+   "peak_mem_mb": 1108.8
+  },
+  "tc_reduce_overhead": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "p50_ms": 35.88,
+   "p95_ms": 36.451,
+   "obs_max_abs": {
+    "A": 0.019505,
+    "B": 0.042412,
+    "C": 0.020518,
+    "D": 0.045339,
+    "E": 0.021706,
+    "F": 0.01711
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsB=0.042412 >= max(0.03, env 0.023455+0.005)",
+   "kernel_launches_1req": 6317,
+   "peak_mem_mb": 1026.7
+  },
+  "tc_stepwise": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "p50_ms": 49.916,
+   "p95_ms": 60.329,
+   "obs_max_abs": {
+    "A": 0.019505,
+    "B": 0.042412,
+    "C": 0.020518,
+    "D": 0.045339,
+    "E": 0.021706,
+    "F": 0.01711
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsB=0.042412 >= max(0.03, env 0.023455+0.005)",
+   "kernel_launches_1req": 6310,
+   "peak_mem_mb": 1026.7
+  },
+  "best_manual": {
+   "plan": {
+    "graph_passes": [
+     "per_request_licm",
+     "fuse_shared_input_linears"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "cg_consolidated_ma",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": true,
+    "fp32_precision": "high",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "bf16",
+    "autotune_pin": "results/autotune_pin_vision_ma_t30b2.json",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 122.6,
+   "p50_ms": 23.337,
+   "p95_ms": 24.207,
+   "obs_max_abs": {
+    "A": 0.028855,
+    "B": 0.029992,
+    "C": 0.018907,
+    "D": 0.022498,
+    "E": 0.020662,
+    "F": 0.01976
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "kernel_launches_1req": 3564,
+   "pin_stats": {
+    "lookups": 546,
+    "hits": 546,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 336,
+    "pad_hits": 336,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 597,
+    "pw_hits": 596,
+    "pw_freeze": 1,
+    "pw_native": 1,
+    "pw_reuse": 550,
+    "pw_recompile": 46,
+    "pw_cache_bypass": 12696,
+    "kernel_perf_bypass": 9,
+    "fusion_lookups": 224,
+    "fusion_hits": 215,
+    "fusion_freeze": 9
+   },
+   "pin_misses": 0,
+   "pin_bc_neutralized": 24,
+   "peak_mem_mb": 1236.5
+  },
+  "random_rand_91d276dccf": {
+   "plan": {
+    "graph_passes": [
+     "per_request_licm",
+     "fuse_shared_input_linears"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "default",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "full",
+     "cudagraph_scope": "per-unit",
+     "vision": "cg_consolidated_ma",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "default",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": true,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "bf16",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 424.8,
+   "p50_ms": 60.583,
+   "p95_ms": 67.981,
+   "obs_max_abs": {
+    "A": 0.04702,
+    "B": 0.017282,
+    "C": 0.034713,
+    "D": 0.019314,
+    "E": 0.02576,
+    "F": 0.030792
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.04702>= 0.03",
+   "kernel_launches_1req": 7206,
+   "peak_mem_mb": 1239.9
+  },
+  "random_rand_118afdf2eb": {
+   "plan": {
+    "graph_passes": [
+     "per_request_licm",
+     "fuse_shared_input_linears"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "cg_consolidated",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": true,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 416.4,
+   "p50_ms": 22.159,
+   "p95_ms": 23.231,
+   "obs_max_abs": {
+    "A": 0.031713,
+    "B": 0.04781,
+    "C": 0.024048,
+    "D": 0.017191,
+    "E": 0.028825,
+    "F": 0.01973
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.031713>= 0.03",
+   "kernel_launches_1req": 3516,
+   "peak_mem_mb": 1342.3
+  },
+  "random_rand_f01c8a56f7": {
+   "plan": {
+    "graph_passes": [
+     "per_request_licm",
+     "fuse_shared_input_linears"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": true,
+    "fp32_precision": "high",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 16.6,
+   "p50_ms": 33.843,
+   "p95_ms": 43.446,
+   "obs_max_abs": {
+    "A": 0.034936,
+    "B": 0.055027,
+    "C": 0.014919,
+    "D": 0.029944,
+    "E": 0.013905,
+    "F": 0.02512
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.034936>= 0.03",
+   "kernel_launches_1req": 3658,
+   "peak_mem_mb": 1365.6
+  },
+  "random_rand_8ee1a76dee": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "full",
+     "cudagraph_scope": "per-unit",
+     "vision": "cg_consolidated",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": true,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "error": "AcceleratorError: CUDA error: operation failed due to a previous error during capture\nSearch for `cudaErrorStreamCaptureInvalidated' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more i",
+   "peak_mem_mb": 1246.3
+  },
+  "random_rand_bd01ee9eb4": {
+   "plan": {
+    "graph_passes": [
+     "per_request_licm",
+     "fuse_shared_input_linears"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "default",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "cg_consolidated",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "bf16",
+    "autotune_pin": "results/autotune_pin_vision_ma_t30b2.json",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "error": "RuntimeError: pin table meta mismatch on fp32_precision: table='high' current='highest' \u2014 a pin table is only valid for its capture stack",
+   "peak_mem_mb": 1070.0
+  },
+  "random_rand_24e615011a": {
+   "plan": {
+    "graph_passes": [
+     "per_request_licm",
+     "fuse_shared_input_linears"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "cg_consolidated",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": true,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 119.5,
+   "p50_ms": 33.248,
+   "p95_ms": 41.781,
+   "obs_max_abs": {
+    "A": 0.032366,
+    "B": 0.051139,
+    "C": 0.025559,
+    "D": 0.023891,
+    "E": 0.027967,
+    "F": 0.02106
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsA=0.032366>= 0.03",
+   "kernel_launches_1req": 3441,
+   "peak_mem_mb": 1312.4
+  },
+  "random_rand_ace2cc349a": {
+   "plan": {
+    "graph_passes": [
+     "per_request_licm"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": true,
+    "fp32_precision": "high",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "results/autotune_pin_vision_ma_t30b2.json",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 315.6,
+   "p50_ms": 31.062,
+   "p95_ms": 31.293,
+   "obs_max_abs": {
+    "A": 0.025118,
+    "B": 0.052583,
+    "C": 0.031324,
+    "D": 0.037744,
+    "E": 0.021494,
+    "F": 0.016047
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsB=0.052583 >= max(0.03, env 0.023455+0.005)",
+   "kernel_launches_1req": 4898,
+   "pin_stats": {
+    "lookups": 816,
+    "hits": 589,
+    "misses": 0,
+    "rebmk": 11,
+    "passthrough": 0,
+    "pad_gets": 400,
+    "pad_hits": 240,
+    "pad_native": 160,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 3402,
+    "pw_hits": 3361,
+    "pw_freeze": 41,
+    "pw_native": 41,
+    "pw_reuse": 3355,
+    "pw_recompile": 6,
+    "pw_cache_bypass": 6759,
+    "kernel_perf_bypass": 11,
+    "fusion_lookups": 200,
+    "fusion_hits": 189,
+    "fusion_freeze": 11
+   },
+   "pin_misses": 0,
+   "pin_bc_neutralized": 129,
+   "peak_mem_mb": 1139.0
+  },
+  "random_rand_57abade079": {
+   "plan": {
+    "graph_passes": [
+     "per_request_licm"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "cg_consolidated_ma",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": true,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "results/autotune_pin_vision_ma_t30b2.json",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "error": "RuntimeError: pin table meta mismatch on fp32_precision: table='high' current='highest' \u2014 a pin table is only valid for its capture stack",
+   "peak_mem_mb": 965.0
+  },
+  "budgeted_rand_d7260eba79": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "p50_ms": 35.71,
+   "p95_ms": 35.793,
+   "obs_max_abs": {
+    "A": 0.019505,
+    "B": 0.042412,
+    "C": 0.020518,
+    "D": 0.045339,
+    "E": 0.021706,
+    "F": 0.01711
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsB=0.042412 >= max(0.03, env 0.023455+0.005)",
+   "kernel_launches_1req": 6160,
+   "peak_mem_mb": 1106.6
+  },
+  "budgeted_rand_104f77ef4f": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": true,
+     "mode": "default",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "p50_ms": 37.26,
+   "p95_ms": 37.302,
+   "obs_max_abs": {
+    "A": 0.019505,
+    "B": 0.042412,
+    "C": 0.020518,
+    "D": 0.045339,
+    "E": 0.021706,
+    "F": 0.01711
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsB=0.042412 >= max(0.03, env 0.023455+0.005)",
+   "kernel_launches_1req": 6114,
+   "peak_mem_mb": 1025.3
+  },
+  "budgeted_rand_7ca5170b82": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "p50_ms": 35.25,
+   "p95_ms": 35.317,
+   "obs_max_abs": {
+    "A": 0.01805,
+    "B": 0.04913,
+    "C": 0.017804,
+    "D": 0.029823,
+    "E": 0.01333,
+    "F": 0.012816
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsB=0.04913 >= max(0.03, env 0.023455+0.005)",
+   "kernel_launches_1req": 6180,
+   "peak_mem_mb": 1098.4
+  },
+  "budgeted_rand_e9779e7ccc": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "rules",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "p50_ms": 35.349,
+   "p95_ms": 35.394,
+   "obs_max_abs": {
+    "A": 0.02075,
+    "B": 0.028203,
+    "C": 0.020908,
+    "D": 0.045037,
+    "E": 0.014075,
+    "F": 0.013624
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsD=0.045037 >= max(0.03, env 0.016007+0.005)",
+   "kernel_launches_1req": 6029,
+   "peak_mem_mb": 1098.4
+  },
+  "AI::ai-graph": {
+   "plan": {
+    "graph_passes": [
+     "per_request_licm",
+     "fuse_shared_input_linears"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "ai-graph",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 14.9,
+   "p50_ms": 33.277,
+   "p95_ms": 33.345,
+   "obs_max_abs": {
+    "A": 0.019505,
+    "B": 0.042412,
+    "C": 0.020518,
+    "D": 0.045339,
+    "E": 0.021706,
+    "F": 0.01711
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsB=0.042412 >= max(0.03, env 0.023455+0.005)",
+   "kernel_launches_1req": 5377,
+   "peak_mem_mb": 1237.3
+  },
+  "AI::ai-region": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "cg_consolidated",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "ai-region",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "p50_ms": 29.702,
+   "p95_ms": 29.894,
+   "obs_max_abs": {
+    "A": 0.026029,
+    "B": 0.034239,
+    "C": 0.019062,
+    "D": 0.026322,
+    "E": 0.030671,
+    "F": 0.021077
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsB=0.034239 >= max(0.03, env 0.023455+0.005)",
+   "kernel_launches_1req": 4908,
+   "peak_mem_mb": 1362.2
+  },
+  "AI::ai-kernel": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "ai-kernel",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": false,
+    "fp32_precision": "high",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "bf16",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "p50_ms": 34.017,
+   "p95_ms": 34.1,
+   "obs_max_abs": {
+    "A": 0.025156,
+    "B": 0.059702,
+    "C": 0.025316,
+    "D": 0.015735,
+    "E": 0.022346,
+    "F": 0.014881
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsB=0.059702 >= max(0.03, env 0.023455+0.005)",
+   "kernel_launches_1req": 5637,
+   "peak_mem_mb": 1110.0
+  },
+  "AI::ai-runtime": {
+   "plan": {
+    "graph_passes": [],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "ai-runtime",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": true,
+    "fp32_precision": "highest",
+    "vision_batch_cameras": false,
+    "attention_qk_dtype": "fp32",
+    "autotune_pin": "",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 0.0,
+   "p50_ms": 35.029,
+   "p95_ms": 41.266,
+   "obs_max_abs": {
+    "A": 0.019505,
+    "B": 0.042412,
+    "C": 0.020518,
+    "D": 0.045339,
+    "E": 0.021706,
+    "F": 0.01711
+   },
+   "finite": true,
+   "gate_pass": false,
+   "gate_reason": "obsB=0.042412 >= max(0.03, env 0.023455+0.005)",
+   "kernel_launches_1req": 5411,
+   "peak_mem_mb": 1045.0
+  },
+  "AI::ai-full": {
+   "plan": {
+    "graph_passes": [
+     "per_request_licm",
+     "fuse_shared_input_linears"
+    ],
+    "prefill": {
+     "compile": true,
+     "mode": "reduce-overhead",
+     "cudagraph": false,
+     "granularity": 1,
+     "scope": "prefill",
+     "cudagraph_scope": "per-unit",
+     "vision": "cg_consolidated_ma",
+     "kv_clone": false
+    },
+    "denoise": {
+     "compile": true,
+     "mode": "max-autotune",
+     "cudagraph": true,
+     "granularity": 1,
+     "scope": "default",
+     "cudagraph_scope": "per-unit",
+     "vision": "off",
+     "kv_clone": true
+    },
+    "cache": "static_cache",
+    "source": "ai-full",
+    "kernel_tier": "default",
+    "licm": {
+     "hoist_chains": true
+    },
+    "mark_step_begin": true,
+    "fp32_precision": "high",
+    "vision_batch_cameras": true,
+    "attention_qk_dtype": "bf16",
+    "autotune_pin": "results/autotune_pin_vision_ma_t30b2.json",
+    "robust": {
+     "private_fresh_cache_dir": true,
+     "atlc_default": true,
+     "bc_neutralized": true
+    },
+    "kernel_schedule": {
+     "block_M": 128,
+     "block_N": 128,
+     "block_K": 32,
+     "threads": 256,
+     "num_stages": 2,
+     "layout": "kn",
+     "fusion": "bias",
+     "backend": "triton"
+    }
+   },
+   "install_s": 94.3,
+   "p50_ms": 22.91,
+   "p95_ms": 22.969,
+   "obs_max_abs": {
+    "A": 0.028855,
+    "B": 0.029992,
+    "C": 0.018907,
+    "D": 0.022498,
+    "E": 0.020662,
+    "F": 0.01976
+   },
+   "finite": true,
+   "gate_pass": true,
+   "gate_reason": "ok",
+   "kernel_launches_1req": 3367,
+   "pin_stats": {
+    "lookups": 546,
+    "hits": 546,
+    "misses": 0,
+    "rebmk": 0,
+    "passthrough": 0,
+    "pad_gets": 336,
+    "pad_hits": 336,
+    "pad_native": 0,
+    "pad_sets": 0,
+    "pad_unknown": 0,
+    "bmt_gets": 0,
+    "bmt_hits": 0,
+    "bmt_native": 0,
+    "bmt_sets": 0,
+    "pw_lookups": 285,
+    "pw_hits": 285,
+    "pw_freeze": 0,
+    "pw_native": 0,
+    "pw_reuse": 239,
+    "pw_recompile": 46,
+    "pw_cache_bypass": 0,
+    "kernel_perf_bypass": 9,
+    "fusion_lookups": 224,
+    "fusion_hits": 215,
+    "fusion_freeze": 9
+   },
+   "pin_misses": 0,
+   "pin_bc_neutralized": 91,
+   "peak_mem_mb": 1229.0
+  }
+ },
+ "search_costs": {
+  "random": [
+   467.5,
+   1766.6,
+   1206.6,
+   7.3,
+   0.0,
+   407.0,
+   759.0,
+   0.0
+  ],
+  "budgeted": [
+   64.4,
+   51.7,
+   167.4,
+   159.2
+  ]
+ },
+ "isolation": {
+  "ai-graph": {
+   "plan_file": "configs/task26_plans/ai-graph_B2.json",
+   "plan_last_commit": "4a25767",
+   "prompt_file": "configs/task26_prompts/ai-graph.txt",
+   "prompt_last_commit": "b8d88b4"
+  },
+  "ai-region": {
+   "plan_file": "configs/task26_plans/ai-region_B2.json",
+   "plan_last_commit": "4a25767",
+   "prompt_file": "configs/task26_prompts/ai-region.txt",
+   "prompt_last_commit": "b8d88b4"
+  },
+  "ai-kernel": {
+   "plan_file": "configs/task26_plans/ai-kernel_B2.json",
+   "plan_last_commit": "4a25767",
+   "prompt_file": "configs/task26_prompts/ai-kernel.txt",
+   "prompt_last_commit": "b8d88b4"
+  },
+  "ai-runtime": {
+   "plan_file": "configs/task26_plans/ai-runtime_B2.json",
+   "plan_last_commit": "4a25767",
+   "prompt_file": "configs/task26_prompts/ai-runtime.txt",
+   "prompt_last_commit": "b8d88b4"
+  },
+  "ai-full": {
+   "plan_file": "configs/task26_plans/ai-full_B2.json",
+   "plan_last_commit": "b8d88b4",
+   "prompt_file": "configs/task26_prompts/ai-full.txt",
+   "prompt_last_commit": "b8d88b4"
+  }
+ },
+ "rules_auto_select": {
+  "picked": "best_manual",
+  "problems": [],
+  "note": "deterministic; gate-filtered min-cost over the measured non-AI pool (latency scenario)"
+ },
+ "best_measured_reference": "AI::ai-full"
+}
