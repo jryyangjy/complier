@@ -292,6 +292,7 @@ class CompilePlan:
     # protocol so every emitted plan carries the contract.
     robust: RobustSpec = field(default_factory=RobustSpec)
     source: str = "rules"
+    architecture: dict = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, d, source=None):
@@ -313,6 +314,7 @@ class CompilePlan:
             autotune_pin=str(d.get("autotune_pin", "")),
             robust=RobustSpec.from_dict(d.get("robust")),
             source=str(source or d.get("source", "rules")),
+            architecture=dict(d.get("architecture") or {}),
         )
 
     def to_dict(self):
@@ -329,7 +331,8 @@ class CompilePlan:
                 # unpinned max-autotune; distinct fingerprint required.
                 "autotune_pin": self.autotune_pin,
                 "robust": self.robust.to_dict(),
-                "kernel_schedule": self.kernel_schedule.to_dict()}
+                "kernel_schedule": self.kernel_schedule.to_dict(),
+                **({"architecture": dict(self.architecture)} if self.architecture else {})}
 
     def execution_dict(self):
         """Execution-affecting parameters only — metadata like `source` excluded
@@ -369,7 +372,8 @@ class CompilePlan:
                 # (kernel_patch.apply_kernel_schedule) consumes it, so two plans with
                 # different schedules run different kernels and MUST get distinct
                 # fingerprints — never merge them into one measurement.
-                "kernel_schedule": self.kernel_schedule.to_dict()}
+                "kernel_schedule": self.kernel_schedule.to_dict(),
+                **({"architecture": dict(self.architecture)} if self.architecture else {})}
 
     def execution_fingerprint(self):
         """Canonical 16-hex fingerprint of the execution-relevant parameters."""
@@ -468,5 +472,21 @@ class CompilePlan:
             problems.append(f"kernel_schedule.threads={ks.threads} must be power-of-two in [32,1024]")
         if not 1 <= ks.num_stages <= 8:
             problems.append(f"kernel_schedule.num_stages={ks.num_stages} must be in [1,8]")
+        a = self.architecture
+        if a:
+            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action"}
+            if set(a)-allowed:
+                problems.append(f"unknown architecture keys: {sorted(set(a)-allowed)}")
+            for k in ("prefix_graph","camera_body","exact_action"):
+                if k in a and type(a[k]) is not bool:
+                    problems.append(f"architecture.{k} must be bool")
+            if a.get("grouped_preheader","off") not in ("off","eager","compiled"):
+                problems.append("invalid architecture.grouped_preheader")
+            if (a.get("prefix_graph") or a.get("camera_body") or a.get("exact_action")) and (self.prefill.compile or self.prefill.vision!="off" or self.vision_batch_cameras or self.autotune_pin or self.cache.functionalize!="static_cache"):
+                problems.append("architecture graphs require eager unpinned static-cache prefill, no vision batching")
+            if a.get("grouped_preheader","off")!="off" and ("per_request_licm" not in self.graph_passes or not self.licm.hoist_chains):
+                problems.append("grouped_preheader requires hoisting LICM")
+            if a.get("exact_action") and (self.graph_passes or self.denoise.compile or self.denoise.cudagraph or self.denoise.cudagraph_scope!="per-unit" or self.attention_qk_dtype!="fp32"):
+                problems.append("exact_action requires uncompiled original action arithmetic and per-unit scope")
         problems.extend(validate_kernel_schedule(ks))
         return problems
