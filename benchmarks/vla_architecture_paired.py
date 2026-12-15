@@ -23,6 +23,8 @@ def main():
     p.add_argument("--policy",type=Path,required=True)
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--steps",type=int,choices=[1,10],required=True)
+    p.add_argument("--request-region",action="store_true")
+    p.add_argument("--diagnostic",type=Path)
     args=p.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
@@ -38,10 +40,26 @@ def main():
         # Fixed beginning/middle/end coverage, up to four snapshots per task.
         ids=sorted({0,len(candidates)//3,2*len(candidates)//3,len(candidates)-1})
         files.extend(candidates[i] for i in ids)
+    if args.diagnostic is not None:
+        files.append(args.diagnostic)
     data=[torch.load(f,map_location="cpu",weights_only=False) for f in files]
     base=CompilePlan.from_dict(json.loads(args.plan.read_text()))
     proposals=json.loads(args.proposals.read_text())
-    if args.steps==10:
+    if args.request_region:
+        assert args.steps==10
+        from ai_compiler.request_action_region import install_request_action_region
+        exact_base={"graph_passes":[],"denoise":{"compile":False,"cudagraph":False,"cudagraph_scope":"per-unit"},"architecture":{"prefix_graph":True,"camera_body":True}}
+        raw={
+            "native":proposals["fast_arch_plan"],
+            "per_step_exact":{**exact_base,"architecture":{**exact_base["architecture"],"exact_action":True}},
+            "loop_exact":exact_base,
+            "request_hoist":exact_base,
+        }
+        order=[["native","per_step_exact","request_hoist","loop_exact"],
+               ["per_step_exact","loop_exact","native","request_hoist"],
+               ["loop_exact","request_hoist","per_step_exact","native"],
+               ["request_hoist","native","loop_exact","per_step_exact"]]
+    elif args.steps==10:
         raw={
             "native":{"graph_passes":[],"architecture":{"prefix_graph":True}},
             "ir":{"architecture":{"prefix_graph":True,"grouped_preheader":"compiled"}},
@@ -65,7 +83,7 @@ def main():
     policy.model.config.num_steps=args.steps
     result={"steps":args.steps,"device":torch.cuda.get_device_name(0),
             "device_uuid":str(getattr(torch.cuda.get_device_properties(0),"uuid","unknown")),
-            "torch":torch.__version__,"samples":[{"path":str(f.relative_to(args.replay)),"sha256":hashlib.sha256(f.read_bytes()).hexdigest()} for f in files],
+            "torch":torch.__version__,"samples":[{"path":str(f),"sha256":hashlib.sha256(f.read_bytes()).hexdigest()} for f in files],
             "plans":{k:{"plan":v.to_dict(),"fingerprint":v.execution_fingerprint()} for k,v in plans.items()},
             "order":order,"blocks":[]}
     args.output.parent.mkdir(parents=True,exist_ok=True)
@@ -99,6 +117,12 @@ def main():
                     b,n=inputs(0)
                     t=time.perf_counter()
                     _,report,cleanup=execute_plan(policy,b,n,plans[name])
+                    if args.request_region and name in ("loop_exact","request_hoist"):
+                        report["request_action_region"],undo=install_request_action_region(policy.model,hoist=name=="request_hoist")
+                        base_cleanup=cleanup
+                        def cleanup():
+                            try: undo()
+                            finally: base_cleanup()
                     assert not torch.backends.cuda.matmul.allow_tf32 and not torch.backends.cudnn.allow_tf32
                     for i in range(len(data)):predict(i)
                     row["install_warm_s"]=time.perf_counter()-t
@@ -114,7 +138,7 @@ def main():
                     row["p50_ms"]=median(row["gpu_ms"])
                     row["p95_ms"]=sorted(row["gpu_ms"])[int(.95*(len(times)-1))]
                     row["peak_alloc_bytes"]=torch.cuda.max_memory_allocated()
-                    row["regions"]={k:report[k] for k in ("architecture","licm","camera_graph","exact_prefix_graph","exact_action_graph","fx_nodes_before","fx_nodes_after") if k in report}
+                    row["regions"]={k:report[k] for k in ("architecture","licm","camera_graph","exact_prefix_graph","exact_action_graph","request_action_region","fx_nodes_before","fx_nodes_after") if k in report}
                 except Exception as exc:
                     row["failure"]=repr(exc)
                     raise
@@ -136,7 +160,7 @@ def main():
                 "all_gates":all(x["gate_pass"] for x in rows),"all_bit_exact":all(x["bit_exact"] for x in rows),
                 "max_error":max(e for x in rows for e in x["errors"] if e is not None)}
         result["paired_reduction"]={}
-        baseline="native" if args.steps==10 else "exact"
+        baseline="loop_exact" if args.request_region else "native" if args.steps==10 else "exact"
         for name in plans:
             if name==baseline:continue
             diffs=[]
