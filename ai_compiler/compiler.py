@@ -981,7 +981,7 @@ def _capture_ir(policy, batch, noise, explicit_pfm=False, capture_out=None):
     return gm, pk_by, pv_by
 
 
-def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grouped_preheader="off", extend_licm_transport=False, fuse_prefix_bridge=False, prune_prefix_abi=False):
+def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grouped_preheader="off", extend_licm_transport=False, fuse_prefix_bridge=False, prune_prefix_abi=False, hoist_request_condition=False):
     """Execute a CompilePlan. Returns (run_fn, PlanReport-as-dict, cleanup_fn).
 
     Phase VI Task 0.4: every install step is registered for rollback; if any install
@@ -1211,6 +1211,11 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                     rep = TransformReport(name=pname, legal=False, legality_reason=reason,
                                           benefit_class=p.benefit_class)
                     report["passes"].append(rep.to_dict())
+            condition_preheader = None
+            if hoist_request_condition:
+                assert "licm" in ctx
+                from .request_condition import lower_request_condition
+                condition_preheader, report["request_condition"] = lower_request_condition(gm)
             report["fx_nodes_after"] = len(list(gm.graph.nodes))
             report["fx_gemm_nodes_after"] = _gemm_node_count(gm)
             if "licm" in ctx:
@@ -1229,7 +1234,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                                                    "max-autotune-no-cudagraphs") \
                     else "default"
                 cgm = torch.compile(gm, mode=ir_mode) if den.compile else gm
-                state = {"pkv": None, "prefix_vals": (), "hoist_vals": ()}
+                state = {"pkv": None, "prefix_vals": (), "hoist_vals": (), "condition_vals": ()}
                 grouped_fn = None
                 if grouped_preheader != "off":
                     from .batched_preheader import build_grouped_preheader
@@ -1279,8 +1284,9 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                         state["pkv"] = past_key_values
                         state["prefix_vals"] = prefix_live
                         state["hoist_vals"] = hoist_live
+                        state["condition_vals"] = (tuple(condition_preheader(prefix_pad_masks)) if condition_preheader is not None else ())
                     return cgm(x_t, timestep, prefix_pad_masks,
-                               *state["prefix_vals"], *state["hoist_vals"])
+                               *state["prefix_vals"], *state["hoist_vals"], *state["condition_vals"])
 
                 model.denoise_step = licm_denoise_step
                 used_ir = True
