@@ -20,6 +20,14 @@ export PYTHONPATH="$RUN/code:$FLOWSPEC_HOME/third_party/lerobot/src:${PYTHONPATH
 export FLOWSPEC_MANIPULATION_PLAN="$RUN/control_plan.json"
 export FLOWSPEC_SOLVER_FROZEN="$RUN/frozen.json"
 cd "$RUN/code"
+"$VENV/bin/python" - "$RUN" <<'PY'
+import json,sys
+from pathlib import Path
+r=Path(sys.argv[1])
+d=json.loads((r/"matched_controls.json").read_text())
+assert d["status"]=="COMPLETED"
+(r/"frozen.json").write_text(json.dumps({"schedules":d["frozen_schedules"]},indent=2))
+PY
 test -s "$FLOWSPEC_SOLVER_FROZEN"
 # Simulator-only diagnostics: do not equate a numerical gate failure
 # with a failed robot task. Always retain the independent gate result.
