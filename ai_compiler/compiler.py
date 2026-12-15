@@ -1291,6 +1291,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                     "hoisted": [f"{li}_{tag}" for li, tag in licm["hoist_order"]],
                     "prefix_inputs": [f"{li}_{tag}" for li, tag in licm["prefix_order"]],
                     "pruned_prefix_inputs": [f"{li}_{tag}" for li, tag in licm.get("pruned_prefix_order", [])],
+                    "relocated_metadata_checks": licm.get("relocated_metadata_checks", 0),
                     "compile_mode": ir_mode,
                     "rejected_seeds": licm.get("rejected_seeds", []),
                 }
