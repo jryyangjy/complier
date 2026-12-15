@@ -991,6 +991,14 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
     from .passes import get_pass
     from .passes.base import TransformReport
     model = policy.model
+    architecture = getattr(plan, "architecture", {})
+    if architecture:
+        problems = plan.validate()
+        if problems:
+            raise ValueError("illegal architecture plan: " + "; ".join(problems))
+        if fuse_prefix_bridge or prune_prefix_abi or hoist_request_condition or extend_licm_transport or grouped_attention != "off" or grouped_preheader != "off":
+            raise ValueError("architecture plan cannot mix with experimental keyword overrides")
+        grouped_preheader = architecture.get("grouped_preheader", "off")
     torch._dynamo.reset()
 
     report = {"source": plan.source, "passes": [], "regions": {},
@@ -1018,8 +1026,12 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
     _pin_report = None
     _saved_layers = []
     _saved_attrs = []
+    _architecture_cleanups = []
 
     def _rollback():
+        for undo in reversed(_architecture_cleanups):
+            undo()
+        _architecture_cleanups.clear()
         torch._dynamo.reset()
         model.denoise_step = orig_denoise
         model.vlm_with_expert.forward = orig_vlmf
@@ -1371,6 +1383,20 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             report["regions"]["denoise"] = {"strategy": "ir" if used_ir else "none",
                                             "cudagraph_scope": den.cudagraph_scope, "ir": used_ir}
 
+        if architecture.get("prefix_graph"):
+            from .exact_prefix_graph import install_exact_prefix
+            report["exact_prefix_graph"], undo = install_exact_prefix(model, "vlm")
+            _architecture_cleanups.append(undo)
+        if architecture.get("camera_body"):
+            from .vision_static import install_static_camera_graph
+            report["camera_graph"], undo = install_static_camera_graph(model, "body")
+            _architecture_cleanups.append(undo)
+        if architecture.get("exact_action"):
+            from .exact_prefix_graph import install_exact_action_graph
+            report["exact_action_graph"], undo = install_exact_action_graph(model)
+            _architecture_cleanups.append(undo)
+        if architecture:
+            report["architecture"] = dict(architecture)
         # 4) Phase VI Task 15 (plan-expressible Task 13 lever): explicit step
         # boundaries for cudagraph_trees — mark_step_begin() around EVERY
         # predict_action_chunk call (the API call itself is inside the measured
