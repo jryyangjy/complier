@@ -25,7 +25,7 @@ def main():
     p.add_argument("--steps",type=int,choices=[1,10],required=True)
     p.add_argument("--request-region",action="store_true")
     p.add_argument("--diagnostic",type=Path)
-    p.add_argument("--single-arm",choices=["native","per_step_exact","loop_exact","request_hoist","request_layout"])
+    p.add_argument("--single-arm",choices=["native","per_step_exact","loop_exact","request_hoist","request_layout","request_arena"])
     args=p.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
@@ -56,6 +56,7 @@ def main():
             "loop_exact":exact_base,
             "request_hoist":exact_base,
             "request_layout":exact_base,
+            "request_arena":exact_base,
         }
         order=[["native","per_step_exact","request_hoist","loop_exact","request_layout"],
                ["per_step_exact","loop_exact","native","request_hoist","request_layout"],
@@ -123,8 +124,8 @@ def main():
                     b,n=inputs(0)
                     t=time.perf_counter()
                     _,report,cleanup=execute_plan(policy,b,n,plans[name])
-                    if args.request_region and name in ("loop_exact","request_hoist","request_layout"):
-                        report["request_action_region"],undo=install_request_action_region(policy.model,hoist=name!="loop_exact",consumer_layout=name=="request_layout")
+                    if args.request_region and name in ("loop_exact","request_hoist","request_layout","request_arena"):
+                        report["request_action_region"],undo=install_request_action_region(policy.model,hoist=name!="loop_exact",consumer_layout=name in ("request_layout","request_arena"),suffix_arena=name=="request_arena")
                         base_cleanup=cleanup
                         def cleanup():
                             try: undo()
