@@ -23,7 +23,7 @@ def main():
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--reference", type=Path, required=True)
     ap.add_argument("--plan", type=Path, required=True)
-    ap.add_argument("--arm", choices=["eager", "tc_default", "tc_ro", "tc_ma", "graph", "graph_ma", "split", "collapse", "collapse_ma", "grouped", "grouped_compiled", "grouped_ma", "tc_ma_nocg", "regional_ro", "regional_ma", "full_graph_ro", "full_grouped_ro", "full_graph_ma", "full_grouped_ma", "exact_vlm", "exact_embed", "exact_both", "exact_vlm_grouped", "exact_vlm_transport", "exact_vlm_transport_grouped", "exact_vlm_native", "exact_vlm_promote", "bridge_fused","bridge_live_abi","bridge_condition","bridge_abi_condition","bridge_gqa_expert","bridge_gqa_all"], required=True)
+    ap.add_argument("--arm", choices=["eager", "tc_default", "tc_ro", "tc_ma", "graph", "graph_ma", "split", "collapse", "collapse_ma", "grouped", "grouped_compiled", "grouped_ma", "tc_ma_nocg", "regional_ro", "regional_ma", "full_graph_ro", "full_grouped_ro", "full_graph_ma", "full_grouped_ma", "exact_vlm", "exact_embed", "exact_both", "exact_vlm_grouped", "exact_vlm_transport", "exact_vlm_transport_grouped", "exact_vlm_native", "exact_vlm_promote", "bridge_fused","bridge_live_abi","bridge_condition","bridge_abi_condition","bridge_gqa_expert","bridge_gqa_all","exact_vlm_camera_image","exact_vlm_camera_body","exact_vlm_camera_batch"], required=True)
     ap.add_argument("--iters", type=int, default=60)
     ap.add_argument("--steps",type=int,choices=[1,6,10],default=10)
     args = ap.parse_args()
@@ -66,6 +66,7 @@ def main():
     cleanup = None
     special_cleanup = None
     prefix_cleanup = None
+    camera_cleanup = None
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.reference.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -129,7 +130,7 @@ def main():
                         results["specialization"]=stats
                     b,n=inputs(0)
                     t0=time.perf_counter()
-                    grouping = ("compiled" if args.arm in ("grouped_compiled","grouped_ma","full_grouped_ro","full_grouped_ma","exact_vlm_grouped","exact_vlm_transport_grouped","bridge_fused","bridge_live_abi","bridge_condition","bridge_abi_condition","bridge_gqa_expert","bridge_gqa_all")
+                    grouping = ("compiled" if args.arm in ("grouped_compiled","grouped_ma","full_grouped_ro","full_grouped_ma","exact_vlm_grouped","exact_vlm_transport_grouped","exact_vlm_camera_image","exact_vlm_camera_body","exact_vlm_camera_batch","bridge_fused","bridge_live_abi","bridge_condition","bridge_abi_condition","bridge_gqa_expert","bridge_gqa_all")
                                 else "eager" if args.arm == "grouped" else "off")
                     _,report,cleanup=execute_plan(policy,b,n,p,grouped_preheader=grouping,extend_licm_transport="transport" in args.arm,fuse_prefix_bridge=args.arm.startswith("bridge_"),prune_prefix_abi=args.arm in ("bridge_live_abi","bridge_abi_condition"),hoist_request_condition=args.arm in ("bridge_condition","bridge_abi_condition"),grouped_attention=("expert" if args.arm=="bridge_gqa_expert" else "all" if args.arm=="bridge_gqa_all" else "off"))
                     if grouping != "off":
@@ -139,10 +140,13 @@ def main():
                         results["fused_prefix_bridge"]=report["fused_prefix_bridge"]
                     if args.arm.startswith("exact_"):
                         from ai_compiler.exact_prefix_graph import install_exact_prefix
-                        mode=args.arm.removeprefix("exact_").removesuffix("_grouped").removesuffix("_transport").removesuffix("_native").removesuffix("_promote")
+                        mode=args.arm.removeprefix("exact_").split("_camera_")[0].removesuffix("_grouped").removesuffix("_transport").removesuffix("_native").removesuffix("_promote")
                         assert not p.prefill.compile or p.prefill.scope=="eager"
                         stats,prefix_cleanup=install_exact_prefix(model,mode)
                         results["exact_prefix_graph"]=stats
+                    if "_camera_" in args.arm:
+                        from ai_compiler.vision_static import install_static_camera_graph
+                        results["camera_graph"],camera_cleanup=install_static_camera_graph(model,args.arm.split("_camera_")[1])
                     results["grouped_attention"]=report.get("grouped_attention")
                     results["request_condition"]=report.get("request_condition")
                     results["licm"]=report.get("licm")
@@ -194,6 +198,8 @@ def main():
         results["error"] = repr(exc)
         raise
     finally:
+        if camera_cleanup is not None:
+            camera_cleanup()
         if prefix_cleanup is not None:
             prefix_cleanup()
         if cleanup is not None:
