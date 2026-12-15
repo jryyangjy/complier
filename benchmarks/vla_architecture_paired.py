@@ -25,7 +25,7 @@ def main():
     p.add_argument("--steps",type=int,choices=[1,10],required=True)
     p.add_argument("--request-region",action="store_true")
     p.add_argument("--diagnostic",type=Path)
-    p.add_argument("--single-arm",choices=["native","per_step_exact","loop_exact","request_hoist"])
+    p.add_argument("--single-arm",choices=["native","per_step_exact","loop_exact","request_hoist","request_layout"])
     args=p.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
@@ -55,11 +55,12 @@ def main():
             "per_step_exact":{**exact_base,"architecture":{**exact_base["architecture"],"exact_action":True}},
             "loop_exact":exact_base,
             "request_hoist":exact_base,
+            "request_layout":exact_base,
         }
-        order=[["native","per_step_exact","request_hoist","loop_exact"],
-               ["per_step_exact","loop_exact","native","request_hoist"],
-               ["loop_exact","request_hoist","per_step_exact","native"],
-               ["request_hoist","native","loop_exact","per_step_exact"]]
+        order=[["native","per_step_exact","request_hoist","loop_exact","request_layout"],
+               ["per_step_exact","loop_exact","native","request_hoist","request_layout"],
+               ["loop_exact","request_hoist","per_step_exact","native","request_layout"],
+               ["request_hoist","native","loop_exact","per_step_exact","request_layout"]]
     elif args.steps==10:
         raw={
             "native":{"graph_passes":[],"architecture":{"prefix_graph":True}},
@@ -122,8 +123,8 @@ def main():
                     b,n=inputs(0)
                     t=time.perf_counter()
                     _,report,cleanup=execute_plan(policy,b,n,plans[name])
-                    if args.request_region and name in ("loop_exact","request_hoist"):
-                        report["request_action_region"],undo=install_request_action_region(policy.model,hoist=name=="request_hoist")
+                    if args.request_region and name in ("loop_exact","request_hoist","request_layout"):
+                        report["request_action_region"],undo=install_request_action_region(policy.model,hoist=name!="loop_exact",consumer_layout=name=="request_layout")
                         base_cleanup=cleanup
                         def cleanup():
                             try: undo()
