@@ -981,7 +981,7 @@ def _capture_ir(policy, batch, noise, explicit_pfm=False, capture_out=None):
     return gm, pk_by, pv_by
 
 
-def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grouped_preheader="off", extend_licm_transport=False):
+def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grouped_preheader="off", extend_licm_transport=False, fuse_prefix_bridge=False):
     """Execute a CompilePlan. Returns (run_fn, PlanReport-as-dict, cleanup_fn).
 
     Phase VI Task 0.4: every install step is registered for rollback; if any install
@@ -1240,6 +1240,17 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                     report["grouped_preheader"] = dict(grouped_stats, mode=grouped_preheader)
 
 
+                if fuse_prefix_bridge:
+                    # One capture of VLM producer + grouped cross-expert
+                    # projection. Use the eager FX bridge inside manual graph
+                    # capture, not a nested torch.compile CUDA graph.
+                    assert grouped_preheader != "off"
+                    assert plan.cache.functionalize=="static_cache"
+                    assert not plan.prefill.compile or plan.prefill.scope=="eager"
+                    from .exact_prefix_graph import install_fused_prefix_bridge
+                    stats, _ = install_fused_prefix_bridge(model, licm, grouped_gm)
+                    report["fused_prefix_bridge"] = stats
+
                 def _live_prefix(past_key_values, licm=licm):
                     vals = []
                     for li, tag in licm["prefix_order"]:
@@ -1257,7 +1268,9 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                             past_key_values.layers[key[0]].keys if key[1] == "k"
                             else past_key_values.layers[key[0]].values
                             for key in licm["hoist_order"])
-                        hoist_live = (tuple(grouped_fn(*sources)) if grouped_fn is not None
+                        prepared = getattr(past_key_values, "_flowspec_projected_prefix", None)
+                        hoist_live = (prepared if prepared is not None else
+                                      tuple(grouped_fn(*sources)) if grouped_fn is not None
                                       else tuple(licm["pre_gms"][key](x)
                                                  for key, x in zip(licm["hoist_order"], sources)))
                         state["pkv"] = past_key_values
