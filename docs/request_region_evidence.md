@@ -80,3 +80,15 @@ previously completed 50-episode ten-step architecture-plan study.
 - fixed layout commit: 3805d352cdf6fd2c17ec9c3ec86547aaff899939
 - artifacts under /cluster/data/users/yjy/FlowSpec/artifacts/libero_demo/
   request_isolated_20261215_bda932c/ and request_layout_20261215_3805d35/.
+
+## Follow-up completed experiment: suffix arena (job 32360)
+
+All four AB/BA pairs completed, all 25 observations per arm bit-exact and rollback error zero. The arena removes 16,312,320 bytes of repeated prefix copies by construction (not measured DRAM traffic). Paired latency changes: -0.210%, -0.395%, +0.060%, -0.248% reduction. Median reduction -0.229%, 1/4 wins. **Do not enable by default.**
+
+## Actual closed-loop outlier analysis
+
+CPU analysis of the saved seed45/task0 snapshots (`benchmarks/inspect_gate_snapshot.py`, commit 96af5da) confirms identical observation tensors, noise and reference action tensors across all three arms. Native/full IR full-chunk max error is 1.842514/1.821922. Largest difference is action index 39, dimension 6; reference -0.951253, full compiled 0.870670. The deployed controller consumes only the first 10 of 50 predicted actions. On those 10, max error is 0.008596/0.007163. Exact raw capture is zero throughout. This is a single recorded anomaly, not a claim about every subsequent observation. The original full-chunk gate remains unchanged. The new `executed_horizon_check` in `benchmarks/libero_solver_rollout.py` reports the live consumer horizon independently, with a same-algorithm reference.
+
+## Full DP-Cache mechanism-transfer results
+
+Job 32323 completed all 60 episodes. Original SmolVLA with fixed periodic velocity hold (six expert evaluations, ten Euler updates): 97.045 ms, 18/20 successes. Same schedule + native region compilation: 17.800 ms, 19/20 successes, 19/20 same-schedule numerical gates. Same schedule + FlowSpec: 13.896 ms, 18/20 successes, 18/20 gates. All 20 task success states agree between eager cache and FlowSpec. This is a mechanism transfer of the published ICML 2026 idea, not the author's official implementation or benchmark reproduction. The two numerical failures are retained.
