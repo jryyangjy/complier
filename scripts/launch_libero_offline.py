@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Admit verified local assets and submit original three-task demo offline."""
+import datetime
+import fcntl
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+base=Path("/cluster/data/users/yjy/FlowSpec")
+demo=base/"artifacts/libero_demo"
+ready=demo/"verified_assets.json"
+venv=base/"environments/flowspec_libero_demo"
+if not ready.is_file():
+    print("Offline launch: verified assets incomplete")
+    sys.exit(0)
+if any(demo.glob("run_20*")):
+    print("Offline launch: existing demo run; inspect rather than duplicate")
+    sys.exit(0)
+# Avoid racing the original dependency installer or its submit step.
+for line in subprocess.check_output(["ps","-u","yjy","-o","args="],text=True).splitlines():
+    if line.startswith("bash ") and str(demo/"demo_libero.sh")+" prepare" in line:
+        print("Offline launch: original preparation still active")
+        sys.exit(0)
+py=venv/"bin/python"
+if not py.is_file():
+    print("Offline launch: demo venv missing")
+    sys.exit(0)
+probe=subprocess.run([str(py),"-c","import importlib.util; print(importlib.util.find_spec('libero').origin)"],
+                     capture_output=True,text=True)
+if probe.returncode:
+    print("Offline launch: dependency install incomplete")
+    sys.exit(0)
+package=Path(probe.stdout.strip()).parent/"libero"
+assert package.is_relative_to(venv)
+assets=Path(json.loads(ready.read_text())["root"]).resolve()
+assert assets== (demo/"verified_libero_assets").resolve()
+link=package/"assets"
+if link.is_symlink():
+    assert link.resolve()==assets
+elif link.exists():
+    raise RuntimeError("Asset directory already exists; no overwrite")
+else:
+    link.symlink_to(assets,target_is_directory=True)
+config=demo/"libero_config"
+config.mkdir(exist_ok=True)
+# hf-libero expects this file at import; JSON is a valid YAML subset.
+(config/"config.yaml").write_text(json.dumps({
+    "benchmark_root":str(package),"bddl_files":str(package/"bddl_files"),
+    "init_states":str(package/"init_files"),"datasets":str(base/"datasets"),
+    "assets":str(assets)},indent=2))
+env=dict(os.environ,LIBERO_CONFIG_PATH=str(config),HF_HUB_OFFLINE="1",
+         MUJOCO_GL="egl",PYOPENGL_PLATFORM="egl")
+with (demo/"offline_launch.lock").open("a") as lock:
+    fcntl.flock(lock.fileno(),fcntl.LOCK_EX)
+    if any(demo.glob("run_20*")): sys.exit(0)
+    # Import check runs on CPU login node; no rendering or GPU work.
+    check=subprocess.run([str(py),"-c","import libero.libero, robosuite, mujoco, imageio, cv2; print('Dependencies imported')"],
+                         env=env,capture_output=True,text=True)
+    (demo/"logs/offline_import.log").write_text(check.stdout+check.stderr)
+    if check.returncode:
+        print("Offline launch: dependency check failed, see offline_import.log")
+        sys.exit(1)
+    run=demo/("run_"+datetime.datetime.now().strftime("%Y%m%d_%H%M%S"))
+    run.mkdir()
+    job=subprocess.check_output(["sbatch","--parsable","-p","compute","-w","gpu5090",
+        "--gres=gpu:rtx_5090:1","--cpus-per-task=8","--mem=32G","--time=02:00:00",
+        "--job-name=flowspec_libero_demo","--output="+str(demo/"logs/%x-%j.out"),
+        str(demo/"demo_libero.sh"),"run",str(run)],env=env,text=True).strip()
+    (run/"job_id").write_text(job+"\n")
+    print("Submitted offline real LIBERO demo:",job,run)
