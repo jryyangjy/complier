@@ -307,6 +307,22 @@ def make_policy(*args, **kwargs):
                     passed = result.shape == ref.shape and finite and error <= 0.03
                     record["first_observation_check"] = {"shape": list(result.shape),
                         "max_abs": error, "finite": finite, "threshold": 0.03, "pass": passed}
+                    # Report the controller's actual consumer horizon separately.
+                    # Do not relax or replace the original full-chunk gate.
+                    # One-step and cache transfers compare to their own algorithm.
+                    horizon_ref=ref_one if one_step else ref_dp if dp_cache else ref
+                    horizon=int(policy.config.n_action_steps)
+                    assert 0<horizon<=result.shape[1] and horizon_ref.shape==result.shape
+                    delta=(result.float()-horizon_ref.float()).abs()
+                    executed_error=float(delta[:,:horizon].max())
+                    record["executed_horizon_check"]={"n_action_steps":horizon,
+                        "chunk_size":int(result.shape[1]),
+                        "max_abs":executed_error,
+                        "unexecuted_tail_max_abs":float(delta[:,horizon:].max()) if horizon<result.shape[1] else None,
+                        "full_chunk_max_abs":float(delta.max()),
+                        "threshold":.03,"pass":finite and executed_error<=.03,
+                        "comparison":"same_step" if one_step else "same_schedule" if dp_cache else "original_full_solver"}
+
                     if diagnose:
                         result_first=result.detach().clone()
                         torch.compiler.cudagraph_mark_step_begin()
