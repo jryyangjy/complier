@@ -127,6 +127,7 @@ def make_policy(*args, **kwargs):
     bridge = ARM in {"fast_bridge_gqa","fast_bridge_gqa_abi"}
     raw_action = ARM in {"fast_raw","fast_one_step_raw"}
     camera = ARM in {"fast_camera","fast_camera_native"}
+    architecture_plan = ARM in {"fast_arch_plan","fast_one_step_arch_plan"}
     if os.environ.get("FLOWSPEC_REQUIRE_MATCHED_FP32")=="1":
         assert not torch.backends.cuda.matmul.allow_tf32
         assert not torch.backends.cudnn.allow_tf32
@@ -134,7 +135,7 @@ def make_policy(*args, **kwargs):
                               "cudnn_tf32":torch.backends.cudnn.allow_tf32}
     solver_arm = ARM.removeprefix("fast_")
     original_steps = policy.config.num_steps
-    target_steps = 1 if solver_arm in {"one_step","one_step_licm","one_step_raw","eager_one_step"} else (6 if solver_arm=="fewer_euler" else original_steps)
+    target_steps = 1 if solver_arm in {"one_step","one_step_licm","one_step_raw","one_step_arch_plan","eager_one_step"} else (6 if solver_arm=="fewer_euler" else original_steps)
     eager_backend = ARM in {"eager","eager_one_step"}
     one_step = target_steps == 1
     frozen = json.loads(Path(os.environ["FLOWSPEC_SOLVER_FROZEN"]).read_text())["schedules"]
@@ -205,6 +206,13 @@ def make_policy(*args, **kwargs):
                     p.graph_passes=[]
                 elif ARM=="fast_promote":
                     p.licm.hoist_chains=False
+                if architecture_plan:
+                    from ai_compiler.ai_strategy import parse_plan
+                    # Frozen one-shot proposal supplied by the research assistant;
+                    # no online search, no task/seed-specific decisions.
+                    proposal = json.loads(Path(os.environ["FLOWSPEC_ARCH_PROPOSALS"]).read_text())[ARM]
+                    p = parse_plan(proposal,"ai-full",p)
+                    record["architecture_proposal"] = proposal
                 record["plan"] = p.to_dict()
                 policy._get_action_chunk = original_chunk
                 try:
@@ -215,7 +223,7 @@ def make_policy(*args, **kwargs):
                         set_steps(original_steps)
                     torch.cuda.synchronize()
                     t0 = time.perf_counter()
-                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if (fast and not raw_action and ARM not in {"fast_native","fast_promote","fast_licm","fast_one_step_licm","fast_camera_native"}) or ARM=="specialized_grouped" else "off",
+                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if (fast and not raw_action and not architecture_plan and ARM not in {"fast_native","fast_promote","fast_licm","fast_one_step_licm","fast_camera_native"}) or ARM=="specialized_grouped" else "off",
                         fuse_prefix_bridge=bridge, prune_prefix_abi=ARM=="fast_bridge_gqa_abi",
                         grouped_attention="expert" if bridge else "off")
                     record["compiled_math"]={"matmul_tf32":torch.backends.cuda.matmul.allow_tf32,
@@ -226,7 +234,11 @@ def make_policy(*args, **kwargs):
                         record["fused_prefix_bridge"]=report["fused_prefix_bridge"]
                         record["grouped_attention"]=report["grouped_attention"]
                         record["licm"]=report.get("licm")
-                    if fast and not bridge:
+                    if architecture_plan:
+                        for key in ("architecture","exact_prefix_graph","camera_graph","exact_action_graph"):
+                            if key in report:
+                                record[key]=report[key]
+                    if fast and not bridge and not architecture_plan:
                         from ai_compiler.exact_prefix_graph import install_exact_prefix
                         prefix_stats,prefix_cleanup=install_exact_prefix(policy.model,"vlm")
                         base_cleanup=cleanup
@@ -330,7 +342,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera","fast_camera_native"}:
+    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera","fast_camera_native","fast_arch_plan","fast_one_step_arch_plan"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
