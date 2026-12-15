@@ -8,7 +8,16 @@ denoising loop of **SmolVLA** (Hugging Face LeRobot) on a single **NVIDIA RTX 50
 This is a *compiler* project, not a robot-model project: no training, no agentic loop.
 Read **[AGENTS.md](AGENTS.md)** first.
 
-## Status — FINALIZED (2026-12-13)
+## Current architecture-specialization study (2026-12-15)
+
+The original course deliverable below remains frozen. Following the course feedback, the LIBERO study extends FlowSpec from iterative-region tuning to explicit perception–action interfaces and capture-legal multimodal compilation. See [architecture review](docs/architecture_compilation_review.md), [frozen assistant proposals](configs/libero_architecture_proposals.json), and [matched evaluation](scripts/slurm/libero_matched_fp32.sbatch).
+
+- Verified real-input, identical-precision ten-step ablation (job 32264): native 24.170 ms vs FlowSpec 21.258 ms, all 12 observations pass.
+- Historical complete Spatial study (jobs 32287/32297): six compiled arms, 20 episodes each, 18/20 successes per arm. Best 19.968 ms vs native 22.362 ms. These are preliminary mixed-TF32-reference results; the strict matched-precision reruns replace them for final numerical claims.
+- Static camera body lowering (job 32305): 21.189 -> 20.211 ms with 12/12 gates and zero capture fallbacks. Whole-image capture failed; the body path is the validated one.
+- Strict LIBERO reruns 32308/32309 are in progress. One-shot architecture plans now go through the actual AI plan parser and unified compiler, with contract tests passed. New jobs 32310/32311 evaluate the frozen plans; no performance claim until measured.
+
+## Original course deliverable — FINALIZED (2026-12-13)
 
 **Research phase CLOSED.** Frozen deliverables:
 **[configs/final_plans/B1.json](configs/final_plans/B1.json)** (three-layer
