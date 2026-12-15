@@ -1,0 +1,30 @@
+{
+  "fast_arch_plan": {
+    "architecture": {
+      "prefix_graph": true,
+      "camera_body": true,
+      "grouped_preheader": "compiled"
+    },
+    "graph_passes": [
+      "per_request_licm",
+      "fuse_shared_input_linears"
+    ],
+    "licm": {
+      "hoist_chains": true
+    }
+  },
+  "fast_one_step_arch_plan": {
+    "architecture": {
+      "prefix_graph": true,
+      "camera_body": true,
+      "exact_action": true
+    },
+    "graph_passes": [],
+    "denoise": {
+      "compile": false,
+      "cudagraph": false,
+      "cudagraph_scope": "per-unit"
+    },
+    "attention_qk_dtype": "fp32"
+  }
+}
