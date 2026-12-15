@@ -376,6 +376,21 @@ class PerRequestLicmPass(GraphPass):
                 del gm._forward_pre_hooks[hname]
 
         ng.eliminate_dead_code()                     # chains + prefix attrs die here
+        # Cross-module ABI specialization: do not transport raw perception
+        # KV tensors whose only consumers moved into the expert adapter.
+        # FX DCE intentionally preserves unused placeholders, so remove them
+        # explicitly and rebuild the positional interface before recompile.
+        pruned_prefix_order = []
+        if ctx.get("licm_prune_prefix_abi", False):
+            for li, tag in prefix_order:
+                ph = created[f"pfx_{li}_{tag}"]
+                if not ph.users:
+                    ng.erase_node(ph)
+                    pruned_prefix_order.append((li, tag))
+            prefix_order = [key for key in prefix_order
+                            if key not in pruned_prefix_order]
+            ng.lint()
+
 
         # For an EXPORTED module the forward is generated from the pinned
         # graph._codegen.pytree_info, which still holds the ORIGINAL in_spec and
@@ -395,6 +410,7 @@ class PerRequestLicmPass(GraphPass):
 
         ctx["licm"] = {
             "prefix_order": prefix_order,            # [(li, tag)] fed from live cache
+            "pruned_prefix_order": pruned_prefix_order,
             "hoist_order": hoist_order,              # [(li, tag)] fed from pre_gms
             "pre_gms": pre_gms,
             "loop_vars": info["loop_vars"],
