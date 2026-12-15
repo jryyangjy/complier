@@ -18,11 +18,14 @@ from .exact_prefix_graph import EagerGraph, install_exact_action_graph
 from .passes.static_cache import StaticCache
 from lerobot.policies.smolvla import modeling_smolvla as ms
 
-def install_request_action_region(model, hoist=True):
+def install_request_action_region(model, hoist=True, consumer_layout=False):
     ve=model.vlm_with_expert
     original_sample=model.sample_actions
     original_step=model.denoise_step
     original_suffix=model.embed_suffix
+    original_cross=ve.forward_cross_attn_layer
+    assert not consumer_layout or hoist
+    from lerobot.policies.smolvla.smolvlm_with_expert import apply_rope
     assert model.config.use_cache and not model._rtc_enabled()
     assert "cross" in ve.attention_mode
     # Reuse the already verified capture-legal suffix construction, not the
@@ -41,7 +44,7 @@ def install_request_action_region(model, hoist=True):
     assert targets and len({id(x[2]) for x in targets})==len(targets)
     checked_requests=0
     verified_shapes=None
-    stats={"hoist":hoist,"projections_per_request":len(targets),
+    stats={"hoist":hoist,"consumer_layout":consumer_layout,"projections_per_request":len(targets),
            "expert_evaluations":int(model.config.num_steps),"verified_requests":0}
     steps=int(model.config.num_steps)
     def make_cache(raw):
@@ -57,8 +60,41 @@ def install_request_action_region(model, hoist=True):
         cache=make_cache(raw)
         replaced=[]
         hits={}
+        table={}
         try:
-            if hoist:
+            if consumer_layout:
+                for i,tag,lin,orig in targets:
+                    x=source(raw,i,tag,lin)
+                    y=orig(x).view(*x.shape[:-1],-1,layers[i].self_attn.head_dim)
+                    B,S,Hkv,D=y.shape
+                    H=ve.num_attention_heads
+                    assert Hkv==ve.num_key_value_heads and H%Hkv==0
+                    y=y[:,:,:,None,:].expand(B,S,Hkv,H//Hkv,D).reshape(B,S,H,D)
+                    table[i,tag]=y.to(torch.float32).transpose(1,2).transpose(2,3) if tag=="k" else y.permute(0,2,1,3)
+                def cross(model_layers,inputs_embeds,layer_idx,position_ids,attention_mask,batch_size,head_dim,use_cache=True,past_key_values=None):
+                    if (layer_idx,"k") not in table or inputs_embeds[0] is not None or past_key_values is not cache or not use_cache:
+                        return original_cross(model_layers,inputs_embeds,layer_idx,position_ids,attention_mask,batch_size,head_dim,use_cache,past_key_values)
+                    l=model_layers[1][layer_idx]
+                    h=l.input_layernorm(inputs_embeds[1])
+                    shape=(*h.shape[:-1],-1,l.self_attn.head_dim)
+                    h=h.to(l.self_attn.q_proj.weight.dtype)
+                    q=l.self_attn.q_proj(h).view(shape)
+                    pos=position_ids-torch.min(position_ids,dim=1,keepdim=True).values
+                    q=apply_rope(q,pos).to(torch.float32).transpose(1,2)
+                    k,v=table[layer_idx,"k"],table[layer_idx,"v"]
+                    mask=attention_mask[:,-inputs_embeds[1].shape[1]:,:k.shape[-1]:]
+                    w=torch.matmul(q,k)
+                    w*=head_dim**-0.5
+                    w=w.to(torch.float32)
+                    probs=torch.nn.functional.softmax(torch.where(mask[:,None,:,:],w,torch.finfo(w.dtype).min),dim=-1).to(v.dtype)
+                    out=torch.matmul(probs,v).permute(0,2,1,3).reshape(batch_size,-1,ve.num_attention_heads*head_dim)
+                    hits[layer_idx]=hits.get(layer_idx,0)+1
+                    if verify:
+                        expected,_=original_cross(model_layers,inputs_embeds,layer_idx,position_ids,attention_mask,batch_size,head_dim,use_cache,past_key_values)
+                        torch.testing.assert_close(out,expected[0],rtol=0,atol=0)
+                    return [out],past_key_values
+                ve.forward_cross_attn_layer=cross
+            elif hoist:
                 for i,tag,lin,orig in targets:
                     x=source(raw,i,tag,lin)
                     y=orig(x)
@@ -74,10 +110,13 @@ def install_request_action_region(model, hoist=True):
                     replaced.append((lin,orig))
                     lin.forward=consume
             out=ms.euler_integrate(lambda x,t:original_step(pad,cache,x,t),noise,steps)
-            if hoist:
+            if consumer_layout:
+                assert set(hits)=={i for i,_,_,_ in targets} and all(n==steps for n in hits.values()),hits
+            elif hoist:
                 assert all(n==steps for n in hits.values()),hits
             return out
         finally:
+            ve.forward_cross_attn_layer=original_cross
             for lin,orig in reversed(replaced):
                 lin.forward=orig
     def core(pad,noise,*raw):
@@ -119,6 +158,7 @@ def install_request_action_region(model, hoist=True):
         stats["raw_context_bytes"]=sum(x.numel()*x.element_size() for x in raw)
         stats["raw_context_bytes_per_step_baseline"]=stats["raw_context_bytes"]*steps
         stats["eliminated_projection_calls"]=(steps-1)*len(targets) if hoist else 0
+        stats["eliminated_consumer_layout_calls"]=(steps-1)*len(targets) if consumer_layout else 0
         return graph(pad,noise,*raw)
     model.sample_actions=sample
     def cleanup():
