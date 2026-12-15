@@ -15,7 +15,24 @@ import time
 from pathlib import Path
 
 import torch
-from lerobot.scripts import lerobot_eval as ev
+# The upstream evaluator imports the optional training-dataset package even
+# for ordinary video-only evaluation. Load the same evaluator with that
+# import deferred to its actual recording branch; never replace the policy,
+# simulator, or rollout implementation.
+import importlib.util
+import types
+spec = importlib.util.find_spec("lerobot.scripts.lerobot_eval")
+source = Path(spec.origin).read_text()
+dataset_import = "from lerobot.datasets.lerobot_dataset import LeRobotDataset"
+recording_branch = "    if recording_dir is not None and env_features is not None:"
+assert source.count(dataset_import) == 1 and source.count(recording_branch) >= 1
+source = source.replace(dataset_import, "if TYPE_CHECKING:\n    " + dataset_import, 1)
+source = source.replace(recording_branch, recording_branch + "\n        " + dataset_import, 1)
+ev = types.ModuleType(spec.name)
+ev.__file__ = spec.origin
+ev.__package__ = "lerobot.scripts"
+sys.modules[spec.name] = ev
+exec(compile(source, spec.origin, "exec"), ev.__dict__)
 
 ROOT = Path(os.environ["FLOWSPEC_HOME"])
 ARM = os.environ["FLOWSPEC_DEMO_ARM"]
