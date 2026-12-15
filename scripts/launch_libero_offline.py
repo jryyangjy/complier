@@ -16,8 +16,22 @@ venv=base/"environments/flowspec_libero_demo"
 if not ready.is_file():
     print("Offline launch: verified assets incomplete")
     sys.exit(0)
-if any(demo.glob("run_20*")):
-    print("Offline launch: existing demo run; inspect rather than duplicate")
+def can_submit():
+    runs=sorted(demo.glob("run_20*"))
+    if not runs:
+        return True
+    if "--retry-failed" not in sys.argv:
+        return False
+    last=runs[-1]
+    job=(last/"job_id").read_text().strip()
+    assert job.isdecimal()
+    live=subprocess.check_output(["squeue","-h","-j",job],text=True).strip()
+    if live or any(last.rglob("comparison.mp4")):
+        return False
+    status=[last/f"task_{i}"/arm/"exit_status" for i in range(3) for arm in ("eager","flowspec")]
+    return all(p.is_file() and p.read_text().strip()!="0" for p in status)
+if not can_submit():
+    print("Offline launch: existing live or nonfailed run; no duplicate")
     sys.exit(0)
 # Avoid racing the original dependency installer or its submit step.
 for line in subprocess.check_output(["ps","-u","yjy","-o","args="],text=True).splitlines():
@@ -55,7 +69,7 @@ env=dict(os.environ,LIBERO_CONFIG_PATH=str(config),HF_HUB_OFFLINE="1",
          MUJOCO_GL="egl",PYOPENGL_PLATFORM="egl")
 with (demo/"offline_launch.lock").open("a") as lock:
     fcntl.flock(lock.fileno(),fcntl.LOCK_EX)
-    if any(demo.glob("run_20*")): sys.exit(0)
+    if not can_submit(): sys.exit(0)
     # EGL is supplied by the GPU compute node, not the login host. Rendering imports belong in Slurm.
     check=subprocess.run([str(py),"-c","import libero.libero, imageio, cv2; import importlib.metadata as m; print('CPU-side dependencies verified:', m.version('robosuite'), m.version('mujoco'))"],
                          env=env,capture_output=True,text=True)
