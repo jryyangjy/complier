@@ -56,8 +56,8 @@ env=dict(os.environ,LIBERO_CONFIG_PATH=str(config),HF_HUB_OFFLINE="1",
 with (demo/"offline_launch.lock").open("a") as lock:
     fcntl.flock(lock.fileno(),fcntl.LOCK_EX)
     if any(demo.glob("run_20*")): sys.exit(0)
-    # Import check runs on CPU login node; no rendering or GPU work.
-    check=subprocess.run([str(py),"-c","import libero.libero, robosuite, mujoco, imageio, cv2; print('Dependencies imported')"],
+    # EGL is supplied by the GPU compute node, not the login host. Rendering imports belong in Slurm.
+    check=subprocess.run([str(py),"-c","import libero.libero, imageio, cv2; import importlib.metadata as m; print('CPU-side dependencies verified:', m.version('robosuite'), m.version('mujoco'))"],
                          env=env,capture_output=True,text=True)
     (demo/"logs/offline_import.log").write_text(check.stdout+check.stderr)
     if check.returncode:
