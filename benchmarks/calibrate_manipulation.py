@@ -16,7 +16,7 @@ from pathlib import Path
 import torch
 from ai_compiler.compiler import execute_plan
 from ai_compiler.plan import CompilePlan
-from lerobot.policies.smolvla import SmolVLAPolicy
+from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
 
 def make_plan(name, root, explicit):
     if explicit:
@@ -72,7 +72,10 @@ def main():
     samples = [(d["batch"], d["noise"]) for d in data]
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
     policy = SmolVLAPolicy.from_pretrained(args.policy).to("cuda").eval()
+    policy.config.device = "cuda"
     def batch_for(i):
         b,n = samples[i]
         return ({k:(v.to("cuda").clone() if torch.is_tensor(v) else copy.deepcopy(v))
@@ -130,7 +133,7 @@ def main():
                 policy.reset()
                 if args.arm!="eager":
                     torch.compiler.cudagraph_mark_step_begin()
-                start,end=torch.cuda.Event(True),torch.cuda.Event(True)
+                start,end=torch.cuda.Event(enable_timing=True),torch.cuda.Event(enable_timing=True)
                 start.record()
                 policy.predict_action_chunk(b,noise=n)
                 end.record()
