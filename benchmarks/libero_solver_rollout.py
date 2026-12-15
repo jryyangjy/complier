@@ -127,7 +127,7 @@ def make_policy(*args, **kwargs):
     bridge = ARM in {"fast_bridge_gqa","fast_bridge_gqa_abi"}
     raw_action = ARM in {"fast_raw","fast_one_step_raw"}
     camera = ARM in {"fast_camera","fast_camera_native"}
-    architecture_plan = ARM in {"fast_arch_plan","fast_one_step_arch_plan","fast_dp_cache_arch"}
+    architecture_plan = ARM in {"fast_arch_plan","fast_one_step_arch_plan","fast_dp_cache_arch","fast_request_region","fast_request_exact"}
     dp_cache = ARM in {"eager_dp_cache","fast_dp_cache_native","fast_dp_cache_arch"}
     if os.environ.get("FLOWSPEC_REQUIRE_MATCHED_FP32")=="1":
         assert not torch.backends.cuda.matmul.allow_tf32
@@ -267,7 +267,7 @@ def make_policy(*args, **kwargs):
                         record["grouped_attention"]=report["grouped_attention"]
                         record["licm"]=report.get("licm")
                     if architecture_plan:
-                        for key in ("architecture","exact_prefix_graph","camera_graph","exact_action_graph"):
+                        for key in ("architecture","exact_prefix_graph","camera_graph","exact_action_graph","request_action_region"):
                             if key in report:
                                 record[key]=report[key]
                     if fast and not bridge and not architecture_plan:
@@ -296,8 +296,14 @@ def make_policy(*args, **kwargs):
                             previous_cleanup()
                         cleanup=clean_action
                     set_steps(target_steps)
-                    reuse=SolverReuse(policy.model,policy.config.num_steps)
-                    reuse.install()
+                    if "request_action_region" in report:
+                        assert not schedule and target_steps==original_steps
+                        # Request region owns its entire solver; a per-step Python
+                        # reuse counter would not execute during graph replay.
+                        assert report["request_action_region"]["expert_evaluations"]==target_steps
+                    else:
+                        reuse=SolverReuse(policy.model,policy.config.num_steps)
+                        reuse.install()
                     record["grouped_preheader"]=report.get("grouped_preheader")
                     torch.compiler.cudagraph_mark_step_begin()
                     result = run_chunk(dict(batch), noise=noise, **kw)
@@ -409,7 +415,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera","fast_camera_native","fast_arch_plan","fast_one_step_arch_plan","eager_dp_cache","fast_dp_cache_native","fast_dp_cache_arch"}:
+    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera","fast_camera_native","fast_arch_plan","fast_one_step_arch_plan","eager_dp_cache","fast_dp_cache_native","fast_dp_cache_arch","fast_request_region","fast_request_exact"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
