@@ -29,7 +29,9 @@ def can_submit():
     if live or any(last.rglob("comparison.mp4")):
         return False
     status=[last/f"task_{i}"/arm/"exit_status" for i in range(3) for arm in ("eager","flowspec")]
-    return all(p.is_file() and p.read_text().strip()!="0" for p in status)
+    # Retry a terminal run only when all arms have exited and there is
+    # no paired video. Preserve its real metrics and logs for comparison.
+    return all(p.is_file() for p in status) and not any(last.rglob("eval_episode_0.mp4"))
 if not can_submit():
     print("Offline launch: existing live or nonfailed run; no duplicate")
     sys.exit(0)
