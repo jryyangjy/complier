@@ -1,0 +1,99 @@
+"""Precision-preserving request-prefix CUDA graph lowering.
+
+Capture the actual eager prefill kernels instead of Inductor's reassociated
+arithmetic. Each request copies fresh observations into fixed-shape buffers,
+replays the original operations, then materializes owned prefix KV tensors
+for the solver. No stale cross-request cache. Experimental, fixed shapes.
+"""
+import torch
+from torch.utils._pytree import tree_flatten, tree_unflatten
+from .passes.static_cache import StaticCache
+
+
+def owned(x):
+    if torch.is_tensor(x):
+        return x.clone()
+    if isinstance(x, StaticCache):
+        c=StaticCache(len(x.layers))
+        for src,dst in zip(x.layers,c.layers):
+            if src.keys is not None:
+                dst._prefix_k=src.keys.clone()
+                dst._prefix_v=src.values.clone()
+        return c
+    if isinstance(x,tuple):
+        return tuple(owned(y) for y in x)
+    if isinstance(x,list):
+        return [owned(y) for y in x]
+    if isinstance(x,dict):
+        return {k:owned(v) for k,v in x.items()}
+    if x is None or isinstance(x,(str,int,float,bool)):
+        return x
+    raise TypeError("unsupported captured output "+type(x).__name__)
+
+
+class EagerGraph:
+    def __init__(self,fn):
+        self.fn=fn
+        self.graph=None
+        self.stats={"captures":0,"replays":0,"fallbacks":0}
+
+    @staticmethod
+    def signature(x):
+        if torch.is_tensor(x):
+            assert x.is_cuda
+            return ("tensor",tuple(x.shape),tuple(x.stride()),x.dtype,x.device)
+        if x is None or isinstance(x,(str,int,float,bool)):
+            return ("value",type(x),x)
+        raise TypeError("unsupported graph input "+type(x).__name__)
+
+    def __call__(self,*args,**kwargs):
+        flat,spec=tree_flatten((args,kwargs))
+        signature=[self.signature(x) for x in flat]
+        if self.graph is not None and (spec!=self.spec or signature!=self.sig):
+            self.stats["fallbacks"]+=1
+            return self.fn(*args,**kwargs)
+        if self.graph is None:
+            self.spec,self.sig=spec,signature
+            self.buffers=[x.clone(memory_format=torch.preserve_format) if torch.is_tensor(x) else x for x in flat]
+            a,k=tree_unflatten(self.buffers,spec)
+            side=torch.cuda.Stream()
+            side.wait_stream(torch.cuda.current_stream())
+            with torch.cuda.stream(side):
+                for _ in range(3):
+                    self.fn(*a,**k)
+            torch.cuda.current_stream().wait_stream(side)
+            torch.cuda.synchronize()
+            g=torch.cuda.CUDAGraph()
+            with torch.cuda.graph(g):
+                self.output=self.fn(*a,**k)
+            self.graph=g
+            self.stats["captures"]+=1
+        for dst,src in zip(self.buffers,flat):
+            if torch.is_tensor(src):
+                dst.copy_(src)
+        self.graph.replay()
+        self.stats["replays"]+=1
+        return owned(self.output)
+
+
+def install_exact_prefix(model,mode):
+    assert mode in ("vlm","embed","both")
+    original_vlm=model.vlm_with_expert.forward
+    original_embed=model.embed_prefix
+    stats={}
+    if mode in ("vlm","both"):
+        graph=EagerGraph(original_vlm)
+        def router(*a,**kw):
+            if kw.get("past_key_values") is not None:
+                return original_vlm(*a,**kw)
+            return graph(*a,**kw)
+        model.vlm_with_expert.forward=router
+        stats["vlm"]=graph.stats
+    if mode in ("embed","both"):
+        emb=EagerGraph(original_embed)
+        model.embed_prefix=emb
+        stats["embed"]=emb.stats
+    def cleanup():
+        model.vlm_with_expert.forward=original_vlm
+        model.embed_prefix=original_embed
+    return stats,cleanup
