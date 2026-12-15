@@ -8,14 +8,36 @@ denoising loop of **SmolVLA** (Hugging Face LeRobot) on a single **NVIDIA RTX 50
 This is a *compiler* project, not a robot-model project: no training, no agentic loop.
 Read **[AGENTS.md](AGENTS.md)** first.
 
-## Current architecture-specialization study (2026-12-15)
+## Current architecture-specialization study (2026-12-16)
 
-The original course deliverable below remains frozen. Following the course feedback, the LIBERO study extends FlowSpec from iterative-region tuning to explicit perception–action interfaces and capture-legal multimodal compilation. See [architecture review](docs/architecture_compilation_review.md), [frozen assistant proposals](configs/libero_architecture_proposals.json), and [matched evaluation](scripts/slurm/libero_matched_fp32.sbatch).
+**Completed final closed-loop comparison: 120 episodes (jobs 32372–32375).**
+FlowSpec specializes the perception–action interface at request scope:
+dependency-proven invariant K/V projections, explicit consumer inputs, and
+whole-request action-region lowering. The two frozen opt-in alternatives
+share the same AI CompilePlan and executor.
 
-- Verified real-input, identical-precision ten-step ablation (job 32264): native 24.170 ms vs FlowSpec 21.258 ms, all 12 observations pass.
-- Historical complete Spatial study (jobs 32287/32297): six compiled arms, 20 episodes each, 18/20 successes per arm. Best 19.968 ms vs native 22.362 ms. These are preliminary mixed-TF32-reference results; the strict matched-precision reruns replace them for final numerical claims.
-- Static camera body lowering (job 32305): 21.189 -> 20.211 ms with 12/12 gates and zero capture fallbacks. Whole-image capture failed; the body path is the validated one.
-- Strict LIBERO reruns 32308/32309 are in progress. One-shot architecture plans now go through the actual AI plan parser and unified compiler, with contract tests passed. New jobs 32310/32311 evaluate the frozen plans; no performance claim until measured.
+| LIBERO suite | Previous FlowSpec | Request IR | Paired reduction |
+|---|---:|---:|---:|
+| Spatial | 17.52 ms | **16.71 ms** | 4.65% |
+| Object | 17.73 ms | **17.03 ms** | 3.96% |
+| Goal | 17.34 ms | **16.62 ms** | 4.15% |
+| Long | 18.08 ms | **17.24 ms** | 4.66% |
+
+All 50 paired cases retain the task success state (45/50 successes each).
+The first-observation executed-horizon gate passes 50/50; full-chunk gate
+passes 49/50, with the shared historical outlier retained. The exact-layout
+alternative has 20/20 bit-exact first-observation full chunks on Spatial,
+18/20 successes and 28.00 ms median latency. Earlier controlled experiments
+isolate 4.32% benefit of the exact consumer layout and ~15% benefit of
+request IR versus the matched native region baseline.
+
+See [complete evidence and reproduction](docs/request_region_evidence.md),
+[frozen plans](configs/libero_architecture_proposals.json), and
+[final closed-loop protocol](scripts/slurm/libero_request_final.sbatch).
+The new work is cross-task-suite validation within SmolVLA; the frozen
+single-Euler and DP-Cache transfer controls are mechanism comparisons, not
+official published implementations. The historical course deliverable below
+remains unchanged.
 
 ## Original course deliverable — FINALIZED (2026-12-13)
 
