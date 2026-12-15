@@ -20,9 +20,11 @@ ROOT = Path(os.environ["FLOWSPEC_HOME"])
 ARM = os.environ["FLOWSPEC_DEMO_ARM"]
 OUT = Path(os.environ["FLOWSPEC_DEMO_OUTPUT"])
 record = {"arm": ARM, "checkpoint": "lerobot/smolvla_libero",
-          "task": "libero_spatial", "task_id": 0, "seed": 42,
+          "task": "libero_spatial", "task_id": int(os.environ.get("FLOWSPEC_DEMO_TASK_ID", "0")), "seed": 42,
           "latency_ms": [], "scope": "closed-loop simulation; independent demo workload"}
 cleanup = None
+setup_pause_s = 0.0
+
 def save():
     ts = sorted(record["latency_ms"])
     if ts:
@@ -60,12 +62,20 @@ def make_policy(*args, **kwargs):
 
     def chunk(batch, *, noise=None, **kw):
         nonlocal installed
-        global cleanup
+        global cleanup, setup_pause_s
         if noise is None:
             b = batch["observation.state"].shape[0]
             noise = torch.randn((b, policy.config.chunk_size, policy.config.max_action_dim),
                                 generator=rng, device=device, dtype=torch.float32)
         with torch.inference_mode():
+            if not installed:
+                setup_start = time.perf_counter()
+                if ARM == "eager":
+                    for _ in range(3):
+                        original_chunk(dict(batch), noise=noise, **kw)
+                    torch.cuda.synchronize()
+                    setup_pause_s += time.perf_counter() - setup_start
+                    installed = True
             if ARM == "flowspec" and not installed:
                 from ai_compiler.compiler import execute_plan
                 p = demo_plan()
@@ -95,6 +105,7 @@ def make_policy(*args, **kwargs):
                         original_chunk(dict(batch), noise=noise, **kw)
                     torch.cuda.synchronize()
                     installed = True
+                    setup_pause_s += time.perf_counter() - setup_start
                 finally:
                     policy._get_action_chunk = chunk
             if ARM == "flowspec":
@@ -110,12 +121,47 @@ def make_policy(*args, **kwargs):
     policy._get_action_chunk = chunk
     return policy
 
+
+# Use the actual upstream rendering callback; record one timestamp per frame.
+# Exclude only the measured one-time warmup / compilation interval.
+# Timing retains simulation, rendering, preprocessing and inference overhead.
+rollout_orig = ev.rollout
+def timed_rollout(*args, **kwargs):
+    global setup_pause_s
+    callback = kwargs.get("render_callback")
+    stamps = []
+    start = time.perf_counter()
+    pause_at_start = setup_pause_s
+    try:
+        env = kwargs.get("env")
+        record["task_description"] = str(env.call("task_description")[0])
+    except Exception:
+        pass
+    if callback is not None:
+        def timed_render(env):
+            callback(env)
+            stamps.append(time.perf_counter() - start - (setup_pause_s - pause_at_start))
+        kwargs["render_callback"] = timed_render
+    result = rollout_orig(*args, **kwargs)
+    elapsed = time.perf_counter() - start - (setup_pause_s - pause_at_start)
+    # Only evaluate a single environment and one episode per process.
+    record["rollout"] = {
+        "frame_time_s": [max(0.0, t-stamps[0]) for t in stamps] if stamps else [],
+        "wall_s": max(0.0, elapsed-(stamps[0] if stamps else 0.0)),
+        "steps": int(result["done"].shape[1]),
+        "success": bool(result["success"][0].any().item()),
+        "excluded_setup_s": setup_pause_s - pause_at_start,
+    }
+    save()
+    return result
+
 if __name__ == "__main__":
     if ARM not in {"eager", "flowspec"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     ev.make_policy = make_policy
+    ev.rollout = timed_rollout
     try:
         ev.main()
         record["evaluation_completed"] = True
