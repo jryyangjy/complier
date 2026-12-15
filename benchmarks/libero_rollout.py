@@ -84,6 +84,14 @@ atexit.register(save)
 
 def demo_plan():
     from ai_compiler.plan import CompilePlan
+    if ARM in {"tc_default", "tc_reduce_overhead"}:
+        mode = "default" if ARM == "tc_default" else "reduce-overhead"
+        # Same fixed non-AI baselines as task26_p8_methods.fixed_methods.
+        return CompilePlan.from_dict({"graph_passes": [],
+            "prefill": {"compile": True, "scope": "prefill", "mode": mode},
+            "denoise": {"compile": True, "mode": mode,
+                        "cudagraph": ARM == "tc_reduce_overhead", "granularity": 1},
+            "cache": "static_cache", "source": "rules"})
     d = json.loads((ROOT / "configs/final_plans/B1.json").read_text())
     d.pop("_comment", None)
     d.pop("autotune_pin", None)
@@ -142,7 +150,7 @@ def make_policy(*args, **kwargs):
                     torch.cuda.synchronize()
                     setup_pause_s += time.perf_counter() - setup_start
                     installed = True
-            if ARM == "flowspec" and not installed:
+            if ARM != "eager" and not installed:
                 from ai_compiler.compiler import execute_plan
                 p = demo_plan()
                 record["plan"] = p.to_dict()
@@ -174,7 +182,7 @@ def make_policy(*args, **kwargs):
                     setup_pause_s += time.perf_counter() - setup_start
                 finally:
                     policy._get_action_chunk = chunk
-            if ARM == "flowspec":
+            if ARM != "eager":
                 torch.compiler.cudagraph_mark_step_begin()
             start, end = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
             start.record()
@@ -223,7 +231,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "flowspec"}:
+    if ARM not in {"eager", "flowspec", "tc_default", "tc_reduce_overhead"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
