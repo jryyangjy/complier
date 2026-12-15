@@ -43,6 +43,35 @@ record = {"arm": ARM, "checkpoint": "lerobot/smolvla_libero",
 cleanup = None
 setup_pause_s = 0.0
 
+# Use the same genuine upstream RGB frames, with the already installed
+# imageio-ffmpeg encoder instead of the optional PyAV dependency.
+video_errors = []
+def encode_video(video_path, stacked_frames, fps):
+    import imageio.v2 as imageio
+    import numpy as np
+    path = Path(video_path)
+    tmp = path.with_name(path.stem + ".partial.mp4")
+    try:
+        assert len(stacked_frames) > 0
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with imageio.get_writer(tmp, fps=fps, codec="libx264",
+                                pixelformat="yuv420p", macro_block_size=2,
+                                output_params=["-movflags", "+faststart"]) as writer:
+            for frame in stacked_frames:
+                frame = np.asarray(frame)
+                h, w = frame.shape[:2]
+                assert frame.ndim == 3 and frame.shape[2] == 3
+                writer.append_data(np.ascontiguousarray(frame[:h-h%2, :w-w%2]))
+        assert tmp.stat().st_size > 1024
+        tmp.replace(path)
+    except BaseException as exc:
+        video_errors.append(repr(exc))
+        raise
+    finally:
+        tmp.unlink(missing_ok=True)
+ev.write_video = encode_video
+
+
 def save():
     ts = sorted(record["latency_ms"])
     if ts:
@@ -202,6 +231,8 @@ if __name__ == "__main__":
     ev.rollout = timed_rollout
     try:
         ev.main()
+        if video_errors or not list((OUT / "videos").rglob("eval_episode_0.mp4")):
+            raise RuntimeError("Actual video encoding failed: " + repr(video_errors))
         record["evaluation_completed"] = True
     except BaseException as exc:
         record["error"] = repr(exc)
