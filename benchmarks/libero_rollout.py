@@ -6,6 +6,7 @@ on its first real observation; it must pass a same-input numerical check
 before issuing actions. Never reuse the synthetic-input pin table.
 """
 import atexit
+import copy
 import json
 import os
 import statistics
@@ -48,6 +49,12 @@ def demo_plan():
     d["denoise"]["mode"] = "reduce-overhead"
     d["attention_qk_dtype"] = "fp32"
     d["fp32_precision"] = "highest"
+    # Optional independently calibrated plan, not the synthetic-input pin table.
+    override = os.environ.get("FLOWSPEC_MANIPULATION_PLAN")
+    if override:
+        d = json.loads(Path(override).read_text())
+        if d.get("autotune_pin"):
+            raise ValueError("A new workload pin table requires its own validation")
     p = CompilePlan.from_dict(d)
     return p
 
@@ -67,6 +74,19 @@ def make_policy(*args, **kwargs):
             b = batch["observation.state"].shape[0]
             noise = torch.randn((b, policy.config.chunk_size, policy.config.max_action_dim),
                                 generator=rng, device=device, dtype=torch.float32)
+        # Record real preprocessed inputs for offline compilation calibration.
+        # Sample at chunk boundaries, not from random tensors or simulator GT.
+        # Host copies and file I/O are explicitly excluded from timed rollout.
+        if ARM == "eager" and len(record["latency_ms"]) < 6:
+            capture_start = time.perf_counter()
+            snap = {k: (v.detach().cpu().clone() if torch.is_tensor(v) else copy.deepcopy(v))
+                    for k, v in batch.items()}
+            dest = OUT / "calibration"
+            dest.mkdir(parents=True, exist_ok=True)
+            torch.save({"batch": snap, "noise": noise.detach().cpu().clone(),
+                        "task_id": record["task_id"], "chunk_index": len(record["latency_ms"])},
+                       dest / f"chunk_{len(record['latency_ms']):03d}.pt")
+            setup_pause_s += time.perf_counter() - capture_start
         with torch.inference_mode():
             if not installed:
                 setup_start = time.perf_counter()
@@ -151,6 +171,7 @@ def timed_rollout(*args, **kwargs):
         "steps": int(result["done"].shape[1]),
         "success": bool(result["success"][0].any().item()),
         "excluded_setup_s": setup_pause_s - pause_at_start,
+        "excluded_calibration_io": ARM == "eager",
     }
     save()
     return result
