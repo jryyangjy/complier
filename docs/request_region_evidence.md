@@ -183,3 +183,23 @@ request plan, changing only the installed Inductor option
 `TORCHINDUCTOR_EMULATE_PRECISION_CASTS` from 0 to 1, in separate processes
 on one allocated GPU. It is a focused numerical-backend diagnostic, not an
 additional proposed architecture contribution.
+
+
+## Precision-cast diagnostic (job 32380, completed)
+
+Same 301 inputs, same integrated request IR plan and same allocated GPU,
+separate fresh processes with the Inductor eager cast-emulation option
+disabled/enabled. Median P50: 18.175536/18.103488 ms. Full-chunk max error:
+0.829106/0.485526; executed-horizon max error: 0.829106/0.182455.
+Full-chunk gates remain 299/301, executed-horizon gates remain 300/301.
+Thus preserving cast boundaries reduces the worst observed executed-horizon
+error by 78.0%, but does not satisfy the original 0.03 tolerance.
+This diagnostic is not adopted as the final precision fix. Neither the
+full-chunk nor executed-horizon threshold is changed.
+
+The existing gate-replay diagnostic now accepts explicit recorded sample paths
+and traces the same-state velocity errors per Euler evaluation and the worst
+output dimension (4973570). The focused Task 8 experiment selects the two
+known failing recordings and an adjacent control, under both cast settings.
+The current high-performance plan and the separately validated exact path
+remain frozen pending evidence of a complete numerical fix.
