@@ -125,9 +125,10 @@ def make_policy(*args, **kwargs):
     schedule = {}
     fast = ARM.startswith("fast_")
     bridge = ARM in {"fast_bridge_gqa","fast_bridge_gqa_abi"}
+    raw_action = ARM in {"fast_raw","fast_one_step_raw"}
     solver_arm = ARM.removeprefix("fast_")
     original_steps = policy.config.num_steps
-    target_steps = 1 if solver_arm in {"one_step","one_step_licm","eager_one_step"} else (6 if solver_arm=="fewer_euler" else original_steps)
+    target_steps = 1 if solver_arm in {"one_step","one_step_licm","one_step_raw","eager_one_step"} else (6 if solver_arm=="fewer_euler" else original_steps)
     eager_backend = ARM in {"eager","eager_one_step"}
     one_step = target_steps == 1
     frozen = json.loads(Path(os.environ["FLOWSPEC_SOLVER_FROZEN"]).read_text())["schedules"]
@@ -190,7 +191,11 @@ def make_policy(*args, **kwargs):
             if not eager_backend and not installed:
                 from ai_compiler.compiler import execute_plan
                 p = demo_plan()
-                if ARM=="fast_native":
+                if raw_action:
+                    p.graph_passes=[]
+                    p.denoise.compile=False
+                    p.denoise.cudagraph=False
+                elif ARM=="fast_native":
                     p.graph_passes=[]
                 elif ARM=="fast_promote":
                     p.licm.hoist_chains=False
@@ -204,7 +209,7 @@ def make_policy(*args, **kwargs):
                         set_steps(original_steps)
                     torch.cuda.synchronize()
                     t0 = time.perf_counter()
-                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if (fast and ARM not in {"fast_native","fast_promote","fast_licm","fast_one_step_licm"}) or ARM=="specialized_grouped" else "off",
+                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if (fast and not raw_action and ARM not in {"fast_native","fast_promote","fast_licm","fast_one_step_licm"}) or ARM=="specialized_grouped" else "off",
                         fuse_prefix_bridge=bridge, prune_prefix_abi=ARM=="fast_bridge_gqa_abi",
                         grouped_attention="expert" if bridge else "off")
                     if bridge:
@@ -220,6 +225,14 @@ def make_policy(*args, **kwargs):
                             base_cleanup()
                         cleanup=clean_both
                         record["exact_prefix_graph"]=prefix_stats
+                    if raw_action:
+                        from ai_compiler.exact_prefix_graph import install_exact_action_graph
+                        record["exact_action_graph"],action_cleanup=install_exact_action_graph(policy.model)
+                        previous_cleanup=cleanup
+                        def clean_action():
+                            action_cleanup()
+                            previous_cleanup()
+                        cleanup=clean_action
                     set_steps(target_steps)
                     reuse=SolverReuse(policy.model,policy.config.num_steps)
                     reuse.install()
@@ -299,7 +312,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm"}:
+    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
