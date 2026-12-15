@@ -107,3 +107,45 @@ All eight configurations completed on the same allocated GPU with independent pr
 The actual anomalous saved input has error 0.009393 under both IR orders in this offline harness. The earlier in-rollout full-chunk failure remains documented; the offline result does not establish its cause or resolve it in closed loop. Relative to previous FlowSpec, request-level IR reduces offline latency about 3%. Relative to native regional compilation with the same vision optimization, about 15%. The exact layout path remains the bit-exact reference alternative, not the fastest path. Suffix arena is not an exposed production plan option.
 
 The unified CompilePlan exposes just two request_region modes (compiled and exact_layout), with off preserving historical configurations. Both use the same compiler entry point and rollback. Commit 65a1dc297eabbae3e86094c0a375cdd3821b63e5 passed architecture plan contract checks for all four frozen proposals. Jobs 32372–32375 compare previous FlowSpec and integrated compiled IR on all four LIBERO suites, with the exact layout alternative in Spatial. These are fresh closed-loop runs and are not included in the completed 32366 replay results. Retain the original full-chunk gate and report the executed horizon separately. The current study concerns SmolVLA; do not infer cross-model transfer or official published method reproduction.
+
+
+## Final closed-loop evaluation (completed jobs 32372–32375, 120 episodes)
+
+All cases use the same SmolVLA checkpoint, 10 Euler/expert evaluations,
+matched FP32 matmul/cuDNN settings (TF32 disabled), and frozen plans.
+The previous and integrated plans are paired by task and seed. Latency
+is the median of episode P50 values; the reduction column is the median
+of within-case latency reductions, not the ratio of the displayed medians.
+
+| Suite | Paired cases | Previous FlowSpec (ms) | Request IR (ms) | Paired reduction | Success previous/new | First-observation full gate new |
+|---|---:|---:|---:|---:|---:|---:|
+| Spatial | 20 | 17.524 | 16.712 | 4.652% | 18/20, 18/20 | 19/20 |
+| Object | 10 | 17.730 | 17.029 | 3.965% | 9/10, 9/10 | 10/10 |
+| Goal | 10 | 17.344 | 16.621 | 4.153% | 9/10, 9/10 | 10/10 |
+| Long | 10 | 18.082 | 17.240 | 4.657% | 9/10, 9/10 | 10/10 |
+
+Success states agree for **50/50** paired cases, with 45/50 successes
+for each plan. The first-observation executed horizon gate passes 50/50,
+maximum error 0.0092213 in either arm. Full-chunk gate passes 49/50;
+the same Spatial seed45/task0 outlier remains (1.8219224).
+Do not conflate a diagnostic gate failure with task failure or discard it.
+
+The separate exact-layout arm completes all 20 Spatial episodes, with
+18/20 successes, 20/20 agreement with previous FlowSpec and 20/20 bit-exact
+first-observation full chunks, median P50 27.996 ms. It is the high-fidelity
+alternative, not a claim of bitwise equality at every subsequent chunk.
+
+Final recommendation for this study: `fast_request_region` for latency,
+`fast_request_exact` for the separately validated exact path. These are
+opt-in plans, not a change to default execution. Preserve prior plans as
+controls; no suffix arena. All code and protocols are pinned at
+65a1dc297eabbae3e86094c0a375cdd3821b63e5. Machine-readable summaries generated
+with benchmarks/summarize_matched_rollouts.py (02e0acf) are under
+`artifacts/libero_demo/request_final_evidence_20261216_02e0acf/` on the cluster.
+The same unified plans are being validated over all available recorded
+observations in job 32379; the completed closed-loop results above do not
+depend on that replay run.
+
+This is cross-task-suite evidence for SmolVLA, not cross-VLA-architecture
+validation. The single-Euler and DP-Cache transfer controls use the same
+frozen weights; neither is an official published implementation reproduction.
