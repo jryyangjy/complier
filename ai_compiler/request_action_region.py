@@ -18,13 +18,14 @@ from .exact_prefix_graph import EagerGraph, install_exact_action_graph
 from .passes.static_cache import StaticCache
 from lerobot.policies.smolvla import modeling_smolvla as ms
 
-def install_request_action_region(model, hoist=True, consumer_layout=False):
+def install_request_action_region(model, hoist=True, consumer_layout=False, suffix_arena=False):
     ve=model.vlm_with_expert
     original_sample=model.sample_actions
     original_step=model.denoise_step
     original_suffix=model.embed_suffix
     original_cross=ve.forward_cross_attn_layer
     assert not consumer_layout or hoist
+    assert not suffix_arena or consumer_layout
     from lerobot.policies.smolvla.smolvlm_with_expert import apply_rope
     assert model.config.use_cache and not model._rtc_enabled()
     assert "cross" in ve.attention_mode
@@ -44,7 +45,7 @@ def install_request_action_region(model, hoist=True, consumer_layout=False):
     assert targets and len({id(x[2]) for x in targets})==len(targets)
     checked_requests=0
     verified_shapes=None
-    stats={"hoist":hoist,"consumer_layout":consumer_layout,"projections_per_request":len(targets),
+    stats={"hoist":hoist,"consumer_layout":consumer_layout,"suffix_arena":suffix_arena,"projections_per_request":len(targets),
            "expert_evaluations":int(model.config.num_steps),"verified_requests":0}
     steps=int(model.config.num_steps)
     def make_cache(raw):
@@ -61,6 +62,38 @@ def install_request_action_region(model, hoist=True, consumer_layout=False):
         replaced=[]
         hits={}
         table={}
+        arena={}
+        arena_hits={}
+        # Materialize the immutable prefix once in each self-attention arena.
+        # Only the action-dependent suffix is overwritten each iteration.
+        if suffix_arena:
+            original_update=cache.update
+            L=int(model.config.chunk_size)
+            self_layers=[i for i,l in enumerate(layers) if l is not None
+                         and (ve.self_attn_every_n_layers>0 and i%ve.self_attn_every_n_layers==0)]
+            for i in self_layers:
+                bufs=[]
+                for p in (raw[2*i],raw[2*i+1]):
+                    B,H,S,D=p.shape
+                    buf=torch.empty((B,H,S+L,D),device=p.device,dtype=p.dtype)
+                    buf[:,:,:S,:].copy_(p)
+                    bufs.append((buf,S))
+                arena[i]=bufs
+            def update(k,v,layer_idx):
+                if layer_idx not in arena:
+                    return original_update(k,v,layer_idx)
+                out=[]
+                for x,(buf,S) in zip((k,v),arena[layer_idx]):
+                    assert x.shape==buf[:,:,S:,:].shape and x.dtype==buf.dtype
+                    buf[:,:,S:,:].copy_(x)
+                    out.append(buf)
+                arena_hits[layer_idx]=arena_hits.get(layer_idx,0)+1
+                if verify:
+                    for a,b in zip(out,original_update(k,v,layer_idx)):
+                        torch.testing.assert_close(a,b,rtol=0,atol=0)
+                        assert a.stride()==b.stride()
+                return tuple(out)
+            cache.update=update
         try:
             if consumer_layout:
                 for i,tag,lin,orig in targets:
@@ -110,6 +143,8 @@ def install_request_action_region(model, hoist=True, consumer_layout=False):
                     replaced.append((lin,orig))
                     lin.forward=consume
             out=ms.euler_integrate(lambda x,t:original_step(pad,cache,x,t),noise,steps)
+            if suffix_arena:
+                assert set(arena_hits)==set(arena) and all(n==steps for n in arena_hits.values()),arena_hits
             if consumer_layout:
                 assert set(hits)=={i for i,_,_,_ in targets} and all(n==steps for n in hits.values()),hits
             elif hoist:
@@ -159,6 +194,8 @@ def install_request_action_region(model, hoist=True, consumer_layout=False):
         stats["raw_context_bytes_per_step_baseline"]=stats["raw_context_bytes"]*steps
         stats["eliminated_projection_calls"]=(steps-1)*len(targets) if hoist else 0
         stats["eliminated_consumer_layout_calls"]=(steps-1)*len(targets) if consumer_layout else 0
+        self_indices=[i for i,l in enumerate(layers) if l is not None and ve.self_attn_every_n_layers>0 and i%ve.self_attn_every_n_layers==0]
+        stats["eliminated_self_prefix_copy_bytes"]=(steps-1)*sum(raw[2*i+j].numel()*raw[2*i+j].element_size() for i in self_indices for j in (0,1)) if suffix_arena else 0
         return graph(pad,noise,*raw)
     model.sample_actions=sample
     def cleanup():
