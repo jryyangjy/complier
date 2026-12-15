@@ -126,7 +126,12 @@ def make_policy(*args, **kwargs):
     fast = ARM.startswith("fast_")
     bridge = ARM in {"fast_bridge_gqa","fast_bridge_gqa_abi"}
     raw_action = ARM in {"fast_raw","fast_one_step_raw"}
-    camera = ARM=="fast_camera"
+    camera = ARM in {"fast_camera","fast_camera_native"}
+    if os.environ.get("FLOWSPEC_REQUIRE_MATCHED_FP32")=="1":
+        assert not torch.backends.cuda.matmul.allow_tf32
+        assert not torch.backends.cudnn.allow_tf32
+    record["reference_math"]={"matmul_tf32":torch.backends.cuda.matmul.allow_tf32,
+                              "cudnn_tf32":torch.backends.cudnn.allow_tf32}
     solver_arm = ARM.removeprefix("fast_")
     original_steps = policy.config.num_steps
     target_steps = 1 if solver_arm in {"one_step","one_step_licm","one_step_raw","eager_one_step"} else (6 if solver_arm=="fewer_euler" else original_steps)
@@ -196,7 +201,7 @@ def make_policy(*args, **kwargs):
                     p.graph_passes=[]
                     p.denoise.compile=False
                     p.denoise.cudagraph=False
-                elif ARM=="fast_native":
+                elif ARM in {"fast_native","fast_camera_native"}:
                     p.graph_passes=[]
                 elif ARM=="fast_promote":
                     p.licm.hoist_chains=False
@@ -210,9 +215,13 @@ def make_policy(*args, **kwargs):
                         set_steps(original_steps)
                     torch.cuda.synchronize()
                     t0 = time.perf_counter()
-                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if (fast and not raw_action and ARM not in {"fast_native","fast_promote","fast_licm","fast_one_step_licm"}) or ARM=="specialized_grouped" else "off",
+                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if (fast and not raw_action and ARM not in {"fast_native","fast_promote","fast_licm","fast_one_step_licm","fast_camera_native"}) or ARM=="specialized_grouped" else "off",
                         fuse_prefix_bridge=bridge, prune_prefix_abi=ARM=="fast_bridge_gqa_abi",
                         grouped_attention="expert" if bridge else "off")
+                    record["compiled_math"]={"matmul_tf32":torch.backends.cuda.matmul.allow_tf32,
+                                              "cudnn_tf32":torch.backends.cudnn.allow_tf32}
+                    if os.environ.get("FLOWSPEC_REQUIRE_MATCHED_FP32")=="1":
+                        assert record["reference_math"]==record["compiled_math"]
                     if bridge:
                         record["fused_prefix_bridge"]=report["fused_prefix_bridge"]
                         record["grouped_attention"]=report["grouped_attention"]
@@ -321,7 +330,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera"}:
+    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera","fast_camera_native"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
