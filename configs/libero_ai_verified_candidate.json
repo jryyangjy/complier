@@ -1,0 +1,31 @@
+{
+  "graph_passes": [
+    "per_request_licm",
+    "fuse_shared_input_linears"
+  ],
+  "prefill": {
+    "compile": false,
+    "mode": "reduce-overhead",
+    "scope": "eager",
+    "vision": "off",
+    "kv_clone": false
+  },
+  "denoise": {
+    "compile": true,
+    "mode": "reduce-overhead",
+    "cudagraph": true,
+    "granularity": 1,
+    "cudagraph_scope": "per-unit"
+  },
+  "cache": "static_cache",
+  "source": "ai-full",
+  "kernel_tier": "default",
+  "licm": {
+    "hoist_chains": true
+  },
+  "mark_step_begin": true,
+  "fp32_precision": "highest",
+  "vision_batch_cameras": false,
+  "attention_qk_dtype": "fp32",
+  "autotune_pin": ""
+}
