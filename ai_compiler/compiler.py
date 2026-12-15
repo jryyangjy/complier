@@ -981,7 +981,7 @@ def _capture_ir(policy, batch, noise, explicit_pfm=False, capture_out=None):
     return gm, pk_by, pv_by
 
 
-def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grouped_preheader="off"):
+def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grouped_preheader="off", extend_licm_transport=False):
     """Execute a CompilePlan. Returns (run_fn, PlanReport-as-dict, cleanup_fn).
 
     Phase VI Task 0.4: every install step is registered for rollback; if any install
@@ -1193,6 +1193,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             ctx["prefix_k_by_layer"] = pk_by
             ctx["prefix_v_by_layer"] = pv_by
             ctx["licm_hoist_chains"] = plan.licm.hoist_chains if licm_plan else True
+            ctx["licm_extend_transport"] = bool(extend_licm_transport)
             ir_before_code = gm.code if licm_plan else None
             nb = len(list(gm.graph.nodes))
             report["fx_nodes_before"] = nb
