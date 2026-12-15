@@ -981,7 +981,7 @@ def _capture_ir(policy, batch, noise, explicit_pfm=False, capture_out=None):
     return gm, pk_by, pv_by
 
 
-def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grouped_preheader="off", extend_licm_transport=False, fuse_prefix_bridge=False):
+def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grouped_preheader="off", extend_licm_transport=False, fuse_prefix_bridge=False, prune_prefix_abi=False):
     """Execute a CompilePlan. Returns (run_fn, PlanReport-as-dict, cleanup_fn).
 
     Phase VI Task 0.4: every install step is registered for rollback; if any install
@@ -1194,6 +1194,8 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             ctx["prefix_v_by_layer"] = pv_by
             ctx["licm_hoist_chains"] = plan.licm.hoist_chains if licm_plan else True
             ctx["licm_extend_transport"] = bool(extend_licm_transport)
+            ctx["licm_prune_prefix_abi"] = bool(prune_prefix_abi)
+            assert not prune_prefix_abi or fuse_prefix_bridge
             ir_before_code = gm.code if licm_plan else None
             nb = len(list(gm.graph.nodes))
             report["fx_nodes_before"] = nb
@@ -1248,7 +1250,8 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                     assert plan.cache.functionalize=="static_cache"
                     assert not plan.prefill.compile or plan.prefill.scope=="eager"
                     from .exact_prefix_graph import install_fused_prefix_bridge
-                    stats, _ = install_fused_prefix_bridge(model, licm, grouped_gm)
+                    stats, _ = install_fused_prefix_bridge(model, licm, grouped_gm,
+                        live_prefix_keys=licm["prefix_order"] if prune_prefix_abi else None)
                     report["fused_prefix_bridge"] = stats
 
                 def _live_prefix(past_key_values, licm=licm):
@@ -1287,6 +1290,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                     "hoist_chains": bool(plan.licm.hoist_chains),
                     "hoisted": [f"{li}_{tag}" for li, tag in licm["hoist_order"]],
                     "prefix_inputs": [f"{li}_{tag}" for li, tag in licm["prefix_order"]],
+                    "pruned_prefix_inputs": [f"{li}_{tag}" for li, tag in licm.get("pruned_prefix_order", [])],
                     "compile_mode": ir_mode,
                     "rejected_seeds": licm.get("rejected_seeds", []),
                 }
