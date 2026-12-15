@@ -981,7 +981,7 @@ def _capture_ir(policy, batch, noise, explicit_pfm=False, capture_out=None):
     return gm, pk_by, pv_by
 
 
-def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
+def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grouped_preheader="off"):
     """Execute a CompilePlan. Returns (run_fn, PlanReport-as-dict, cleanup_fn).
 
     Phase VI Task 0.4: every install step is registered for rollback; if any install
@@ -1227,6 +1227,17 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                     else "default"
                 cgm = torch.compile(gm, mode=ir_mode) if den.compile else gm
                 state = {"pkv": None, "prefix_vals": (), "hoist_vals": ()}
+                grouped_fn = None
+                if grouped_preheader != "off":
+                    from .batched_preheader import build_grouped_preheader
+                    assert grouped_preheader in ("eager", "compiled")
+                    sample_prefixes = [(pk_by if tag == "k" else pv_by)[li]
+                                       for li, tag in licm["hoist_order"]]
+                    grouped_gm, grouped_stats = build_grouped_preheader(licm, sample_prefixes)
+                    grouped_fn = (torch.compile(grouped_gm, mode="default")
+                                  if grouped_preheader == "compiled" else grouped_gm)
+                    report["grouped_preheader"] = dict(grouped_stats, mode=grouped_preheader)
+
 
                 def _live_prefix(past_key_values, licm=licm):
                     vals = []
@@ -1241,11 +1252,13 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda"):
                         # eager preheader (small GEMMs) — outside the 10-step loop.
                         prefix_live = _live_prefix(past_key_values)
                         # each pre_gm consumes ONLY its own prefix tensor
-                        hoist_live = tuple(
-                            licm["pre_gms"][key](
-                                past_key_values.layers[key[0]].keys if key[1] == "k"
-                                else past_key_values.layers[key[0]].values)
+                        sources = tuple(
+                            past_key_values.layers[key[0]].keys if key[1] == "k"
+                            else past_key_values.layers[key[0]].values
                             for key in licm["hoist_order"])
+                        hoist_live = (tuple(grouped_fn(*sources)) if grouped_fn is not None
+                                      else tuple(licm["pre_gms"][key](x)
+                                                 for key, x in zip(licm["hoist_order"], sources)))
                         state["pkv"] = past_key_values
                         state["prefix_vals"] = prefix_live
                         state["hoist_vals"] = hoist_live
