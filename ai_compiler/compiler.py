@@ -1395,6 +1395,12 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             from .exact_prefix_graph import install_exact_action_graph
             report["exact_action_graph"], undo = install_exact_action_graph(model)
             _architecture_cleanups.append(undo)
+        region = architecture.get("request_region","off")
+        if region != "off":
+            from .request_action_region import install_request_action_region
+            report["request_action_region"], undo = install_request_action_region(
+                model, hoist=region=="exact_layout", consumer_layout=region=="exact_layout")
+            _architecture_cleanups.append(undo)
         if architecture:
             report["architecture"] = dict(architecture)
         # 4) Phase VI Task 15 (plan-expressible Task 13 lever): explicit step
