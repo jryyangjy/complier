@@ -116,4 +116,14 @@ with (demo/"offline_install.lock").open("a") as lock:
         fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
     except BlockingIOError:
         print("Offline install already active.");sys.exit(0)
-    main()
+    if "--watch" not in sys.argv:
+        main()
+    else:
+        deadline=time.monotonic()+3300
+        while time.monotonic()<deadline:
+            main()
+            if any(demo.glob("run_20*")):
+                print("Rollout submitted or already present.",flush=True)
+                break
+            print("Awaiting verified staged archives or assets.",flush=True)
+            time.sleep(60)
