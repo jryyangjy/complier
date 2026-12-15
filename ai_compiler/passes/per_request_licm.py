@@ -288,6 +288,7 @@ class PerRequestLicmPass(GraphPass):
 
         # ---- preheader GraphModules (one per hoisted chain) --------------------
         pre_gms = {}
+        relocated_checks = []
         for key in hoist_order:
             meta = chains[key]
             all_nodes = set(meta["chain"]) | {meta["view"]}
@@ -314,6 +315,19 @@ class PerRequestLicmPass(GraphPass):
                     continue
                 args, kwargs = _map_args(lambda a: pmap[a], n.args, n.kwargs)
                 pmap[n] = pg.create_node(n.op, n.target, args, kwargs)
+            # Export retains effectful metadata guards even when all tensor
+            # consumers of a raw KV have moved. Transfer only guards whose
+            # operands are already in this pure request-local preheader;
+            # preserve the exact operator and all dtype/device/layout args.
+            if ctx.get("licm_prune_prefix_abi", False):
+                for check in list(gm.graph.nodes):
+                    if (check.op == "call_function"
+                            and check.target == torch.ops.aten._assert_tensor_metadata.default
+                            and not check.users and check.all_input_nodes
+                            and all(n in pmap for n in check.all_input_nodes)
+                            and check not in relocated_checks):
+                        pg.node_copy(check, lambda n: pmap[n])
+                        relocated_checks.append(check)
             pg.output(pmap[by_name[meta["view"]]])
             pre_gm = fx.GraphModule(root, pg, f"Preheader_{key[0]}_{key[1]}")
             pre_gm.recompile()
@@ -375,6 +389,8 @@ class PerRequestLicmPass(GraphPass):
                     "_check_input_constraints_pre_hook":
                 del gm._forward_pre_hooks[hname]
 
+        for check in relocated_checks:
+            ng.erase_node(check)
         ng.eliminate_dead_code()                     # chains + prefix attrs die here
         # Cross-module ABI specialization: do not transport raw perception
         # KV tensors whose only consumers moved into the expert adapter.
@@ -411,6 +427,7 @@ class PerRequestLicmPass(GraphPass):
         ctx["licm"] = {
             "prefix_order": prefix_order,            # [(li, tag)] fed from live cache
             "pruned_prefix_order": pruned_prefix_order,
+            "relocated_metadata_checks": len(relocated_checks),
             "hoist_order": hoist_order,              # [(li, tag)] fed from pre_gms
             "pre_gms": pre_gms,
             "loop_vars": info["loop_vars"],
