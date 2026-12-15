@@ -1,0 +1,151 @@
+"""Same-device, same-process, interleaved block ablation of architecture plans.
+
+Replay fresh real observations from completed strict eager rollouts. Freeze
+the sample set before any candidate is installed. Each block installs one
+plan, warms it, checks every sample, measures, rolls back, and checks the
+original eager output. Never keep two monkey-patched policies installed.
+Balanced block order mitigates thermal/timing drift; report every block.
+"""
+import argparse, copy, gc, hashlib, json, os, statistics, time
+from pathlib import Path
+import torch
+from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
+from ai_compiler.plan import CompilePlan
+from ai_compiler.ai_strategy import parse_plan
+from ai_compiler.compiler import execute_plan
+
+def median(xs): return statistics.median(xs)
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--replay",type=Path,required=True)
+    p.add_argument("--plan",type=Path,required=True)
+    p.add_argument("--proposals",type=Path,required=True)
+    p.add_argument("--policy",type=Path,required=True)
+    p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--steps",type=int,choices=[1,10],required=True)
+    args=p.parse_args()
+    assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
+    torch.backends.cuda.matmul.allow_tf32=False
+    torch.backends.cudnn.allow_tf32=False
+    files=[]
+    # Fixed before testing; include the difficult task 5, not just successes.
+    for task in range(6):
+        root=args.replay/"seed_44"/f"task_{task}"/"eager"
+        meta=json.loads((root/"flowspec_demo_metrics.json").read_text())
+        assert meta["evaluation_completed"] and meta["reference_math"]=={"matmul_tf32":False,"cudnn_tf32":False}
+        candidates=sorted((root/"calibration").glob("chunk_*.pt"))
+        assert len(candidates)>=2,root
+        # Fixed beginning/middle/end coverage, up to four snapshots per task.
+        ids=sorted({0,len(candidates)//3,2*len(candidates)//3,len(candidates)-1})
+        files.extend(candidates[i] for i in ids)
+    data=[torch.load(f,map_location="cpu",weights_only=False) for f in files]
+    base=CompilePlan.from_dict(json.loads(args.plan.read_text()))
+    proposals=json.loads(args.proposals.read_text())
+    if args.steps==10:
+        raw={
+            "native":{"graph_passes":[],"architecture":{"prefix_graph":True}},
+            "ir":{"architecture":{"prefix_graph":True,"grouped_preheader":"compiled"}},
+            "camera_native":{"graph_passes":[],"architecture":{"prefix_graph":True,"camera_body":True}},
+            "full":proposals["fast_arch_plan"],
+        }
+        order=[["native","ir","full","camera_native"],
+               ["ir","camera_native","native","full"],
+               ["camera_native","full","ir","native"],
+               ["full","native","camera_native","ir"]]
+    else:
+        raw={
+            "exact":{"graph_passes":[],"denoise":{"compile":False,"cudagraph":False,"cudagraph_scope":"per-unit"},"architecture":{"prefix_graph":True,"exact_action":True}},
+            "full":proposals["fast_one_step_arch_plan"],
+        }
+        order=[["exact","full"],["full","exact"],["full","exact"],["exact","full"]]
+    plans={k:parse_plan(v,"ai-full",base) for k,v in raw.items()}
+    policy=SmolVLAPolicy.from_pretrained(args.policy).to("cuda").eval()
+    policy.config.device="cuda"
+    policy.config.num_steps=args.steps
+    policy.model.config.num_steps=args.steps
+    result={"steps":args.steps,"device":torch.cuda.get_device_name(0),
+            "device_uuid":str(getattr(torch.cuda.get_device_properties(0),"uuid","unknown")),
+            "torch":torch.__version__,"samples":[{"path":str(f.relative_to(args.replay)),"sha256":hashlib.sha256(f.read_bytes()).hexdigest()} for f in files],
+            "plans":{k:{"plan":v.to_dict(),"fingerprint":v.execution_fingerprint()} for k,v in plans.items()},
+            "order":order,"blocks":[]}
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    def save():
+        tmp=args.output.with_suffix(".tmp")
+        tmp.write_text(json.dumps(result,indent=2,default=str,allow_nan=False))
+        tmp.replace(args.output)
+    def inputs(i):
+        d=data[i]
+        return ({k:v.to("cuda").clone() if torch.is_tensor(v) else copy.deepcopy(v) for k,v in d["batch"].items()},d["noise"].to("cuda").clone())
+    def predict(i,timed=False):
+        b,n=inputs(i)
+        policy.reset()
+        torch.cuda.synchronize()
+        if not timed:
+            return policy.predict_action_chunk(b,noise=n).detach().cpu().clone()
+        a,z=torch.cuda.Event(enable_timing=True),torch.cuda.Event(enable_timing=True)
+        w=time.perf_counter()
+        a.record(); policy.predict_action_chunk(b,noise=n); z.record()
+        torch.cuda.synchronize()
+        return a.elapsed_time(z),(time.perf_counter()-w)*1000
+    with torch.inference_mode():
+        refs=[predict(i) for i in range(len(data))]
+        assert all(torch.isfinite(x).all() for x in refs)
+        for rnd,names in enumerate(order):
+            for name in names:
+                cleanup=None
+                row={"round":rnd,"arm":name}
+                result["blocks"].append(row)
+                try:
+                    b,n=inputs(0)
+                    t=time.perf_counter()
+                    _,report,cleanup=execute_plan(policy,b,n,plans[name])
+                    assert not torch.backends.cuda.matmul.allow_tf32 and not torch.backends.cudnn.allow_tf32
+                    for i in range(len(data)):predict(i)
+                    row["install_warm_s"]=time.perf_counter()-t
+                    outs=[predict(i) for i in range(len(data))]
+                    errs=[float((x.float()-y.float()).abs().max()) if x.shape==y.shape and torch.isfinite(x).all() else None for x,y in zip(outs,refs)]
+                    row["errors"]=errs
+                    row["gate_pass"]=all(e is not None and e<=.03 for e in errs)
+                    row["bit_exact"]=all(e==0 for e in errs)
+                    torch.cuda.reset_peak_memory_stats()
+                    times=[predict(i,True) for _ in range(2) for i in range(len(data))]
+                    row["gpu_ms"]=[x[0] for x in times]
+                    row["wall_ms"]=[x[1] for x in times]
+                    row["p50_ms"]=median(row["gpu_ms"])
+                    row["p95_ms"]=sorted(row["gpu_ms"])[int(.95*(len(times)-1))]
+                    row["peak_alloc_bytes"]=torch.cuda.max_memory_allocated()
+                    row["regions"]={k:report[k] for k in ("architecture","licm","camera_graph","exact_prefix_graph","exact_action_graph","fx_nodes_before","fx_nodes_after") if k in report}
+                except Exception as exc:
+                    row["failure"]=repr(exc)
+                    raise
+                finally:
+                    if cleanup is not None: cleanup()
+                    gc.collect();torch.cuda.empty_cache()
+                    save()
+                # No hidden changes to eager policy across repeated installations.
+                probe=predict((rnd+len(result["blocks"]))%len(data))
+                ref=refs[(rnd+len(result["blocks"]))%len(data)]
+                row["rollback_max_abs"]=float((probe.float()-ref.float()).abs().max())
+                assert row["rollback_max_abs"]==0, row
+                save()
+                print(rnd,name,row["p50_ms"],row["gate_pass"],row["bit_exact"],flush=True)
+        result["summary"]={}
+        for name in plans:
+            rows=[x for x in result["blocks"] if x["arm"]==name]
+            result["summary"][name]={"median_block_p50_ms":median([x["p50_ms"] for x in rows]),
+                "all_gates":all(x["gate_pass"] for x in rows),"all_bit_exact":all(x["bit_exact"] for x in rows),
+                "max_error":max(e for x in rows for e in x["errors"] if e is not None)}
+        result["paired_reduction"]={}
+        baseline="native" if args.steps==10 else "exact"
+        for name in plans:
+            if name==baseline:continue
+            diffs=[]
+            for rnd in range(len(order)):
+                rows={r["arm"]:r for r in result["blocks"] if r["round"]==rnd}
+                diffs.append(1-rows[name]["p50_ms"]/rows[baseline]["p50_ms"])
+            result["paired_reduction"][name]={"rounds":diffs,"median":median(diffs),"wins":sum(x>0 for x in diffs)}
+        result["status"]="COMPLETED"
+        save()
+        print(json.dumps({"summary":result["summary"],"paired":result["paired_reduction"]},indent=2),flush=True)
+
+if __name__=="__main__":main()
