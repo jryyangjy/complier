@@ -1,0 +1,109 @@
+"""Aggregate strict paired LIBERO rollout evidence without dropping failures.
+
+Example:
+  python benchmarks/summarize_matched_rollouts.py /path/to/fp32_ten --mode ten
+Reports all 20 expected task/seed cases per arm, first-observation checks,
+latency only on completed cases, and pairwise comparison on common cases.
+"""
+import argparse
+import json
+import math
+import statistics
+from pathlib import Path
+
+ARMS = {
+    "one": ("eager_one_step", "fast_one_step_licm", "fast_one_step_raw"),
+    "ten": ("eager", "fast_native", "fast_exact", "fast_camera_native", "fast_camera"),
+}
+PAIRS = tuple((s, t) for s in (44, 45) for t in range(10))
+def median(xs):
+    return statistics.median(xs) if xs else None
+
+def collect(root, mode):
+    rows = {}
+    for arm in ARMS[mode]:
+        for seed, task in PAIRS:
+            base = root / f"seed_{seed}" / f"task_{task}" / arm
+            path = base / "flowspec_demo_metrics.json"
+            row = {"seed": seed, "task": task, "arm": arm, "status": "missing"}
+            if path.exists():
+                try:
+                    d = json.loads(path.read_text())
+                except (ValueError, OSError):
+                    row["status"] = "unreadable"
+                else:
+                    ref = d.get("reference_math", {})
+                    comp = d.get("compiled_math", ref if arm.startswith("eager") else {})
+                    precision = all(flags.get(key) is False
+                                    for flags in (ref, comp)
+                                    for key in ("matmul_tf32", "cudnn_tf32"))
+                    steps = 1 if mode == "one" else 10
+                    budget = d.get("expert_evaluations") == steps and d.get("euler_steps") == steps
+                    if not precision or not budget:
+                        row["status"] = "protocol_mismatch"
+                    else:
+                        check = d.get("same_step_compiler_check" if mode=="one" else
+                                      "first_observation_check", {})
+                        err = check.get("max_abs")
+                        gate = None if arm.startswith("eager") else (
+                            isinstance(err,(int,float)) and math.isfinite(err) and
+                            err <= .03 and check.get("pass") is True)
+                        done = d.get("evaluation_completed") is True
+                        latency = d.get("p50_ms")
+                        good_latency = isinstance(latency,(int,float)) and math.isfinite(latency) and latency > 0
+                        # Upstream evaluator metrics are nested; inspect only actual success keys,
+                        # never treat compiler gate as task success.
+                        def successes(x):
+                            if isinstance(x,dict):
+                                for k,v in x.items():
+                                    if k=="success" and isinstance(v,bool):
+                                        yield v
+                                    else:
+                                        yield from successes(v)
+                            elif isinstance(x,list):
+                                for v in x:
+                                    yield from successes(v)
+                        ss=list(successes(d))
+                        row.update(status="completed" if done and good_latency and len(ss)==1
+                                   else "failed" if d.get("error") else "incomplete",
+                                   success=ss[0] if len(ss)==1 else None,
+                                   latency_ms=latency if good_latency else None,
+                                   gate=gate, error=err, failure=d.get("error"))
+            rows[(arm,seed,task)]=row
+    summary={}
+    for arm in ARMS[mode]:
+        all_rows=[rows[arm,s,t] for s,t in PAIRS]
+        complete=[r for r in all_rows if r["status"]=="completed"]
+        summary[arm]={"expected":len(PAIRS),"completed":len(complete),
+                      "successes":sum(r["success"] is True for r in complete),
+                      "success_rate_completed":sum(r["success"] is True for r in complete)/len(complete) if complete else None,
+                      "gate_pass":sum(r.get("gate") is True for r in all_rows),
+                      "gate_fail":sum(r.get("gate") is False for r in all_rows),
+                      "median_episode_p50_ms":median([r["latency_ms"] for r in complete]),
+                      "status_counts":{k:sum(r["status"]==k for r in all_rows)
+                                       for k in sorted({r["status"] for r in all_rows})}}
+    pairs={}
+    base="eager_one_step" if mode=="one" else "fast_native"
+    for arm in ARMS[mode]:
+        if arm==base:continue
+        matched=[(rows[base,s,t],rows[arm,s,t]) for s,t in PAIRS
+                 if rows[base,s,t]["status"]==rows[arm,s,t]["status"]=="completed"]
+        pairs[arm]={"baseline":base,"paired_completed":len(matched),
+                    "paired_success_baseline":sum(a["success"] is True for a,b in matched),
+                    "paired_success_candidate":sum(b["success"] is True for a,b in matched),
+                    "paired_success_agreement":sum(a["success"]==b["success"] for a,b in matched),
+                    "median_paired_latency_reduction":median([1-b["latency_ms"]/a["latency_ms"] for a,b in matched]),
+                    "paired_cases":[[a["seed"],a["task"]] for a,b in matched]}
+    return {"mode":mode,"root":str(root),"summary":summary,"paired":pairs,
+            "rows":list(rows.values())}
+
+if __name__=="__main__":
+    ap=argparse.ArgumentParser()
+    ap.add_argument("root",type=Path)
+    ap.add_argument("--mode",choices=ARMS,required=True)
+    ap.add_argument("--output",type=Path)
+    a=ap.parse_args()
+    result=collect(a.root,a.mode)
+    if a.output:
+        a.output.write_text(json.dumps(result,indent=2,allow_nan=False))
+    print(json.dumps({k:v for k,v in result.items() if k!="rows"},indent=2,allow_nan=False))
