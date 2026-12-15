@@ -13,7 +13,7 @@ import statistics
 import sys
 import time
 from pathlib import Path
-from ai_compiler.solver_reuse import SolverReuse, legal_schedule
+from ai_compiler.solver_reuse import SolverReuse, legal_schedule, fixed_window
 
 import torch
 # The upstream evaluator imports the optional training-dataset package even
@@ -39,7 +39,7 @@ ROOT = Path(os.environ["FLOWSPEC_HOME"])
 ARM = os.environ["FLOWSPEC_DEMO_ARM"]
 OUT = Path(os.environ["FLOWSPEC_DEMO_OUTPUT"])
 record = {"arm": ARM, "checkpoint": "lerobot/smolvla_libero",
-          "task": "libero_spatial", "task_id": int(os.environ.get("FLOWSPEC_DEMO_TASK_ID", "0")), "seed": int(os.environ.get("FLOWSPEC_SOLVER_SEED","42")),
+          "task": os.environ.get("FLOWSPEC_DEMO_SUITE","libero_spatial"), "task_id": int(os.environ.get("FLOWSPEC_DEMO_TASK_ID", "0")), "seed": int(os.environ.get("FLOWSPEC_SOLVER_SEED","42")),
           "latency_ms": [], "scope": "closed-loop simulation; independent demo workload"}
 cleanup = None
 setup_pause_s = 0.0
@@ -127,7 +127,8 @@ def make_policy(*args, **kwargs):
     bridge = ARM in {"fast_bridge_gqa","fast_bridge_gqa_abi"}
     raw_action = ARM in {"fast_raw","fast_one_step_raw"}
     camera = ARM in {"fast_camera","fast_camera_native"}
-    architecture_plan = ARM in {"fast_arch_plan","fast_one_step_arch_plan"}
+    architecture_plan = ARM in {"fast_arch_plan","fast_one_step_arch_plan","fast_dp_cache_arch"}
+    dp_cache = ARM in {"eager_dp_cache","fast_dp_cache_native","fast_dp_cache_arch"}
     if os.environ.get("FLOWSPEC_REQUIRE_MATCHED_FP32")=="1":
         assert not torch.backends.cuda.matmul.allow_tf32
         assert not torch.backends.cudnn.allow_tf32
@@ -136,12 +137,18 @@ def make_policy(*args, **kwargs):
     solver_arm = ARM.removeprefix("fast_")
     original_steps = policy.config.num_steps
     target_steps = 1 if solver_arm in {"one_step","one_step_licm","one_step_raw","one_step_arch_plan","eager_one_step"} else (6 if solver_arm=="fewer_euler" else original_steps)
-    eager_backend = ARM in {"eager","eager_one_step"}
+    eager_backend = ARM in {"eager","eager_one_step","eager_dp_cache"}
     one_step = target_steps == 1
     frozen = json.loads(Path(os.environ["FLOWSPEC_SOLVER_FROZEN"]).read_text())["schedules"]
     if solver_arm in {"fixed_matched","specialized","specialized_grouped","hold_best_matched","linear_best_matched"}:
         key = "specialized" if solver_arm=="specialized_grouped" else solver_arm
         schedule = {int(k):v for k,v in frozen[key].items()}
+    if dp_cache:
+        # ICML 2026 DP-Cache mechanism transfer: fixed normalized middle
+        # 20%-80% window, S=4 (one true evaluation per four iterations).
+        # SmolVLA uses ten Euler steps; retain original Euler update grid.
+        schedule = fixed_window(original_steps,4)
+        record["dp_cache_protocol"]={"paper":"ICML 2026 Zhou et al., sec 5.2.2","period":4,"window_fraction":[.2,.8],"transfer":"velocity output hold on SmolVLA; not official code"}
     assert legal_schedule(schedule,policy.config.num_steps)
     record["solver_schedule"]=schedule
     record["expert_evaluations"]=target_steps-len(schedule)
@@ -190,6 +197,14 @@ def make_policy(*args, **kwargs):
                         finite = bool(torch.isfinite(one).all())
                         record["first_observation_check"]={"shape":list(one.shape),"max_abs":error,"finite":finite,"threshold":0.03,"pass":finite and error<=0.03}
                         if not finite: raise RuntimeError("nonfinite single-step output")
+                    if dp_cache:
+                        ref=original_chunk(dict(batch),noise=noise,**kw).detach().clone()
+                        reuse=SolverReuse(policy.model,original_steps); reuse.install()
+                        approx=run_chunk(dict(batch),noise=noise,**kw).detach().clone()
+                        err=float((approx.float()-ref.float()).abs().max())
+                        finite=bool(torch.isfinite(approx).all())
+                        record["first_observation_check"]={"max_abs":err,"threshold":.03,"finite":finite,"pass":finite and err<=.03}
+                        if not finite: raise RuntimeError("nonfinite DP-Cache output")
                     for _ in range(3):
                         run_chunk(dict(batch), noise=noise, **kw)
                     torch.cuda.synchronize()
@@ -202,7 +217,7 @@ def make_policy(*args, **kwargs):
                     p.graph_passes=[]
                     p.denoise.compile=False
                     p.denoise.cudagraph=False
-                elif ARM in {"fast_native","fast_camera_native"}:
+                elif ARM in {"fast_native","fast_camera_native","fast_dp_cache_native"}:
                     p.graph_passes=[]
                 elif ARM=="fast_promote":
                     p.licm.hoist_chains=False
@@ -210,7 +225,7 @@ def make_policy(*args, **kwargs):
                     from ai_compiler.ai_strategy import parse_plan
                     # Frozen one-shot proposal supplied by the research assistant;
                     # no online search, no task/seed-specific decisions.
-                    proposal = json.loads(Path(os.environ["FLOWSPEC_ARCH_PROPOSALS"]).read_text())[ARM]
+                    proposal = json.loads(Path(os.environ["FLOWSPEC_ARCH_PROPOSALS"]).read_text())["fast_arch_plan" if ARM=="fast_dp_cache_arch" else ARM]
                     p = parse_plan(proposal,"ai-full",p)
                     record["architecture_proposal"] = proposal
                 record["plan"] = p.to_dict()
@@ -221,9 +236,18 @@ def make_policy(*args, **kwargs):
                         set_steps(1)
                         ref_one = original_chunk(dict(batch), noise=noise, **kw).detach().clone()
                         set_steps(original_steps)
+                    if dp_cache:
+                        reference_reuse=SolverReuse(policy.model,original_steps)
+                        reference_reuse.install()
+                        try:
+                            reference_reuse.reset(schedule)
+                            ref_dp=original_chunk(dict(batch),noise=noise,**kw).detach().clone()
+                            reference_reuse.finish()
+                        finally:
+                            reference_reuse.uninstall()
                     torch.cuda.synchronize()
                     t0 = time.perf_counter()
-                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if (fast and not raw_action and not architecture_plan and ARM not in {"fast_native","fast_promote","fast_licm","fast_one_step_licm","fast_camera_native"}) or ARM=="specialized_grouped" else "off",
+                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if (fast and not raw_action and not architecture_plan and ARM not in {"fast_native","fast_promote","fast_licm","fast_one_step_licm","fast_camera_native","fast_dp_cache_native"}) or ARM=="specialized_grouped" else "off",
                         fuse_prefix_bridge=bridge, prune_prefix_abi=ARM=="fast_bridge_gqa_abi",
                         grouped_attention="expert" if bridge else "off")
                     record["compiled_math"]={"matmul_tf32":torch.backends.cuda.matmul.allow_tf32,
@@ -279,6 +303,10 @@ def make_policy(*args, **kwargs):
                         err_one = float((result.float()-ref_one.float()).abs().max().item())
                         record["same_step_compiler_check"]={"max_abs":err_one,"threshold":0.03,"pass":finite and err_one<=0.03}
                         if not finite or err_one>0.03: raise RuntimeError(f"single-step compiler gate failed: {err_one}")
+                    if dp_cache:
+                        err_dp=float((result.float()-ref_dp.float()).abs().max())
+                        record["same_schedule_compiler_check"]={"max_abs":err_dp,"threshold":.03,"pass":finite and err_dp<=.03}
+                        if not finite: raise RuntimeError("nonfinite compiled DP-Cache output")
                     record["install_and_first_call_s"] = time.perf_counter()-t0
                     record["installed_passes"] = report.get("passes", [])
                     save()
@@ -342,7 +370,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera","fast_camera_native","fast_arch_plan","fast_one_step_arch_plan"}:
+    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera","fast_camera_native","fast_arch_plan","fast_one_step_arch_plan","eager_dp_cache","fast_dp_cache_native","fast_dp_cache_arch"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
