@@ -195,6 +195,30 @@ def _analyze(gm, ctx):
             if V is None:
                 errors.append(f"layer {li} {tag}: {err}")
                 continue
+            # Solver-specific maximal prefix transport chain. K/V projection
+            # values remain fixed throughout all action updates. Extend ONLY
+            # through single-consumer, deterministic layout/cast operations
+            # (including GQA expansion); never move attention arithmetic or
+            # loop-dependent operands. The entire candidate closure is checked
+            # below by the same dependency proof as the original seed.
+            if ctx.get("licm_extend_transport", False):
+                allowed = {"view", "_unsafe_view", "reshape", "permute",
+                           "transpose", "expand", "repeat", "repeat_interleave",
+                           "unsqueeze", "squeeze", "clone", "contiguous",
+                           "_to_copy", "alias", "flatten"}
+                while len(V.users) == 1:
+                    u = next(iter(V.users))
+                    target = str(u.target).split(".")
+                    op = target[-2] if len(target) >= 3 else str(u.target)
+                    if (u.op != "call_function" or op not in allowed
+                            or u.name not in cls["invariant"]
+                            or cls["request_dep_invariants"].get(u.name)
+                               != cls["request_dep_invariants"].get(V.name)):
+                        break
+                    closure = transitive_deps(gm, [u.name])
+                    if not closure <= cls["invariant"]:
+                        break
+                    V = u
             chain = transitive_deps(gm, [V.name]) - {V.name}
             bad = sorted(c for c in chain if c not in cls["invariant"])
             if bad:
