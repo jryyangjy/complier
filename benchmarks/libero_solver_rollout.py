@@ -39,7 +39,7 @@ ROOT = Path(os.environ["FLOWSPEC_HOME"])
 ARM = os.environ["FLOWSPEC_DEMO_ARM"]
 OUT = Path(os.environ["FLOWSPEC_DEMO_OUTPUT"])
 record = {"arm": ARM, "checkpoint": "lerobot/smolvla_libero",
-          "task": "libero_spatial", "task_id": int(os.environ.get("FLOWSPEC_DEMO_TASK_ID", "0")), "seed": 42,
+          "task": "libero_spatial", "task_id": int(os.environ.get("FLOWSPEC_DEMO_TASK_ID", "0")), "seed": int(os.environ.get("FLOWSPEC_SOLVER_SEED","42")),
           "latency_ms": [], "scope": "closed-loop simulation; independent demo workload"}
 cleanup = None
 setup_pause_s = 0.0
@@ -119,17 +119,22 @@ def make_policy(*args, **kwargs):
     policy = make_policy_orig(*args, **kwargs)
     original_chunk = policy._get_action_chunk
     device = torch.device(policy.config.device)
-    rng = torch.Generator(device=device).manual_seed(2026)
+    rng = torch.Generator(device=device).manual_seed(2026+record["seed"]-42)
     installed = False
     reuse = None
     schedule = {}
+    fast = ARM.startswith("fast_")
+    solver_arm = ARM.removeprefix("fast_")
+    fewer_steps = solver_arm == "fewer_euler"
+    original_steps = policy.config.num_steps
     frozen = json.loads(Path(os.environ["FLOWSPEC_SOLVER_FROZEN"]).read_text())["schedules"]
-    if ARM in {"fixed_matched","specialized","specialized_grouped"}:
-        key = "fixed_matched" if ARM=="fixed_matched" else "specialized"
+    if solver_arm in {"fixed_matched","specialized","specialized_grouped","hold_best_matched","linear_best_matched"}:
+        key = "specialized" if solver_arm=="specialized_grouped" else solver_arm
         schedule = {int(k):v for k,v in frozen[key].items()}
     assert legal_schedule(schedule,policy.config.num_steps)
     record["solver_schedule"]=schedule
-    record["expert_evaluations"]=policy.config.num_steps-len(schedule)
+    record["expert_evaluations"]=(6 if fewer_steps else policy.config.num_steps)-len(schedule)
+    record["diagnostic_allow_gate_failure"]=os.environ.get("FLOWSPEC_DIAGNOSTIC_ALLOW_GATE_FAILURE")=="1"
 
     def run_chunk(batch, **kw):
         if reuse is not None: reuse.reset(schedule)
@@ -175,7 +180,19 @@ def make_policy(*args, **kwargs):
                     ref = original_chunk(dict(batch), noise=noise, **kw).detach().clone()
                     torch.cuda.synchronize()
                     t0 = time.perf_counter()
-                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if ARM=="specialized_grouped" else "off")
+                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if fast or ARM=="specialized_grouped" else "off")
+                    if fast:
+                        from ai_compiler.exact_prefix_graph import install_exact_prefix
+                        prefix_stats,prefix_cleanup=install_exact_prefix(policy.model,"vlm")
+                        base_cleanup=cleanup
+                        def clean_both():
+                            prefix_cleanup()
+                            base_cleanup()
+                        cleanup=clean_both
+                        record["exact_prefix_graph"]=prefix_stats
+                    if fewer_steps:
+                        policy.config.num_steps=6
+                        policy.model.config.num_steps=6
                     reuse=SolverReuse(policy.model,policy.config.num_steps)
                     reuse.install()
                     record["grouped_preheader"]=report.get("grouped_preheader")
@@ -190,7 +207,7 @@ def make_policy(*args, **kwargs):
                     record["install_and_first_call_s"] = time.perf_counter()-t0
                     record["installed_passes"] = report.get("passes", [])
                     save()
-                    if not passed:
+                    if not passed and (not record["diagnostic_allow_gate_failure"] or not finite or result.shape!=ref.shape):
                         raise RuntimeError(f"LIBERO first-observation numerical gate failed: {error}")
                     # Exclude setup and first-call compilation from steady-state latency.
                     for _ in range(3):
@@ -250,7 +267,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped"}:
+    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
