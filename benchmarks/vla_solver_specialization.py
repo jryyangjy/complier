@@ -150,7 +150,7 @@ def main():
                     results["fx_gemm_nodes_after"]=report.get("fx_gemm_nodes_after")
                     results["passes"]=report.get("passes",[])
                     results["regions"]=report.get("regions",{})
-                    assert (report.get("per_request_licm") or args.arm.startswith("regional_")) and not report.get("stale_cache_caveat")
+                    assert (report.get("per_request_licm") or args.arm.startswith("regional_") or args.arm=="exact_vlm_native") and not report.get("stale_cache_caveat")
                 t0=time.perf_counter()
                 for i in range(len(data)):
                     predict(i)
