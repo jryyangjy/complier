@@ -168,6 +168,27 @@ def install_exact_action_graph(model):
     The returned output is owned before another replay can overwrite it.
     """
     original=model.denoise_step
+    original_suffix=model.embed_suffix
+    from lerobot.policies.smolvla.modeling_smolvla import create_sinusoidal_pos_embedding
+    from torch.nn import functional as F
+    checked=set()
+    def static_suffix(noisy_actions,timestep):
+        # Same arithmetic as deployed SmolVLA; only lower the all-ones
+        # Python-list mask to a device-side fixed-shape constructor.
+        action_emb=model.action_in_proj(noisy_actions)
+        t=create_sinusoidal_pos_embedding(timestep,model.vlm_with_expert.expert_hidden_size,
+            model.config.min_period,model.config.max_period,device=action_emb.device).type(dtype=action_emb.dtype)
+        t=t[:,None,:].expand_as(action_emb)
+        x=model.action_time_mlp_in(torch.cat([action_emb,t],dim=2))
+        x=model.action_time_mlp_out(F.silu(x))
+        # Preserve single-input cat, including output layout.
+        x=torch.cat([x],dim=1)
+        B,L=x.shape[:2]
+        assert L==model.config.chunk_size
+        pad=torch.cat([torch.ones(B,L,dtype=torch.bool,device=x.device)],dim=1)
+        att=torch.ones(L,dtype=x.dtype,device=x.device)[None,:].expand(B,L)
+        return x,pad,att
+    model.embed_suffix=static_suffix
     def core(prefix_pad_masks,x_t,timestep,*raw):
         assert len(raw)%2==0
         cache=StaticCache(len(raw)//2)
@@ -183,8 +204,15 @@ def install_exact_action_graph(model):
                   for t in (layer.keys,layer.values))
         if any(t is None for t in raw):
             return original(prefix_pad_masks,past_key_values,x_t,timestep)
+        key=(tuple(x_t.shape),x_t.dtype,x_t.device,tuple(timestep.shape),timestep.dtype)
+        if key not in checked:
+            for a,b in zip(static_suffix(x_t,timestep),original_suffix(x_t,timestep)):
+                torch.testing.assert_close(a,b,rtol=0,atol=0)
+            checked.add(key)
+            graph.stats["suffix_shapes_verified"]=len(checked)
         return graph(prefix_pad_masks,x_t,timestep,*raw)
     model.denoise_step=route
     def cleanup():
         model.denoise_step=original
+        model.embed_suffix=original_suffix
     return graph.stats,cleanup
