@@ -23,7 +23,7 @@ def main():
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--reference", type=Path, required=True)
     ap.add_argument("--plan", type=Path, required=True)
-    ap.add_argument("--arm", choices=["eager", "tc_default", "tc_ro", "tc_ma", "graph", "graph_ma", "split", "collapse", "collapse_ma", "grouped", "grouped_compiled", "grouped_ma", "tc_ma_nocg", "regional_ro", "regional_ma", "full_graph_ro", "full_grouped_ro", "full_graph_ma", "full_grouped_ma", "exact_vlm", "exact_embed", "exact_both", "exact_vlm_grouped", "exact_vlm_transport", "exact_vlm_transport_grouped", "exact_vlm_native", "exact_vlm_promote", "bridge_fused"], required=True)
+    ap.add_argument("--arm", choices=["eager", "tc_default", "tc_ro", "tc_ma", "graph", "graph_ma", "split", "collapse", "collapse_ma", "grouped", "grouped_compiled", "grouped_ma", "tc_ma_nocg", "regional_ro", "regional_ma", "full_graph_ro", "full_grouped_ro", "full_graph_ma", "full_grouped_ma", "exact_vlm", "exact_embed", "exact_both", "exact_vlm_grouped", "exact_vlm_transport", "exact_vlm_transport_grouped", "exact_vlm_native", "exact_vlm_promote", "bridge_fused","bridge_live_abi"], required=True)
     ap.add_argument("--iters", type=int, default=60)
     ap.add_argument("--steps",type=int,choices=[1,6,10],default=10)
     args = ap.parse_args()
@@ -129,13 +129,13 @@ def main():
                         results["specialization"]=stats
                     b,n=inputs(0)
                     t0=time.perf_counter()
-                    grouping = ("compiled" if args.arm in ("grouped_compiled","grouped_ma","full_grouped_ro","full_grouped_ma","exact_vlm_grouped","exact_vlm_transport_grouped","bridge_fused")
+                    grouping = ("compiled" if args.arm in ("grouped_compiled","grouped_ma","full_grouped_ro","full_grouped_ma","exact_vlm_grouped","exact_vlm_transport_grouped","bridge_fused","bridge_live_abi")
                                 else "eager" if args.arm == "grouped" else "off")
-                    _,report,cleanup=execute_plan(policy,b,n,p,grouped_preheader=grouping,extend_licm_transport="transport" in args.arm,fuse_prefix_bridge=args.arm=="bridge_fused")
+                    _,report,cleanup=execute_plan(policy,b,n,p,grouped_preheader=grouping,extend_licm_transport="transport" in args.arm,fuse_prefix_bridge=args.arm in ("bridge_fused","bridge_live_abi"),prune_prefix_abi=args.arm=="bridge_live_abi")
                     if grouping != "off":
                         results["grouped_preheader"]=report["grouped_preheader"]
                     results["install_s"]=time.perf_counter()-t0
-                    if args.arm=="bridge_fused":
+                    if args.arm in ("bridge_fused","bridge_live_abi"):
                         results["fused_prefix_bridge"]=report["fused_prefix_bridge"]
                     if args.arm.startswith("exact_"):
                         from ai_compiler.exact_prefix_graph import install_exact_prefix
