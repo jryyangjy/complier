@@ -9,6 +9,7 @@ Euler separately in future; no claim of official DP-Cache code reproduction.
 """
 import argparse
 import copy
+import itertools
 import json
 import os
 import statistics
@@ -28,7 +29,7 @@ def main():
     ap.add_argument("--plan",type=Path,required=True)
     ap.add_argument("--output",type=Path,required=True)
     ap.add_argument("--frozen",type=Path,required=True)
-    ap.add_argument("--backend",choices=["graph","grouped","eager"],required=True)
+    ap.add_argument("--backend",choices=["graph","grouped","eager","exact_prefix_controls"],required=True)
     args=ap.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
@@ -51,7 +52,7 @@ def main():
     args.output.parent.mkdir(parents=True,exist_ok=True)
     def save():
         args.output.write_text(json.dumps(result,indent=2))
-    cleanup=None; reuse=None
+    cleanup=None; reuse=None; prefix_cleanup=None
     def inputs(i):
         d=data[i]
         return ({k:v.to("cuda").clone() if torch.is_tensor(v) else copy.deepcopy(v)
@@ -68,14 +69,21 @@ def main():
                 assert not p.validate()
                 assert p.denoise.cudagraph_scope=="per-unit" and p.mark_step_begin
                 b,n=inputs(cal[0])
-                _,report,cleanup=execute_plan(policy,b,n,p,grouped_preheader="compiled" if args.backend=="grouped" else "off")
+                _,report,cleanup=execute_plan(policy,b,n,p,grouped_preheader="compiled" if args.backend in ("grouped","exact_prefix_controls") else "off")
                 result["plan"]=p.to_dict()
                 result["passes"]=report.get("passes",[])
-                if args.backend=="grouped":
+                if args.backend in ("grouped","exact_prefix_controls"):
                     result["grouped_preheader"]=report["grouped_preheader"]
+                if args.backend=="exact_prefix_controls":
+                    from ai_compiler.exact_prefix_graph import install_exact_prefix
+                    stats,prefix_cleanup=install_exact_prefix(policy.model,"vlm")
+                    result["exact_prefix_graph"]=stats
             reuse=SolverReuse(policy.model,steps); reuse.install()
-            def predict(i,schedule):
-                b,n=inputs(i); policy.reset(); reuse.reset(schedule)
+            def predict(i,schedule,nsteps=steps):
+                b,n=inputs(i); policy.reset(); reuse.steps=nsteps
+                policy.config.num_steps=nsteps
+                policy.model.config.num_steps=nsteps
+                reuse.reset(schedule)
                 torch.cuda.synchronize()
                 start,end=torch.cuda.Event(enable_timing=True),torch.cuda.Event(enable_timing=True)
                 w=time.perf_counter();start.record()
@@ -84,19 +92,19 @@ def main():
                 wall=(time.perf_counter()-w)*1000
                 reuse.finish()
                 return out.cpu().clone(),start.elapsed_time(end),wall
-            def measure(label,schedule,ids,split,repeats=1,record=True):
-                assert legal_schedule(schedule,steps)
-                predict(ids[0],schedule)
+            def measure(label,schedule,ids,split,repeats=1,record=True,nsteps=steps):
+                assert legal_schedule(schedule,nsteps)
+                predict(ids[0],schedule,nsteps)
                 errors=[]; times=[]; walls=[]
                 for _ in range(repeats):
                     for i in ids:
-                        out,t,w=predict(i,schedule)
+                        out,t,w=predict(i,schedule,nsteps)
                         err=float((out.float()-refs[i].float()).abs().max())
                         if not bool(torch.isfinite(out).all()):
                             err=1e9
                         errors.append(err); times.append(t); walls.append(w)
                 rec={"label":label,"schedule":schedule,"split":split,
-                     "expert_evals":steps-len(schedule),"max_abs":max(errors),
+                     "expert_evals":nsteps-len(schedule),"euler_steps":nsteps,"max_abs":max(errors),
                      "gate_pass":max(errors)<=.03,"p50_ms":statistics.median(times),
                      "p95_ms":sorted(times)[int(.95*(len(times)-1))],
                      "wall_p50_ms":statistics.median(walls),"obs_max_abs":errors[:len(ids)]}
@@ -151,6 +159,24 @@ def main():
             else:
                 schedules=json.loads(args.frozen.read_text())["schedules"]
                 schedules={name:{int(i):m for i,m in s.items()} for name,s in schedules.items()}
+            if args.backend=="exact_prefix_controls":
+                exact=measure("exact_calibration",{},cal,"calibration")
+                assert exact["gate_pass"]
+                budget=len(schedules["specialized"])
+                # Matched single-method controls: exhaustive hold-only and
+                # linear-only schedules, with calibration-only selection.
+                # Linear prediction is a TaylorSeer-inspired transfer, NOT
+                # official TaylorSeer or MeanCache reproduction.
+                for mode in ("hold","linear"):
+                    candidates=[]
+                    for indices in itertools.combinations(range(1,steps-1),budget):
+                        ss={i:mode for i in indices}
+                        if legal_schedule(ss,steps):
+                            candidates.append(measure(mode+"_cal_"+str(indices),ss,cal,"calibration"))
+                    winner=min(candidates,key=lambda r:r["max_abs"])
+                    schedules[mode+"_best_matched"]=winner["schedule"]
+                measure("fewer_euler_calibration",{},cal,"calibration",nsteps=steps-budget)
+                measure("fewer_euler_matched",{},test,"test",repeats=10,nsteps=steps-budget)
             result["frozen_schedules"]=schedules
             # Evaluate all schedules after freezing; repeated per held-out input.
             for name,s in schedules.items():
@@ -159,7 +185,10 @@ def main():
     except Exception as e:
         result["error"]=repr(e);result["status"]="ERROR";raise
     finally:
+        policy.config.num_steps=steps
+        policy.model.config.num_steps=steps
         if reuse is not None: reuse.uninstall()
+        if prefix_cleanup is not None: prefix_cleanup()
         if cleanup is not None: cleanup()
         save()
 
