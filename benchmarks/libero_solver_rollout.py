@@ -126,6 +126,7 @@ def make_policy(*args, **kwargs):
     fast = ARM.startswith("fast_")
     bridge = ARM in {"fast_bridge_gqa","fast_bridge_gqa_abi"}
     raw_action = ARM in {"fast_raw","fast_one_step_raw"}
+    camera = ARM=="fast_camera"
     solver_arm = ARM.removeprefix("fast_")
     original_steps = policy.config.num_steps
     target_steps = 1 if solver_arm in {"one_step","one_step_licm","one_step_raw","eager_one_step"} else (6 if solver_arm=="fewer_euler" else original_steps)
@@ -225,6 +226,14 @@ def make_policy(*args, **kwargs):
                             base_cleanup()
                         cleanup=clean_both
                         record["exact_prefix_graph"]=prefix_stats
+                    if camera:
+                        from ai_compiler.vision_static import install_static_camera_graph
+                        record["camera_graph"],camera_cleanup=install_static_camera_graph(policy.model,"body")
+                        base_cleanup_camera=cleanup
+                        def clean_camera():
+                            camera_cleanup()
+                            base_cleanup_camera()
+                        cleanup=clean_camera
                     if raw_action:
                         from ai_compiler.exact_prefix_graph import install_exact_action_graph
                         record["exact_action_graph"],action_cleanup=install_exact_action_graph(policy.model)
@@ -312,7 +321,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw"}:
+    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
