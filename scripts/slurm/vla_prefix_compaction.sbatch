@@ -18,9 +18,9 @@ MODEL="$FLOWSPEC_DATA/checkpoints/smolvla_libero"
 export HF_HUB_OFFLINE=1 MUJOCO_GL=egl PYOPENGL_PLATFORM=egl PYTHONUNBUFFERED=1
 export PYTHONPATH="$RUN/code:$FLOWSPEC_HOME/third_party/lerobot/src:${PYTHONPATH:-}"
 export TORCHINDUCTOR_CACHE_DIR="$RUN/cache_selftest"
+cd "$RUN/code"
 "$V" -m ai_compiler.prefix_compaction
 "$V" -c 'import torch; assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0); print(torch.cuda.get_device_name(0),torch.cuda.get_device_capability(0))'
-cd "$RUN/code"
 # Same board, fresh independent processes/caches; alternating ordering.
 for label in eager graph_1 compact_1 compact_2 graph_2; do
  arm="${label%%_*}"
