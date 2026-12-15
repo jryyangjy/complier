@@ -23,7 +23,7 @@ def main():
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--reference", type=Path, required=True)
     ap.add_argument("--plan", type=Path, required=True)
-    ap.add_argument("--arm", choices=["eager", "tc_default", "tc_ro", "tc_ma", "graph", "graph_ma", "split", "collapse", "collapse_ma", "grouped", "grouped_compiled", "grouped_ma"], required=True)
+    ap.add_argument("--arm", choices=["eager", "tc_default", "tc_ro", "tc_ma", "graph", "graph_ma", "split", "collapse", "collapse_ma", "grouped", "grouped_compiled", "grouped_ma", "tc_ma_nocg", "regional_ro", "regional_ma", "full_graph_ro", "full_grouped_ro", "full_graph_ma", "full_grouped_ma"], required=True)
     ap.add_argument("--iters", type=int, default=60)
     args = ap.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
@@ -75,7 +75,7 @@ def main():
                 reference = torch.load(args.reference,map_location="cpu",weights_only=True)
                 assert reference["sample_ids"] == sample_ids
                 if args.arm.startswith("tc_"):
-                    mode={"tc_default":"default","tc_ro":"reduce-overhead","tc_ma":"max-autotune"}[args.arm]
+                    mode={"tc_default":"default","tc_ro":"reduce-overhead","tc_ma":"max-autotune","tc_ma_nocg":"max-autotune-no-cudagraphs"}[args.arm]
                     original=model.sample_actions
                     t0=time.perf_counter()
                     model.sample_actions=torch.compile(original,mode=mode)
@@ -87,9 +87,22 @@ def main():
                     p = CompilePlan.from_dict(json.loads(args.plan.read_text()))
                     if args.arm.endswith("_ma"):
                         p.denoise.mode="max-autotune"
+                    if args.arm.startswith("full_"):
+                        p.prefill.compile=True
+                        p.prefill.scope="prefill"
+                        p.prefill.mode="max-autotune" if args.arm.endswith("_ma") else "reduce-overhead"
+                        p.prefill.vision="cg_consolidated_ma" if args.arm.endswith("_ma") else "cg_consolidated"
+                        p.prefill.kv_clone=True
+                        p.vision_batch_cameras=True
+                    if args.arm.startswith("regional_"):
+                        p.graph_passes=[]
+                        p.prefill.compile=True
+                        p.prefill.scope="prefill"
+                        p.prefill.mode="max-autotune" if args.arm.endswith("_ma") else "reduce-overhead"
+                        p.prefill.kv_clone=True
                     assert not p.validate(), p.validate()
                     assert p.cache.functionalize == "static_cache"
-                    assert "per_request_licm" in p.graph_passes
+                    assert "per_request_licm" in p.graph_passes or args.arm.startswith("regional_")
                     assert p.denoise.cudagraph_scope == "per-unit" and not p.autotune_pin
                     assert p.fp32_precision == "highest"
                     results["plan"]=p.to_dict()
@@ -108,7 +121,7 @@ def main():
                         results["specialization"]=stats
                     b,n=inputs(0)
                     t0=time.perf_counter()
-                    grouping = ("compiled" if args.arm in ("grouped_compiled","grouped_ma")
+                    grouping = ("compiled" if args.arm in ("grouped_compiled","grouped_ma","full_grouped_ro","full_grouped_ma")
                                 else "eager" if args.arm == "grouped" else "off")
                     _,report,cleanup=execute_plan(policy,b,n,p,grouped_preheader=grouping)
                     if grouping != "off":
@@ -116,7 +129,7 @@ def main():
                     results["install_s"]=time.perf_counter()-t0
                     results["passes"]=report.get("passes",[])
                     results["regions"]=report.get("regions",{})
-                    assert report.get("per_request_licm") and not report.get("stale_cache_caveat")
+                    assert (report.get("per_request_licm") or args.arm.startswith("regional_")) and not report.get("stale_cache_caveat")
                 t0=time.perf_counter()
                 for i in range(len(data)):
                     predict(i)
