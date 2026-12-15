@@ -97,3 +97,34 @@ def install_exact_prefix(model,mode):
         model.vlm_with_expert.forward=original_vlm
         model.embed_prefix=original_embed
     return stats,cleanup
+
+
+def install_fused_prefix_bridge(model, licm, grouped_gm, live_prefix_keys=None):
+    """Fuse the perception producer and the expert's immutable KV adapter.
+
+    The preheader is a real dependency-proven FX module. Capture it in the
+    SAME request graph as the original VLM prefix computation, rather than
+    dispatching a second graph or CPU-side set of GEMMs on entry to denoise.
+    No cross-request reuse, no change to solver or model weights.
+    """
+    original = model.vlm_with_expert.forward
+    order = tuple(licm["hoist_order"])
+    def producer(*args, **kwargs):
+        out = original(*args, **kwargs)
+        cache = out[1]
+        assert isinstance(cache, StaticCache)
+        sources = tuple(cache.layers[i].keys if tag=="k" else cache.layers[i].values
+                        for i,tag in order)
+        projected = tuple(grouped_gm(*sources))
+        return out, projected
+    graph = EagerGraph(producer)
+    def router(*args, **kwargs):
+        if kwargs.get("past_key_values") is not None:
+            return original(*args, **kwargs)
+        out, projected = graph(*args, **kwargs)
+        out[1]._flowspec_projected_prefix = projected
+        return out
+    model.vlm_with_expert.forward = router
+    def cleanup():
+        model.vlm_with_expert.forward = original
+    return graph.stats, cleanup
