@@ -230,8 +230,16 @@ def make_policy(*args, **kwargs):
                     record["architecture_proposal"] = proposal
                 record["plan"] = p.to_dict()
                 policy._get_action_chunk = original_chunk
+                diagnose = os.environ.get("FLOWSPEC_GATE_DIAGNOSTIC")=="1"
                 try:
+                    if diagnose:
+                        snapshot={k:v.detach().cpu().clone() if torch.is_tensor(v) else copy.deepcopy(v) for k,v in batch.items()}
+                        snap_noise=noise.detach().cpu().clone()
                     ref = original_chunk(dict(batch), noise=noise, **kw).detach().clone()
+                    if diagnose:
+                        ref_repeat=original_chunk(dict(batch),noise=noise,**kw).detach().clone()
+                        record["gate_diagnostic"]={"eager_repeat_error":float((ref.float()-ref_repeat.float()).abs().max()),
+                            "noise_changed_before_compile":float((noise.detach().cpu()-snap_noise).abs().max())}
                     if one_step:
                         set_steps(1)
                         ref_one = original_chunk(dict(batch), noise=noise, **kw).detach().clone()
@@ -299,6 +307,21 @@ def make_policy(*args, **kwargs):
                     passed = result.shape == ref.shape and finite and error <= 0.03
                     record["first_observation_check"] = {"shape": list(result.shape),
                         "max_abs": error, "finite": finite, "threshold": 0.03, "pass": passed}
+                    if diagnose:
+                        result_first=result.detach().clone()
+                        torch.compiler.cudagraph_mark_step_begin()
+                        result_repeat=run_chunk(dict(batch),noise=noise,**kw).detach().clone()
+                        diag=record["gate_diagnostic"]
+                        diag["compiled_repeat_error"]=float((result_first.float()-result_repeat.float()).abs().max())
+                        diag["compiled_repeat_reference_error"]=float((result_repeat.float()-ref.float()).abs().max())
+                        diag["noise_changed_after_compile"]=float((noise.detach().cpu()-snap_noise).abs().max())
+                        diag["input_changes"]={k:float((batch[k].detach().cpu().float()-v.float()).abs().max())
+                            for k,v in snapshot.items() if torch.is_tensor(v) and torch.is_tensor(batch.get(k)) and v.shape==batch[k].shape and v.numel()}
+                        OUT.mkdir(parents=True,exist_ok=True)
+                        torch.save({"batch":snapshot,"noise":snap_noise,"eager":ref.cpu(),"eager_repeat":ref_repeat.cpu(),
+                                    "compiled_first":result_first.cpu(),"compiled_repeat":result_repeat.cpu(),
+                                    "task_id":record["task_id"],"seed":record["seed"]},OUT/"gate_diagnostic.pt")
+                        print("GATE_DIAGNOSTIC",json.dumps(diag),flush=True)
                     if one_step:
                         err_one = float((result.float()-ref_one.float()).abs().max().item())
                         record["same_step_compiler_check"]={"max_abs":err_one,"threshold":0.03,"pass":finite and err_one<=0.03}
