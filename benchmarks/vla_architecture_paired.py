@@ -25,6 +25,7 @@ def main():
     p.add_argument("--steps",type=int,choices=[1,10],required=True)
     p.add_argument("--request-region",action="store_true")
     p.add_argument("--diagnostic",type=Path)
+    p.add_argument("--single-arm",choices=["native","per_step_exact","loop_exact","request_hoist"])
     args=p.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
@@ -76,6 +77,10 @@ def main():
             "full":proposals["fast_one_step_arch_plan"],
         }
         order=[["exact","full"],["full","exact"],["full","exact"],["exact","full"]]
+    if args.single_arm:
+        assert args.request_region
+        raw={args.single_arm:raw[args.single_arm]}
+        order=[[args.single_arm]]
     plans={k:parse_plan(v,"ai-full",base) for k,v in raw.items()}
     policy=SmolVLAPolicy.from_pretrained(args.policy).to("cuda").eval()
     policy.config.device="cuda"
@@ -144,8 +149,8 @@ def main():
                     raise
                 finally:
                     if cleanup is not None: cleanup()
-                    gc.collect();torch.cuda.empty_cache()
                     save()
+                    gc.collect();torch.cuda.empty_cache()
                 # No hidden changes to eager policy across repeated installations.
                 probe=predict((rnd+len(result["blocks"]))%len(data))
                 ref=refs[(rnd+len(result["blocks"]))%len(data)]
@@ -160,7 +165,7 @@ def main():
                 "all_gates":all(x["gate_pass"] for x in rows),"all_bit_exact":all(x["bit_exact"] for x in rows),
                 "max_error":max(e for x in rows for e in x["errors"] if e is not None)}
         result["paired_reduction"]={}
-        baseline="loop_exact" if args.request_region else "native" if args.steps==10 else "exact"
+        baseline=args.single_arm or ("loop_exact" if args.request_region else "native" if args.steps==10 else "exact")
         for name in plans:
             if name==baseline:continue
             diffs=[]
