@@ -981,7 +981,7 @@ def _capture_ir(policy, batch, noise, explicit_pfm=False, capture_out=None):
     return gm, pk_by, pv_by
 
 
-def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grouped_preheader="off", extend_licm_transport=False, fuse_prefix_bridge=False, prune_prefix_abi=False, hoist_request_condition=False):
+def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grouped_preheader="off", extend_licm_transport=False, fuse_prefix_bridge=False, prune_prefix_abi=False, hoist_request_condition=False, grouped_attention="off"):
     """Execute a CompilePlan. Returns (run_fn, PlanReport-as-dict, cleanup_fn).
 
     Phase VI Task 0.4: every install step is registered for rollback; if any install
@@ -1152,6 +1152,10 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         from .attention import install_attention_qk_dtype
         install_attention_qk_dtype(model, report,
                                    dtype=plan.attention_qk_dtype)
+        if grouped_attention != "off":
+            assert plan.attention_qk_dtype == "fp32"
+            from .grouped_attention import install_grouped_attention
+            report["grouped_attention"] = install_grouped_attention(model, grouped_attention)
 
         # Phase VI Task 6 ordering: when the vision-tower BODY is compiled
         # (plan.prefill.vision in {inductor, cg}), the kernel tier must be applied
@@ -1216,6 +1220,8 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                 assert "licm" in ctx
                 from .request_condition import lower_request_condition
                 condition_preheader, report["request_condition"] = lower_request_condition(gm)
+                if condition_preheader is not None:
+                    condition_preheader = torch.compile(condition_preheader, mode="default")
             report["fx_nodes_after"] = len(list(gm.graph.nodes))
             report["fx_gemm_nodes_after"] = _gemm_node_count(gm)
             if "licm" in ctx:
