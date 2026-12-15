@@ -1,4 +1,4 @@
-"""Diagnose the common seed45/task0 numerical outlier on frozen real inputs.
+"""Diagnose numerical outliers on frozen real inputs.
 
 Compare repeat eager, exact raw capture, native region compilation and
 architecture IR with fresh independent input tensors and policy queues.
@@ -17,6 +17,8 @@ def main():
     ap=argparse.ArgumentParser()
     for arg in ("replay","plan","proposals","policy","output"):
         ap.add_argument("--"+arg,type=Path,required=True)
+    ap.add_argument("--sample",type=Path,action="append",default=[])
+    ap.add_argument("--arm",choices=("native","full","exact"))
     a=ap.parse_args()
     torch.backends.cuda.matmul.allow_tf32=False
     torch.backends.cudnn.allow_tf32=False
@@ -25,7 +27,7 @@ def main():
     policy.config.device="cuda"
     assert policy.config.num_steps==10
     model=policy.model
-    files=sorted(a.replay.glob("chunk_*.pt"))
+    files=a.sample or sorted(a.replay.glob("chunk_*.pt"))
     assert len(files)>=2
     samples=[torch.load(f,map_location="cpu",weights_only=False) for f in files]
     base=CompilePlan.from_dict(json.loads(a.plan.read_text()))
@@ -35,7 +37,9 @@ def main():
         "full":proposal,
         "exact":{"graph_passes":[],"denoise":{"compile":False,"cudagraph":False,"cudagraph_scope":"per-unit"},"architecture":{"prefix_graph":True,"camera_body":True,"exact_action":True}},
     }
-    result={"files":[str(f) for f in files],"arms":{},"device":torch.cuda.get_device_name(0)}
+    if a.arm: configs={a.arm:configs[a.arm]}
+    import torch._inductor.config as cfg
+    result={"files":[str(f) for f in files],"arms":{},"device":torch.cuda.get_device_name(0),"emulate_precision_casts":cfg.emulate_precision_casts}
     def save():
         a.output.write_text(json.dumps(result,indent=2,allow_nan=False))
     def inputs(i):
@@ -82,10 +86,16 @@ def main():
                 for i,(ref,tr,_) in enumerate(refs):
                     out,tt,mm=run(i)
                     _,forced,_=run(i,force=tr)
-                    row={"sample":i,"final_error":err(out,ref),"noise_mutation":mm,
+                    delta=(out.float()-ref.float()).abs()
+                    idx=int(delta.argmax()); t,dim=divmod(idx,delta.shape[-1])
+                    horizon=int(policy.config.n_action_steps)
+                    row={"sample":i,"final_error":err(out,ref),"horizon_error":float(delta[:,:horizon].max()),"max_at":{"token":t,"dim":dim,"eager":float(ref[0,t,dim]),"compiled":float(out[0,t,dim])},"noise_mutation":mm,
                          "state_error":[err(x[0],y[0]) for x,y in zip(tt,tr)],
                          "velocity_error":[err(x[1],y[1]) for x,y in zip(tt,tr)],
-                         "same_state_velocity_error":[err(x[1],y[1]) for x,y in zip(forced,tr)]}
+                         "same_state_velocity_error":[err(x[1],y[1]) for x,y in zip(forced,tr)],
+                         "target_token_state_error":[err(x[0][:,t],y[0][:,t]) for x,y in zip(tt,tr)],
+                         "target_dim_velocity_error":[float((x[1][0,t,dim].float()-y[1][0,t,dim].float()).abs()) for x,y in zip(tt,tr)],
+                         "target_dim_same_state_velocity_error":[float((x[1][0,t,dim].float()-y[1][0,t,dim].float()).abs()) for x,y in zip(forced,tr)]}
                     rows.append(row);save();print(name,row,flush=True)
             finally:
                 if cleanup:cleanup()
