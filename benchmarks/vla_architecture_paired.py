@@ -25,7 +25,8 @@ def main():
     p.add_argument("--steps",type=int,choices=[1,10],required=True)
     p.add_argument("--request-region",action="store_true")
     p.add_argument("--diagnostic",type=Path)
-    p.add_argument("--single-arm",choices=["native","per_step_exact","loop_exact","request_hoist","request_layout","request_arena"])
+    p.add_argument("--single-arm",choices=["native","per_step_exact","loop_exact","request_hoist","request_layout","request_arena","ir_loop","ir_step","native_control"])
+    p.add_argument("--compile-on-diagnostic",action="store_true")
     args=p.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
@@ -43,6 +44,9 @@ def main():
         files.extend(candidates[i] for i in ids)
     if args.diagnostic is not None:
         files.append(args.diagnostic)
+    if args.compile_on_diagnostic:
+        assert args.diagnostic is not None
+        files.insert(0,files.pop())
     data=[torch.load(f,map_location="cpu",weights_only=False) for f in files]
     base=CompilePlan.from_dict(json.loads(args.plan.read_text()))
     proposals=json.loads(args.proposals.read_text())
@@ -57,6 +61,9 @@ def main():
             "request_hoist":exact_base,
             "request_layout":exact_base,
             "request_arena":exact_base,
+            "native_control":{"graph_passes":[],"architecture":{"prefix_graph":True,"camera_body":True}},
+            "ir_step":{**proposals["fast_arch_plan"],"denoise":{"compile":True,"cudagraph":False,"mode":"default","cudagraph_scope":"per-unit"}},
+            "ir_loop":{**proposals["fast_arch_plan"],"denoise":{"compile":True,"cudagraph":False,"mode":"default","cudagraph_scope":"per-unit"}},
         }
         order=[["native","per_step_exact","request_hoist","loop_exact","request_layout"],
                ["per_step_exact","loop_exact","native","request_hoist","request_layout"],
@@ -92,7 +99,7 @@ def main():
             "device_uuid":str(getattr(torch.cuda.get_device_properties(0),"uuid","unknown")),
             "torch":torch.__version__,"samples":[{"path":str(f),"sha256":hashlib.sha256(f.read_bytes()).hexdigest()} for f in files],
             "plans":{k:{"plan":v.to_dict(),"fingerprint":v.execution_fingerprint()} for k,v in plans.items()},
-            "order":order,"blocks":[]}
+            "order":order,"compile_on_diagnostic":args.compile_on_diagnostic,"blocks":[]}
     args.output.parent.mkdir(parents=True,exist_ok=True)
     def save():
         tmp=args.output.with_suffix(".tmp")
@@ -124,8 +131,8 @@ def main():
                     b,n=inputs(0)
                     t=time.perf_counter()
                     _,report,cleanup=execute_plan(policy,b,n,plans[name])
-                    if args.request_region and name in ("loop_exact","request_hoist","request_layout","request_arena"):
-                        report["request_action_region"],undo=install_request_action_region(policy.model,hoist=name!="loop_exact",consumer_layout=name in ("request_layout","request_arena"),suffix_arena=name=="request_arena")
+                    if args.request_region and name in ("loop_exact","request_hoist","request_layout","request_arena","ir_loop"):
+                        report["request_action_region"],undo=install_request_action_region(policy.model,hoist=name not in ("loop_exact","ir_loop"),consumer_layout=name in ("request_layout","request_arena"),suffix_arena=name=="request_arena")
                         base_cleanup=cleanup
                         def cleanup():
                             try: undo()
