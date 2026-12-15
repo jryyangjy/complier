@@ -14,16 +14,25 @@ from pathlib import Path
 ARMS = {
     "one": ("eager_one_step", "fast_one_step_licm", "fast_one_step_raw"),
     "ten": ("eager", "fast_native", "fast_exact", "fast_camera_native", "fast_camera"),
+    "dp": ("eager_dp_cache", "fast_dp_cache_native", "fast_dp_cache_arch"),
+    "transfer": ("eager", "fast_native", "fast_arch_plan", "eager_one_step", "fast_one_step_arch_plan"),
 }
+ARCH_ARMS = {"one":"fast_one_step_arch_plan", "ten":"fast_arch_plan"}
 PAIRS = tuple((s, t) for s in (44, 45) for t in range(10))
 def median(xs):
     return statistics.median(xs) if xs else None
 
-def collect(root, mode):
+def collect(root, mode, architecture_root=None):
     rows = {}
-    for arm in ARMS[mode]:
-        for seed, task in PAIRS:
-            base = root / f"seed_{seed}" / f"task_{task}" / arm
+    arms = list(ARMS[mode])
+    if architecture_root is not None:
+        if mode not in ARCH_ARMS: raise ValueError("architecture_root only applies to one/ten")
+        arms.append(ARCH_ARMS[mode])
+    expected = PAIRS if mode != "transfer" else tuple((46,t) for t in range(10))
+    for arm in arms:
+        source = architecture_root if architecture_root is not None and arm == ARCH_ARMS.get(mode) else root
+        for seed, task in expected:
+            base = source / f"seed_{seed}" / f"task_{task}" / arm
             path = base / "flowspec_demo_metrics.json"
             row = {"seed": seed, "task": task, "arm": arm, "status": "missing"}
             if path.exists():
@@ -37,13 +46,16 @@ def collect(root, mode):
                     precision = all(flags.get(key) is False
                                     for flags in (ref, comp)
                                     for key in ("matmul_tf32", "cudnn_tf32"))
-                    steps = 1 if mode == "one" else 10
-                    budget = d.get("expert_evaluations") == steps and d.get("euler_steps") == steps
+                    steps = 1 if mode=="one" or "one_step" in arm else 10
+                    evaluations = 6 if mode=="dp" else steps
+                    budget = d.get("expert_evaluations") == evaluations and d.get("euler_steps") == steps
+                    if mode=="dp":
+                        budget = budget and d.get("solver_schedule")=={"3":"hold","4":"hold","5":"hold","7":"hold"}
                     if not precision or not budget:
                         row["status"] = "protocol_mismatch"
                     else:
-                        check = d.get("same_step_compiler_check" if mode=="one" else
-                                      "first_observation_check", {})
+                        check = d.get("same_schedule_compiler_check" if mode=="dp" else
+                                      "same_step_compiler_check" if steps==1 else "first_observation_check", {})
                         err = check.get("max_abs")
                         gate = None if arm.startswith("eager") else (
                             isinstance(err,(int,float)) and math.isfinite(err) and
@@ -68,25 +80,29 @@ def collect(root, mode):
                                    else "failed" if d.get("error") else "incomplete",
                                    success=ss[0] if len(ss)==1 else None,
                                    latency_ms=latency if good_latency else None,
-                                   gate=gate, error=err, failure=d.get("error"))
+                                   gate=gate, error=err, failure=d.get("error"),
+                                   approximation_error=(d.get("first_observation_check") or {}).get("max_abs") if mode=="dp" or steps==1 else None,
+                                   n_chunks=d.get("n_chunks"), peak_alloc_bytes=d.get("peak_alloc_bytes"))
             rows[(arm,seed,task)]=row
     summary={}
-    for arm in ARMS[mode]:
-        all_rows=[rows[arm,s,t] for s,t in PAIRS]
+    for arm in arms:
+        all_rows=[rows[arm,s,t] for s,t in expected]
         complete=[r for r in all_rows if r["status"]=="completed"]
-        summary[arm]={"expected":len(PAIRS),"completed":len(complete),
+        summary[arm]={"expected":len(expected),"completed":len(complete),
                       "successes":sum(r["success"] is True for r in complete),
                       "success_rate_completed":sum(r["success"] is True for r in complete)/len(complete) if complete else None,
                       "gate_pass":sum(r.get("gate") is True for r in all_rows),
                       "gate_fail":sum(r.get("gate") is False for r in all_rows),
+                      "max_compiler_error":max((r["error"] for r in all_rows if r.get("gate") is not None and isinstance(r.get("error"),(int,float)) and math.isfinite(r["error"])),default=None),
+                      "bit_exact":sum(r.get("gate") is True and r.get("error")==0 for r in all_rows),
                       "median_episode_p50_ms":median([r["latency_ms"] for r in complete]),
                       "status_counts":{k:sum(r["status"]==k for r in all_rows)
                                        for k in sorted({r["status"] for r in all_rows})}}
     pairs={}
-    base="eager_one_step" if mode=="one" else "fast_native"
-    for arm in ARMS[mode]:
+    for arm in arms:
+        base = "eager_dp_cache" if mode=="dp" else "eager_one_step" if mode=="one" or "one_step" in arm else "fast_native"
         if arm==base:continue
-        matched=[(rows[base,s,t],rows[arm,s,t]) for s,t in PAIRS
+        matched=[(rows[base,s,t],rows[arm,s,t]) for s,t in expected
                  if rows[base,s,t]["status"]==rows[arm,s,t]["status"]=="completed"]
         pairs[arm]={"baseline":base,"paired_completed":len(matched),
                     "paired_success_baseline":sum(a["success"] is True for a,b in matched),
@@ -102,8 +118,9 @@ if __name__=="__main__":
     ap.add_argument("root",type=Path)
     ap.add_argument("--mode",choices=ARMS,required=True)
     ap.add_argument("--output",type=Path)
+    ap.add_argument("--architecture-root",type=Path)
     a=ap.parse_args()
-    result=collect(a.root,a.mode)
+    result=collect(a.root,a.mode,a.architecture_root)
     if a.output:
         a.output.write_text(json.dumps(result,indent=2,allow_nan=False))
     print(json.dumps({k:v for k,v in result.items() if k!="rows"},indent=2,allow_nan=False))
