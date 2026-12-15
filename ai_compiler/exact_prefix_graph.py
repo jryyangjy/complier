@@ -157,3 +157,34 @@ def install_fused_prefix_bridge(model, licm, grouped_gm, live_prefix_keys=None):
     def cleanup():
         model.vlm_with_expert.forward = original
     return graph.stats, cleanup
+
+
+def install_exact_action_graph(model):
+    """Precision-preserving action region, with an explicit tensor cache ABI.
+
+    Keep the deployed eager expert's operator order and dtype. Bind fresh
+    per-request KV tensors, not Python cache identity, to the capture inputs.
+    Every invocation computes the real action expert; no cached velocities.
+    The returned output is owned before another replay can overwrite it.
+    """
+    original=model.denoise_step
+    def core(prefix_pad_masks,x_t,timestep,*raw):
+        assert len(raw)%2==0
+        cache=StaticCache(len(raw)//2)
+        for i,layer in enumerate(cache.layers):
+            layer._prefix_k=raw[2*i]
+            layer._prefix_v=raw[2*i+1]
+        return original(prefix_pad_masks,cache,x_t,timestep)
+    graph=EagerGraph(core)
+    def route(prefix_pad_masks,past_key_values,x_t,timestep):
+        if not isinstance(past_key_values,StaticCache):
+            return original(prefix_pad_masks,past_key_values,x_t,timestep)
+        raw=tuple(t for layer in past_key_values.layers
+                  for t in (layer.keys,layer.values))
+        if any(t is None for t in raw):
+            return original(prefix_pad_masks,past_key_values,x_t,timestep)
+        return graph(prefix_pad_masks,x_t,timestep,*raw)
+    model.denoise_step=route
+    def cleanup():
+        model.denoise_step=original
+    return graph.stats,cleanup
