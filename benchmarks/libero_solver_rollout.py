@@ -124,9 +124,10 @@ def make_policy(*args, **kwargs):
     reuse = None
     schedule = {}
     fast = ARM.startswith("fast_")
+    bridge = ARM in {"fast_bridge_gqa","fast_bridge_gqa_abi"}
     solver_arm = ARM.removeprefix("fast_")
     original_steps = policy.config.num_steps
-    target_steps = 1 if solver_arm in {"one_step","eager_one_step"} else (6 if solver_arm=="fewer_euler" else original_steps)
+    target_steps = 1 if solver_arm in {"one_step","one_step_licm","eager_one_step"} else (6 if solver_arm=="fewer_euler" else original_steps)
     eager_backend = ARM in {"eager","eager_one_step"}
     one_step = target_steps == 1
     frozen = json.loads(Path(os.environ["FLOWSPEC_SOLVER_FROZEN"]).read_text())["schedules"]
@@ -203,8 +204,14 @@ def make_policy(*args, **kwargs):
                         set_steps(original_steps)
                     torch.cuda.synchronize()
                     t0 = time.perf_counter()
-                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if (fast and ARM not in {"fast_native","fast_promote","fast_licm"}) or ARM=="specialized_grouped" else "off")
-                    if fast:
+                    _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if (fast and ARM not in {"fast_native","fast_promote","fast_licm","fast_one_step_licm"}) or ARM=="specialized_grouped" else "off",
+                        fuse_prefix_bridge=bridge, prune_prefix_abi=ARM=="fast_bridge_gqa_abi",
+                        grouped_attention="expert" if bridge else "off")
+                    if bridge:
+                        record["fused_prefix_bridge"]=report["fused_prefix_bridge"]
+                        record["grouped_attention"]=report["grouped_attention"]
+                        record["licm"]=report.get("licm")
+                    if fast and not bridge:
                         from ai_compiler.exact_prefix_graph import install_exact_prefix
                         prefix_stats,prefix_cleanup=install_exact_prefix(policy.model,"vlm")
                         base_cleanup=cleanup
@@ -292,7 +299,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm"}:
+    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
