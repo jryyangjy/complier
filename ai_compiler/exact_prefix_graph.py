@@ -32,8 +32,9 @@ def owned(x):
 
 
 class EagerGraph:
-    def __init__(self,fn):
+    def __init__(self,fn,materialize=owned):
         self.fn=fn
+        self.materialize=materialize
         self.graph=None
         self.stats={"captures":0,"replays":0,"fallbacks":0}
 
@@ -73,7 +74,7 @@ class EagerGraph:
                 dst.copy_(src)
         self.graph.replay()
         self.stats["replays"]+=1
-        return owned(self.output)
+        return self.materialize(self.output)
 
 
 def install_exact_prefix(model,mode):
@@ -117,7 +118,35 @@ def install_fused_prefix_bridge(model, licm, grouped_gm, live_prefix_keys=None):
                         for i,tag in order)
         projected = tuple(grouped_gm(*sources))
         return out, projected
-    graph = EagerGraph(producer)
+    if live_prefix_keys is None:
+        graph = EagerGraph(producer)
+    else:
+        live = set(live_prefix_keys)
+        stats = {"raw_tensors_copied":0,"raw_bytes_copied":0,
+                 "raw_tensors_elided":0,"raw_bytes_elided":0}
+        def materialize(result):
+            out, projected = result
+            cache = out[1]
+            fresh = StaticCache(len(cache.layers))
+            copied = skipped = copied_bytes = skipped_bytes = 0
+            for li,(src,dst) in enumerate(zip(cache.layers,fresh.layers)):
+                for tag, attr in (("k","_prefix_k"),("v","_prefix_v")):
+                    tensor = getattr(src,attr)
+                    if tensor is None:
+                        continue
+                    size = tensor.numel()*tensor.element_size()
+                    if (li,tag) in live:
+                        setattr(dst,attr,tensor.clone())
+                        copied += 1
+                        copied_bytes += size
+                    else:
+                        skipped += 1
+                        skipped_bytes += size
+            stats.update(raw_tensors_copied=copied,raw_bytes_copied=copied_bytes,
+                         raw_tensors_elided=skipped,raw_bytes_elided=skipped_bytes)
+            return (owned(out[0]),fresh),owned(projected)
+        graph = EagerGraph(producer,materialize=materialize)
+        graph.stats["abi"] = stats
     def router(*args, **kwargs):
         if kwargs.get("past_key_values") is not None:
             return original(*args, **kwargs)
