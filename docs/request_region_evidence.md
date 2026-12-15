@@ -149,3 +149,37 @@ depend on that replay run.
 This is cross-task-suite evidence for SmolVLA, not cross-VLA-architecture
 validation. The single-Euler and DP-Cache transfer controls use the same
 frozen weights; neither is an official published implementation reproduction.
+
+
+## Complete recorded-observation validation (job 32379)
+
+The final replay completed on the same 301 frozen inputs for each arm:
+300 recorded chunks from the 50 suite/seed/task cases and the separate
+actual first-observation diagnostic snapshot. Files and SHA-256 hashes
+match across all arms. TF32 is disabled. Each arm is a fresh process.
+
+| Arm | Median P50 ms | Full-chunk gate | Executed-horizon gate | Maximum full/horizon error |
+|---|---:|---:|---:|---:|
+| Previous FlowSpec | 20.192863 | 299/301 | 300/301 | 0.829106/0.829106 |
+| Integrated request IR | 19.574017 | 299/301 | 300/301 | 0.829106/0.829106 |
+| Exact consumer layout | 34.008368 | 301/301 | 301/301 | 0/0 |
+
+The integrated region reduces median latency by 3.065%. Every individual
+full-chunk and executed-horizon error is identical between the two compiled
+arms (verified by `benchmarks/inspect_final_replay.py`, edae094), and all
+rollback checks have zero error. The two shared failures occur in Spatial
+task 8: seed44/chunk005 (full and executed-horizon 0.8291056), and
+seed45/chunk003 (full 0.2271196, executed-horizon 0.0056942). Both are zero
+on the exact-layout arm. The earlier first-observation gate results are
+unchanged; the broader replay exposes one additional executed-horizon
+failure. Do not claim universal numerical fidelity of the compiled path.
+
+Pinned replay commit 2daf7497179a5ecd473786e3d65a8694d6b8d29a.
+Artifacts: `request_final_replay_20261216_2daf749/`, including the
+machine-readable outlier report. This experiment is numerical replay, not
+301 new independent robot episodes. The closed-loop comparison remains 120
+episodes. Job 32380 uses the same frozen sample list and the same final
+request plan, changing only the installed Inductor option
+`TORCHINDUCTOR_EMULATE_PRECISION_CASTS` from 0 to 1, in separate processes
+on one allocated GPU. It is a focused numerical-backend diagnostic, not an
+additional proposed architecture contribution.
