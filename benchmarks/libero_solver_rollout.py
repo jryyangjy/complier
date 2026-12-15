@@ -195,7 +195,7 @@ def make_policy(*args, **kwargs):
                     # Exclude setup and first-call compilation from steady-state latency.
                     for _ in range(3):
                         torch.compiler.cudagraph_mark_step_begin()
-                        original_chunk(dict(batch), noise=noise, **kw)
+                        run_chunk(dict(batch), noise=noise, **kw)
                     torch.cuda.synchronize()
                     installed = True
                     setup_pause_s += time.perf_counter() - setup_start
