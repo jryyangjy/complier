@@ -23,7 +23,7 @@ def main():
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--reference", type=Path, required=True)
     ap.add_argument("--plan", type=Path, required=True)
-    ap.add_argument("--arm", choices=["eager", "tc_default", "tc_ro", "tc_ma", "graph", "graph_ma", "split", "collapse", "collapse_ma"], required=True)
+    ap.add_argument("--arm", choices=["eager", "tc_default", "tc_ro", "tc_ma", "graph", "graph_ma", "split", "collapse", "collapse_ma", "grouped", "grouped_compiled", "grouped_ma"], required=True)
     ap.add_argument("--iters", type=int, default=60)
     args = ap.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
@@ -108,7 +108,11 @@ def main():
                         results["specialization"]=stats
                     b,n=inputs(0)
                     t0=time.perf_counter()
-                    _,report,cleanup=execute_plan(policy,b,n,p)
+                    grouping = ("compiled" if args.arm in ("grouped_compiled","grouped_ma")
+                                else "eager" if args.arm == "grouped" else "off")
+                    _,report,cleanup=execute_plan(policy,b,n,p,grouped_preheader=grouping)
+                    if grouping != "off":
+                        results["grouped_preheader"]=report["grouped_preheader"]
                     results["install_s"]=time.perf_counter()-t0
                     results["passes"]=report.get("passes",[])
                     results["regions"]=report.get("regions",{})
