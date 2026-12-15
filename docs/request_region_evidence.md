@@ -92,3 +92,18 @@ CPU analysis of the saved seed45/task0 snapshots (`benchmarks/inspect_gate_snaps
 ## Full DP-Cache mechanism-transfer results
 
 Job 32323 completed all 60 episodes. Original SmolVLA with fixed periodic velocity hold (six expert evaluations, ten Euler updates): 97.045 ms, 18/20 successes. Same schedule + native region compilation: 17.800 ms, 19/20 successes, 19/20 same-schedule numerical gates. Same schedule + FlowSpec: 13.896 ms, 18/20 successes, 18/20 gates. All 20 task success states agree between eager cache and FlowSpec. This is a mechanism transfer of the published ICML 2026 idea, not the author's official implementation or benchmark reproduction. The two numerical failures are retained.
+
+## Consolidated request-region path (job 32366)
+
+All eight configurations completed on the same allocated GPU with independent processes, two compilation sample orders, and the same 25 real observations. Normal/anomalous-first compilation respectively:
+
+| Arm | Normal-first P50 ms | Anomaly-first P50 ms | Maximum full-action error (both orders) |
+|---|---:|---:|---:|
+| Native regional compiler + vision body | 23.010 | 22.955 | 0.010657 |
+| Previous FlowSpec architecture plan | 20.153 | 20.162 | 0.011558 |
+| Step IR, no per-step graph | 33.793 | 33.830 | 0.011558 |
+| Request-level compiled IR | 19.551 | 19.549 | 0.011558 |
+
+The actual anomalous saved input has error 0.009393 under both IR orders in this offline harness. The earlier in-rollout full-chunk failure remains documented; the offline result does not establish its cause or resolve it in closed loop. Relative to previous FlowSpec, request-level IR reduces offline latency about 3%. Relative to native regional compilation with the same vision optimization, about 15%. The exact layout path remains the bit-exact reference alternative, not the fastest path. Suffix arena is not an exposed production plan option.
+
+The unified CompilePlan exposes just two request_region modes (compiled and exact_layout), with off preserving historical configurations. Both use the same compiler entry point and rollback. Commit 65a1dc297eabbae3e86094c0a375cdd3821b63e5 passed architecture plan contract checks for all four frozen proposals. Jobs 32372–32375 compare previous FlowSpec and integrated compiled IR on all four LIBERO suites, with the exact layout alternative in Spatial. These are fresh closed-loop runs and are not included in the completed 32366 replay results. Retain the original full-chunk gate and report the executed horizon separately. The current study concerns SmolVLA; do not infer cross-model transfer or official published method reproduction.
