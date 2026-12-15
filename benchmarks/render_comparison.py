@@ -23,8 +23,16 @@ def load(arm):
     assert (root / "exit_status").read_text().strip() == "0"
     videos = sorted((root / "videos").rglob("eval_episode_0.mp4"))
     assert len(videos) == 1, videos
-    frames = list(imageio.get_reader(videos[0]))
+    # FFmpeg readers report an unbounded length hint; list(reader) can try
+    # allocating an enormous array. Explicit iteration is bounded by actual
+    # measured frame timestamps.
     t = m["rollout"]["frame_time_s"]
+    frames = []
+    with imageio.get_reader(videos[0]) as reader:
+        for i, frame in enumerate(reader):
+            if i >= len(t):
+                raise RuntimeError("Video has more frames than recorded timestamps")
+            frames.append(frame)
     assert len(t) >= len(frames) > 0, (len(t),len(frames))
     t = t[:len(frames)]
     assert all(b >= a for a,b in zip(t,t[1:])), "Non-monotonic timestamps"
