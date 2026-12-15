@@ -26,5 +26,40 @@
       "cudagraph_scope": "per-unit"
     },
     "attention_qk_dtype": "fp32"
+  },
+  "fast_request_region": {
+    "architecture": {
+      "prefix_graph": true,
+      "camera_body": true,
+      "grouped_preheader": "compiled",
+      "request_region": "compiled"
+    },
+    "graph_passes": [
+      "per_request_licm",
+      "fuse_shared_input_linears"
+    ],
+    "licm": {
+      "hoist_chains": true
+    },
+    "denoise": {
+      "compile": true,
+      "cudagraph": false,
+      "mode": "default",
+      "cudagraph_scope": "per-unit"
+    }
+  },
+  "fast_request_exact": {
+    "graph_passes": [],
+    "architecture": {
+      "prefix_graph": true,
+      "camera_body": true,
+      "request_region": "exact_layout"
+    },
+    "denoise": {
+      "compile": false,
+      "cudagraph": false,
+      "cudagraph_scope": "per-unit"
+    },
+    "attention_qk_dtype": "fp32"
   }
 }
