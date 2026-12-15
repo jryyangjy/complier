@@ -211,13 +211,14 @@ _ARM_SCOPE = {
     "ai-full":   ["graph_passes", "licm", "prefill", "denoise",
                   "vision_batch_cameras", "kernel_schedule", "kernel_tier",
                   "fp32_precision", "attention_qk_dtype", "mark_step_begin",
-                  "kv_clone", "autotune_pin"],
+                  "kv_clone", "autotune_pin", "architecture"],
 }
 
 
 def render_prompt(ctx, arm, baseline):
     scope = _ARM_SCOPE[arm]
     scope_desc = {
+        "architecture": ("Optional VLA-specific plan object: prefix_graph (bool), camera_body (bool), grouped_preheader (off/eager/compiled), exact_action (bool). On LIBERO only, static camera body passed job 32305, grouped IR passed 32264; exact_action preserves eager arithmetic but costs latency at ten steps. Validate dependencies; never infer transfer to other checkpoints. Requires unpinned eager prefill, no other vision compile/batching, static cache. exact_action requires original uncompiled expert; grouped_preheader requires hoisting LICM. Omit if unsupported by workload evidence."),
         "graph_passes": "the ordered list of graph passes to apply (from legal_passes)",
         "licm": ("knob of the per_request_licm pass: {\"hoist_chains\": bool}. "
                  "Only meaningful when graph_passes contains "
@@ -539,6 +540,10 @@ def parse_plan(raw, arm, baseline: CompilePlan) -> CompilePlan:
             plan.fp32_precision = str(v)   # membership checked by plan.validate()
         elif k == "attention_qk_dtype":
             plan.attention_qk_dtype = str(v)  # membership checked by validate()
+        elif k == "architecture":
+            if not isinstance(v, dict):
+                raise ValueError("architecture must be an object")
+            plan.architecture = dict(v)
         elif k == "licm":
             if not isinstance(v, dict):
                 raise ValueError("licm must be an object {hoist_chains: bool}")
