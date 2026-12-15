@@ -203,3 +203,23 @@ output dimension (4973570). The focused Task 8 experiment selects the two
 known failing recordings and an adjacent control, under both cast settings.
 The current high-performance plan and the separately validated exact path
 remain frozen pending evidence of a complete numerical fix.
+
+
+### Focused trajectory diagnosis (job 32381)
+
+The original compiled IR trace reproduces both recorded failures. In the
+first failing observation (Spatial seed44/task8/chunk005), the largest
+error is at action index 0, dimension 6: eager -0.6120167, compiled
+0.2170889. Noise mutation and eager repeat errors are zero. The actual
+trajectory velocity max errors over ten evaluations are
+0.030246, 0.027174, 0.021556, 0.026037, 0.044729, 0.189612,
+0.119214, 0.135242, 0.766658, 7.378890. Evaluating each compiled step
+on the corresponding eager state instead gives
+0.030246, 0.029090, 0.022035, 0.024763, 0.038475, 0.049932,
+0.280317, 0.055093, 0.242971, 0.063526. Thus the last step's large
+difference is dominated by trajectory sensitivity to accumulated state
+perturbation, rather than a 7.38 local error on identical inputs.
+The other failure is action index 19/dim6 (0.227120); the adjacent
+normal recording has max error 0.006065. This is a diagnosis, not a
+proof of a universal error bound or identification of a single faulty
+operator. Keep exact-layout as the validated strict-fidelity choice.
