@@ -125,16 +125,23 @@ def make_policy(*args, **kwargs):
     schedule = {}
     fast = ARM.startswith("fast_")
     solver_arm = ARM.removeprefix("fast_")
-    fewer_steps = solver_arm == "fewer_euler"
     original_steps = policy.config.num_steps
+    target_steps = 1 if solver_arm in {"one_step","eager_one_step"} else (6 if solver_arm=="fewer_euler" else original_steps)
+    eager_backend = ARM in {"eager","eager_one_step"}
+    one_step = target_steps == 1
     frozen = json.loads(Path(os.environ["FLOWSPEC_SOLVER_FROZEN"]).read_text())["schedules"]
     if solver_arm in {"fixed_matched","specialized","specialized_grouped","hold_best_matched","linear_best_matched"}:
         key = "specialized" if solver_arm=="specialized_grouped" else solver_arm
         schedule = {int(k):v for k,v in frozen[key].items()}
     assert legal_schedule(schedule,policy.config.num_steps)
     record["solver_schedule"]=schedule
-    record["expert_evaluations"]=(6 if fewer_steps else policy.config.num_steps)-len(schedule)
+    record["expert_evaluations"]=target_steps-len(schedule)
+    record["euler_steps"]=target_steps
     record["diagnostic_allow_gate_failure"]=os.environ.get("FLOWSPEC_DIAGNOSTIC_ALLOW_GATE_FAILURE")=="1"
+
+    def set_steps(n):
+        policy.config.num_steps=n
+        policy.model.config.num_steps=n
 
     def run_chunk(batch, **kw):
         if reuse is not None: reuse.reset(schedule)
@@ -165,19 +172,31 @@ def make_policy(*args, **kwargs):
         with torch.inference_mode():
             if not installed:
                 setup_start = time.perf_counter()
-                if ARM == "eager":
+                if eager_backend:
+                    if one_step:
+                        ref = original_chunk(dict(batch), noise=noise, **kw).detach().clone()
+                        set_steps(1)
+                        one = original_chunk(dict(batch), noise=noise, **kw).detach().clone()
+                        error = float((one.float()-ref.float()).abs().max().item())
+                        finite = bool(torch.isfinite(one).all())
+                        record["first_observation_check"]={"shape":list(one.shape),"max_abs":error,"finite":finite,"threshold":0.03,"pass":finite and error<=0.03}
+                        if not finite: raise RuntimeError("nonfinite single-step output")
                     for _ in range(3):
                         run_chunk(dict(batch), noise=noise, **kw)
                     torch.cuda.synchronize()
                     setup_pause_s += time.perf_counter() - setup_start
                     installed = True
-            if ARM != "eager" and not installed:
+            if not eager_backend and not installed:
                 from ai_compiler.compiler import execute_plan
                 p = demo_plan()
                 record["plan"] = p.to_dict()
                 policy._get_action_chunk = original_chunk
                 try:
                     ref = original_chunk(dict(batch), noise=noise, **kw).detach().clone()
+                    if one_step:
+                        set_steps(1)
+                        ref_one = original_chunk(dict(batch), noise=noise, **kw).detach().clone()
+                        set_steps(original_steps)
                     torch.cuda.synchronize()
                     t0 = time.perf_counter()
                     _, report, cleanup = execute_plan(policy, dict(batch), noise, p, grouped_preheader="compiled" if fast or ARM=="specialized_grouped" else "off")
@@ -190,9 +209,7 @@ def make_policy(*args, **kwargs):
                             base_cleanup()
                         cleanup=clean_both
                         record["exact_prefix_graph"]=prefix_stats
-                    if fewer_steps:
-                        policy.config.num_steps=6
-                        policy.model.config.num_steps=6
+                    set_steps(target_steps)
                     reuse=SolverReuse(policy.model,policy.config.num_steps)
                     reuse.install()
                     record["grouped_preheader"]=report.get("grouped_preheader")
@@ -204,6 +221,10 @@ def make_policy(*args, **kwargs):
                     passed = result.shape == ref.shape and finite and error <= 0.03
                     record["first_observation_check"] = {"shape": list(result.shape),
                         "max_abs": error, "finite": finite, "threshold": 0.03, "pass": passed}
+                    if one_step:
+                        err_one = float((result.float()-ref_one.float()).abs().max().item())
+                        record["same_step_compiler_check"]={"max_abs":err_one,"threshold":0.03,"pass":finite and err_one<=0.03}
+                        if not finite or err_one>0.03: raise RuntimeError(f"single-step compiler gate failed: {err_one}")
                     record["install_and_first_call_s"] = time.perf_counter()-t0
                     record["installed_passes"] = report.get("passes", [])
                     save()
@@ -218,7 +239,7 @@ def make_policy(*args, **kwargs):
                     setup_pause_s += time.perf_counter() - setup_start
                 finally:
                     policy._get_action_chunk = chunk
-            if ARM != "eager":
+            if not eager_backend:
                 torch.compiler.cudagraph_mark_step_begin()
             start, end = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
             start.record()
@@ -267,7 +288,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler"}:
+    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
