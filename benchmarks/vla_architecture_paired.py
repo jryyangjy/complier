@@ -25,7 +25,9 @@ def main():
     p.add_argument("--steps",type=int,choices=[1,10],required=True)
     p.add_argument("--request-region",action="store_true")
     p.add_argument("--diagnostic",type=Path)
-    p.add_argument("--single-arm",choices=["native","per_step_exact","loop_exact","request_hoist","request_layout","request_arena","ir_loop","ir_step","native_control"])
+    p.add_argument("--single-arm",choices=["native","per_step_exact","loop_exact","request_hoist","request_layout","request_arena","ir_loop","ir_step","native_control","final_compiled","final_exact"])
+    p.add_argument("--all-recorded",action="store_true",help="Use all recorded chunks from each expected suite case")
+    p.add_argument("--extra-replay",type=Path,action="append",default=[])
     p.add_argument("--compile-on-diagnostic",action="store_true")
     args=p.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
@@ -33,15 +35,21 @@ def main():
     torch.backends.cudnn.allow_tf32=False
     files=[]
     # Fixed before testing; include the difficult task 5, not just successes.
-    for task in range(6):
-        root=args.replay/"seed_44"/f"task_{task}"/"eager"
+    roots=[(args.replay,s,t) for s in (44,45) for t in range(10)] if args.all_recorded else [(args.replay,44,t) for t in range(6)]
+    if args.extra_replay:
+        assert args.all_recorded
+        roots.extend((p,46,t) for p in args.extra_replay for t in range(10))
+    for replay,seed,task in roots:
+        root=replay/f"seed_{seed}"/f"task_{task}"/"eager"
         meta=json.loads((root/"flowspec_demo_metrics.json").read_text())
         assert meta["evaluation_completed"] and meta["reference_math"]=={"matmul_tf32":False,"cudnn_tf32":False}
         candidates=sorted((root/"calibration").glob("chunk_*.pt"))
-        assert len(candidates)>=2,root
-        # Fixed beginning/middle/end coverage, up to four snapshots per task.
-        ids=sorted({0,len(candidates)//3,2*len(candidates)//3,len(candidates)-1})
-        files.extend(candidates[i] for i in ids)
+        assert len(candidates)>=(1 if args.all_recorded else 2),root
+        if args.all_recorded:
+            files.extend(candidates)
+        else:
+            ids=sorted({0,len(candidates)//3,2*len(candidates)//3,len(candidates)-1})
+            files.extend(candidates[i] for i in ids)
     if args.diagnostic is not None:
         files.append(args.diagnostic)
     if args.compile_on_diagnostic:
@@ -56,6 +64,8 @@ def main():
         exact_base={"graph_passes":[],"denoise":{"compile":False,"cudagraph":False,"cudagraph_scope":"per-unit"},"architecture":{"prefix_graph":True,"camera_body":True}}
         raw={
             "native":proposals["fast_arch_plan"],
+            "final_compiled":proposals["fast_request_region"],
+            "final_exact":proposals["fast_request_exact"],
             "per_step_exact":{**exact_base,"architecture":{**exact_base["architecture"],"exact_action":True}},
             "loop_exact":exact_base,
             "request_hoist":exact_base,
@@ -143,6 +153,12 @@ def main():
                     outs=[predict(i) for i in range(len(data))]
                     errs=[float((x.float()-y.float()).abs().max()) if x.shape==y.shape and torch.isfinite(x).all() else None for x,y in zip(outs,refs)]
                     row["errors"]=errs
+                    horizon=int(policy.config.n_action_steps)
+                    assert 0<horizon<=refs[0].shape[1]
+                    row["executed_horizon"]=horizon
+                    row["horizon_errors"]=[float((x[:,:horizon].float()-y[:,:horizon].float()).abs().max()) if e is not None else None for x,y,e in zip(outs,refs,errs)]
+                    row["horizon_pass_count"]=sum(e is not None and e<=.03 for e in row["horizon_errors"])
+                    row["full_pass_count"]=sum(e is not None and e<=.03 for e in errs)
                     row["gate_pass"]=all(e is not None and e<=.03 for e in errs)
                     row["bit_exact"]=all(e==0 for e in errs)
                     torch.cuda.reset_peak_memory_stats()
