@@ -31,7 +31,31 @@ def main():
     assert full==50 and horizon==args.steps
     original_step=model.denoise_step
     traces={}
+    module_logs={}
     active={"name":None}
+    def add_hook(name,module):
+        def hook(_module,_inputs,output):
+            if active["name"] not in ("full","short_10"):
+                return
+            if torch.is_tensor(output):
+                module_logs.setdefault(active["name"],{}).setdefault(name,[]).append(
+                    output.detach().float().cpu().clone()
+                )
+        return module.register_forward_hook(hook)
+    handles=[]
+    for name in ("action_in_proj","action_time_mlp_in","action_time_mlp_out","action_out_proj"):
+        handles.append(add_hook("model."+name,getattr(model,name)))
+    for layer_idx,layer in enumerate(model.vlm_with_expert.lm_expert.layers):
+        for name,module in (
+            ("input_norm",layer.input_layernorm),
+            ("q_proj",layer.self_attn.q_proj),
+            ("k_proj",layer.self_attn.k_proj),
+            ("v_proj",layer.self_attn.v_proj),
+            ("o_proj",layer.self_attn.o_proj),
+            ("post_norm",layer.post_attention_layernorm),
+            ("mlp",layer.mlp),
+        ):
+            handles.append(add_hook(f"expert.{layer_idx}.{name}",module))
     def traced_step(*a,**kw):
         x=kw.get("x_t", a[0] if a else None)
         x_cpu=x.detach().float().cpu().clone() if torch.is_tensor(x) else None
@@ -93,8 +117,29 @@ def main():
         torch.cuda.synchronize()
         restored=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
     model.denoise_step=original_step
+    for handle in handles:
+        handle.remove()
+    module_diffs=[]
+    full_logs=module_logs.get("full",{})
+    short_logs=module_logs.get("short_10",{})
+    for name in sorted(set(full_logs)&set(short_logs)):
+        a_list,b_list=full_logs[name],short_logs[name]
+        if len(a_list)!=len(b_list):
+            module_diffs.append({"module":name,"full_calls":len(a_list),"short_calls":len(b_list)})
+            continue
+        max_err=0.0
+        for a,b in zip(a_list,b_list):
+            if a.ndim>=3 and b.ndim>=3 and a.shape[0]==b.shape[0] and a.shape[2:]==b.shape[2:] and a.shape[1]>=actual_horizon and b.shape[1]>=actual_horizon:
+                d=(a[:,:actual_horizon]-b[:,:actual_horizon]).abs()
+            elif a.shape==b.shape:
+                d=(a-b).abs()
+            else:
+                continue
+            max_err=max(max_err,float(d.max()))
+        module_diffs.append({"module":name,"max_abs":max_err})
     result={
       "sample":str(args.sample),"task_id":item.get("task_id"),"chunk_index":item.get("chunk_index"),
+      "module_diffs":sorted(module_diffs,key=lambda x:x.get("max_abs",0),reverse=True),
       "full_shape":list(full_out.shape),
       "controller_horizon":actual_horizon,
       "noise_prefix_bit_exact":True,
