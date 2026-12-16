@@ -346,7 +346,45 @@ def self_test():
     assert prefix.dtype == torch.bfloat16
     undo()
     assert dummy.vlm_with_expert.eager_attention_forward == original
-    print("executed-horizon + action-attention precision self-test PASS", flush=True)
+
+    class _SelfAttention:
+        def __init__(self):
+            self.q_proj = torch.nn.Linear(2, 2, bias=False).to(torch.bfloat16)
+            self.k_proj = torch.nn.Linear(2, 2, bias=False).to(torch.bfloat16)
+            self.v_proj = torch.nn.Linear(2, 2, bias=False).to(torch.bfloat16)
+
+    class _Layer:
+        def __init__(self):
+            self.self_attn = _SelfAttention()
+
+    class _Expert:
+        def __init__(self):
+            self.layers = [_Layer(), _Layer()]
+
+    class _VLMWithExpert:
+        def __init__(self):
+            self.lm_expert = _Expert()
+
+    class _QKVModel:
+        def __init__(self):
+            self.vlm_with_expert = _VLMWithExpert()
+
+    qkv_model = _QKVModel()
+    qkv_modules = [
+        module
+        for layer in qkv_model.vlm_with_expert.lm_expert.layers
+        for module in (
+            layer.self_attn.q_proj,
+            layer.self_attn.k_proj,
+            layer.self_attn.v_proj,
+        )
+    ]
+    assert all(module.weight.dtype == torch.bfloat16 for module in qkv_modules)
+    qkv_undo = install_fp32_action_qkv(qkv_model)
+    assert all(module.weight.dtype == torch.float32 for module in qkv_modules)
+    qkv_undo()
+    assert all(module.weight.dtype == torch.bfloat16 for module in qkv_modules)
+    print("executed-horizon + action-QKV precision + rollback self-test PASS", flush=True)
 
 
 if __name__ == "__main__":
