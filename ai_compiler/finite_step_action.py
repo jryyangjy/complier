@@ -233,7 +233,7 @@ def self_test():
         a = action_in(x)
         te = create_sinusoidal_pos_embedding(
             t, hidden, 4e-3, 4.0, device=t.device
-        ).unsqueeze(1).expand_as(a)
+        ).to(dtype=a.dtype).unsqueeze(1).expand_as(a)
         ref = time_out(F.silu(time_in(torch.cat((a, te), dim=-1))))
         out, pad, att = lowered.forward_step(x, index)
         torch.testing.assert_close(out, ref, atol=2e-5, rtol=2e-5)
