@@ -64,6 +64,7 @@ def main():
     parser.add_argument("--action-expert-fp32", action="store_true")
     parser.add_argument("--fp32-attention", action="store_true")
     parser.add_argument("--fp32-qkv", action="store_true")
+    parser.add_argument("--compare-native-qkv", action="store_true")
     parser.add_argument("--exact-vlm-prefix", action="store_true")
     parser.add_argument("--grouped-preheader", choices=("off", "eager", "compiled"), default="off")
     args = parser.parse_args()
@@ -178,6 +179,26 @@ def main():
         tmp.replace(args.output)
 
     with torch.inference_mode():
+        native_refs = None
+        if args.compare_native_qkv:
+            if not args.fp32_qkv:
+                raise ValueError("--compare-native-qkv requires --fp32-qkv")
+            native_arch = dict(base.architecture)
+            native_arch.pop("action_qkv_fp32", None)
+            native_plan_dict = base.to_dict()
+            native_plan_dict["architecture"] = native_arch
+            native_plan = CompilePlan.from_dict(native_plan_dict)
+            assert not native_plan.validate(), native_plan.validate()
+            _, native_cleanup, native_prefix_cleanup = install_plan(native_plan)
+            try:
+                native_refs = [predict(i) for i in range(len(data))]
+            finally:
+                if native_prefix_cleanup is not None:
+                    native_prefix_cleanup()
+                native_cleanup()
+            torch.cuda.synchronize()
+            torch.cuda.empty_cache()
+
         # Full-chunk exact B4 reference; the action prefix is the only output
         # consumed under the frozen 10-step LIBERO controller protocol.
         policy.config.n_action_steps = original_horizon
@@ -198,6 +219,31 @@ def main():
                 ref_prefix_cleanup()
             ref_cleanup()
         assert all(x.shape[1] == full_chunk and torch.isfinite(x).all() for x in refs)
+        if native_refs is not None:
+            native_diffs = [(a.float() - n.float()).abs() for a, n in zip(refs, native_refs)]
+            native_prefix_diffs = [d[:, :original_horizon] for d in native_diffs]
+            native_sample_max = [float(d.max()) for d in native_prefix_diffs]
+            native_all = torch.cat([d.flatten() for d in native_diffs])
+            native_prefix_all = torch.cat([d.flatten() for d in native_prefix_diffs])
+            result["native_qkv_full_reference_drift"] = {
+                "samples": len(native_refs),
+                "max_abs": max(float(d.max()) for d in native_diffs),
+                "p99_abs": percentile(native_all.tolist(), 0.99),
+                "mean_abs": float(native_all.mean()),
+                "consumed_prefix_max_abs": max(native_sample_max),
+                "consumed_prefix_p99_abs": percentile(native_prefix_all.tolist(), 0.99),
+                "consumed_prefix_mean_abs": float(native_prefix_all.mean()),
+                "prefix_pass_at_tolerance": sum(x <= args.tol for x in native_sample_max),
+                "prefix_total": len(native_sample_max),
+                "worst_samples": sorted(
+                    [
+                        {"sample": str(files[i]), "max_abs": native_sample_max[i]}
+                        for i in range(len(files))
+                    ],
+                    key=lambda x: x["max_abs"],
+                    reverse=True,
+                )[:10],
+            }
 
         baseline_arm_key = (
             "B4_strong_exact_vlm_grouped"
@@ -282,6 +328,20 @@ def main():
                     "setup_s": time.perf_counter() - setup_start,
                     "compile_report": report,
                 }
+                if native_refs is not None:
+                    native_prefix_errors = [
+                        float(
+                            (out[:, :original_horizon].float()
+                             - native_ref[:, :original_horizon].float()).abs().max()
+                        )
+                        for out, native_ref in zip(outs, native_refs)
+                    ]
+                    row["native_full_prefix_max_abs"] = max(native_prefix_errors)
+                    row["native_full_prefix_p99_abs"] = percentile(native_prefix_errors, 0.99)
+                    row["native_full_prefix_pass"] = sum(
+                        e <= args.tol for e in native_prefix_errors
+                    )
+                    row["native_full_prefix_total"] = len(native_prefix_errors)
             finally:
                 if prefix_cleanup is not None:
                     prefix_cleanup()
