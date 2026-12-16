@@ -248,6 +248,48 @@ def install_shape_preserving_attention(model, full_chunk=None):
     return cleanup
 
 
+def install_fp32_action_qkv_accum(model, layer_indices=None):
+    """Use FP32 accumulation for selected Q/K/V linears, then round back to native dtype."""
+    import torch.nn.functional as F
+
+    layers = model.vlm_with_expert.lm_expert.layers
+    selected = set(range(len(layers))) if layer_indices is None else {
+        int(index) for index in layer_indices
+    }
+    invalid = sorted(index for index in selected if index < 0 or index >= len(layers))
+    if invalid:
+        raise ValueError(f"action-QKV accumulation layer indices out of range: {invalid}")
+    restored = []
+    for layer_index, layer in enumerate(layers):
+        if layer_index not in selected:
+            continue
+        for module in (
+            layer.self_attn.q_proj,
+            layer.self_attn.k_proj,
+            layer.self_attn.v_proj,
+        ):
+            original_forward = module.forward
+            output_dtype = module.weight.dtype
+            weight_fp32 = module.weight.detach().float()
+            bias_fp32 = (
+                module.bias.detach().float() if module.bias is not None else None
+            )
+
+            def fp32_accum_forward(
+                x, _weight=weight_fp32, _bias=bias_fp32, _dtype=output_dtype
+            ):
+                return F.linear(x.float(), _weight, _bias).to(dtype=_dtype)
+
+            module.forward = fp32_accum_forward
+            restored.append((module, original_forward))
+
+    def cleanup():
+        for module, original_forward in restored:
+            module.forward = original_forward
+
+    return cleanup
+
+
 def install_fp32_action_qkv(model, layer_indices=None):
     """Upcast selected action-expert Q/K/V projections; preserve other BF16 layers."""
     layers = model.vlm_with_expert.lm_expert.layers
