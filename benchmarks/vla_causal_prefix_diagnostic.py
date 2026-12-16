@@ -16,6 +16,7 @@ def main():
     ap.add_argument("--compute-horizons",default="10,12,16,20,32")
     ap.add_argument("--action-expert-fp32",action="store_true")
     ap.add_argument("--fp32-attention",action="store_true")
+    ap.add_argument("--no-projection-padding",action="store_true")
     args=ap.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
@@ -81,7 +82,9 @@ def main():
         for compute_horizon in [int(x) for x in args.compute_horizons.split(",")]:
             assert actual_horizon <= compute_horizon <= full
             policy.config.n_action_steps=compute_horizon
-            stats,cleanup=install_executed_horizon(policy,model)
+            stats,cleanup=install_executed_horizon(
+                policy,model,preserve_projection_shape=not args.no_projection_padding
+            )
             try:
                 policy.reset()
                 active["name"]=f"short_{compute_horizon}"
@@ -153,6 +156,7 @@ def main():
       "expert_q_dtype":str(model.vlm_with_expert.lm_expert.layers[0].self_attn.q_proj.weight.dtype),
       "action_expert_fp32":args.action_expert_fp32,
       "fp32_attention":args.fp32_attention,
+      "projection_padding":not args.no_projection_padding,
       "noise_prefix_bit_exact":True,
       "rollback_max_abs":float((restored-full_out).abs().max()),
       "rollback_bit_exact":bool(torch.equal(restored,full_out)),
