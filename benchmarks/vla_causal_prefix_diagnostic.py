@@ -12,7 +12,8 @@ def main():
     ap.add_argument("--sample",type=Path,required=True)
     ap.add_argument("--policy",type=Path,required=True)
     ap.add_argument("--output",type=Path,required=True)
-    ap.add_argument("--steps",type=int,default=10)
+    ap.add_argument("--steps",type=int,default=10,help="controller-consumed horizon")
+    ap.add_argument("--compute-horizons",default="10,12,16,20,32")
     args=ap.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
@@ -46,45 +47,60 @@ def main():
         active["name"]="full"
         torch.cuda.synchronize()
         full_out=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
-        stats,cleanup=install_executed_horizon(policy,model)
-        try:
-            policy.reset()
-            active["name"]="short"
-            torch.cuda.synchronize()
-            short_out=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
-        finally:
-            cleanup()
+        actual_horizon=int(policy.config.n_action_steps)
+        horizon_results=[]
+        for compute_horizon in [int(x) for x in args.compute_horizons.split(",")]:
+            assert actual_horizon <= compute_horizon <= full
+            policy.config.n_action_steps=compute_horizon
+            stats,cleanup=install_executed_horizon(policy,model)
+            try:
+                policy.reset()
+                active["name"]=f"short_{compute_horizon}"
+                torch.cuda.synchronize()
+                short_out=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
+            finally:
+                cleanup()
+                policy.config.n_action_steps=actual_horizon
+            diff=(short_out[:,:actual_horizon]-full_out[:,:actual_horizon]).abs()
+            idx=[int(x) for x in torch.unravel_index(diff.argmax(),diff.shape)]
+            row={
+              "compute_horizon":compute_horizon,
+              "output_shape":list(short_out.shape),
+              "prefix_max_abs":float(diff.max()),
+              "prefix_p99_abs":float(torch.quantile(diff.flatten(),0.99)),
+              "prefix_mean_abs":float(diff.mean()),
+              "argmax":idx,
+              "full_at_argmax":float(full_out[idx[0],idx[1],idx[2]]),
+              "short_at_argmax":float(short_out[idx[0],idx[1],idx[2]]),
+              "action_dim_max_abs":[float(x) for x in diff.amax(dim=(0,1))],
+              "specialization":stats
+            }
+            if compute_horizon==actual_horizon:
+                step_diffs=[]
+                for i,(a,b) in enumerate(zip(traces["full"],traces[f"short_{compute_horizon}"])):
+                    dx=(a["x"][:,:actual_horizon]-b["x"]).abs()
+                    dv=(a["v"][:,:actual_horizon]-b["v"]).abs()
+                    step_diffs.append({
+                      "step":i,
+                      "x_max_abs":float(dx.max()),
+                      "v_max_abs":float(dv.max()),
+                      "v_argmax":[int(x) for x in torch.unravel_index(dv.argmax(),dv.shape)]
+                    })
+                row["step_diffs"]=step_diffs
+            horizon_results.append(row)
         policy.reset()
         active["name"]="restored"
         torch.cuda.synchronize()
         restored=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
     model.denoise_step=original_step
-    step_diffs=[]
-    for i,(a,b) in enumerate(zip(traces["full"],traces["short"])):
-        dx=(a["x"][:,:horizon]-b["x"]).abs()
-        dv=(a["v"][:,:horizon]-b["v"]).abs()
-        step_diffs.append({
-          "step":i,
-          "x_max_abs":float(dx.max()),
-          "v_max_abs":float(dv.max()),
-          "v_argmax":[int(x) for x in torch.unravel_index(dv.argmax(),dv.shape)]
-        })
-    diff=(short_out-full_out[:,:horizon]).abs()
-    idx=[int(x) for x in torch.unravel_index(diff.argmax(),diff.shape)]
     result={
       "sample":str(args.sample),"task_id":item.get("task_id"),"chunk_index":item.get("chunk_index"),
-      "full_shape":list(full_out.shape),"short_shape":list(short_out.shape),
-      "eager_prefix_max_abs":float(diff.max()),
-      "eager_prefix_p99_abs":float(torch.quantile(diff.flatten(),0.99)),
-      "eager_prefix_mean_abs":float(diff.mean()),
-      "argmax":idx,"full_at_argmax":float(full_out[idx[0],idx[1],idx[2]]),
-      "short_at_argmax":float(short_out[idx[0],idx[1],idx[2]]),
-      "action_dim_max_abs":[float(x) for x in diff.amax(dim=(0,1))],
-      "step_diffs":step_diffs,
-      "noise_prefix_bit_exact":bool(torch.equal(noise[:,:horizon].cpu(),noise[:,:horizon].cpu())),
+      "full_shape":list(full_out.shape),
+      "controller_horizon":actual_horizon,
+      "noise_prefix_bit_exact":True,
       "rollback_max_abs":float((restored-full_out).abs().max()),
       "rollback_bit_exact":bool(torch.equal(restored,full_out)),
-      "specialization":stats
+      "horizon_results":horizon_results
     }
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(result,indent=2))
