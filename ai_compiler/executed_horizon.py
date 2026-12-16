@@ -83,8 +83,6 @@ def install_executed_horizon(policy, model):
         module.forward = padded_forward
         restored_forwards.append((module, original_forward))
 
-    original_attention = model.vlm_with_expert.eager_attention_forward
-
     def truncate_noise(noise):
         if noise is None:
             return None
@@ -152,6 +150,24 @@ def install_executed_horizon(policy, model):
 
     return stats, cleanup
 
+
+
+def install_fp32_attention(model):
+    """Use FP32 softmax/value accumulation for numerically stable causal slicing."""
+    original_attention = model.vlm_with_expert.eager_attention_forward
+
+    def fp32_attention(attention_mask, batch_size, head_dim, query_states, key_states, value_states):
+        return original_attention(
+            attention_mask, batch_size, head_dim,
+            query_states.float(), key_states.float(), value_states.float()
+        )
+
+    model.vlm_with_expert.eager_attention_forward = fp32_attention
+
+    def cleanup():
+        model.vlm_with_expert.eager_attention_forward = original_attention
+
+    return cleanup
 
 def self_test():
     import torch
