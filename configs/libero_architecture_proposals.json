@@ -110,8 +110,8 @@
   "fast_executed_horizon": {
     "architecture": {
       "executed_horizon": "causal_truncate",
-      "action_attention_fp32": true,
-      "executed_horizon_steps": 10
+      "executed_horizon_steps": 10,
+      "action_qkv_fp32": true
     }
   },
   "fast_request_executed_horizon": {
@@ -135,8 +135,8 @@
       "camera_body": true,
       "request_region": "exact_layout",
       "executed_horizon": "causal_truncate",
-      "action_attention_fp32": true,
-      "executed_horizon_steps": 10
+      "executed_horizon_steps": 10,
+      "action_qkv_fp32": true
     }
   }
 }
