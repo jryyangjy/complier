@@ -33,7 +33,7 @@ if [[ "${FLOWSPEC_FP32_QKV:-0}" == "1" ]]; then
   EXTRA+=(--fp32-qkv)
 fi
 if [[ -n "${FLOWSPEC_FP32_QKV_LAYERS:-}" ]]; then
-  EXTRA+=(--fp32-qkv-layers "$FLOWSPEC_FP32_QKV_LAYERS")
+  EXTRA+=(--fp32-qkv-layers "${FLOWSPEC_FP32_QKV_LAYERS//:/,}")
 fi
 if [[ "${FLOWSPEC_SHAPE_PRESERVING_ATTENTION:-0}" == "1" ]]; then
   EXTRA+=(--shape-preserving-attention)
