@@ -158,13 +158,18 @@ def main():
             max_err=max(max_err,float(d.max()))
         module_diffs.append({"module":name,"max_abs":max_err})
     native_delta=None
+    native_delta_prefix=None
     if native_full_out is not None:
         native_delta=(full_out-native_full_out).abs()
+        native_delta_prefix=(full_out[:,:actual_horizon]-native_full_out[:,:actual_horizon]).abs()
     result={
       "sample":str(args.sample),"task_id":item.get("task_id"),"chunk_index":item.get("chunk_index"),
       "native_to_fp32_qkv_max_abs":float(native_delta.max()) if native_delta is not None else None,
       "native_to_fp32_qkv_p99_abs":float(torch.quantile(native_delta.flatten(),0.99)) if native_delta is not None else None,
       "native_to_fp32_qkv_mean_abs":float(native_delta.mean()) if native_delta is not None else None,
+      "native_to_fp32_qkv_prefix_max_abs":float(native_delta_prefix.max()) if native_delta_prefix is not None else None,
+      "native_to_fp32_qkv_prefix_p99_abs":float(torch.quantile(native_delta_prefix.flatten(),0.99)) if native_delta_prefix is not None else None,
+      "native_to_fp32_qkv_prefix_mean_abs":float(native_delta_prefix.mean()) if native_delta_prefix is not None else None,
       "module_diffs":sorted(module_diffs,key=lambda x:x.get("max_abs",0),reverse=True),
       "full_shape":list(full_out.shape),
       "controller_horizon":actual_horizon,
