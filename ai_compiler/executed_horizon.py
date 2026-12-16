@@ -153,6 +153,26 @@ def install_executed_horizon(policy, model, preserve_projection_shape=True):
 
 
 
+def install_fp32_action_qkv(model):
+    """Upcast only action-expert Q/K/V projections; preserve other BF16 layers."""
+    modules = []
+    for layer in model.vlm_with_expert.lm_expert.layers:
+        for module in (
+            layer.self_attn.q_proj,
+            layer.self_attn.k_proj,
+            layer.self_attn.v_proj,
+        ):
+            original_dtype = module.weight.dtype
+            if original_dtype != __import__("torch").float32:
+                module.float()
+                modules.append((module, original_dtype))
+
+    def cleanup():
+        for module, dtype in modules:
+            module.to(dtype=dtype)
+
+    return cleanup
+
 def install_fp32_attention(model):
     """Use FP32 softmax/value accumulation for numerically stable causal slicing."""
     original_attention = model.vlm_with_expert.eager_attention_forward
