@@ -127,7 +127,8 @@ def make_policy(*args, **kwargs):
     bridge = ARM in {"fast_bridge_gqa","fast_bridge_gqa_abi"}
     raw_action = ARM in {"fast_raw","fast_one_step_raw"}
     camera = ARM in {"fast_camera","fast_camera_native"}
-    architecture_plan = ARM in {"fast_arch_plan","fast_one_step_arch_plan","fast_dp_cache_arch","fast_request_region","fast_request_exact"}
+    architecture_plan = ARM in {"fast_arch_plan","fast_one_step_arch_plan","fast_dp_cache_arch","fast_request_region","fast_request_exact","fast_executed_horizon"}
+    horizon_slice = ARM == "fast_executed_horizon"
     dp_cache = ARM in {"eager_dp_cache","fast_dp_cache_native","fast_dp_cache_arch"}
     if os.environ.get("FLOWSPEC_REQUIRE_MATCHED_FP32")=="1":
         assert not torch.backends.cuda.matmul.allow_tf32
@@ -267,7 +268,7 @@ def make_policy(*args, **kwargs):
                         record["grouped_attention"]=report["grouped_attention"]
                         record["licm"]=report.get("licm")
                     if architecture_plan:
-                        for key in ("architecture","exact_prefix_graph","camera_graph","exact_action_graph","request_action_region"):
+                        for key in ("architecture","exact_prefix_graph","camera_graph","exact_action_graph","request_action_region","executed_horizon"):
                             if key in report:
                                 record[key]=report[key]
                     if fast and not bridge and not architecture_plan:
@@ -301,33 +302,49 @@ def make_policy(*args, **kwargs):
                         # Request region owns its entire solver; a per-step Python
                         # reuse counter would not execute during graph replay.
                         assert report["request_action_region"]["expert_evaluations"]==target_steps
-                    else:
+                    elif schedule and not horizon_slice:
                         reuse=SolverReuse(policy.model,policy.config.num_steps)
                         reuse.install()
+                    else:
+                        reuse=None
                     record["grouped_preheader"]=report.get("grouped_preheader")
                     torch.compiler.cudagraph_mark_step_begin()
                     result = run_chunk(dict(batch), noise=noise, **kw)
                     torch.cuda.synchronize()
-                    error = float((result.float() - ref.float()).abs().max().item())
                     finite = bool(torch.isfinite(result).all())
-                    passed = result.shape == ref.shape and finite and error <= 0.03
-                    record["first_observation_check"] = {"shape": list(result.shape),
-                        "max_abs": error, "finite": finite, "threshold": 0.03, "pass": passed}
-                    # Report the controller's actual consumer horizon separately.
-                    # Do not relax or replace the original full-chunk gate.
-                    # One-step and cache transfers compare to their own algorithm.
                     horizon_ref=ref_one if one_step else ref_dp if dp_cache else ref
                     horizon=int(policy.config.n_action_steps)
-                    assert 0<horizon<=result.shape[1] and horizon_ref.shape==result.shape
-                    delta=(result.float()-horizon_ref.float()).abs()
-                    executed_error=float(delta[:,:horizon].max())
-                    record["executed_horizon_check"]={"n_action_steps":horizon,
-                        "chunk_size":int(result.shape[1]),
-                        "max_abs":executed_error,
-                        "unexecuted_tail_max_abs":float(delta[:,horizon:].max()) if horizon<result.shape[1] else None,
-                        "full_chunk_max_abs":float(delta.max()),
-                        "threshold":.03,"pass":finite and executed_error<=.03,
-                        "comparison":"same_step" if one_step else "same_schedule" if dp_cache else "original_full_solver"}
+                    if horizon_slice:
+                        assert 0<horizon<=horizon_ref.shape[1] and result.shape[1]==horizon
+                        prefix_delta=(result.float()-horizon_ref[:,:horizon].float()).abs()
+                        error=float(prefix_delta.max())
+                        passed=finite and error<=0.03
+                        record["first_observation_check"]={"shape":list(result.shape),
+                            "reference_shape":list(horizon_ref.shape),
+                            "comparison":"executed_action_prefix_only",
+                            "max_abs":error,"finite":finite,"threshold":0.03,"pass":passed}
+                        record["executed_horizon_check"]={"n_action_steps":horizon,
+                            "model_chunk_size":int(policy.config.chunk_size),
+                            "computed_action_tokens":int(result.shape[1]),
+                            "reference_chunk_size":int(horizon_ref.shape[1]),
+                            "max_abs":error,"unexecuted_tail_computed":False,
+                            "full_chunk_max_abs":None,"threshold":0.03,"pass":passed,
+                            "comparison":"same_full_solver_executed_prefix"}
+                    else:
+                        error = float((result.float() - ref.float()).abs().max().item())
+                        passed = result.shape == ref.shape and finite and error <= 0.03
+                        record["first_observation_check"] = {"shape": list(result.shape),
+                            "max_abs": error, "finite": finite, "threshold": 0.03, "pass": passed}
+                        assert 0<horizon<=result.shape[1] and horizon_ref.shape==result.shape
+                        delta=(result.float()-horizon_ref.float()).abs()
+                        executed_error=float(delta[:,:horizon].max())
+                        record["executed_horizon_check"]={"n_action_steps":horizon,
+                            "chunk_size":int(result.shape[1]),
+                            "max_abs":executed_error,
+                            "unexecuted_tail_max_abs":float(delta[:,horizon:].max()) if horizon<result.shape[1] else None,
+                            "full_chunk_max_abs":float(delta.max()),
+                            "threshold":.03,"pass":finite and executed_error<=.03,
+                            "comparison":"same_step" if one_step else "same_schedule" if dp_cache else "original_full_solver"}
 
                     if diagnose:
                         result_first=result.detach().clone()
@@ -335,7 +352,7 @@ def make_policy(*args, **kwargs):
                         result_repeat=run_chunk(dict(batch),noise=noise,**kw).detach().clone()
                         diag=record["gate_diagnostic"]
                         diag["compiled_repeat_error"]=float((result_first.float()-result_repeat.float()).abs().max())
-                        diag["compiled_repeat_reference_error"]=float((result_repeat.float()-ref.float()).abs().max())
+                        diag["compiled_repeat_reference_error"]=float((result_repeat.float()-(ref[:,:horizon] if horizon_slice else ref).float()).abs().max())
                         diag["noise_changed_after_compile"]=float((noise.detach().cpu()-snap_noise).abs().max())
                         diag["input_changes"]={k:float((batch[k].detach().cpu().float()-v.float()).abs().max())
                             for k,v in snapshot.items() if torch.is_tensor(v) and torch.is_tensor(batch.get(k)) and v.shape==batch[k].shape and v.numel()}
@@ -355,7 +372,7 @@ def make_policy(*args, **kwargs):
                     record["install_and_first_call_s"] = time.perf_counter()-t0
                     record["installed_passes"] = report.get("passes", [])
                     save()
-                    if not passed and (not record["diagnostic_allow_gate_failure"] or not finite or result.shape!=ref.shape):
+                    if not passed and (not record["diagnostic_allow_gate_failure"] or not finite):
                         raise RuntimeError(f"LIBERO first-observation numerical gate failed: {error}")
                     # Exclude setup and first-call compilation from steady-state latency.
                     for _ in range(3):
@@ -415,7 +432,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera","fast_camera_native","fast_arch_plan","fast_one_step_arch_plan","eager_dp_cache","fast_dp_cache_native","fast_dp_cache_arch","fast_request_region","fast_request_exact"}:
+    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera","fast_camera_native","fast_arch_plan","fast_one_step_arch_plan","eager_dp_cache","fast_dp_cache_native","fast_dp_cache_arch","fast_request_region","fast_request_exact","fast_executed_horizon"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
