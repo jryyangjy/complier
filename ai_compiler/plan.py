@@ -504,14 +504,13 @@ class CompilePlan:
             if executed_horizon not in ("off","causal_truncate"):
                 problems.append("invalid architecture.executed_horizon")
             if executed_horizon=="causal_truncate":
-                if (self.graph_passes or self.denoise.compile or self.denoise.cudagraph
-                        or self.denoise.cudagraph_scope!="per-unit"
+                if (self.denoise.cudagraph_scope!="per-unit"
                         or self.attention_qk_dtype!="fp32"):
-                    problems.append("executed_horizon requires original uncompiled action expert, FP32 attention, and per-unit scope")
+                    problems.append("executed_horizon requires per-unit denoise scope and FP32 attention")
                 if (a.get("exact_action") or a.get("request_region","off") not in ("off","exact_layout")
                         or a.get("grouped_preheader","off")!="off"
                         or a.get("finite_step_action","off")!="off"):
-                    problems.append("executed_horizon permits only request_region=off/exact_layout and is exclusive with exact_action, compiled request_region, grouped_preheader, and finite_step_action")
+                    problems.append("executed_horizon permits request_region=off/exact_layout and is exclusive with exact_action, compiled request_region, grouped_preheader, and finite_step_action")
             region=a.get("request_region","off")
             if region not in ("off","compiled","exact_layout"):
                 problems.append("invalid architecture.request_region")
