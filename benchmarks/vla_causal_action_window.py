@@ -146,15 +146,24 @@ def main():
         _, ref_report, ref_cleanup = execute_plan(policy, *get_inputs(0), base)
         try:
             refs = [predict(i) for i in range(len(data))]
+            for i in range(min(10, len(data))):
+                predict(i)
+            ref_times = [predict(i, timed=True) for _ in range(3) for i in range(len(data))]
+            baseline_pre = {
+                "p50_gpu_ms": statistics.median([x[1] for x in ref_times]),
+                "p95_gpu_ms": percentile([x[1] for x in ref_times], 0.95),
+                "p50_wall_ms": statistics.median([x[2] for x in ref_times]),
+                "p95_wall_ms": percentile([x[2] for x in ref_times], 0.95),
+            }
         finally:
             ref_cleanup()
         assert all(x.shape[1] == full_chunk and torch.isfinite(x).all() for x in refs)
 
-        result["arms"]["B4_request_region_exact"] = {
+        result["arms"]["B4_verified_best_plan"] = {
             "samples": len(data),
             "output_chunk": full_chunk,
-            "p50_prefix_reference_only": True,
-            "bit_exact_reference": True,
+            "compile_report": ref_report,
+            "baseline_pre": baseline_pre,
         }
         save()
 
@@ -231,22 +240,31 @@ def main():
             save()
             print(json.dumps({f"H{horizon}": row}, default=str), flush=True)
 
-    baseline = result["arms"]["B4_request_region_exact"]
-    # Timing reference is separately measured under the same exact B4 plan.
+    # Re-measure the verified B4 plan after B5 to control for clock / thermal
+    # drift. Use the mean of pre/post medians as the paired reference.
     policy.config.n_action_steps = original_horizon
     _, _, cleanup = execute_plan(policy, *get_inputs(0), base)
     try:
         for i in range(min(10, len(data))):
             predict(i)
         times = [predict(i, timed=True) for _ in range(3) for i in range(len(data))]
-        baseline["p50_gpu_ms"] = statistics.median([x[1] for x in times])
-        baseline["p95_gpu_ms"] = percentile([x[1] for x in times], 0.95)
-        baseline["p50_wall_ms"] = statistics.median([x[2] for x in times])
-        baseline["p95_wall_ms"] = percentile([x[2] for x in times], 0.95)
+        baseline_post = {
+            "p50_gpu_ms": statistics.median([x[1] for x in times]),
+            "p95_gpu_ms": percentile([x[1] for x in times], 0.95),
+            "p50_wall_ms": statistics.median([x[2] for x in times]),
+            "p95_wall_ms": percentile([x[2] for x in times], 0.95),
+        }
     finally:
         cleanup()
         torch.cuda.synchronize()
         torch.cuda.empty_cache()
+
+    baseline = result["arms"]["B4_verified_best_plan"]
+    baseline["baseline_post"] = baseline_post
+    for metric in ("p50_gpu_ms", "p95_gpu_ms", "p50_wall_ms", "p95_wall_ms"):
+        baseline[metric] = 0.5 * (
+            baseline["baseline_pre"][metric] + baseline_post[metric]
+        )
 
     result["incremental_vs_B4"] = {
         k: 1.0 - row["p50_gpu_ms"] / baseline["p50_gpu_ms"]
