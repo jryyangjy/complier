@@ -1169,6 +1169,20 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             from .grouped_attention import install_grouped_attention
             report["grouped_attention"] = install_grouped_attention(model, grouped_attention)
 
+        # Precision-stable action attention is a plan-level choice shared by
+        # the full-chunk baseline and causal-prefix specialization. It upcasts
+        # V only for short action-query attention; multimodal prefix prefill
+        # remains on its original path.
+        if architecture.get("action_attention_fp32", False):
+            from .executed_horizon import install_fp32_attention
+            action_query_limit = int(model.config.chunk_size)
+            undo = install_fp32_attention(model)
+            _architecture_cleanups.append(undo)
+            report["action_attention_fp32"] = {
+                "enabled": True,
+                "action_query_limit": action_query_limit,
+            }
+
         # VLA action-consumer slicing must be installed BEFORE denoise FX
         # capture / torch.compile so the compiler sees the executed horizon H,
         # not the training chunk C. The pass restores C on rollback.
