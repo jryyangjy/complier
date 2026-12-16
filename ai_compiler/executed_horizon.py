@@ -49,6 +49,53 @@ def install_executed_horizon(policy, model):
     original_chunk = full_chunk
     state = {"active": False}
 
+    # Keep the BF16 GEMM row count identical to the full-chunk reference while
+    # trimming the quadratic attention itself to HxH. This prevents cuBLAS from
+    # selecting a different BF16 kernel for H versus C rows, which otherwise
+    # causes shape-dependent rounding drift in the action prefix.
+    import torch
+    import torch.nn.functional as F
+
+    expert = model.vlm_with_expert.lm_expert
+    projection_modules = [
+        model.action_in_proj,
+        model.action_time_mlp_in,
+        model.action_time_mlp_out,
+        model.action_out_proj,
+        *[m for m in expert.modules() if isinstance(m, torch.nn.Linear)],
+    ]
+    restored_forwards = []
+    seen = set()
+    for module in projection_modules:
+        if id(module) in seen:
+            continue
+        seen.add(id(module))
+        original_forward = module.forward
+
+        def padded_forward(x, *args, _original=original_forward, **kwargs):
+            if x.ndim >= 3 and x.shape[1] < full_chunk:
+                seq_len = x.shape[1]
+                x = F.pad(x, (0, 0, 0, full_chunk - seq_len))
+                y = _original(x, *args, **kwargs)
+                return y[:, :seq_len]
+            return _original(x, *args, **kwargs)
+
+        module.forward = padded_forward
+        restored_forwards.append((module, original_forward))
+
+    # Attention logits/probabilities are accumulated in FP32. The baseline
+    # eager path already upcasts Q/K; upcasting V keeps the softmax/value
+    # product independent of the reduced attention matrix shape.
+    original_attention = model.vlm_with_expert.eager_attention_forward
+
+    def fp32_attention(attention_mask, batch_size, head_dim, query_states, key_states, value_states):
+        return original_attention(
+            attention_mask, batch_size, head_dim,
+            query_states.float(), key_states.float(), value_states.float()
+        )
+
+    model.vlm_with_expert.eager_attention_forward = fp32_attention
+
     def truncate_noise(noise):
         if noise is None:
             return None
@@ -99,6 +146,8 @@ def install_executed_horizon(policy, model):
         "token_reduction": 1.0 - horizon / full_chunk,
         "self_attention_pair_reduction": 1.0 - (horizon * horizon) / (full_chunk * full_chunk),
         "causal_mask_verified": True,
+        "projection_padding_length": full_chunk,
+        "attention_accumulation_dtype": "float32",
         "solver_steps_preserved": int(model.config.num_steps),
         "expert_weights_changed": False,
         "action_weights_changed": False,
@@ -107,6 +156,9 @@ def install_executed_horizon(policy, model):
 
     def cleanup():
         model.sample_actions = original_sample
+        model.vlm_with_expert.eager_attention_forward = original_attention
+        for module, original_forward in restored_forwards:
+            module.forward = original_forward
         model.config.chunk_size = original_chunk
         if hasattr(model, "_flowspec_executed_horizon"):
             delattr(model, "_flowspec_executed_horizon")
