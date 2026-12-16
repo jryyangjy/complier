@@ -57,7 +57,7 @@ PY
   --all-recorded \
   --exact-vlm-prefix \
   --grouped-preheader compiled \
-  --horizons 10,16 \
+  --horizons "${FLOWSPEC_HORIZONS:-10,16}" \
   --tol 0.03 \
   ${FLOWSPEC_ACTION_EXPERT_FP32:+--action-expert-fp32} \
   ${FLOWSPEC_FP32_ATTENTION:+--fp32-attention} \
