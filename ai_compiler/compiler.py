@@ -996,7 +996,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         problems = plan.validate()
         if problems:
             raise ValueError("illegal architecture plan: " + "; ".join(problems))
-        noncomposable_architecture = set(architecture) - {"action_attention_fp32", "executed_horizon", "executed_horizon_steps"}
+        noncomposable_architecture = set(architecture) - {"action_attention_fp32", "action_qkv_fp32", "executed_horizon", "executed_horizon_steps"}
         if (fuse_prefix_bridge or prune_prefix_abi or hoist_request_condition
                 or extend_licm_transport or grouped_attention != "off"
                 or (grouped_preheader != "off" and noncomposable_architecture)):
@@ -1171,6 +1171,15 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             assert plan.attention_qk_dtype == "fp32"
             from .grouped_attention import install_grouped_attention
             report["grouped_attention"] = install_grouped_attention(model, grouped_attention)
+
+        if architecture.get("action_qkv_fp32", False):
+            from .executed_horizon import install_fp32_action_qkv
+            undo = install_fp32_action_qkv(model)
+            _architecture_cleanups.append(undo)
+            report["action_qkv_fp32"] = {
+                "enabled": True,
+                "modules": 3 * len(model.vlm_with_expert.lm_expert.layers),
+            }
 
         # Precision-stable action attention is a plan-level choice shared by
         # the full-chunk baseline and causal-prefix specialization. It upcasts
