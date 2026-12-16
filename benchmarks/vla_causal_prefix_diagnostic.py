@@ -30,10 +30,12 @@ def main():
     policy.config.device="cuda"
     model=policy.model
     native_full_out=None
-    if args.fp32_qkv and not args.action_expert_fp32:
+    native_attention_out=None
+    if (args.fp32_qkv or args.fp32_attention) and not args.action_expert_fp32:
         with torch.inference_mode():
             policy.reset()
             native_full_out=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
+            native_attention_out=native_full_out.clone()
     if args.action_expert_fp32:
         model.vlm_with_expert.lm_expert.float()
     qkv_cleanup = install_fp32_action_qkv(model) if args.fp32_qkv else (lambda: None)
@@ -169,7 +171,13 @@ def main():
       "native_to_fp32_qkv_mean_abs":float(native_delta.mean()) if native_delta is not None else None,
       "native_to_fp32_qkv_prefix_max_abs":float(native_delta_prefix.max()) if native_delta_prefix is not None else None,
       "native_to_fp32_qkv_prefix_p99_abs":float(torch.quantile(native_delta_prefix.flatten(),0.99)) if native_delta_prefix is not None else None,
-      "native_to_fp32_qkv_prefix_mean_abs":float(native_delta_prefix.mean()) if native_delta_prefix is not None else None,
+      "native_to_fp32_qkv_prefix_mean_abs":float(native_delta_prefix.mean()) if native_delta_prefix is not None and args.fp32_qkv else None,
+      "native_to_fp32_attention_max_abs":float(native_delta.max()) if native_delta is not None and args.fp32_attention else None,
+      "native_to_fp32_attention_p99_abs":float(torch.quantile(native_delta.flatten(),0.99)) if native_delta is not None and args.fp32_attention else None,
+      "native_to_fp32_attention_mean_abs":float(native_delta.mean()) if native_delta is not None and args.fp32_attention else None,
+      "native_to_fp32_attention_prefix_max_abs":float(native_delta_prefix.max()) if native_delta_prefix is not None and args.fp32_attention else None,
+      "native_to_fp32_attention_prefix_p99_abs":float(torch.quantile(native_delta_prefix.flatten(),0.99)) if native_delta_prefix is not None and args.fp32_attention else None,
+      "native_to_fp32_attention_prefix_mean_abs":float(native_delta_prefix.mean()) if native_delta_prefix is not None and args.fp32_attention else None,
       "module_diffs":sorted(module_diffs,key=lambda x:x.get("max_abs",0),reverse=True),
       "full_shape":list(full_out.shape),
       "controller_horizon":actual_horizon,
