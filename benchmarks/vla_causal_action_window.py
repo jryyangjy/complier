@@ -21,7 +21,7 @@ import torch
 
 from ai_compiler.plan import CompilePlan
 from ai_compiler.compiler import execute_plan
-from ai_compiler.executed_horizon import install_fp32_attention
+from ai_compiler.executed_horizon import install_fp32_attention, install_fp32_action_qkv
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
 
 
@@ -64,6 +64,7 @@ def main():
     parser.add_argument("--tol", type=float, default=1e-4)
     parser.add_argument("--action-expert-fp32", action="store_true")
     parser.add_argument("--fp32-attention", action="store_true")
+    parser.add_argument("--fp32-qkv", action="store_true")
     args = parser.parse_args()
 
     assert torch.cuda.is_available()
@@ -78,6 +79,7 @@ def main():
     model = policy.model
     if args.action_expert_fp32:
         model.vlm_with_expert.lm_expert.float()
+    qkv_cleanup = install_fp32_action_qkv(model) if args.fp32_qkv else (lambda: None)
     attention_cleanup = install_fp32_attention(model) if args.fp32_attention else (lambda: None)
     model.config.num_steps = 10
     policy.config.num_steps = 10
@@ -133,6 +135,7 @@ def main():
         "solver_steps": int(model.config.num_steps),
         "action_expert_fp32": args.action_expert_fp32,
         "fp32_attention": args.fp32_attention,
+        "fp32_qkv": args.fp32_qkv,
         "action_expert_dtype": str(model.vlm_with_expert.lm_expert.layers[0].self_attn.q_proj.weight.dtype),
         "action_embedding_dtype": str(model.action_in_proj.weight.dtype),
         "tf32": {"matmul": False, "cudnn": False},
@@ -283,6 +286,7 @@ def main():
         for k, row in result["arms"].items() if k.startswith("B5_")
     }
     attention_cleanup()
+    qkv_cleanup()
     result["status"] = "COMPLETED"
     save()
     print(json.dumps({"incremental_vs_B4": result["incremental_vs_B4"]}, indent=2), flush=True)
