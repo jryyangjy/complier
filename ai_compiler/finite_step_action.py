@@ -138,23 +138,30 @@ def install_finite_step_action(model, captured_steps, max_abs_tolerance=0.03):
             f"> {max_abs_tolerance:.8g}"
         )
 
-    def sample_actions(*args, **kwargs):
+    def begin_request():
         if state["active"]:
-            raise RuntimeError("re-entrant SmolVLA sample_actions is unsupported")
+            raise RuntimeError("re-entrant SmolVLA action request is unsupported")
         state["active"] = True
         state["step"] = 0
         state["current_step"] = -1
+
+    def end_request(validate=True):
+        count = state["step"]
+        state["active"] = False
+        state["step"] = 0
+        state["current_step"] = -1
+        if validate and count != steps:
+            raise RuntimeError(f"solver executed {count} steps, expected {steps}")
+
+    def sample_actions(*args, **kwargs):
+        begin_request()
         try:
             result = original_sample(*args, **kwargs)
-            if state["step"] != steps:
-                raise RuntimeError(
-                    f"solver executed {state['step']} steps, expected {steps}"
-                )
+            end_request(validate=True)
             return result
         finally:
-            state["active"] = False
-            state["step"] = 0
-            state["current_step"] = -1
+            if state["active"]:
+                end_request(validate=False)
 
     def denoise_step(prefix_pad_masks, past_key_values, x_t, timestep, *args, **kwargs):
         if state["active"]:
@@ -174,6 +181,8 @@ def install_finite_step_action(model, captured_steps, max_abs_tolerance=0.03):
     model.denoise_step = denoise_step
     model.embed_suffix = embed_suffix
     model._flowspec_finite_step_action = lowered
+    model._flowspec_begin_action_request = begin_request
+    model._flowspec_end_action_request = end_request
 
     chunk = int(model.config.chunk_size)
     old_macs = chunk * (action_dim * h + 2 * h * h)
@@ -200,8 +209,10 @@ def install_finite_step_action(model, captured_steps, max_abs_tolerance=0.03):
         model.sample_actions = original_sample
         model.denoise_step = original_step
         model.embed_suffix = original_suffix
-        if hasattr(model, "_flowspec_finite_step_action"):
-            delattr(model, "_flowspec_finite_step_action")
+        for name in ("_flowspec_finite_step_action", "_flowspec_begin_action_request",
+                     "_flowspec_end_action_request"):
+            if hasattr(model, name):
+                delattr(model, name)
 
     return stats, cleanup
 
