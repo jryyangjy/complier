@@ -212,6 +212,8 @@ def main():
                     "prefix_equivalence_pass": sum(e <= args.tol for e in errors),
                     "prefix_equivalence_total": len(errors),
                     "prefix_equivalence": all(e <= args.tol for e in errors),
+                    "prefix_strict_pass_1e4": sum(e <= 1e-4 for e in errors),
+                    "prefix_strict_total": len(errors),
                     "bit_exact_prefix": all(e == 0.0 for e in errors),
                     "prefix_max_abs": max(errors),
                     "prefix_p99_abs": percentile(errors, 0.99),
