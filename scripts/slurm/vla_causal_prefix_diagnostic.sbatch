@@ -16,8 +16,13 @@ export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 export PYTHONPATH="$RUN/code:$FLOWSPEC_HOME/third_party/lerobot/src:${PYTHONPATH:-}"
 cd "$RUN/code"
 "$V" -m py_compile ai_compiler/executed_horizon.py benchmarks/vla_causal_prefix_diagnostic.py
+EXTRA=()
+if [[ "${FLOWSPEC_ACTION_EXPERT_FP32:-0}" == "1" ]]; then
+  EXTRA+=(--action-expert-fp32)
+fi
 "$V" benchmarks/vla_causal_prefix_diagnostic.py \
   --sample "$SAMPLE" \
   --policy "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
   --steps 10 \
+  "${EXTRA[@]}" \
   --output "$RUN/eager_prefix_diagnostic.json"
