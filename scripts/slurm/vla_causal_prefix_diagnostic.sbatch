@@ -32,6 +32,9 @@ fi
 if [[ "${FLOWSPEC_FP32_QKV:-0}" == "1" ]]; then
   EXTRA+=(--fp32-qkv)
 fi
+if [[ "${FLOWSPEC_SHAPE_PRESERVING_ATTENTION:-0}" == "1" ]]; then
+  EXTRA+=(--shape-preserving-attention)
+fi
 "$V" benchmarks/vla_causal_prefix_diagnostic.py \
   --sample "$SAMPLE" \
   --policy "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
