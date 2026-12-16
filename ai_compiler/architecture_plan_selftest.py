@@ -30,7 +30,7 @@ def main():
         {"architecture":{"finite_step_action":"affine"},
          "prefill":{"compile":False,"vision":"off"},
          "denoise":{"compile":True,"cudagraph":False,"cudagraph_scope":"per-unit"}},
-        {"architecture":{"finite_step_action":"affine","request_region":"exact_layout"},
+        {"architecture":{"finite_step_action":"affine","request_region":"compiled"},
          "prefill":{"compile":False,"vision":"off"},
          "denoise":{"compile":False,"cudagraph":False,"cudagraph_scope":"per-unit"}},
     ):
