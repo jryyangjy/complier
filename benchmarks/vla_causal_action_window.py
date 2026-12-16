@@ -211,10 +211,14 @@ def main():
         save()
 
         for horizon in horizons:
-            policy.config.n_action_steps = horizon
+            assert horizon >= original_horizon, (
+                f"compute horizon {horizon} must cover controller horizon {original_horizon}"
+            )
             plan_dict = base.to_dict()
             plan_dict["architecture"] = {
-                **base.architecture, "executed_horizon": "causal_truncate"
+                **base.architecture,
+                "executed_horizon": "causal_truncate",
+                "executed_horizon_steps": horizon,
             }
             plan = CompilePlan.from_dict(plan_dict)
             assert not plan.validate(), plan.validate()
@@ -237,7 +241,10 @@ def main():
                         err = float("inf")
                         loc = [-1, -1, -1]
                     else:
-                        diff = (out.float() - ref[:, :horizon].float()).abs()
+                        diff = (
+                            out[:, :original_horizon].float()
+                            - ref[:, :original_horizon].float()
+                        ).abs()
                         err = float(diff.max())
                         loc = [int(x) for x in torch.unravel_index(diff.argmax(), diff.shape)]
                     errors.append(err)
@@ -249,6 +256,8 @@ def main():
                 row = {
                     "samples": len(data),
                     "full_chunk": full_chunk,
+                    "compute_horizon": horizon,
+                    "controller_horizon": original_horizon,
                     "executed_horizon": horizon,
                     "action_token_reduction": 1.0 - horizon/full_chunk,
                     "causal_self_attention_pair_reduction": 1.0 - (horizon/full_chunk)**2,
