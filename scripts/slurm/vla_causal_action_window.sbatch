@@ -37,7 +37,7 @@ export FLOWSPEC_ARCH_PROPOSALS="$RUN/code/configs/libero_architecture_proposals.
 import json, os
 from ai_compiler.plan import CompilePlan
 p=json.load(open(os.environ["FLOWSPEC_MANIPULATION_PLAN"]))
-p["architecture"]={"executed_horizon":"causal_truncate","executed_horizon_steps":20,"action_qkv_fp32":True}
+p["architecture"]={"executed_horizon":"causal_truncate","executed_horizon_steps":20,"action_qkv_fp32":True,"action_qkv_fp32_layers":[8,9,10,11,12,13,14,15]}
 plan=CompilePlan.from_dict(p)
 problems=plan.validate()
 assert not problems, problems
@@ -45,6 +45,11 @@ assert plan.denoise.compile and plan.denoise.cudagraph
 assert "per_request_licm" in plan.graph_passes
 print("verified-best-plan + causal-horizon legality PASS", flush=True)
 PY
+
+QKV_LAYER_ARGS=()
+if [[ -n "${FLOWSPEC_FP32_QKV_LAYERS:-}" ]]; then
+  QKV_LAYER_ARGS+=(--fp32-qkv-layers "${FLOWSPEC_FP32_QKV_LAYERS//:/,}")
+fi
 
 "$V" benchmarks/vla_causal_action_window.py \
   --replay "$D/fp32_ten_20261215_48cceea" \
@@ -62,6 +67,6 @@ PY
   ${FLOWSPEC_ACTION_EXPERT_FP32:+--action-expert-fp32} \
   ${FLOWSPEC_FP32_ATTENTION:+--fp32-attention} \
   ${FLOWSPEC_FP32_QKV:+--fp32-qkv} \
-  ${FLOWSPEC_FP32_QKV_LAYERS:+--fp32-qkv-layers $FLOWSPEC_FP32_QKV_LAYERS} \
+  "${QKV_LAYER_ARGS[@]}" \
   ${FLOWSPEC_COMPARE_NATIVE_QKV:+--compare-native-qkv} \
   --output "$RUN/causal_action_window_301.json"
