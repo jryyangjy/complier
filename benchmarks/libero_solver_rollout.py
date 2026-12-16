@@ -432,7 +432,7 @@ def timed_rollout(*args, **kwargs):
     return result
 
 if __name__ == "__main__":
-    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera","fast_camera_native","fast_arch_plan","fast_one_step_arch_plan","eager_dp_cache","fast_dp_cache_native","fast_dp_cache_arch","fast_request_region","fast_request_exact","fast_executed_horizon"}:
+    if ARM not in {"eager", "exact", "fixed_matched", "specialized", "specialized_grouped","fast_exact","fast_fixed_matched","fast_hold_best_matched","fast_linear_best_matched","fast_specialized","fast_fewer_euler","fast_one_step","eager_one_step","fast_native","fast_promote","fast_licm","fast_bridge_gqa","fast_bridge_gqa_abi","fast_one_step_licm","fast_raw","fast_one_step_raw","fast_camera","fast_camera_native","fast_arch_plan","fast_one_step_arch_plan","eager_dp_cache","fast_dp_cache_native","fast_dp_cache_arch","fast_request_region","fast_request_exact","fast_executed_horizon","best_plan"}:
         raise ValueError(ARM)
     print("GPU:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0), flush=True)
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
