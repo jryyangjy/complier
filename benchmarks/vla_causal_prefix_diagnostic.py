@@ -17,6 +17,7 @@ def main():
     ap.add_argument("--action-expert-fp32",action="store_true")
     ap.add_argument("--fp32-attention",action="store_true")
     ap.add_argument("--no-projection-padding",action="store_true")
+    ap.add_argument("--all-projection-padding",action="store_true")
     ap.add_argument("--fp32-qkv",action="store_true")
     args=ap.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
@@ -90,7 +91,9 @@ def main():
             assert actual_horizon <= compute_horizon <= full
             policy.config.n_action_steps=compute_horizon
             stats,cleanup=install_executed_horizon(
-                policy,model,preserve_projection_shape=not args.no_projection_padding
+                policy,model,
+                preserve_projection_shape=args.all_projection_padding,
+                preserve_qkv_shape=not args.no_projection_padding and not args.all_projection_padding,
             )
             try:
                 policy.reset()
@@ -171,7 +174,10 @@ def main():
       "action_expert_fp32":args.action_expert_fp32,
       "fp32_attention":args.fp32_attention,
       "fp32_qkv":args.fp32_qkv,
-      "projection_padding":not args.no_projection_padding,
+      "projection_padding_mode":(
+          "none" if args.no_projection_padding else
+          "all" if args.all_projection_padding else "qkv"
+      ),
       "noise_prefix_bit_exact":True,
       "rollback_max_abs":float((restored-full_out).abs().max()),
       "rollback_bit_exact":bool(torch.equal(restored,full_out)),
