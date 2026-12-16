@@ -157,6 +157,7 @@ def main():
         "action_expert_fp32": args.action_expert_fp32,
         "fp32_attention": args.fp32_attention,
         "fp32_qkv": args.fp32_qkv,
+        "compare_native_qkv": args.compare_native_qkv,
         "exact_vlm_prefix": args.exact_vlm_prefix,
         "grouped_preheader": args.grouped_preheader,
         "action_expert_qkv_dtype": (
