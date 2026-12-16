@@ -20,6 +20,9 @@ EXTRA=()
 if [[ "${FLOWSPEC_ACTION_EXPERT_FP32:-0}" == "1" ]]; then
   EXTRA+=(--action-expert-fp32)
 fi
+if [[ "${FLOWSPEC_FP32_ATTENTION:-0}" == "1" ]]; then
+  EXTRA+=(--fp32-attention)
+fi
 "$V" benchmarks/vla_causal_prefix_diagnostic.py \
   --sample "$SAMPLE" \
   --policy "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
