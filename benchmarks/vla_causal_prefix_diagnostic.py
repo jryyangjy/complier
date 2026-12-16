@@ -1,0 +1,64 @@
+"""Isolate numerical differences caused by SmolVLA causal action-prefix slicing."""
+import argparse
+import json
+from pathlib import Path
+import torch
+from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
+from ai_compiler.executed_horizon import install_executed_horizon
+
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--sample",type=Path,required=True)
+    ap.add_argument("--policy",type=Path,required=True)
+    ap.add_argument("--output",type=Path,required=True)
+    ap.add_argument("--steps",type=int,default=10)
+    args=ap.parse_args()
+    assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
+    torch.backends.cuda.matmul.allow_tf32=False
+    torch.backends.cudnn.allow_tf32=False
+    item=torch.load(args.sample,map_location="cpu",weights_only=False)
+    batch={k:v.cuda().clone() if torch.is_tensor(v) else v for k,v in item["batch"].items()}
+    noise=item["noise"].cuda().clone()
+    policy=SmolVLAPolicy.from_pretrained(args.policy).cuda().eval()
+    policy.config.device="cuda"
+    model=policy.model
+    model.config.num_steps=10
+    policy.config.num_steps=10
+    full=int(model.config.chunk_size)
+    horizon=int(policy.config.n_action_steps)
+    assert full==50 and horizon==args.steps
+    with torch.inference_mode():
+        policy.reset()
+        torch.cuda.synchronize()
+        full_out=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
+        stats,cleanup=install_executed_horizon(policy,model)
+        try:
+            policy.reset()
+            torch.cuda.synchronize()
+            short_out=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
+        finally:
+            cleanup()
+        policy.reset()
+        torch.cuda.synchronize()
+        restored=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
+    diff=(short_out-full_out[:,:horizon]).abs()
+    idx=[int(x) for x in torch.unravel_index(diff.argmax(),diff.shape)]
+    result={
+      "sample":str(args.sample),"task_id":item.get("task_id"),"chunk_index":item.get("chunk_index"),
+      "full_shape":list(full_out.shape),"short_shape":list(short_out.shape),
+      "eager_prefix_max_abs":float(diff.max()),
+      "eager_prefix_p99_abs":float(torch.quantile(diff.flatten(),0.99)),
+      "eager_prefix_mean_abs":float(diff.mean()),
+      "argmax":idx,"full_at_argmax":float(full_out[idx[0],idx[1],idx[2]]),
+      "short_at_argmax":float(short_out[idx[0],idx[1],idx[2]]),
+      "action_dim_max_abs":[float(x) for x in diff.amax(dim=(0,1))],
+      "rollback_max_abs":float((restored-full_out).abs().max()),
+      "rollback_bit_exact":bool(torch.equal(restored,full_out)),
+      "specialization":stats
+    }
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    args.output.write_text(json.dumps(result,indent=2))
+    print(json.dumps(result,indent=2),flush=True)
+
+if __name__=="__main__": main()
