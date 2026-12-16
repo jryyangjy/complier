@@ -198,6 +198,7 @@ def main():
                     if err is not None else None
                     for out, ref, err in zip(outputs, references, errors)
                 ]
+                torch.cuda.reset_peak_memory_stats()
                 times = [predict(i, timed=True) for _ in range(2) for i in range(len(data))]
                 gpu_ms = [item[1] for item in times]
                 wall_ms = [item[2] for item in times]
