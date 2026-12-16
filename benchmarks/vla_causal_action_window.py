@@ -61,6 +61,7 @@ def main():
     parser.add_argument("--no-request-region", action="store_true")
     parser.add_argument("--horizons", default="10")
     parser.add_argument("--tol", type=float, default=1e-4)
+    parser.add_argument("--action-expert-fp32", action="store_true")
     args = parser.parse_args()
 
     assert torch.cuda.is_available()
@@ -73,6 +74,8 @@ def main():
     policy = SmolVLAPolicy.from_pretrained(args.policy).to("cuda").eval()
     policy.config.device = "cuda"
     model = policy.model
+    if args.action_expert_fp32:
+        model.vlm_with_expert.lm_expert.float()
     model.config.num_steps = 10
     policy.config.num_steps = 10
     full_chunk = int(model.config.chunk_size)
@@ -125,6 +128,9 @@ def main():
         "full_chunk": full_chunk,
         "controller_horizon": original_horizon,
         "solver_steps": int(model.config.num_steps),
+        "action_expert_fp32": args.action_expert_fp32,
+        "action_expert_dtype": str(model.vlm_with_expert.lm_expert.layers[0].self_attn.q_proj.weight.dtype),
+        "action_embedding_dtype": str(model.action_in_proj.weight.dtype),
         "tf32": {"matmul": False, "cudnn": False},
         "tolerance": args.tol,
         "samples": [
