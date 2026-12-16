@@ -246,11 +246,24 @@ def main():
                 torch.cuda.empty_cache()
                 policy.config.n_action_steps = original_horizon
 
-            # Rollback must restore the full-chunk output exactly.
-            rollback = predict((horizon + 7) % len(data))
-            rollback_ref = refs[(horizon + 7) % len(data)]
+            # Reinstall the exact B4 plan after B5 cleanup, then verify that
+            # its compiled full-chunk output is restored. Comparing eager output
+            # to a compiled B4 reference would conflate cleanup with kernel drift.
+            rollback_index = (horizon + 7) % len(data)
+            _, rollback_report, rollback_cleanup = execute_plan(
+                policy, *get_inputs(0), base
+            )
+            try:
+                for i in range(min(10, len(data))):
+                    predict(i)
+                rollback = predict(rollback_index)
+            finally:
+                rollback_cleanup()
+                torch.cuda.synchronize()
+            rollback_ref = refs[rollback_index]
             row["rollback_max_abs"] = float((rollback.float() - rollback_ref.float()).abs().max())
             row["rollback_bit_exact"] = row["rollback_max_abs"] == 0.0
+            row["rollback_compile_report"] = rollback_report
             result["arms"][f"B5_causal_slice_H{horizon}"] = row
             save()
             print(json.dumps({f"H{horizon}": row}, default=str), flush=True)
