@@ -10,21 +10,44 @@ than C, preserving all flow-matching steps and all weights.
 from __future__ import annotations
 
 
+def _resolve_horizons(controller_horizon, full_chunk, compute_horizon=None):
+    controller_horizon = int(controller_horizon)
+    full_chunk = int(full_chunk)
+    compute_horizon = controller_horizon if compute_horizon is None else compute_horizon
+    if type(compute_horizon) is not int:
+        raise TypeError(f"compute horizon must be an integer, got {type(compute_horizon).__name__}")
+    if not 0 < controller_horizon <= full_chunk:
+        raise ValueError(
+            f"invalid controller horizon {controller_horizon} for chunk {full_chunk}"
+        )
+    if not controller_horizon <= compute_horizon <= full_chunk:
+        raise ValueError(
+            f"compute horizon {compute_horizon} must cover controller horizon "
+            f"{controller_horizon} and fit chunk {full_chunk}"
+        )
+    return controller_horizon, compute_horizon
+
+
 def install_executed_horizon(policy, model, horizon=None, preserve_projection_shape=False, preserve_qkv_shape=False):
     from lerobot.policies.smolvla.modeling_smolvla import make_att_2d_masks
 
     full_chunk = int(model.config.chunk_size)
-    horizon = int(getattr(policy.config, "n_action_steps",
-                          getattr(model.config, "n_action_steps", full_chunk)))
-    if not 0 < horizon <= full_chunk:
-        raise ValueError(f"invalid executed horizon {horizon} for chunk {full_chunk}")
+    controller_horizon = int(getattr(
+        policy.config, "n_action_steps",
+        getattr(model.config, "n_action_steps", full_chunk),
+    ))
+    controller_horizon, horizon = _resolve_horizons(
+        controller_horizon, full_chunk, horizon
+    )
     if horizon == full_chunk:
         return {
             "method": "executed_horizon_causal_truncation",
             "enabled": False,
-            "reason": "executed horizon equals model chunk size",
+            "reason": "compute horizon equals model chunk size",
             "full_chunk": full_chunk,
+            "compute_horizon": horizon,
             "executed_horizon": horizon,
+            "controller_horizon": controller_horizon,
         }, (lambda: None)
     if model.training:
         raise RuntimeError("executed-horizon truncation requires eval mode")
@@ -224,6 +247,21 @@ def self_test():
     assert torch.equal(mask[:, :horizon, :horizon],
                        torch.tril(torch.ones((1, horizon, horizon), dtype=torch.bool)))
     assert not bool(mask[:, :horizon, horizon:].any())
+    assert _resolve_horizons(10, 50, 10) == (10, 10)
+    assert _resolve_horizons(10, 50, 16) == (10, 16)
+    assert _resolve_horizons(10, 50, 20) == (10, 20)
+    try:
+        _resolve_horizons(10, 50, 8)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("compute horizon shorter than controller horizon was accepted")
+    try:
+        _resolve_horizons(10, 50, 51)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("compute horizon larger than chunk was accepted")
 
     class _Attention:
         def eager_attention_forward(self, attention_mask, batch_size, head_dim, query, key, value):
