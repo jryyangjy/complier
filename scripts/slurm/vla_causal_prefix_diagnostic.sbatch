@@ -26,6 +26,9 @@ fi
 if [[ "${FLOWSPEC_NO_PROJECTION_PADDING:-0}" == "1" ]]; then
   EXTRA+=(--no-projection-padding)
 fi
+if [[ "${FLOWSPEC_ALL_PROJECTION_PADDING:-0}" == "1" ]]; then
+  EXTRA+=(--all-projection-padding)
+fi
 if [[ "${FLOWSPEC_FP32_QKV:-0}" == "1" ]]; then
   EXTRA+=(--fp32-qkv)
 fi
@@ -33,5 +36,6 @@ fi
   --sample "$SAMPLE" \
   --policy "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
   --steps 10 \
+  --compute-horizons "${FLOWSPEC_COMPUTE_HORIZONS:-10,12,16,20,32}" \
   "${EXTRA[@]}" \
   --output "$RUN/eager_prefix_diagnostic.json"
