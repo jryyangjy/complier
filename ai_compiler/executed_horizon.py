@@ -83,18 +83,7 @@ def install_executed_horizon(policy, model):
         module.forward = padded_forward
         restored_forwards.append((module, original_forward))
 
-    # Attention logits/probabilities are accumulated in FP32. The baseline
-    # eager path already upcasts Q/K; upcasting V keeps the softmax/value
-    # product independent of the reduced attention matrix shape.
     original_attention = model.vlm_with_expert.eager_attention_forward
-
-    def fp32_attention(attention_mask, batch_size, head_dim, query_states, key_states, value_states):
-        return original_attention(
-            attention_mask, batch_size, head_dim,
-            query_states.float(), key_states.float(), value_states.float()
-        )
-
-    model.vlm_with_expert.eager_attention_forward = fp32_attention
 
     def truncate_noise(noise):
         if noise is None:
@@ -147,7 +136,6 @@ def install_executed_horizon(policy, model):
         "self_attention_pair_reduction": 1.0 - (horizon * horizon) / (full_chunk * full_chunk),
         "causal_mask_verified": True,
         "projection_padding_length": full_chunk,
-        "attention_accumulation_dtype": "float32",
         "solver_steps_preserved": int(model.config.num_steps),
         "expert_weights_changed": False,
         "action_weights_changed": False,
@@ -156,7 +144,6 @@ def install_executed_horizon(policy, model):
 
     def cleanup():
         model.sample_actions = original_sample
-        model.vlm_with_expert.eager_attention_forward = original_attention
         for module, original_forward in restored_forwards:
             module.forward = original_forward
         model.config.chunk_size = original_chunk
