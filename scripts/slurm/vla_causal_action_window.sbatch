@@ -37,7 +37,7 @@ export FLOWSPEC_ARCH_PROPOSALS="$RUN/code/configs/libero_architecture_proposals.
 import json, os
 from ai_compiler.plan import CompilePlan
 p=json.load(open(os.environ["FLOWSPEC_MANIPULATION_PLAN"]))
-p["architecture"]={"executed_horizon":"causal_truncate","executed_horizon_steps":20,"action_attention_fp32":True}
+p["architecture"]={"executed_horizon":"causal_truncate","executed_horizon_steps":20,"action_qkv_fp32":True}
 plan=CompilePlan.from_dict(p)
 problems=plan.validate()
 assert not problems, problems
