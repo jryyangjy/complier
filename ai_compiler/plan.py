@@ -484,6 +484,12 @@ class CompilePlan:
                 problems.append("action_attention_fp32 requires FP32 QK attention")
             if a.get("action_qkv_fp32") and self.attention_qk_dtype != "fp32":
                 problems.append("action_qkv_fp32 requires FP32 QK attention")
+            if "action_qkv_fp32_layers" in a:
+                layers = a["action_qkv_fp32_layers"]
+                if (not a.get("action_qkv_fp32") or not isinstance(layers, list)
+                        or not layers or any(type(i) is not int or i < 0 or i > 255 for i in layers)
+                        or len(set(layers)) != len(layers)):
+                    problems.append("architecture.action_qkv_fp32_layers must be a non-empty unique integer list in [0,255] and requires action_qkv_fp32")
             if a.get("grouped_preheader","off") not in ("off","eager","compiled"):
                 problems.append("invalid architecture.grouped_preheader")
             if (a.get("prefix_graph") or a.get("camera_body") or a.get("exact_action") or a.get("request_region","off")!="off" or a.get("finite_step_action","off")!="off" or a.get("executed_horizon","off")!="off") and (self.prefill.compile or self.prefill.vision!="off" or self.vision_batch_cameras or self.autotune_pin or self.cache.functionalize!="static_cache"):
