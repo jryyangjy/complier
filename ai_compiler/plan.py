@@ -496,9 +496,10 @@ class CompilePlan:
                         or self.denoise.cudagraph_scope!="per-unit"
                         or self.attention_qk_dtype!="fp32"):
                     problems.append("finite_step_action requires original uncompiled action expert, FP32 attention, and per-unit scope")
-                if (a.get("exact_action") or a.get("request_region","off")!="off"
+                if (a.get("exact_action")
+                        or a.get("request_region","off") not in ("off","exact_layout")
                         or a.get("grouped_preheader","off")!="off"):
-                    problems.append("finite_step_action is exclusive with exact_action, request_region, and grouped_preheader")
+                    problems.append("finite_step_action permits only the exact_layout request region; it is exclusive with exact_action, compiled request_region, and grouped_preheader")
             region=a.get("request_region","off")
             if region not in ("off","compiled","exact_layout"):
                 problems.append("invalid architecture.request_region")
