@@ -19,11 +19,14 @@ def main():
     ap.add_argument("--no-projection-padding",action="store_true")
     ap.add_argument("--all-projection-padding",action="store_true")
     ap.add_argument("--fp32-qkv",action="store_true")
+    ap.add_argument("--fp32-qkv-accum",action="store_true")
     ap.add_argument("--fp32-qkv-layers",default="")
     ap.add_argument("--shape-preserving-attention",action="store_true")
     args=ap.parse_args()
     if args.fp32_qkv_layers and not args.fp32_qkv:
         raise ValueError("--fp32-qkv-layers requires --fp32-qkv")
+    if args.fp32_qkv and args.fp32_qkv_accum:
+        raise ValueError("choose either --fp32-qkv or --fp32-qkv-accum")
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
     torch.backends.cudnn.allow_tf32=False
@@ -35,7 +38,7 @@ def main():
     model=policy.model
     native_full_out=None
     native_attention_out=None
-    if (args.fp32_qkv or args.fp32_attention) and not args.action_expert_fp32:
+    if (args.fp32_qkv or args.fp32_qkv_accum or args.fp32_attention) and not args.action_expert_fp32:
         with torch.inference_mode():
             policy.reset()
             native_full_out=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
@@ -47,6 +50,10 @@ def main():
         layer_indices=([int(x) for x in args.fp32_qkv_layers.split(",") if x]
                        if args.fp32_qkv_layers else None),
     ) if args.fp32_qkv else (lambda: None)
+    qkv_accum_cleanup = (
+        install_fp32_action_qkv_accum(model)
+        if args.fp32_qkv_accum else (lambda: None)
+    )
     attention_cleanup = install_fp32_attention(model) if args.fp32_attention else (lambda: None)
     shape_attention_cleanup = (
         install_shape_preserving_attention(model, full_chunk=int(model.config.chunk_size))
@@ -151,6 +158,7 @@ def main():
     model.denoise_step=original_step
     shape_attention_cleanup()
     attention_cleanup()
+    qkv_accum_cleanup()
     qkv_cleanup()
     for handle in handles:
         handle.remove()
@@ -200,6 +208,7 @@ def main():
       "action_expert_fp32":args.action_expert_fp32,
       "fp32_attention":args.fp32_attention,
       "fp32_qkv":args.fp32_qkv,
+      "fp32_qkv_accum":args.fp32_qkv_accum,
       "fp32_qkv_layers":(
           [int(x) for x in args.fp32_qkv_layers.split(",") if x]
           if args.fp32_qkv_layers else None
