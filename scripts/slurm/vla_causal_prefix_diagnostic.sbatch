@@ -1,0 +1,23 @@
+#!/bin/bash
+#SBATCH --job-name=flowspec_prefix_diag
+#SBATCH --partition=compute
+#SBATCH --nodelist=gpu5090
+#SBATCH --gres=gpu:rtx_5090:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=00:30:00
+set -Eeuo pipefail
+cd /cluster/home/yjy/FlowSpec
+source scripts/env.sh
+RUN="$1"
+SAMPLE="$2"
+V="$FLOWSPEC_DATA/environments/flowspec_libero_demo/bin/python"
+export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
+export PYTHONPATH="$RUN/code:$FLOWSPEC_HOME/third_party/lerobot/src:${PYTHONPATH:-}"
+cd "$RUN/code"
+"$V" -m py_compile ai_compiler/executed_horizon.py benchmarks/vla_causal_prefix_diagnostic.py
+"$V" benchmarks/vla_causal_prefix_diagnostic.py \
+  --sample "$SAMPLE" \
+  --policy "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
+  --steps 10 \
+  --output "$RUN/eager_prefix_diagnostic.json"
