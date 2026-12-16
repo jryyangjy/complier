@@ -24,6 +24,15 @@ def main():
         {"architecture":{"exact_action":True}},
         {"architecture":{"grouped_preheader":"compiled"},"graph_passes":[]},
         {"architecture":{"camera_body":True},"vision_batch_cameras":True},
+        {"architecture":{"finite_step_action":"unknown"},
+         "prefill":{"compile":False,"vision":"off"},
+         "denoise":{"compile":False,"cudagraph":False,"cudagraph_scope":"per-unit"}},
+        {"architecture":{"finite_step_action":"affine"},
+         "prefill":{"compile":False,"vision":"off"},
+         "denoise":{"compile":True,"cudagraph":False,"cudagraph_scope":"per-unit"}},
+        {"architecture":{"finite_step_action":"affine","request_region":"exact_layout"},
+         "prefill":{"compile":False,"vision":"off"},
+         "denoise":{"compile":False,"cudagraph":False,"cudagraph_scope":"per-unit"}},
     ):
         try:
             parse_plan(proposal,"ai-full",baseline)
