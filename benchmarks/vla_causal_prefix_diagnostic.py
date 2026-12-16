@@ -28,6 +28,11 @@ def main():
     policy=SmolVLAPolicy.from_pretrained(args.policy).cuda().eval()
     policy.config.device="cuda"
     model=policy.model
+    native_full_out=None
+    if args.fp32_qkv and not args.action_expert_fp32:
+        with torch.inference_mode():
+            policy.reset()
+            native_full_out=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
     if args.action_expert_fp32:
         model.vlm_with_expert.lm_expert.float()
     qkv_cleanup = install_fp32_action_qkv(model) if args.fp32_qkv else (lambda: None)
@@ -149,8 +154,14 @@ def main():
                 continue
             max_err=max(max_err,float(d.max()))
         module_diffs.append({"module":name,"max_abs":max_err})
+    native_delta=None
+    if native_full_out is not None:
+        native_delta=(full_out-native_full_out).abs()
     result={
       "sample":str(args.sample),"task_id":item.get("task_id"),"chunk_index":item.get("chunk_index"),
+      "native_to_fp32_qkv_max_abs":float(native_delta.max()) if native_delta is not None else None,
+      "native_to_fp32_qkv_p99_abs":float(torch.quantile(native_delta.flatten(),0.99)) if native_delta is not None else None,
+      "native_to_fp32_qkv_mean_abs":float(native_delta.mean()) if native_delta is not None else None,
       "module_diffs":sorted(module_diffs,key=lambda x:x.get("max_abs",0),reverse=True),
       "full_shape":list(full_out.shape),
       "controller_horizon":actual_horizon,
