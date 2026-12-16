@@ -22,6 +22,8 @@ def main():
     ap.add_argument("--fp32-qkv-layers",default="")
     ap.add_argument("--shape-preserving-attention",action="store_true")
     args=ap.parse_args()
+    if args.fp32_qkv_layers and not args.fp32_qkv:
+        raise ValueError("--fp32-qkv-layers requires --fp32-qkv")
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
     torch.backends.cudnn.allow_tf32=False
