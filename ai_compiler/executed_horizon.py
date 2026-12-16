@@ -447,7 +447,7 @@ def self_test():
     assert all(module.forward == qkv_forward_before[i] for i, module in enumerate(qkv_modules[:3]))
     assert all(module.forward != qkv_forward_before[i + 3] for i, module in enumerate(qkv_modules[3:]))
     qkv_accum_undo()
-    assert all(module.forward is qkv_forward_before[i] for i, module in enumerate(qkv_modules))
+    assert all(module.forward == qkv_forward_before[i] for i, module in enumerate(qkv_modules))
     print("executed-horizon + selective QKV precision/accumulation rollback self-test PASS", flush=True)
 
 
