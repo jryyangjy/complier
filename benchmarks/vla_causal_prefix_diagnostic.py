@@ -166,12 +166,12 @@ def main():
         native_delta_prefix=(full_out[:,:actual_horizon]-native_full_out[:,:actual_horizon]).abs()
     result={
       "sample":str(args.sample),"task_id":item.get("task_id"),"chunk_index":item.get("chunk_index"),
-      "native_to_fp32_qkv_max_abs":float(native_delta.max()) if native_delta is not None else None,
-      "native_to_fp32_qkv_p99_abs":float(torch.quantile(native_delta.flatten(),0.99)) if native_delta is not None else None,
-      "native_to_fp32_qkv_mean_abs":float(native_delta.mean()) if native_delta is not None else None,
-      "native_to_fp32_qkv_prefix_max_abs":float(native_delta_prefix.max()) if native_delta_prefix is not None else None,
-      "native_to_fp32_qkv_prefix_p99_abs":float(torch.quantile(native_delta_prefix.flatten(),0.99)) if native_delta_prefix is not None else None,
-      "native_to_fp32_qkv_prefix_mean_abs":float(native_delta_prefix.mean()) if native_delta_prefix is not None and args.fp32_qkv else None,
+      "native_to_modified_full_max_abs":float(native_delta.max()) if native_delta is not None else None,
+      "native_to_modified_full_p99_abs":float(torch.quantile(native_delta.flatten(),0.99)) if native_delta is not None else None,
+      "native_to_modified_full_mean_abs":float(native_delta.mean()) if native_delta is not None else None,
+      "native_to_modified_full_prefix_max_abs":float(native_delta_prefix.max()) if native_delta_prefix is not None else None,
+      "native_to_modified_full_prefix_p99_abs":float(torch.quantile(native_delta_prefix.flatten(),0.99)) if native_delta_prefix is not None else None,
+      "native_to_modified_full_prefix_mean_abs":float(native_delta_prefix.mean()) if native_delta_prefix is not None and args.fp32_qkv else None,
       "native_to_fp32_attention_max_abs":float(native_delta.max()) if native_delta is not None and args.fp32_attention else None,
       "native_to_fp32_attention_p99_abs":float(torch.quantile(native_delta.flatten(),0.99)) if native_delta is not None and args.fp32_attention else None,
       "native_to_fp32_attention_mean_abs":float(native_delta.mean()) if native_delta is not None and args.fp32_attention else None,
