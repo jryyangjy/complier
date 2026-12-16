@@ -474,7 +474,7 @@ class CompilePlan:
             problems.append(f"kernel_schedule.num_stages={ks.num_stages} must be in [1,8]")
         a = self.architecture
         if a:
-            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action","executed_horizon","action_attention_fp32"}
+            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action","executed_horizon","executed_horizon_steps","action_attention_fp32"}
             if set(a)-allowed:
                 problems.append(f"unknown architecture keys: {sorted(set(a)-allowed)}")
             for k in ("prefix_graph","camera_body","exact_action","action_attention_fp32"):
@@ -505,6 +505,12 @@ class CompilePlan:
             executed_horizon=a.get("executed_horizon","off")
             if executed_horizon not in ("off","causal_truncate"):
                 problems.append("invalid architecture.executed_horizon")
+            if "executed_horizon_steps" in a:
+                compute_horizon = a["executed_horizon_steps"]
+                if type(compute_horizon) is not int or not 1 <= compute_horizon <= 256:
+                    problems.append("architecture.executed_horizon_steps must be an integer in [1,256]")
+                if executed_horizon != "causal_truncate":
+                    problems.append("executed_horizon_steps requires executed_horizon=causal_truncate")
             if executed_horizon=="causal_truncate":
                 if (self.denoise.cudagraph_scope!="per-unit"
                         or self.attention_qk_dtype!="fp32"):
