@@ -222,7 +222,38 @@ def self_test():
     assert torch.equal(mask[:, :horizon, :horizon],
                        torch.tril(torch.ones((1, horizon, horizon), dtype=torch.bool)))
     assert not bool(mask[:, :horizon, horizon:].any())
-    print("executed-horizon causal truncation self-test PASS", flush=True)
+
+    class _Attention:
+        def eager_attention_forward(self, attention_mask, batch_size, head_dim, query, key, value):
+            return value
+
+    class _Config:
+        chunk_size = full_chunk
+
+    class _Model:
+        config = _Config()
+        vlm_with_expert = _Attention()
+
+    dummy = _Model()
+    original = dummy.vlm_with_expert.eager_attention_forward
+    undo = install_fp32_attention(dummy)
+    action = dummy.vlm_with_expert.eager_attention_forward(
+        None, 1, 1,
+        torch.zeros((1, horizon, 1), dtype=torch.bfloat16),
+        torch.zeros((1, horizon, 1), dtype=torch.bfloat16),
+        torch.zeros((1, horizon, 1), dtype=torch.bfloat16),
+    )
+    prefix = dummy.vlm_with_expert.eager_attention_forward(
+        None, 1, 1,
+        torch.zeros((1, full_chunk + 1, 1), dtype=torch.bfloat16),
+        torch.zeros((1, full_chunk + 1, 1), dtype=torch.bfloat16),
+        torch.zeros((1, full_chunk + 1, 1), dtype=torch.bfloat16),
+    )
+    assert action.dtype == torch.float32
+    assert prefix.dtype == torch.bfloat16
+    undo()
+    assert dummy.vlm_with_expert.eager_attention_forward == original
+    print("executed-horizon + action-attention precision self-test PASS", flush=True)
 
 
 if __name__ == "__main__":
