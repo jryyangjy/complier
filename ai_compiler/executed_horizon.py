@@ -208,7 +208,7 @@ def install_fp32_attention(model):
     def cleanup():
         model.vlm_with_expert.eager_attention_forward = original_attention
 
-    return {"enabled": True, "action_query_limit": action_query_limit}, cleanup
+    return cleanup
 
 def self_test():
     import torch
