@@ -14,6 +14,7 @@ def main():
     ap.add_argument("--output",type=Path,required=True)
     ap.add_argument("--steps",type=int,default=10,help="controller-consumed horizon")
     ap.add_argument("--compute-horizons",default="10,12,16,20,32")
+    ap.add_argument("--action-expert-fp32",action="store_true")
     args=ap.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
@@ -24,6 +25,8 @@ def main():
     policy=SmolVLAPolicy.from_pretrained(args.policy).cuda().eval()
     policy.config.device="cuda"
     model=policy.model
+    if args.action_expert_fp32:
+        model.vlm_with_expert.lm_expert.float()
     model.config.num_steps=10
     policy.config.num_steps=10
     full=int(model.config.chunk_size)
@@ -142,6 +145,10 @@ def main():
       "module_diffs":sorted(module_diffs,key=lambda x:x.get("max_abs",0),reverse=True),
       "full_shape":list(full_out.shape),
       "controller_horizon":actual_horizon,
+      "model_dtype":str(next(model.parameters()).dtype),
+      "action_in_proj_dtype":str(model.action_in_proj.weight.dtype),
+      "expert_q_dtype":str(model.vlm_with_expert.lm_expert.layers[0].self_attn.q_proj.weight.dtype),
+      "action_expert_fp32":args.action_expert_fp32,
       "noise_prefix_bit_exact":True,
       "rollback_max_abs":float((restored-full_out).abs().max()),
       "rollback_bit_exact":bool(torch.equal(restored,full_out)),
