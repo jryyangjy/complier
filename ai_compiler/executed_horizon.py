@@ -191,13 +191,16 @@ def install_fp32_action_qkv(model):
     return cleanup
 
 def install_fp32_attention(model):
-    """Use FP32 softmax/value accumulation for numerically stable causal slicing."""
+    """Upcast V only for short action-query attention; leave VLM prefill unchanged."""
     original_attention = model.vlm_with_expert.eager_attention_forward
+    action_query_limit = int(model.config.chunk_size)
 
     def fp32_attention(attention_mask, batch_size, head_dim, query_states, key_states, value_states):
+        if query_states.shape[1] <= action_query_limit:
+            value_states = value_states.float()
         return original_attention(
             attention_mask, batch_size, head_dim,
-            query_states.float(), key_states.float(), value_states.float()
+            query_states, key_states, value_states
         )
 
     model.vlm_with_expert.eager_attention_forward = fp32_attention
@@ -205,7 +208,7 @@ def install_fp32_attention(model):
     def cleanup():
         model.vlm_with_expert.eager_attention_forward = original_attention
 
-    return cleanup
+    return {"enabled": True, "action_query_limit": action_query_limit}, cleanup
 
 def self_test():
     import torch
