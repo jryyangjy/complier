@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import torch
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
-from ai_compiler.executed_horizon import install_executed_horizon
+from ai_compiler.executed_horizon import install_executed_horizon, install_fp32_attention
 
 
 def main():
@@ -15,6 +15,7 @@ def main():
     ap.add_argument("--steps",type=int,default=10,help="controller-consumed horizon")
     ap.add_argument("--compute-horizons",default="10,12,16,20,32")
     ap.add_argument("--action-expert-fp32",action="store_true")
+    ap.add_argument("--fp32-attention",action="store_true")
     args=ap.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
@@ -27,6 +28,7 @@ def main():
     model=policy.model
     if args.action_expert_fp32:
         model.vlm_with_expert.lm_expert.float()
+    attention_cleanup = install_fp32_attention(model) if args.fp32_attention else (lambda: None)
     model.config.num_steps=10
     policy.config.num_steps=10
     full=int(model.config.chunk_size)
@@ -120,6 +122,7 @@ def main():
         torch.cuda.synchronize()
         restored=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
     model.denoise_step=original_step
+    attention_cleanup()
     for handle in handles:
         handle.remove()
     module_diffs=[]
@@ -149,6 +152,7 @@ def main():
       "action_in_proj_dtype":str(model.action_in_proj.weight.dtype),
       "expert_q_dtype":str(model.vlm_with_expert.lm_expert.layers[0].self_attn.q_proj.weight.dtype),
       "action_expert_fp32":args.action_expert_fp32,
+      "fp32_attention":args.fp32_attention,
       "noise_prefix_bit_exact":True,
       "rollback_max_abs":float((restored-full_out).abs().max()),
       "rollback_bit_exact":bool(torch.equal(restored,full_out)),
