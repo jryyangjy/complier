@@ -393,7 +393,12 @@ def self_test():
     assert all(module.weight.dtype == torch.float32 for module in qkv_modules)
     qkv_undo()
     assert all(module.weight.dtype == torch.bfloat16 for module in qkv_modules)
-    print("executed-horizon + action-QKV precision + rollback self-test PASS", flush=True)
+    qkv_partial_undo = install_fp32_action_qkv(qkv_model, layer_indices=[1])
+    assert all(module.weight.dtype == torch.bfloat16 for module in qkv_modules[:3])
+    assert all(module.weight.dtype == torch.float32 for module in qkv_modules[3:])
+    qkv_partial_undo()
+    assert all(module.weight.dtype == torch.bfloat16 for module in qkv_modules)
+    print("executed-horizon + selective action-QKV precision + rollback self-test PASS", flush=True)
 
 
 if __name__ == "__main__":
