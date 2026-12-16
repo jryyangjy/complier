@@ -21,7 +21,6 @@ import torch
 
 from ai_compiler.plan import CompilePlan
 from ai_compiler.compiler import execute_plan
-from ai_compiler.executed_horizon import install_fp32_action_qkv
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
 
 
@@ -81,7 +80,6 @@ def main():
     model = policy.model
     if args.action_expert_fp32:
         model.vlm_with_expert.lm_expert.float()
-    qkv_cleanup = install_fp32_action_qkv(model) if args.fp32_qkv else (lambda: None)
     model.config.num_steps = 10
     policy.config.num_steps = 10
     full_chunk = int(model.config.chunk_size)
@@ -99,6 +97,8 @@ def main():
         base_arch["request_region"] = "exact_layout"
     if args.fp32_attention:
         base_arch["action_attention_fp32"] = True
+    if args.fp32_qkv:
+        base_arch["action_qkv_fp32"] = True
     base_dict = base.to_dict()
     base_dict["architecture"] = base_arch
     base = CompilePlan.from_dict(base_dict)
@@ -341,7 +341,6 @@ def main():
         k: 1.0 - row["p50_gpu_ms"] / baseline["p50_gpu_ms"]
         for k, row in result["arms"].items() if k.startswith("B5_")
     }
-    qkv_cleanup()
     result["status"] = "COMPLETED"
     save()
     print(json.dumps({"incremental_vs_B4": result["incremental_vs_B4"]}, indent=2), flush=True)
