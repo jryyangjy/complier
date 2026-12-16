@@ -88,6 +88,26 @@ def main():
     new_plan = CompilePlan.from_dict(new_dict)
     assert not new_plan.validate(), new_plan.validate()
 
+    request_dict = base.to_dict()
+    request_dict["architecture"] = {**base.architecture, "request_region": "exact_layout"}
+    request_plan = CompilePlan.from_dict(request_dict)
+    assert not request_plan.validate(), request_plan.validate()
+
+    request_fsape_dict = base.to_dict()
+    request_fsape_dict["architecture"] = {
+        **base.architecture, "request_region": "exact_layout", "finite_step_action": "affine"
+    }
+    request_fsape_plan = CompilePlan.from_dict(request_fsape_dict)
+    assert not request_fsape_plan.validate(), request_fsape_plan.validate()
+
+    plans = {
+        "native_control": base,
+        "legacy_affine_lookup": base,
+        "finite_step_action": new_plan,
+        "request_region_exact": request_plan,
+        "request_region_fsape": request_fsape_plan,
+    }
+
     policy = SmolVLAPolicy.from_pretrained(args.policy).to("cuda").eval()
     policy.config.device = "cuda"
     policy.config.num_steps = 10
@@ -148,12 +168,15 @@ def main():
         horizon = int(policy.config.n_action_steps)
         assert 0 < horizon <= references[0].shape[1]
 
-        arms = ("native_control", "legacy_affine_lookup", "finite_step_action")
+        arms = (
+            "native_control", "legacy_affine_lookup", "finite_step_action",
+            "request_region_exact", "request_region_fsape",
+        )
         for arm in arms:
             setup_start = time.perf_counter()
             first_batch, first_noise = inputs(0)
-            plan = new_plan if arm == "finite_step_action" else base
-            _, report, plan_cleanup = execute_plan(policy, first_batch, first_noise, plan)
+            torch.cuda.reset_peak_memory_stats()
+            _, report, plan_cleanup = execute_plan(policy, first_batch, first_noise, plans[arm])
             extra_cleanup = None
             try:
                 if arm == "legacy_affine_lookup":
@@ -211,9 +234,13 @@ def main():
             print(json.dumps({arm: row}, default=str), flush=True)
 
     base_ms = result["arms"]["native_control"]["p50_gpu_ms"]
+    request_ms = result["arms"]["request_region_exact"]["p50_gpu_ms"]
     result["incremental_speedup"] = {
-        arm: 1.0 - result["arms"][arm]["p50_gpu_ms"] / base_ms
-        for arm in ("legacy_affine_lookup", "finite_step_action")
+        "legacy_affine_lookup_vs_native": 1.0 - result["arms"]["legacy_affine_lookup"]["p50_gpu_ms"] / base_ms,
+        "finite_step_action_vs_native": 1.0 - result["arms"]["finite_step_action"]["p50_gpu_ms"] / base_ms,
+        "request_region_exact_vs_native": 1.0 - request_ms / base_ms,
+        "request_region_fsape_vs_request_region_exact": 1.0 - result["arms"]["request_region_fsape"]["p50_gpu_ms"] / request_ms,
+        "request_region_fsape_vs_native": 1.0 - result["arms"]["request_region_fsape"]["p50_gpu_ms"] / base_ms,
     }
     result["status"] = "COMPLETED"
     save()
