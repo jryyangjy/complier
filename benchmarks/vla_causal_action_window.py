@@ -158,7 +158,10 @@ def main():
         "fp32_qkv": args.fp32_qkv,
         "exact_vlm_prefix": args.exact_vlm_prefix,
         "grouped_preheader": args.grouped_preheader,
-        "action_expert_dtype": str(model.vlm_with_expert.lm_expert.layers[0].self_attn.q_proj.weight.dtype),
+        "action_expert_qkv_dtype": (
+            "torch.float32" if args.fp32_qkv
+            else str(model.vlm_with_expert.lm_expert.layers[0].self_attn.q_proj.weight.dtype)
+        ),
         "action_embedding_dtype": str(model.action_in_proj.weight.dtype),
         "tf32": {"matmul": False, "cudnn": False},
         "tolerance": args.tol,
