@@ -248,10 +248,19 @@ def install_shape_preserving_attention(model, full_chunk=None):
     return cleanup
 
 
-def install_fp32_action_qkv(model):
-    """Upcast only action-expert Q/K/V projections; preserve other BF16 layers."""
+def install_fp32_action_qkv(model, layer_indices=None):
+    """Upcast selected action-expert Q/K/V projections; preserve other BF16 layers."""
+    layers = model.vlm_with_expert.lm_expert.layers
+    selected = set(range(len(layers))) if layer_indices is None else {
+        int(index) for index in layer_indices
+    }
+    invalid = sorted(index for index in selected if index < 0 or index >= len(layers))
+    if invalid:
+        raise ValueError(f"action-QKV layer indices out of range: {invalid}")
     modules = []
-    for layer in model.vlm_with_expert.lm_expert.layers:
+    for layer_index, layer in enumerate(layers):
+        if layer_index not in selected:
+            continue
         for module in (
             layer.self_attn.q_proj,
             layer.self_attn.k_proj,
