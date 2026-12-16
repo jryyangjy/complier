@@ -32,6 +32,9 @@ fi
 if [[ "${FLOWSPEC_FP32_QKV:-0}" == "1" ]]; then
   EXTRA+=(--fp32-qkv)
 fi
+if [[ "${FLOWSPEC_FP32_QKV_ACCUM:-0}" == "1" ]]; then
+  EXTRA+=(--fp32-qkv-accum)
+fi
 if [[ -n "${FLOWSPEC_FP32_QKV_LAYERS:-}" ]]; then
   EXTRA+=(--fp32-qkv-layers "${FLOWSPEC_FP32_QKV_LAYERS//:/,}")
 fi
