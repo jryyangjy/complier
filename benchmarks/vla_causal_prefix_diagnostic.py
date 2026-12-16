@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import torch
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
-from ai_compiler.executed_horizon import install_executed_horizon, install_fp32_attention, install_fp32_action_qkv
+from ai_compiler.executed_horizon import install_executed_horizon, install_fp32_attention, install_fp32_action_qkv, install_shape_preserving_attention
 
 
 def main():
@@ -19,6 +19,7 @@ def main():
     ap.add_argument("--no-projection-padding",action="store_true")
     ap.add_argument("--all-projection-padding",action="store_true")
     ap.add_argument("--fp32-qkv",action="store_true")
+    ap.add_argument("--shape-preserving-attention",action="store_true")
     args=ap.parse_args()
     assert torch.cuda.is_available() and "5090" in torch.cuda.get_device_name(0)
     torch.backends.cuda.matmul.allow_tf32=False
@@ -40,6 +41,10 @@ def main():
         model.vlm_with_expert.lm_expert.float()
     qkv_cleanup = install_fp32_action_qkv(model) if args.fp32_qkv else (lambda: None)
     attention_cleanup = install_fp32_attention(model) if args.fp32_attention else (lambda: None)
+    shape_attention_cleanup = (
+        install_shape_preserving_attention(model, full_chunk=int(model.config.chunk_size))
+        if args.shape_preserving_attention else (lambda: None)
+    )
     model.config.num_steps=10
     policy.config.num_steps=10
     full=int(model.config.chunk_size)
@@ -137,6 +142,7 @@ def main():
         torch.cuda.synchronize()
         restored=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
     model.denoise_step=original_step
+    shape_attention_cleanup()
     attention_cleanup()
     qkv_cleanup()
     for handle in handles:
@@ -187,6 +193,7 @@ def main():
       "action_expert_fp32":args.action_expert_fp32,
       "fp32_attention":args.fp32_attention,
       "fp32_qkv":args.fp32_qkv,
+      "shape_preserving_attention":args.shape_preserving_attention,
       "projection_padding_mode":(
           "none" if args.no_projection_padding else
           "all" if args.all_projection_padding else "qkv"
