@@ -83,5 +83,28 @@
       "camera_body": true,
       "finite_step_action": "affine"
     }
+  },
+  "fast_finite_step_action_request": {
+    "graph_passes": [],
+    "prefill": {
+      "compile": false,
+      "mode": "default",
+      "cudagraph": false,
+      "vision": "off",
+      "kv_clone": true
+    },
+    "denoise": {
+      "compile": false,
+      "mode": "default",
+      "cudagraph": false,
+      "cudagraph_scope": "per-unit"
+    },
+    "attention_qk_dtype": "fp32",
+    "architecture": {
+      "prefix_graph": true,
+      "camera_body": true,
+      "request_region": "exact_layout",
+      "finite_step_action": "affine"
+    }
   }
 }
