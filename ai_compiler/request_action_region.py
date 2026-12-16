@@ -33,7 +33,8 @@ def install_request_action_region(model, hoist=True, consumer_layout=False, suff
     # is installed, keep its stage-dispatched embed_suffix instead; the request
     # loop below opens/closes the FS-APE stage scope around the unchanged Euler
     # integrator so the static step index remains valid inside this region.
-    if getattr(model,"_flowspec_finite_step_action",None) is not None:
+    if (getattr(model,"_flowspec_finite_step_action",None) is not None
+            or getattr(model,"_flowspec_executed_horizon",None) is not None):
         restore_suffix=lambda: None
         static_suffix=model.embed_suffix
     else:
@@ -212,6 +213,22 @@ def install_request_action_region(model, hoist=True, consumer_layout=False, suff
         self_indices=[i for i,l in enumerate(layers) if l is not None and ve.self_attn_every_n_layers>0 and i%ve.self_attn_every_n_layers==0]
         stats["eliminated_self_prefix_copy_bytes"]=(steps-1)*sum(raw[2*i+j].numel()*raw[2*i+j].element_size() for i in self_indices for j in (0,1)) if suffix_arena else 0
         return graph(pad,noise,*raw)
+    horizon_info=getattr(model,"_flowspec_executed_horizon",None)
+    if horizon_info is not None:
+        region_sample=sample
+        horizon=int(horizon_info["horizon"])
+        full_chunk=int(horizon_info["full_chunk"])
+        def sample(images,img_masks,lang_tokens,lang_masks,state,noise=None,**kw):
+            previous=int(model.config.chunk_size)
+            model.config.chunk_size=horizon
+            if noise is not None:
+                if noise.ndim!=3 or noise.shape[1] not in (full_chunk,horizon):
+                    raise ValueError(f"unexpected action noise shape {tuple(noise.shape)}")
+                noise=noise[:,:horizon,:]
+            try:
+                return region_sample(images,img_masks,lang_tokens,lang_masks,state,noise=noise,**kw)
+            finally:
+                model.config.chunk_size=previous
     model.sample_actions=sample
     def cleanup():
         model.sample_actions=original_sample
