@@ -69,6 +69,8 @@ def main():
     parser.add_argument("--exact-vlm-prefix", action="store_true")
     parser.add_argument("--grouped-preheader", choices=("off", "eager", "compiled"), default="off")
     args = parser.parse_args()
+    if args.fp32_qkv_layers and not args.fp32_qkv:
+        raise ValueError("--fp32-qkv-layers requires --fp32-qkv")
 
     assert torch.cuda.is_available()
     assert "5090" in torch.cuda.get_device_name(0)
@@ -170,8 +172,9 @@ def main():
         "exact_vlm_prefix": args.exact_vlm_prefix,
         "grouped_preheader": args.grouped_preheader,
         "action_expert_qkv_dtype": (
-            "torch.float32" if args.fp32_qkv
-            else str(model.vlm_with_expert.lm_expert.layers[0].self_attn.q_proj.weight.dtype)
+            "mixed" if args.fp32_qkv_layers else
+            "torch.float32" if args.fp32_qkv else
+            str(model.vlm_with_expert.lm_expert.layers[0].self_attn.q_proj.weight.dtype)
         ),
         "action_embedding_dtype": str(model.action_in_proj.weight.dtype),
         "tf32": {"matmul": False, "cudnn": False},
