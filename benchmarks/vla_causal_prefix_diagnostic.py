@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import torch
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
-from ai_compiler.executed_horizon import install_executed_horizon, install_fp32_attention, install_fp32_action_qkv, install_shape_preserving_attention
+from ai_compiler.executed_horizon import install_executed_horizon, install_fp32_attention, install_fp32_action_qkv, install_fp32_action_qkv_accum, install_shape_preserving_attention
 
 
 def main():
