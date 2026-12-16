@@ -1169,6 +1169,14 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             from .grouped_attention import install_grouped_attention
             report["grouped_attention"] = install_grouped_attention(model, grouped_attention)
 
+        # VLA action-consumer slicing must be installed BEFORE denoise FX
+        # capture / torch.compile so the compiler sees the executed horizon H,
+        # not the training chunk C. The pass restores C on rollback.
+        if architecture.get("executed_horizon","off") == "causal_truncate":
+            from .executed_horizon import install_executed_horizon
+            report["executed_horizon"], undo = install_executed_horizon(policy, model)
+            _architecture_cleanups.append(undo)
+
         # Phase VI Task 6 ordering: when the vision-tower BODY is compiled
         # (plan.prefill.vision in {inductor, cg}), the kernel tier must be applied
         # BEFORE the region compile so patched Linears are baked into the compiled
@@ -1204,7 +1212,11 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         used_ir = False
         if plan.graph_passes:
             licm_plan = "per_request_licm" in plan.graph_passes
-            gm, pk_by, pv_by = _capture_ir(policy, batch, noise,
+            capture_noise = noise
+            if (architecture.get("executed_horizon","off") == "causal_truncate"
+                    and torch.is_tensor(noise)):
+                capture_noise = noise[:, :int(model.config.chunk_size), :]
+            gm, pk_by, pv_by = _capture_ir(policy, batch, capture_noise,
                                            explicit_pfm=licm_plan)
             ctx["prefix_k_by_layer"] = pk_by
             ctx["prefix_v_by_layer"] = pv_by
@@ -1390,10 +1402,6 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         if architecture.get("camera_body"):
             from .vision_static import install_static_camera_graph
             report["camera_graph"], undo = install_static_camera_graph(model, "body")
-            _architecture_cleanups.append(undo)
-        if architecture.get("executed_horizon","off") == "causal_truncate":
-            from .executed_horizon import install_executed_horizon
-            report["executed_horizon"], undo = install_executed_horizon(policy, model)
             _architecture_cleanups.append(undo)
         if architecture.get("finite_step_action","off") == "affine":
             from .finite_step_action import capture_solver_steps, install_finite_step_action
