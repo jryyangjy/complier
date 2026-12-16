@@ -23,6 +23,9 @@ fi
 if [[ "${FLOWSPEC_FP32_ATTENTION:-0}" == "1" ]]; then
   EXTRA+=(--fp32-attention)
 fi
+if [[ "${FLOWSPEC_NO_PROJECTION_PADDING:-0}" == "1" ]]; then
+  EXTRA+=(--no-projection-padding)
+fi
 "$V" benchmarks/vla_causal_prefix_diagnostic.py \
   --sample "$SAMPLE" \
   --policy "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
