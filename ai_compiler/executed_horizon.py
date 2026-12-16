@@ -195,6 +195,59 @@ def install_executed_horizon(policy, model, horizon=None, preserve_projection_sh
 
 
 
+def install_shape_preserving_attention(model, full_chunk=None):
+    """Keep the native full-chunk attention kernel shape while returning only H queries.
+
+    The causal mask makes padded future K/V columns invisible to the consumed
+    prefix. Q/K/V projection and attention work is still bounded by the caller's
+    selected policy; this wrapper only pads the attention operands to the
+    original chunk shape so BF16 value accumulation uses the same kernel shape
+    as the full-chunk reference.
+    """
+    import torch.nn.functional as F
+
+    original_attention = model.vlm_with_expert.eager_attention_forward
+    full_chunk = int(model.config.chunk_size if full_chunk is None else full_chunk)
+
+    def shape_preserving_attention(
+        attention_mask, batch_size, head_dim, query_states, key_states, value_states
+    ):
+        query_len = int(query_states.shape[1])
+        key_len = int(key_states.shape[1])
+        pad_len = full_chunk - query_len
+        if (
+            0 < query_len < full_chunk
+            and pad_len > 0
+            and key_len > query_len
+            and attention_mask is not None
+        ):
+            # SmolVLA's cached action attention has K/V = [prefix, action].
+            # Appending masked zero action slots recreates the full C query/key
+            # matrix shape without changing any valid prefix score or value.
+            query_states = F.pad(query_states, (0, 0, 0, 0, 0, pad_len))
+            key_states = F.pad(key_states, (0, 0, 0, 0, 0, pad_len))
+            value_states = F.pad(value_states, (0, 0, 0, 0, 0, pad_len))
+            attention_mask = F.pad(
+                attention_mask, (0, pad_len, 0, pad_len), value=False
+            )
+            output = original_attention(
+                attention_mask, batch_size, head_dim,
+                query_states, key_states, value_states
+            )
+            return output[:, :query_len]
+        return original_attention(
+            attention_mask, batch_size, head_dim,
+            query_states, key_states, value_states
+        )
+
+    model.vlm_with_expert.eager_attention_forward = shape_preserving_attention
+
+    def cleanup():
+        model.vlm_with_expert.eager_attention_forward = original_attention
+
+    return cleanup
+
+
 def install_fp32_action_qkv(model):
     """Upcast only action-expert Q/K/V projections; preserve other BF16 layers."""
     modules = []
