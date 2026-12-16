@@ -25,18 +25,24 @@ cd "$RUN/code"
   ai_compiler/request_action_region.py \
   ai_compiler/plan.py \
   ai_compiler/compiler.py \
+  ai_compiler/architecture_plan_selftest.py \
   benchmarks/vla_causal_action_window.py
 bash -n scripts/slurm/vla_causal_action_window.sbatch
 "$V" -m ai_compiler.executed_horizon
+export FLOWSPEC_MANIPULATION_PLAN="$D/libero_ai_verified_candidate.json"
+export FLOWSPEC_ARCH_PROPOSALS="$RUN/code/configs/libero_architecture_proposals.json"
+"$V" -m ai_compiler.architecture_plan_selftest
 "$V" - <<'PY'
-import json
+import json, os
 from ai_compiler.plan import CompilePlan
-p=json.load(open("configs/libero_exact_base_plan.json"))
-p["architecture"]={**p.get("architecture",{}),"request_region":"exact_layout","executed_horizon":"causal_truncate"}
+p=json.load(open(os.environ["FLOWSPEC_MANIPULATION_PLAN"]))
+p["architecture"]={"executed_horizon":"causal_truncate"}
 plan=CompilePlan.from_dict(p)
 problems=plan.validate()
 assert not problems, problems
-print("causal horizon CompilePlan legality PASS", flush=True)
+assert plan.denoise.compile and plan.denoise.cudagraph
+assert "per_request_licm" in plan.graph_passes
+print("verified-best-plan + causal-horizon legality PASS", flush=True)
 PY
 
 "$V" benchmarks/vla_causal_action_window.py \
