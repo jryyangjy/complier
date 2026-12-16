@@ -324,7 +324,7 @@ def make_policy(*args, **kwargs):
                             "comparison":"executed_action_prefix_only",
                             "max_abs":error,"finite":finite,"threshold":0.03,"pass":passed}
                         record["executed_horizon_check"]={"n_action_steps":horizon,
-                            "model_chunk_size":int(policy.config.chunk_size),
+                            "model_chunk_size":int(policy.model.config.chunk_size),
                             "computed_action_tokens":int(result.shape[1]),
                             "reference_chunk_size":int(horizon_ref.shape[1]),
                             "max_abs":error,"unexecuted_tail_computed":False,
