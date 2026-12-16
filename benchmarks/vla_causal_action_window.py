@@ -64,6 +64,7 @@ def main():
     parser.add_argument("--action-expert-fp32", action="store_true")
     parser.add_argument("--fp32-attention", action="store_true")
     parser.add_argument("--fp32-qkv", action="store_true")
+    parser.add_argument("--fp32-qkv-layers", default="")
     parser.add_argument("--compare-native-qkv", action="store_true")
     parser.add_argument("--exact-vlm-prefix", action="store_true")
     parser.add_argument("--grouped-preheader", choices=("off", "eager", "compiled"), default="off")
@@ -100,6 +101,10 @@ def main():
         base_arch["action_attention_fp32"] = True
     if args.fp32_qkv:
         base_arch["action_qkv_fp32"] = True
+        if args.fp32_qkv_layers:
+            base_arch["action_qkv_fp32_layers"] = [
+                int(x) for x in args.fp32_qkv_layers.split(",") if x
+            ]
     base_dict = base.to_dict()
     base_dict["architecture"] = base_arch
     base = CompilePlan.from_dict(base_dict)
@@ -158,6 +163,10 @@ def main():
         "fp32_attention": args.fp32_attention,
         "fp32_qkv": args.fp32_qkv,
         "compare_native_qkv": args.compare_native_qkv,
+        "fp32_qkv_layers": (
+            [int(x) for x in args.fp32_qkv_layers.split(",") if x]
+            if args.fp32_qkv_layers else None
+        ),
         "exact_vlm_prefix": args.exact_vlm_prefix,
         "grouped_preheader": args.grouped_preheader,
         "action_expert_qkv_dtype": (
@@ -186,6 +195,7 @@ def main():
                 raise ValueError("--compare-native-qkv requires --fp32-qkv")
             native_arch = dict(base.architecture)
             native_arch.pop("action_qkv_fp32", None)
+            native_arch.pop("action_qkv_fp32_layers", None)
             native_plan_dict = base.to_dict()
             native_plan_dict["architecture"] = native_arch
             native_plan = CompilePlan.from_dict(native_plan_dict)
