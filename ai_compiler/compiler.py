@@ -1391,6 +1391,10 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             from .vision_static import install_static_camera_graph
             report["camera_graph"], undo = install_static_camera_graph(model, "body")
             _architecture_cleanups.append(undo)
+        if architecture.get("executed_horizon","off") == "causal_truncate":
+            from .executed_horizon import install_executed_horizon
+            report["executed_horizon"], undo = install_executed_horizon(policy, model)
+            _architecture_cleanups.append(undo)
         if architecture.get("finite_step_action","off") == "affine":
             from .finite_step_action import capture_solver_steps, install_finite_step_action
             captured_steps = capture_solver_steps(policy, model, batch, noise)
