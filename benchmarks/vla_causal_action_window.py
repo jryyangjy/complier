@@ -196,7 +196,13 @@ def main():
             ref_cleanup()
         assert all(x.shape[1] == full_chunk and torch.isfinite(x).all() for x in refs)
 
-        result["arms"]["B4_verified_best_plan"] = {
+        baseline_arm_key = (
+            "B4_strong_exact_vlm_grouped"
+            if args.exact_vlm_prefix and args.grouped_preheader == "compiled"
+            else "B4_verified_best_plan"
+        )
+        result["baseline_arm"] = baseline_arm_key
+        result["arms"][baseline_arm_key] = {
             "samples": len(data),
             "output_chunk": full_chunk,
             "compile_report": ref_report,
@@ -315,7 +321,7 @@ def main():
         torch.cuda.synchronize()
         torch.cuda.empty_cache()
 
-    baseline = result["arms"]["B4_verified_best_plan"]
+    baseline = result["arms"][result["baseline_arm"]]
     baseline["baseline_post"] = baseline_post
     for metric in ("p50_gpu_ms", "p95_gpu_ms", "p50_wall_ms", "p95_wall_ms"):
         baseline[metric] = 0.5 * (
