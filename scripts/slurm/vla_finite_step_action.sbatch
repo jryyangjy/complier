@@ -28,7 +28,7 @@ cd "$RUN/code"
   ai_compiler/architecture_plan_selftest.py \
   benchmarks/vla_finite_step_action.py
 bash -n scripts/slurm/vla_finite_step_action.sbatch
-export FLOWSPEC_MANIPULATION_PLAN="$RUN/exact_base_plan.json"
+export FLOWSPEC_MANIPULATION_PLAN="$D/libero_ai_verified_candidate.json"
 export FLOWSPEC_ARCH_PROPOSALS="$RUN/code/configs/libero_architecture_proposals.json"
 "$V" -m ai_compiler.architecture_plan_selftest
 "$V" -m ai_compiler.finite_step_action
