@@ -474,7 +474,7 @@ class CompilePlan:
             problems.append(f"kernel_schedule.num_stages={ks.num_stages} must be in [1,8]")
         a = self.architecture
         if a:
-            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action","executed_horizon","executed_horizon_steps","action_attention_fp32","action_qkv_fp32"}
+            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action","executed_horizon","executed_horizon_steps","action_attention_fp32","action_qkv_fp32","action_qkv_fp32_layers"}
             if set(a)-allowed:
                 problems.append(f"unknown architecture keys: {sorted(set(a)-allowed)}")
             for k in ("prefix_graph","camera_body","exact_action","action_attention_fp32","action_qkv_fp32"):
