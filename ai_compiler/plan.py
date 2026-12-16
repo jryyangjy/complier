@@ -474,7 +474,7 @@ class CompilePlan:
             problems.append(f"kernel_schedule.num_stages={ks.num_stages} must be in [1,8]")
         a = self.architecture
         if a:
-            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region"}
+            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action"}
             if set(a)-allowed:
                 problems.append(f"unknown architecture keys: {sorted(set(a)-allowed)}")
             for k in ("prefix_graph","camera_body","exact_action"):
@@ -482,12 +482,23 @@ class CompilePlan:
                     problems.append(f"architecture.{k} must be bool")
             if a.get("grouped_preheader","off") not in ("off","eager","compiled"):
                 problems.append("invalid architecture.grouped_preheader")
-            if (a.get("prefix_graph") or a.get("camera_body") or a.get("exact_action") or a.get("request_region","off")!="off") and (self.prefill.compile or self.prefill.vision!="off" or self.vision_batch_cameras or self.autotune_pin or self.cache.functionalize!="static_cache"):
+            if (a.get("prefix_graph") or a.get("camera_body") or a.get("exact_action") or a.get("request_region","off")!="off" or a.get("finite_step_action","off")!="off") and (self.prefill.compile or self.prefill.vision!="off" or self.vision_batch_cameras or self.autotune_pin or self.cache.functionalize!="static_cache"):
                 problems.append("architecture graphs require eager unpinned static-cache prefill, no vision batching")
             if a.get("grouped_preheader","off")!="off" and ("per_request_licm" not in self.graph_passes or not self.licm.hoist_chains):
                 problems.append("grouped_preheader requires hoisting LICM")
             if a.get("exact_action") and (self.graph_passes or self.denoise.compile or self.denoise.cudagraph or self.denoise.cudagraph_scope!="per-unit" or self.attention_qk_dtype!="fp32"):
                 problems.append("exact_action requires uncompiled original action arithmetic and per-unit scope")
+            finite_step_action=a.get("finite_step_action","off")
+            if finite_step_action not in ("off","affine"):
+                problems.append("invalid architecture.finite_step_action")
+            if finite_step_action=="affine":
+                if (self.graph_passes or self.denoise.compile or self.denoise.cudagraph
+                        or self.denoise.cudagraph_scope!="per-unit"
+                        or self.attention_qk_dtype!="fp32"):
+                    problems.append("finite_step_action requires original uncompiled action expert, FP32 attention, and per-unit scope")
+                if (a.get("exact_action") or a.get("request_region","off")!="off"
+                        or a.get("grouped_preheader","off")!="off"):
+                    problems.append("finite_step_action is exclusive with exact_action, request_region, and grouped_preheader")
             region=a.get("request_region","off")
             if region not in ("off","compiled","exact_layout"):
                 problems.append("invalid architecture.request_region")
