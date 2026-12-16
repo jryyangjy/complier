@@ -28,20 +28,47 @@ def main():
     full=int(model.config.chunk_size)
     horizon=int(policy.config.n_action_steps)
     assert full==50 and horizon==args.steps
+    original_step=model.denoise_step
+    traces={}
+    active={"name":None}
+    def traced_step(*a,**kw):
+        x=kw.get("x_t", a[0] if a else None)
+        x_cpu=x.detach().float().cpu().clone() if torch.is_tensor(x) else None
+        out=original_step(*a,**kw)
+        traces.setdefault(active["name"],[]).append({
+            "x":x_cpu,
+            "v":out.detach().float().cpu().clone()
+        })
+        return out
+    model.denoise_step=traced_step
     with torch.inference_mode():
         policy.reset()
+        active["name"]="full"
         torch.cuda.synchronize()
         full_out=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
         stats,cleanup=install_executed_horizon(policy,model)
         try:
             policy.reset()
+            active["name"]="short"
             torch.cuda.synchronize()
             short_out=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
         finally:
             cleanup()
         policy.reset()
+        active["name"]="restored"
         torch.cuda.synchronize()
         restored=policy.predict_action_chunk(batch,noise=noise).detach().float().cpu()
+    model.denoise_step=original_step
+    step_diffs=[]
+    for i,(a,b) in enumerate(zip(traces["full"],traces["short"])):
+        dx=(a["x"][:,:horizon]-b["x"]).abs()
+        dv=(a["v"][:,:horizon]-b["v"]).abs()
+        step_diffs.append({
+          "step":i,
+          "x_max_abs":float(dx.max()),
+          "v_max_abs":float(dv.max()),
+          "v_argmax":[int(x) for x in torch.unravel_index(dv.argmax(),dv.shape)]
+        })
     diff=(short_out-full_out[:,:horizon]).abs()
     idx=[int(x) for x in torch.unravel_index(diff.argmax(),diff.shape)]
     result={
@@ -53,6 +80,8 @@ def main():
       "argmax":idx,"full_at_argmax":float(full_out[idx[0],idx[1],idx[2]]),
       "short_at_argmax":float(short_out[idx[0],idx[1],idx[2]]),
       "action_dim_max_abs":[float(x) for x in diff.amax(dim=(0,1))],
+      "step_diffs":step_diffs,
+      "noise_prefix_bit_exact":bool(torch.equal(noise[:,:horizon].cpu(),noise[:,:horizon].cpu())),
       "rollback_max_abs":float((restored-full_out).abs().max()),
       "rollback_bit_exact":bool(torch.equal(restored,full_out)),
       "specialization":stats
