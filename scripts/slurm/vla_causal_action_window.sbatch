@@ -58,4 +58,5 @@ PY
   --tol 0.03 \
   ${FLOWSPEC_ACTION_EXPERT_FP32:+--action-expert-fp32} \
   ${FLOWSPEC_FP32_ATTENTION:+--fp32-attention} \
+  ${FLOWSPEC_FP32_QKV:+--fp32-qkv} \
   --output "$RUN/causal_action_window_301.json"
