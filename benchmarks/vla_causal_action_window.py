@@ -81,7 +81,7 @@ def main():
     assert full_chunk == 50, f"expected chunk_size=50, got {full_chunk}"
     assert original_horizon == 10, f"expected execution horizon=10, got {original_horizon}"
 
-    base = CompilePlan.from_dict(json.loads(args.plan))
+    base = CompilePlan.from_dict(json.loads(args.plan.read_text()))
     base_arch = {**base.architecture, "request_region": "exact_layout"}
     base_dict = base.to_dict()
     base_dict["architecture"] = base_arch
