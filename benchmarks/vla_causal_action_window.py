@@ -58,6 +58,7 @@ def main():
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--all-recorded", action="store_true")
+    parser.add_argument("--no-request-region", action="store_true")
     parser.add_argument("--horizons", default="10")
     parser.add_argument("--tol", type=float, default=1e-4)
     args = parser.parse_args()
@@ -82,7 +83,11 @@ def main():
     assert original_horizon == 10, f"expected execution horizon=10, got {original_horizon}"
 
     base = CompilePlan.from_dict(json.loads(args.plan.read_text()))
-    base_arch = {**base.architecture, "request_region": "exact_layout"}
+    base_arch = dict(base.architecture)
+    if args.no_request_region:
+        base_arch.pop("request_region", None)
+    else:
+        base_arch["request_region"] = "exact_layout"
     base_dict = base.to_dict()
     base_dict["architecture"] = base_arch
     base = CompilePlan.from_dict(base_dict)
@@ -173,11 +178,18 @@ def main():
                 assert all(x.shape[1] == horizon for x in outs), [
                     tuple(x.shape) for x in outs[:3]
                 ]
-                errors = [
-                    float((out.float() - ref[:, :horizon].float()).abs().max())
-                    if torch.isfinite(out).all() else float("inf")
-                    for out, ref in zip(outs, refs)
-                ]
+                errors = []
+                error_details = []
+                for index, (out, ref) in enumerate(zip(outs, refs)):
+                    if not torch.isfinite(out).all():
+                        err = float("inf")
+                        loc = [-1, -1, -1]
+                    else:
+                        diff = (out.float() - ref[:, :horizon].float()).abs()
+                        err = float(diff.max())
+                        loc = [int(x) for x in torch.unravel_index(diff.argmax(), diff.shape)]
+                    errors.append(err)
+                    error_details.append({"sample": str(files[index]), "max_abs": err, "argmax": loc})
                 torch.cuda.reset_peak_memory_stats()
                 times = [predict(i, timed=True) for _ in range(3) for i in range(len(data))]
                 gpu = [x[1] for x in times]
@@ -194,6 +206,8 @@ def main():
                     "bit_exact_prefix": all(e == 0.0 for e in errors),
                     "prefix_max_abs": max(errors),
                     "prefix_p99_abs": percentile(errors, 0.99),
+                    "worst_samples": sorted(error_details, key=lambda x: x["max_abs"], reverse=True)[:10],
+                    "request_region_enabled": not args.no_request_region,
                     "p50_gpu_ms": statistics.median(gpu),
                     "p95_gpu_ms": percentile(gpu, 0.95),
                     "p50_wall_ms": statistics.median(wall),
