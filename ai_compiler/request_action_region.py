@@ -29,13 +29,22 @@ def install_request_action_region(model, hoist=True, consumer_layout=False, suff
     from lerobot.policies.smolvla.smolvlm_with_expert import apply_rope
     assert model.config.use_cache and not model._rtc_enabled()
     assert "cross" in ve.attention_mode
-    # The exact suffix graph is the default request-region path. When FS-APE
-    # is installed, keep its stage-dispatched embed_suffix instead; the request
-    # loop below opens/closes the FS-APE stage scope around the unchanged Euler
-    # integrator so the static step index remains valid inside this region.
-    if (getattr(model,"_flowspec_finite_step_action",None) is not None
-            or getattr(model,"_flowspec_executed_horizon",None) is not None):
+    # FS-APE supplies its own static suffix. For causal horizon slicing,
+    # capture the exact suffix at the *specialized* action length H; otherwise
+    # the original Python-list -> CUDA tensor mask construction is illegal
+    # inside the request-region CUDA graph.
+    horizon_info=getattr(model,"_flowspec_executed_horizon",None)
+    if getattr(model,"_flowspec_finite_step_action",None) is not None:
         restore_suffix=lambda: None
+        static_suffix=model.embed_suffix
+    elif horizon_info is not None:
+        original_chunk=int(model.config.chunk_size)
+        model.config.chunk_size=int(horizon_info["horizon"])
+        try:
+            _,restore_suffix=install_exact_action_graph(model)
+        finally:
+            model.config.chunk_size=original_chunk
+        model.denoise_step=original_step
         static_suffix=model.embed_suffix
     else:
         _,restore_suffix=install_exact_action_graph(model)
@@ -213,7 +222,6 @@ def install_request_action_region(model, hoist=True, consumer_layout=False, suff
         self_indices=[i for i,l in enumerate(layers) if l is not None and ve.self_attn_every_n_layers>0 and i%ve.self_attn_every_n_layers==0]
         stats["eliminated_self_prefix_copy_bytes"]=(steps-1)*sum(raw[2*i+j].numel()*raw[2*i+j].element_size() for i in self_indices for j in (0,1)) if suffix_arena else 0
         return graph(pad,noise,*raw)
-    horizon_info=getattr(model,"_flowspec_executed_horizon",None)
     if horizon_info is not None:
         region_sample=sample
         horizon=int(horizon_info["horizon"])
