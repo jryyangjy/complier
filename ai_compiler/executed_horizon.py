@@ -10,7 +10,7 @@ than C, preserving all flow-matching steps and all weights.
 from __future__ import annotations
 
 
-def install_executed_horizon(policy, model):
+def install_executed_horizon(policy, model, preserve_projection_shape=True):
     from lerobot.policies.smolvla.modeling_smolvla import make_att_2d_masks
 
     full_chunk = int(model.config.chunk_size)
@@ -57,31 +57,32 @@ def install_executed_horizon(policy, model):
     import torch.nn.functional as F
 
     expert = model.vlm_with_expert.lm_expert
-    projection_modules = [
-        model.action_in_proj,
-        model.action_time_mlp_in,
-        model.action_time_mlp_out,
-        model.action_out_proj,
-        *[m for m in expert.modules() if isinstance(m, torch.nn.Linear)],
-    ]
     restored_forwards = []
-    seen = set()
-    for module in projection_modules:
-        if id(module) in seen:
-            continue
-        seen.add(id(module))
-        original_forward = module.forward
+    if preserve_projection_shape:
+        projection_modules = [
+            model.action_in_proj,
+            model.action_time_mlp_in,
+            model.action_time_mlp_out,
+            model.action_out_proj,
+            *[m for m in expert.modules() if isinstance(m, torch.nn.Linear)],
+        ]
+        seen = set()
+        for module in projection_modules:
+            if id(module) in seen:
+                continue
+            seen.add(id(module))
+            original_forward = module.forward
 
-        def padded_forward(x, *args, _original=original_forward, **kwargs):
-            if x.ndim >= 3 and x.shape[1] < full_chunk:
-                seq_len = x.shape[1]
-                x = F.pad(x, (0, 0, 0, full_chunk - seq_len))
-                y = _original(x, *args, **kwargs)
-                return y[:, :seq_len]
-            return _original(x, *args, **kwargs)
+            def padded_forward(x, *args, _original=original_forward, **kwargs):
+                if x.ndim >= 3 and x.shape[1] < full_chunk:
+                    seq_len = x.shape[1]
+                    x = F.pad(x, (0, 0, 0, full_chunk - seq_len))
+                    y = _original(x, *args, **kwargs)
+                    return y[:, :seq_len]
+                return _original(x, *args, **kwargs)
 
-        module.forward = padded_forward
-        restored_forwards.append((module, original_forward))
+            module.forward = padded_forward
+            restored_forwards.append((module, original_forward))
 
     def truncate_noise(noise):
         if noise is None:
@@ -133,7 +134,7 @@ def install_executed_horizon(policy, model):
         "token_reduction": 1.0 - horizon / full_chunk,
         "self_attention_pair_reduction": 1.0 - (horizon * horizon) / (full_chunk * full_chunk),
         "causal_mask_verified": True,
-        "projection_padding_length": full_chunk,
+        "projection_padding_length": full_chunk if preserve_projection_shape else None,
         "solver_steps_preserved": int(model.config.num_steps),
         "expert_weights_changed": False,
         "action_weights_changed": False,
