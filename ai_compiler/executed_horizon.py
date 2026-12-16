@@ -46,6 +46,8 @@ def install_executed_horizon(policy, model):
         raise RuntimeError("action suffix is not a fully valid causal prefix; refusing truncation")
 
     original_sample = model.sample_actions
+    original_chunk = full_chunk
+    state = {"active": False}
 
     def truncate_noise(noise):
         if noise is None:
@@ -57,6 +59,11 @@ def install_executed_horizon(policy, model):
         return noise[:, :horizon, :]
 
     def sample_actions(*args, **kwargs):
+        if state["active"]:
+            raise RuntimeError("concurrent/re-entrant action requests are unsupported by static horizon slicing")
+        if any(kwargs.get(key) is not None for key in
+               ("execution_horizon", "inference_delay", "prev_chunk_left_over")):
+            raise RuntimeError("static horizon slicing does not support per-request RTC horizon overrides")
         if "noise" in kwargs:
             kwargs = dict(kwargs)
             kwargs["noise"] = truncate_noise(kwargs["noise"])
@@ -64,12 +71,13 @@ def install_executed_horizon(policy, model):
             args = list(args)
             args[5] = truncate_noise(args[5])
             args = tuple(args)
-        previous = int(model.config.chunk_size)
+        state["active"] = True
         model.config.chunk_size = horizon
         try:
             return original_sample(*args, **kwargs)
         finally:
-            model.config.chunk_size = previous
+            model.config.chunk_size = original_chunk
+            state["active"] = False
 
     model.sample_actions = sample_actions
     model._flowspec_executed_horizon = {
