@@ -996,9 +996,12 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         problems = plan.validate()
         if problems:
             raise ValueError("illegal architecture plan: " + "; ".join(problems))
-        if fuse_prefix_bridge or prune_prefix_abi or hoist_request_condition or extend_licm_transport or grouped_attention != "off" or grouped_preheader != "off":
-            raise ValueError("architecture plan cannot mix with experimental keyword overrides")
-        grouped_preheader = architecture.get("grouped_preheader", "off")
+        noncomposable_architecture = set(architecture) - {"action_attention_fp32", "executed_horizon"}
+        if (fuse_prefix_bridge or prune_prefix_abi or hoist_request_condition
+                or extend_licm_transport or grouped_attention != "off"
+                or (grouped_preheader != "off" and noncomposable_architecture)):
+            raise ValueError("architecture plan cannot mix with incompatible experimental keyword overrides")
+        grouped_preheader = architecture.get("grouped_preheader", grouped_preheader)
     torch._dynamo.reset()
 
     report = {"source": plan.source, "passes": [], "regions": {},
