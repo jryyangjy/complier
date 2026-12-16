@@ -65,6 +65,8 @@ def main():
     parser.add_argument("--action-expert-fp32", action="store_true")
     parser.add_argument("--fp32-attention", action="store_true")
     parser.add_argument("--fp32-qkv", action="store_true")
+    parser.add_argument("--exact-vlm-prefix", action="store_true")
+    parser.add_argument("--grouped-preheader", choices=("off", "eager", "compiled"), default="off")
     args = parser.parse_args()
 
     assert torch.cuda.is_available()
@@ -125,6 +127,23 @@ def main():
         torch.cuda.synchronize()
         return out.detach().cpu().clone(), float(start.elapsed_time(end)), (time.perf_counter()-wall)*1000
 
+    def install_plan(plan):
+        _, report, cleanup = execute_plan(
+            policy, *get_inputs(0), plan, grouped_preheader=args.grouped_preheader
+        )
+        prefix_cleanup = None
+        try:
+            if args.exact_vlm_prefix:
+                from ai_compiler.exact_prefix_graph import install_exact_prefix
+                stats, prefix_cleanup = install_exact_prefix(model, "vlm")
+                report["exact_prefix_graph"] = stats
+            return report, cleanup, prefix_cleanup
+        except Exception:
+            if prefix_cleanup is not None:
+                prefix_cleanup()
+            cleanup()
+            raise
+
     args.output.parent.mkdir(parents=True, exist_ok=True)
     result = {
         "status": "RUNNING",
@@ -137,6 +156,8 @@ def main():
         "action_expert_fp32": args.action_expert_fp32,
         "fp32_attention": args.fp32_attention,
         "fp32_qkv": args.fp32_qkv,
+        "exact_vlm_prefix": args.exact_vlm_prefix,
+        "grouped_preheader": args.grouped_preheader,
         "action_expert_dtype": str(model.vlm_with_expert.lm_expert.layers[0].self_attn.q_proj.weight.dtype),
         "action_embedding_dtype": str(model.action_in_proj.weight.dtype),
         "tf32": {"matmul": False, "cudnn": False},
@@ -157,7 +178,7 @@ def main():
         # Full-chunk exact B4 reference; the action prefix is the only output
         # consumed under the frozen 10-step LIBERO controller protocol.
         policy.config.n_action_steps = original_horizon
-        _, ref_report, ref_cleanup = execute_plan(policy, *get_inputs(0), base)
+        ref_report, ref_cleanup, ref_prefix_cleanup = install_plan(base)
         try:
             refs = [predict(i) for i in range(len(data))]
             for i in range(min(10, len(data))):
@@ -170,6 +191,8 @@ def main():
                 "p95_wall_ms": percentile([x[2] for x in ref_times], 0.95),
             }
         finally:
+            if ref_prefix_cleanup is not None:
+                ref_prefix_cleanup()
             ref_cleanup()
         assert all(x.shape[1] == full_chunk and torch.isfinite(x).all() for x in refs)
 
@@ -193,7 +216,7 @@ def main():
             setup_start = time.perf_counter()
             first_batch, first_noise = get_inputs(0)
             torch.cuda.reset_peak_memory_stats()
-            _, report, cleanup = execute_plan(policy, first_batch, first_noise, plan)
+            report, cleanup, prefix_cleanup = install_plan(plan)
             try:
                 for i in range(min(10, len(data))):
                     predict(i)
@@ -242,6 +265,8 @@ def main():
                     "compile_report": report,
                 }
             finally:
+                if prefix_cleanup is not None:
+                    prefix_cleanup()
                 cleanup()
                 torch.cuda.synchronize()
                 torch.cuda.empty_cache()
@@ -251,14 +276,14 @@ def main():
             # its compiled full-chunk output is restored. Comparing eager output
             # to a compiled B4 reference would conflate cleanup with kernel drift.
             rollback_index = (horizon + 7) % len(data)
-            _, rollback_report, rollback_cleanup = execute_plan(
-                policy, *get_inputs(0), base
-            )
+            rollback_report, rollback_cleanup, rollback_prefix_cleanup = install_plan(base)
             try:
                 for i in range(min(10, len(data))):
                     predict(i)
                 rollback = predict(rollback_index)
             finally:
+                if rollback_prefix_cleanup is not None:
+                    rollback_prefix_cleanup()
                 rollback_cleanup()
                 torch.cuda.synchronize()
             rollback_ref = refs[rollback_index]
@@ -272,7 +297,7 @@ def main():
     # Re-measure the verified B4 plan after B5 to control for clock / thermal
     # drift. Use the mean of pre/post medians as the paired reference.
     policy.config.n_action_steps = original_horizon
-    _, _, cleanup = execute_plan(policy, *get_inputs(0), base)
+    _, cleanup, prefix_cleanup = install_plan(base)
     try:
         for i in range(min(10, len(data))):
             predict(i)
@@ -284,6 +309,8 @@ def main():
             "p95_wall_ms": percentile([x[2] for x in times], 0.95),
         }
     finally:
+        if prefix_cleanup is not None:
+            prefix_cleanup()
         cleanup()
         torch.cuda.synchronize()
         torch.cuda.empty_cache()
