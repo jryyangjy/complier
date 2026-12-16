@@ -1,13 +1,13 @@
 """Paired 5090 replay for causal action-horizon slicing in SmolVLA.
 
-B4: exact request-scoped action-region specialization, full predicted chunk.
-B5(H): same plan, but compile only the first H causally independent action
-tokens actually consumed by the controller.
+B4: full-chunk reference with exact VLM-prefix replay and compiled grouped
+preheader, using the same frozen checkpoint and recorded inputs.
+B5(H): the same plan, but specialize action computation to H causal tokens.
 
-The reference is the first H outputs from the full-chunk B4 policy on the
-same recorded observation and initial noise. All Euler steps and expert
-weights are unchanged. This benchmark measures only the action prefix that
-the controller consumes; it does not claim to preserve unused future tokens.
+The reference is the first controller-consumed action prefix from B4 on the
+same observation and initial noise. All Euler steps and checkpoint weight
+values are unchanged. Optional action-QKV FP32 is applied symmetrically to B4
+and B5 and is recorded as a separate precision axis.
 """
 import argparse
 import copy
