@@ -474,7 +474,7 @@ class CompilePlan:
             problems.append(f"kernel_schedule.num_stages={ks.num_stages} must be in [1,8]")
         a = self.architecture
         if a:
-            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action"}
+            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action","executed_horizon"}
             if set(a)-allowed:
                 problems.append(f"unknown architecture keys: {sorted(set(a)-allowed)}")
             for k in ("prefix_graph","camera_body","exact_action"):
@@ -482,7 +482,7 @@ class CompilePlan:
                     problems.append(f"architecture.{k} must be bool")
             if a.get("grouped_preheader","off") not in ("off","eager","compiled"):
                 problems.append("invalid architecture.grouped_preheader")
-            if (a.get("prefix_graph") or a.get("camera_body") or a.get("exact_action") or a.get("request_region","off")!="off" or a.get("finite_step_action","off")!="off") and (self.prefill.compile or self.prefill.vision!="off" or self.vision_batch_cameras or self.autotune_pin or self.cache.functionalize!="static_cache"):
+            if (a.get("prefix_graph") or a.get("camera_body") or a.get("exact_action") or a.get("request_region","off")!="off" or a.get("finite_step_action","off")!="off" or a.get("executed_horizon","off")!="off") and (self.prefill.compile or self.prefill.vision!="off" or self.vision_batch_cameras or self.autotune_pin or self.cache.functionalize!="static_cache"):
                 problems.append("architecture graphs require eager unpinned static-cache prefill, no vision batching")
             if a.get("grouped_preheader","off")!="off" and ("per_request_licm" not in self.graph_passes or not self.licm.hoist_chains):
                 problems.append("grouped_preheader requires hoisting LICM")
@@ -500,6 +500,18 @@ class CompilePlan:
                         or a.get("request_region","off") not in ("off","exact_layout")
                         or a.get("grouped_preheader","off")!="off"):
                     problems.append("finite_step_action permits only the exact_layout request region; it is exclusive with exact_action, compiled request_region, and grouped_preheader")
+            executed_horizon=a.get("executed_horizon","off")
+            if executed_horizon not in ("off","causal_truncate"):
+                problems.append("invalid architecture.executed_horizon")
+            if executed_horizon=="causal_truncate":
+                if (self.graph_passes or self.denoise.compile or self.denoise.cudagraph
+                        or self.denoise.cudagraph_scope!="per-unit"
+                        or self.attention_qk_dtype!="fp32"):
+                    problems.append("executed_horizon requires original uncompiled action expert, FP32 attention, and per-unit scope")
+                if (a.get("exact_action") or a.get("request_region","off") not in ("off","exact_layout")
+                        or a.get("grouped_preheader","off")!="off"
+                        or a.get("finite_step_action","off")!="off"):
+                    problems.append("executed_horizon permits only request_region=off/exact_layout and is exclusive with exact_action, compiled request_region, grouped_preheader, and finite_step_action")
             region=a.get("request_region","off")
             if region not in ("off","compiled","exact_layout"):
                 problems.append("invalid architecture.request_region")
