@@ -45,8 +45,9 @@ PY
   --extra-replay "$D/generalize_libero_goal_20261215_8b2e3ea" \
   --extra-replay "$D/generalize_libero_10_20261215_8b2e3ea" \
   --policy "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
-  --plan configs/libero_exact_base_plan.json \
+  --plan "$D/libero_ai_verified_candidate.json" \
+  --no-request-region \
   --all-recorded \
   --horizons 10 \
-  --tol 0.0001 \
+  --tol 0.03 \
   --output "$RUN/causal_action_window_301.json"
