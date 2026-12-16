@@ -1,0 +1,120 @@
+"""Executed-horizon causal truncation for action-chunk VLA inference.
+
+SmolVLA marks every action suffix token as a new causal-attention block. Thus
+action query i can attend to the multimodal prefix and action tokens <= i, but
+never to future action tokens. If the controller executes only the first H
+actions of a chunk of length C, the first H outputs are independent of tokens
+H..C-1. This pass executes the exact original model on H action tokens rather
+than C, preserving all flow-matching steps and all weights.
+"""
+from __future__ import annotations
+
+
+def install_executed_horizon(policy, model):
+    from lerobot.policies.smolvla.modeling_smolvla import make_att_2d_masks
+
+    full_chunk = int(model.config.chunk_size)
+    horizon = int(getattr(policy.config, "n_action_steps",
+                          getattr(model.config, "n_action_steps", full_chunk)))
+    if not 0 < horizon <= full_chunk:
+        raise ValueError(f"invalid executed horizon {horizon} for chunk {full_chunk}")
+    if horizon == full_chunk:
+        return {
+            "method": "executed_horizon_causal_truncation",
+            "enabled": False,
+            "reason": "executed horizon equals model chunk size",
+            "full_chunk": full_chunk,
+            "executed_horizon": horizon,
+        }, (lambda: None)
+    if model.training:
+        raise RuntimeError("executed-horizon truncation requires eval mode")
+    if getattr(model, "_rtc_enabled", lambda: False)():
+        raise RuntimeError("executed-horizon truncation does not support RTC")
+
+    device = model.action_in_proj.weight.device
+    dtype = model.action_in_proj.weight.dtype
+    probe = model.action_in_proj.weight.new_zeros(
+        (1, full_chunk, model.config.max_action_dim)
+    )
+    timestep = probe.new_ones((1,), dtype=__import__("torch").float32)
+    _, pad, att = model.embed_suffix(probe, timestep)
+    mask = make_att_2d_masks(pad, att)
+    expected = __import__("torch").tril(
+        __import__("torch").ones((full_chunk, full_chunk), dtype=__import__("torch").bool, device=device)
+    )[None, :, :]
+    if not __import__("torch").equal(mask, expected):
+        raise RuntimeError("action suffix is not a fully valid causal prefix; refusing truncation")
+
+    original_sample = model.sample_actions
+
+    def truncate_noise(noise):
+        if noise is None:
+            return None
+        if noise.ndim != 3 or noise.shape[1] not in (full_chunk, horizon):
+            raise ValueError(
+                f"noise must have action length {full_chunk} or {horizon}, got {tuple(noise.shape)}"
+            )
+        return noise[:, :horizon, :]
+
+    def sample_actions(*args, **kwargs):
+        if "noise" in kwargs:
+            kwargs = dict(kwargs)
+            kwargs["noise"] = truncate_noise(kwargs["noise"])
+        elif len(args) >= 6:
+            args = list(args)
+            args[5] = truncate_noise(args[5])
+            args = tuple(args)
+        previous = int(model.config.chunk_size)
+        model.config.chunk_size = horizon
+        try:
+            return original_sample(*args, **kwargs)
+        finally:
+            model.config.chunk_size = previous
+
+    model.sample_actions = sample_actions
+    model._flowspec_executed_horizon = {
+        "full_chunk": full_chunk,
+        "horizon": horizon,
+        "removed_tokens": full_chunk - horizon,
+    }
+
+    stats = {
+        "method": "executed_horizon_causal_truncation",
+        "enabled": True,
+        "full_chunk": full_chunk,
+        "executed_horizon": horizon,
+        "removed_action_tokens_per_solver_step": full_chunk - horizon,
+        "token_reduction": 1.0 - horizon / full_chunk,
+        "self_attention_pair_reduction": 1.0 - (horizon * horizon) / (full_chunk * full_chunk),
+        "causal_mask_verified": True,
+        "solver_steps_preserved": int(model.config.num_steps),
+        "expert_weights_changed": False,
+        "action_weights_changed": False,
+        "rtc_enabled": False,
+    }
+
+    def cleanup():
+        model.sample_actions = original_sample
+        if hasattr(model, "_flowspec_executed_horizon"):
+            delattr(model, "_flowspec_executed_horizon")
+
+    return stats, cleanup
+
+
+def self_test():
+    import torch
+
+    full_chunk, horizon = 50, 10
+    att = torch.ones((1, full_chunk), dtype=torch.bool)
+    pad = torch.ones((1, full_chunk), dtype=torch.bool)
+    mask = torch.cumsum(att, dim=1)[:, None, :] <= torch.cumsum(att, dim=1)[:, :, None]
+    expected = torch.tril(torch.ones((1, full_chunk, full_chunk), dtype=torch.bool))
+    assert torch.equal(mask, expected)
+    assert torch.equal(mask[:, :horizon, :horizon],
+                       torch.tril(torch.ones((1, horizon, horizon), dtype=torch.bool)))
+    assert not bool(mask[:, :horizon, horizon:].any())
+    print("executed-horizon causal truncation self-test PASS", flush=True)
+
+
+if __name__ == "__main__":
+    self_test()
