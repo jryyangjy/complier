@@ -1,11 +1,21 @@
 {
   "graph_passes": [],
+  "prefill": {
+    "compile": false,
+    "mode": "default",
+    "cudagraph": false,
+    "vision": "off",
+    "kv_clone": true
+  },
   "denoise": {
     "compile": false,
+    "mode": "default",
     "cudagraph": false,
+    "granularity": 1,
     "cudagraph_scope": "per-unit"
   },
   "attention_qk_dtype": "fp32",
+  "vision_batch_cameras": false,
   "architecture": {
     "prefix_graph": true,
     "camera_body": true
