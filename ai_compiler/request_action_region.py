@@ -29,11 +29,17 @@ def install_request_action_region(model, hoist=True, consumer_layout=False, suff
     from lerobot.policies.smolvla.smolvlm_with_expert import apply_rope
     assert model.config.use_cache and not model._rtc_enabled()
     assert "cross" in ve.attention_mode
-    # Reuse the already verified capture-legal suffix construction, not the
-    # per-step graph wrapper. Its original eager arithmetic is unchanged.
-    _,restore_suffix=install_exact_action_graph(model)
-    model.denoise_step=original_step
-    static_suffix=model.embed_suffix
+    # The exact suffix graph is the default request-region path. When FS-APE
+    # is installed, keep its stage-dispatched embed_suffix instead; the request
+    # loop below opens/closes the FS-APE stage scope around the unchanged Euler
+    # integrator so the static step index remains valid inside this region.
+    if getattr(model,"_flowspec_finite_step_action",None) is not None:
+        restore_suffix=lambda: None
+        static_suffix=model.embed_suffix
+    else:
+        _,restore_suffix=install_exact_action_graph(model)
+        model.denoise_step=original_step
+        static_suffix=model.embed_suffix
     layers=ve.get_model_layers([ve.get_vlm_model().text_model,ve.lm_expert])[1]
     targets=[]
     for i,l in enumerate(layers):
@@ -142,7 +148,16 @@ def install_request_action_region(model, hoist=True, consumer_layout=False, suff
                         return _y
                     replaced.append((lin,orig))
                     lin.forward=consume
-            out=ms.euler_integrate(lambda x,t:original_step(pad,cache,x,t),noise,steps)
+            begin_fsape=getattr(model,"_flowspec_begin_action_request",None)
+            end_fsape=getattr(model,"_flowspec_end_action_request",None)
+            use_fsape=begin_fsape is not None and not verify
+            if use_fsape:
+                begin_fsape()
+            try:
+                out=ms.euler_integrate(lambda x,t:original_step(pad,cache,x,t),noise,steps)
+            finally:
+                if use_fsape:
+                    end_fsape()
             if suffix_arena:
                 assert set(arena_hits)==set(arena) and all(n==steps for n in arena_hits.values()),arena_hits
             if consumer_layout:
