@@ -25,6 +25,7 @@ cd "$RUN/code"
   ai_compiler/request_action_region.py \
   ai_compiler/plan.py \
   ai_compiler/compiler.py \
+  ai_compiler/exact_prefix_graph.py \
   ai_compiler/architecture_plan_selftest.py \
   benchmarks/vla_causal_action_window.py
 bash -n scripts/slurm/vla_causal_action_window.sbatch
@@ -36,7 +37,7 @@ export FLOWSPEC_ARCH_PROPOSALS="$RUN/code/configs/libero_architecture_proposals.
 import json, os
 from ai_compiler.plan import CompilePlan
 p=json.load(open(os.environ["FLOWSPEC_MANIPULATION_PLAN"]))
-p["architecture"]={"executed_horizon":"causal_truncate"}
+p["architecture"]={"executed_horizon":"causal_truncate","action_attention_fp32":True}
 plan=CompilePlan.from_dict(p)
 problems=plan.validate()
 assert not problems, problems
@@ -54,6 +55,8 @@ PY
   --plan "$D/libero_ai_verified_candidate.json" \
   --no-request-region \
   --all-recorded \
+  --exact-vlm-prefix \
+  --grouped-preheader compiled \
   --horizons 10 \
   --tol 0.03 \
   ${FLOWSPEC_ACTION_EXPERT_FP32:+--action-expert-fp32} \
