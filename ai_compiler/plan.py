@@ -474,12 +474,14 @@ class CompilePlan:
             problems.append(f"kernel_schedule.num_stages={ks.num_stages} must be in [1,8]")
         a = self.architecture
         if a:
-            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action","executed_horizon"}
+            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action","executed_horizon","action_attention_fp32"}
             if set(a)-allowed:
                 problems.append(f"unknown architecture keys: {sorted(set(a)-allowed)}")
-            for k in ("prefix_graph","camera_body","exact_action"):
+            for k in ("prefix_graph","camera_body","exact_action","action_attention_fp32"):
                 if k in a and type(a[k]) is not bool:
                     problems.append(f"architecture.{k} must be bool")
+            if a.get("action_attention_fp32") and self.attention_qk_dtype != "fp32":
+                problems.append("action_attention_fp32 requires FP32 QK attention")
             if a.get("grouped_preheader","off") not in ("off","eager","compiled"):
                 problems.append("invalid architecture.grouped_preheader")
             if (a.get("prefix_graph") or a.get("camera_body") or a.get("exact_action") or a.get("request_region","off")!="off" or a.get("finite_step_action","off")!="off" or a.get("executed_horizon","off")!="off") and (self.prefill.compile or self.prefill.vision!="off" or self.vision_batch_cameras or self.autotune_pin or self.cache.functionalize!="static_cache"):
