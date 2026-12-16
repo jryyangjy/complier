@@ -1,0 +1,247 @@
+"""Paired 5090 replay for causal action-horizon slicing in SmolVLA.
+
+B4: exact request-scoped action-region specialization, full predicted chunk.
+B5(H): same plan, but compile only the first H causally independent action
+tokens actually consumed by the controller.
+
+The reference is the first H outputs from the full-chunk B4 policy on the
+same recorded observation and initial noise. All Euler steps and expert
+weights are unchanged. This benchmark measures only the action prefix that
+the controller consumes; it does not claim to preserve unused future tokens.
+"""
+import argparse
+import copy
+import hashlib
+import json
+import statistics
+import time
+from pathlib import Path
+
+import torch
+
+from ai_compiler.plan import CompilePlan
+from ai_compiler.compiler import execute_plan
+from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
+
+
+def percentile(values, q):
+    return sorted(values)[min(len(values) - 1, int(q * (len(values) - 1)))]
+
+
+def load_samples(args):
+    roots = (
+        [(args.replay, seed, task) for seed in (44, 45) for task in range(10)]
+        if args.all_recorded else [(args.replay, 44, task) for task in range(6)]
+    )
+    if args.extra_replay:
+        assert args.all_recorded
+        roots.extend((path, 46, task) for path in args.extra_replay for task in range(10))
+    files = []
+    for replay, seed, task in roots:
+        root = replay / f"seed_{seed}" / f"task_{task}" / "eager"
+        meta = json.loads((root / "flowspec_demo_metrics.json").read_text())
+        assert meta["evaluation_completed"]
+        assert meta["reference_math"] == {"matmul_tf32": False, "cudnn_tf32": False}
+        candidates = sorted((root / "calibration").glob("chunk_*.pt"))
+        assert candidates, root
+        files.extend(candidates if args.all_recorded else [candidates[i] for i in sorted(
+            {0, len(candidates)//3, 2*len(candidates)//3, len(candidates)-1}
+        )])
+    return files
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--replay", type=Path, required=True)
+    parser.add_argument("--extra-replay", type=Path, action="append", default=[])
+    parser.add_argument("--policy", type=Path, required=True)
+    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--all-recorded", action="store_true")
+    parser.add_argument("--horizons", default="10")
+    parser.add_argument("--tol", type=float, default=1e-4)
+    args = parser.parse_args()
+
+    assert torch.cuda.is_available()
+    assert "5090" in torch.cuda.get_device_name(0)
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+
+    files = load_samples(args)
+    data = [torch.load(path, map_location="cpu", weights_only=False) for path in files]
+    policy = SmolVLAPolicy.from_pretrained(args.policy).to("cuda").eval()
+    policy.config.device = "cuda"
+    model = policy.model
+    model.config.num_steps = 10
+    policy.config.num_steps = 10
+    full_chunk = int(model.config.chunk_size)
+    original_horizon = int(policy.config.n_action_steps)
+    horizons = [int(x) for x in args.horizons.split(",")]
+    assert all(0 < h <= full_chunk for h in horizons)
+    assert full_chunk == 50, f"expected chunk_size=50, got {full_chunk}"
+    assert original_horizon == 10, f"expected execution horizon=10, got {original_horizon}"
+
+    base = CompilePlan.from_dict(json.loads(args.plan))
+    base_arch = {**base.architecture, "request_region": "exact_layout"}
+    base_dict = base.to_dict()
+    base_dict["architecture"] = base_arch
+    base = CompilePlan.from_dict(base_dict)
+    assert not base.validate(), base.validate()
+
+    def get_inputs(i):
+        item = data[i]
+        batch = {
+            k: v.to("cuda").clone() if torch.is_tensor(v) else copy.deepcopy(v)
+            for k, v in item["batch"].items()
+        }
+        return batch, item["noise"].to("cuda").clone()
+
+    def predict(i, timed=False):
+        batch, noise = get_inputs(i)
+        policy.reset()
+        torch.cuda.synchronize()
+        if not timed:
+            return policy.predict_action_chunk(batch, noise=noise).detach().cpu().clone()
+        start = torch.cuda.Event(enable_timing=True)
+        end = torch.cuda.Event(enable_timing=True)
+        wall = time.perf_counter()
+        start.record()
+        out = policy.predict_action_chunk(batch, noise=noise)
+        end.record()
+        torch.cuda.synchronize()
+        return out.detach().cpu().clone(), float(start.elapsed_time(end)), (time.perf_counter()-wall)*1000
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    result = {
+        "status": "RUNNING",
+        "device": torch.cuda.get_device_name(0),
+        "torch": torch.__version__,
+        "checkpoint": str(args.policy),
+        "full_chunk": full_chunk,
+        "controller_horizon": original_horizon,
+        "solver_steps": int(model.config.num_steps),
+        "tf32": {"matmul": False, "cudnn": False},
+        "tolerance": args.tol,
+        "samples": [
+            {"path": str(p), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+            for p in files
+        ],
+        "arms": {},
+    }
+
+    def save():
+        tmp = args.output.with_suffix(".tmp")
+        tmp.write_text(json.dumps(result, indent=2, allow_nan=False, default=str))
+        tmp.replace(args.output)
+
+    with torch.inference_mode():
+        # Full-chunk exact B4 reference; the action prefix is the only output
+        # consumed under the frozen 10-step LIBERO controller protocol.
+        policy.config.n_action_steps = original_horizon
+        _, ref_report, ref_cleanup = execute_plan(policy, *get_inputs(0), base)
+        try:
+            refs = [predict(i) for i in range(len(data))]
+        finally:
+            ref_cleanup()
+        assert all(x.shape[1] == full_chunk and torch.isfinite(x).all() for x in refs)
+
+        result["arms"]["B4_request_region_exact"] = {
+            "samples": len(data),
+            "output_chunk": full_chunk,
+            "p50_prefix_reference_only": True,
+            "bit_exact_reference": True,
+        }
+        save()
+
+        for horizon in horizons:
+            policy.config.n_action_steps = horizon
+            plan_dict = base.to_dict()
+            plan_dict["architecture"] = {
+                **base.architecture, "executed_horizon": "causal_truncate"
+            }
+            plan = CompilePlan.from_dict(plan_dict)
+            assert not plan.validate(), plan.validate()
+
+            setup_start = time.perf_counter()
+            first_batch, first_noise = get_inputs(0)
+            torch.cuda.reset_peak_memory_stats()
+            _, report, cleanup = execute_plan(policy, first_batch, first_noise, plan)
+            try:
+                for i in range(min(10, len(data))):
+                    predict(i)
+                outs = [predict(i) for i in range(len(data))]
+                assert all(x.shape[1] == horizon for x in outs), [
+                    tuple(x.shape) for x in outs[:3]
+                ]
+                errors = [
+                    float((out.float() - ref[:, :horizon].float()).abs().max())
+                    if torch.isfinite(out).all() else float("inf")
+                    for out, ref in zip(outs, refs)
+                ]
+                torch.cuda.reset_peak_memory_stats()
+                times = [predict(i, timed=True) for _ in range(3) for i in range(len(data))]
+                gpu = [x[1] for x in times]
+                wall = [x[2] for x in times]
+                row = {
+                    "samples": len(data),
+                    "full_chunk": full_chunk,
+                    "executed_horizon": horizon,
+                    "action_token_reduction": 1.0 - horizon/full_chunk,
+                    "causal_self_attention_pair_reduction": 1.0 - (horizon/full_chunk)**2,
+                    "prefix_equivalence_pass": sum(e <= args.tol for e in errors),
+                    "prefix_equivalence_total": len(errors),
+                    "prefix_equivalence": all(e <= args.tol for e in errors),
+                    "bit_exact_prefix": all(e == 0.0 for e in errors),
+                    "prefix_max_abs": max(errors),
+                    "prefix_p99_abs": percentile(errors, 0.99),
+                    "p50_gpu_ms": statistics.median(gpu),
+                    "p95_gpu_ms": percentile(gpu, 0.95),
+                    "p50_wall_ms": statistics.median(wall),
+                    "p95_wall_ms": percentile(wall, 0.95),
+                    "peak_alloc_bytes": torch.cuda.max_memory_allocated(),
+                    "setup_s": time.perf_counter() - setup_start,
+                    "compile_report": report,
+                }
+            finally:
+                cleanup()
+                torch.cuda.synchronize()
+                torch.cuda.empty_cache()
+                policy.config.n_action_steps = original_horizon
+
+            # Rollback must restore the full-chunk output exactly.
+            rollback = predict((horizon + 7) % len(data))
+            rollback_ref = refs[(horizon + 7) % len(data)]
+            row["rollback_max_abs"] = float((rollback.float() - rollback_ref.float()).abs().max())
+            row["rollback_bit_exact"] = row["rollback_max_abs"] == 0.0
+            result["arms"][f"B5_causal_slice_H{horizon}"] = row
+            save()
+            print(json.dumps({f"H{horizon}": row}, default=str), flush=True)
+
+    baseline = result["arms"]["B4_request_region_exact"]
+    # Timing reference is separately measured under the same exact B4 plan.
+    policy.config.n_action_steps = original_horizon
+    _, _, cleanup = execute_plan(policy, *get_inputs(0), base)
+    try:
+        for i in range(min(10, len(data))):
+            predict(i)
+        times = [predict(i, timed=True) for _ in range(3) for i in range(len(data))]
+        baseline["p50_gpu_ms"] = statistics.median([x[1] for x in times])
+        baseline["p95_gpu_ms"] = percentile([x[1] for x in times], 0.95)
+        baseline["p50_wall_ms"] = statistics.median([x[2] for x in times])
+        baseline["p95_wall_ms"] = percentile([x[2] for x in times], 0.95)
+    finally:
+        cleanup()
+        torch.cuda.synchronize()
+        torch.cuda.empty_cache()
+
+    result["incremental_vs_B4"] = {
+        k: 1.0 - row["p50_gpu_ms"] / baseline["p50_gpu_ms"]
+        for k, row in result["arms"].items() if k.startswith("B5_")
+    }
+    result["status"] = "COMPLETED"
+    save()
+    print(json.dumps({"incremental_vs_B4": result["incremental_vs_B4"]}, indent=2), flush=True)
+
+
+if __name__ == "__main__":
+    main()
