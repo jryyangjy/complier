@@ -8047,3 +8047,44 @@ ai-full pin 546/546、worst_obs 0.029992 = t30b2 金标准。
 Future Work（不启动）：B=2 prefill 层（8e-6 裕度）、pointwise
 freeze、pin 轴 fp32 配对收紧、CSE/cast-elim 收益测量、ViT
 kernel 质量线。
+
+
+---
+
+## 2026-12-16 — User-requested VLA-specific research extension (active; not yet validated)
+
+The previous course-delivery phase remains frozen as recorded above. The user explicitly requested a new research extension and authorized direct updates to `master`. This extension does not retroactively change the frozen course results.
+
+### Research framing
+
+- New defense requirement: clearly distinguish LLM autoregressive token decoding, VLM image/text encoding, and SmolVLA's finite Euler flow-matching loop over a continuous action chunk.
+- Main research gap: the action latent changes at every solver step, while the observation-conditioned context and the finite solver timestep schedule have different invariance properties.
+- Main new-method candidate: **Finite-Step Action-Time Partial Evaluation (FS-APE)**. It splits the action/time input projection, precomputes the timestep-dependent affine branch for each captured Euler stage, and uses a host-side static stage index. It preserves all solver steps and action-expert evaluations; it does not use velocity reuse, skip steps, train weights, or alter the action horizon.
+- Existing per-request LICM, camera-body graph, grouped preheader, request-local K/V layout and other generic compiler options are baselines/supporting infrastructure, not claimed as the new contribution.
+- SOTA context and defense figure plan: `docs/research_positioning_vla.md`.
+
+### Code changes on master
+
+- Fast-forwarded `research/exact-vlm-full-replay` into `master` at `8411287` (the user authorized direct merge).
+- Added `ai_compiler/finite_step_action.py`: actual-schedule capture, algebraic action/time affine lowering, static solver-stage dispatch, per-stage numerical gate, rollback, and self-test.
+- Integrated `architecture.finite_step_action="affine"` into `CompilePlan.validate` and `execute_plan`.
+- Exposed the option to the one-shot AI CompilePlan prompt with explicit legality constraints.
+- Added a positive proposal and negative legality cases to `configs/libero_architecture_proposals.json` and `ai_compiler/architecture_plan_selftest.py`.
+- Added `benchmarks/vla_finite_step_action.py` to compare native control, legacy runtime timestep-lookup affine prototype, and the new CompilePlan-integrated static-step pass on identical recorded samples.
+- Added `scripts/slurm/vla_finite_step_action.sbatch` and `docs/research_positioning_vla.md`.
+
+### RTX 5090 validation state
+
+- RTX 5090 is reachable through the existing SentinelX `flowspec-5090.ps1` connection wrapper; experiments use Slurm on `gpu5090`, one GPU per job.
+- The exact VLM full replay was submitted as Slurm job **32700**. It uses the corrected explicit eager-prefill plan and compares native control, exact loop, request-hoist, request-layout, and request-arena arms.
+- The FS-APE 301-sample experiment was submitted as Slurm job **32702**. Its architecture-plan self-test and FS-APE synthetic self-test both passed on the 5090 before model loading.
+- Earlier attempts 32698/32699 used a stale plan missing explicit eager-prefill fields and failed the legality check; job 32701 exposed a float64-vs-float32 self-test input issue. Both causes were fixed before the current jobs. Do not cite those failed attempts as performance evidence.
+- At the time of this update, jobs 32700 and 32702 are still running. No FS-APE latency, numerical-gate, or closed-loop success result is claimed yet.
+
+### Acceptance gates before promotion
+
+1. Full 301-sample paired replay: all outputs finite; max absolute action error <= 0.03; separately report full-chunk and executed-horizon pass counts.
+2. Rollback after every arm must be bit-exact against the original policy.
+3. Report P50/P95 CUDA-event and wall latency, setup time, peak allocated/reserved memory, and the incremental B5-vs-B4 gain.
+4. Only after offline replay passes, run closed-loop LIBERO Spatial/Object/Goal/10-task evaluation with fixed seeds and report success rate plus confidence intervals.
+5. If the incremental gain is within measurement noise or closed-loop success degrades, FS-APE is not promoted as the headline contribution. No global SOTA claim without a matched external baseline.
