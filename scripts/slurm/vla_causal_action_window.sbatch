@@ -37,7 +37,7 @@ export FLOWSPEC_ARCH_PROPOSALS="$RUN/code/configs/libero_architecture_proposals.
 import json, os
 from ai_compiler.plan import CompilePlan
 p=json.load(open(os.environ["FLOWSPEC_MANIPULATION_PLAN"]))
-p["architecture"]={"executed_horizon":"causal_truncate","action_attention_fp32":True}
+p["architecture"]={"executed_horizon":"causal_truncate","executed_horizon_steps":20,"action_attention_fp32":True}
 plan=CompilePlan.from_dict(p)
 problems=plan.validate()
 assert not problems, problems
@@ -57,7 +57,7 @@ PY
   --all-recorded \
   --exact-vlm-prefix \
   --grouped-preheader compiled \
-  --horizons 10 \
+  --horizons 10,16,20 \
   --tol 0.03 \
   ${FLOWSPEC_ACTION_EXPERT_FP32:+--action-expert-fp32} \
   ${FLOWSPEC_FP32_ATTENTION:+--fp32-attention} \
