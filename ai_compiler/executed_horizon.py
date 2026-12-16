@@ -10,7 +10,7 @@ than C, preserving all flow-matching steps and all weights.
 from __future__ import annotations
 
 
-def install_executed_horizon(policy, model, preserve_projection_shape=False, preserve_qkv_shape=False):
+def install_executed_horizon(policy, model, horizon=None, preserve_projection_shape=False, preserve_qkv_shape=False):
     from lerobot.policies.smolvla.modeling_smolvla import make_att_2d_masks
 
     full_chunk = int(model.config.chunk_size)
@@ -146,6 +146,8 @@ def install_executed_horizon(policy, model, preserve_projection_shape=False, pre
         "enabled": True,
         "full_chunk": full_chunk,
         "executed_horizon": horizon,
+        "compute_horizon": horizon,
+        "controller_horizon": controller_horizon,
         "removed_action_tokens_per_solver_step": full_chunk - horizon,
         "token_reduction": 1.0 - horizon / full_chunk,
         "self_attention_pair_reduction": 1.0 - (horizon * horizon) / (full_chunk * full_chunk),
