@@ -996,7 +996,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         problems = plan.validate()
         if problems:
             raise ValueError("illegal architecture plan: " + "; ".join(problems))
-        noncomposable_architecture = set(architecture) - {"action_attention_fp32", "executed_horizon"}
+        noncomposable_architecture = set(architecture) - {"action_attention_fp32", "executed_horizon", "executed_horizon_steps"}
         if (fuse_prefix_bridge or prune_prefix_abi or hoist_request_condition
                 or extend_licm_transport or grouped_attention != "off"
                 or (grouped_preheader != "off" and noncomposable_architecture)):
@@ -1191,7 +1191,10 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         # not the training chunk C. The pass restores C on rollback.
         if architecture.get("executed_horizon","off") == "causal_truncate":
             from .executed_horizon import install_executed_horizon
-            report["executed_horizon"], undo = install_executed_horizon(policy, model)
+            compute_horizon = architecture.get("executed_horizon_steps")
+            report["executed_horizon"], undo = install_executed_horizon(
+                policy, model, horizon=compute_horizon
+            )
             _architecture_cleanups.append(undo)
 
         # Phase VI Task 6 ordering: when the vision-tower BODY is compiled
