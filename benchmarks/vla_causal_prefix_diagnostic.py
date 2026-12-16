@@ -38,9 +38,9 @@ def main():
             if active["name"] not in ("full","short_10"):
                 return
             if torch.is_tensor(output):
-                module_logs.setdefault(active["name"],{}).setdefault(name,[]).append(
-                    output.detach().float().cpu().clone()
-                )
+                bucket=module_logs.setdefault(active["name"],{}).setdefault(name,[])
+                if not bucket:
+                    bucket.append(output.detach().float().cpu().clone())
         return module.register_forward_hook(hook)
     handles=[]
     for name in ("action_in_proj","action_time_mlp_in","action_time_mlp_out","action_out_proj"):
