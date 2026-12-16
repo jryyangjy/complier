@@ -58,9 +58,15 @@ def install_executed_horizon(policy, model):
             )
         return noise[:, :horizon, :]
 
+    # Make the action horizon a plan-time shape contract so FX/Inductor
+    # capture sees H rather than tracing the full chunk and recompiling later.
+    model.config.chunk_size = horizon
+
     def sample_actions(*args, **kwargs):
         if state["active"]:
             raise RuntimeError("concurrent/re-entrant action requests are unsupported by static horizon slicing")
+        if int(model.config.chunk_size) != horizon:
+            raise RuntimeError("model chunk_size changed after causal-horizon specialization")
         if any(kwargs.get(key) is not None for key in
                ("execution_horizon", "inference_delay", "prev_chunk_left_over")):
             raise RuntimeError("static horizon slicing does not support per-request RTC horizon overrides")
@@ -72,11 +78,9 @@ def install_executed_horizon(policy, model):
             args[5] = truncate_noise(args[5])
             args = tuple(args)
         state["active"] = True
-        model.config.chunk_size = horizon
         try:
             return original_sample(*args, **kwargs)
         finally:
-            model.config.chunk_size = original_chunk
             state["active"] = False
 
     model.sample_actions = sample_actions
@@ -103,6 +107,7 @@ def install_executed_horizon(policy, model):
 
     def cleanup():
         model.sample_actions = original_sample
+        model.config.chunk_size = original_chunk
         if hasattr(model, "_flowspec_executed_horizon"):
             delattr(model, "_flowspec_executed_horizon")
 
