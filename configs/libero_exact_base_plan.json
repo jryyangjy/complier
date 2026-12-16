@@ -1,0 +1,13 @@
+{
+  "graph_passes": [],
+  "denoise": {
+    "compile": false,
+    "cudagraph": false,
+    "cudagraph_scope": "per-unit"
+  },
+  "attention_qk_dtype": "fp32",
+  "architecture": {
+    "prefix_graph": true,
+    "camera_body": true
+  }
+}
