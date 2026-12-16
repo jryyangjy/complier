@@ -22,7 +22,7 @@ def main():
     # verified best compiler plan (LICM + fused shared input linears +
     # torch.compile/reduce-overhead + per-unit CUDA graph).
     horizon_best_dict=baseline.to_dict()
-    horizon_best_dict["architecture"]={"executed_horizon":"causal_truncate","executed_horizon_steps":20,"action_qkv_fp32":True}
+    horizon_best_dict["architecture"]={"executed_horizon":"causal_truncate","executed_horizon_steps":20,"action_qkv_fp32":True,"action_qkv_fp32_layers":[8,9,10,11,12,13,14,15]}
     horizon_best=CompilePlan.from_dict(horizon_best_dict)
     assert not horizon_best.validate(), horizon_best.validate()
     assert horizon_best.denoise.compile and horizon_best.denoise.cudagraph
