@@ -18,6 +18,17 @@ def main():
         assert p.execution_fingerprint()!=baseline.execution_fingerprint()
         assert CompilePlan.from_dict(p.to_dict()).execution_fingerprint()==p.execution_fingerprint()
         print(arm,p.execution_fingerprint(),p.architecture,flush=True)
+    # The main VLA-specific pass must compose with the repository's
+    # verified best compiler plan (LICM + fused shared input linears +
+    # torch.compile/reduce-overhead + per-unit CUDA graph).
+    horizon_best_dict=baseline.to_dict()
+    horizon_best_dict["architecture"]={"executed_horizon":"causal_truncate"}
+    horizon_best=CompilePlan.from_dict(horizon_best_dict)
+    assert not horizon_best.validate(), horizon_best.validate()
+    assert horizon_best.denoise.compile and horizon_best.denoise.cudagraph
+    assert "per_request_licm" in horizon_best.graph_passes
+    print("best-plan + causal-horizon legality PASS",flush=True)
+
     for proposal in (
         {"architecture":{"camera_body":"yes"}},
         {"architecture":{"made_up":True}},
