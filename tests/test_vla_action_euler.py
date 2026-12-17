@@ -100,7 +100,8 @@ def test_installed_integrator_preserves_all_euler_steps_and_rolls_back():
 
     undo()
     assert module.euler_integrate is original_integrate
-    assert model.action_out_proj.forward is original_forward
+    assert "forward" not in model.action_out_proj.__dict__
+    assert model.action_out_proj.forward.__func__ is original_forward.__func__
     assert not hasattr(model, "_flowspec_action_head_euler_fusion")
 
 
