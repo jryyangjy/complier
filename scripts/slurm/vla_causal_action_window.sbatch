@@ -14,6 +14,7 @@ nvidia-smi
 RUN="$1"
 D="$FLOWSPEC_DATA/artifacts/libero_demo"
 V="$FLOWSPEC_DATA/environments/flowspec_libero_demo/bin/python"
+mkdir -p "$RUN/inductor_cache" "$RUN/ir"
 export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 export PYTHONPATH="$RUN/code:$FLOWSPEC_HOME/third_party/lerobot/src:${PYTHONPATH:-}"
 export TORCHINDUCTOR_CACHE_DIR="$RUN/inductor_cache"
