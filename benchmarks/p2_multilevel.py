@@ -150,7 +150,7 @@ def _env_snapshot():
 
 @torch.inference_mode()
 def measure(policy, batch, noise, plan, warm=4, iters=30, ref=None,
-            compare_prefix_length=None):
+            compare_prefix_length=None, return_output=False):
     """One measurement of one plan.
 
     Phase VI Task 0: cleanup is guaranteed via try/finally (a failed measurement
@@ -198,23 +198,26 @@ def measure(policy, batch, noise, plan, warm=4, iters=30, ref=None,
             raise RuntimeError(
                 f"full-chunk shape mismatch: output={tuple(o.shape)}, reference={tuple(ref.shape)}")
         xs = sorted(ts)
-        return {"p50": round(xs[len(xs) // 2], 3),
-                "p95": round(xs[int(0.95 * len(xs))], 3),
-                "wall_p50_ms": round(statistics.median(walls) * 1000, 3),
-                "finite": bool(torch.isfinite(o).all()),
-                "max_abs_diff": (round(float((compare_o - compare_ref).abs().max()), 6)
-                                 if compare_ref is not None else None),
-                "mae": (round(float((compare_o - compare_ref).abs().mean()), 6)
-                        if compare_ref is not None else None),
-                "comparison_scope": comparison_scope,
-                "output_shape": list(o.shape),
-                "compared_shape": list(compare_o.shape),
-                "peak_mem_mb": round(torch.cuda.max_memory_allocated() / 1e6, 1),
-                "compiler_report": report,
-                "kernel_tier": plan.kernel_tier,
-                "patched_linears": (report.get("kernel_tier") or {}).get("patched"),
-                "timings": {"install_s": install_s, "first_call_s": first_call_s,
-                            "first_call_note": "compile + CUDA-graph capture, combined"}}
+        metrics = {"p50": round(xs[len(xs) // 2], 3),
+                   "p95": round(xs[int(0.95 * len(xs))], 3),
+                   "wall_p50_ms": round(statistics.median(walls) * 1000, 3),
+                   "finite": bool(torch.isfinite(o).all()),
+                   "max_abs_diff": (round(float((compare_o - compare_ref).abs().max()), 6)
+                                    if compare_ref is not None else None),
+                   "mae": (round(float((compare_o - compare_ref).abs().mean()), 6)
+                           if compare_ref is not None else None),
+                   "comparison_scope": comparison_scope,
+                   "output_shape": list(o.shape),
+                   "compared_shape": list(compare_o.shape),
+                   "peak_mem_mb": round(torch.cuda.max_memory_allocated() / 1e6, 1),
+                   "compiler_report": report,
+                   "kernel_tier": plan.kernel_tier,
+                   "patched_linears": (report.get("kernel_tier") or {}).get("patched"),
+                   "timings": {"install_s": install_s, "first_call_s": first_call_s,
+                               "first_call_note": "compile + CUDA-graph capture, combined"}}
+        if return_output:
+            metrics["_output_cpu"] = o.clone()
+        return metrics
     finally:
         cleanup(); torch.cuda.empty_cache()
 
