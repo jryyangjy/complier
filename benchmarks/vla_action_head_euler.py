@@ -208,6 +208,11 @@ def main():
                 for row in report.get("vla_passes", [])
             )
         )
+        if name == "AEEF_full_loop":
+            pass_applied = bool(
+                pass_applied
+                and report.get("action_head_euler_fusion", {}).get("custom_op_captured")
+            )
         gate = bool(pass_applied and finite and max_abs <= args.tol)
         return {
             "candidate": name,
