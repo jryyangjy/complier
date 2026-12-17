@@ -1,14 +1,14 @@
 """Finite-step action-time partial evaluation for flow-matching VLA policies.
 
-The official SmolVLA solver uses a fixed finite Euler time grid. At each step,
-the action latent changes but the sinusoidal timestep embedding is known from
-the step index. This pass partially evaluates the timestep branch and folds
-the two consecutive action/time affine maps into a step-indexed affine map.
+SmolVLA's inference solver uses a fixed, finite Euler timestep schedule. The
+action latent changes at every solver step, but the sinusoidal timestep branch
+does not: its projection can be evaluated once per legal schedule point and
+selected by the actual timestep tensor. The action-dependent affine maps are
+composed once at compile time.
 
-Unlike DP-Cache or solver reuse, it does not skip an expert evaluation, reuse
-an approximate velocity, change the Euler grid, or alter the model weights.
-Only the action-time input projection is specialized. Numerical reassociation
-is gated against the original suffix embedding on every captured solver step.
+This preserves every solver evaluation, the full action chunk, and model
+weights. The transformation is legal only when the captured timestep schedule
+is unique, descending, and shared across each batch.
 """
 from __future__ import annotations
 
@@ -17,29 +17,39 @@ from torch.nn import functional as F
 
 
 class FiniteStepActionAffine:
-    """Runtime table for one fixed SmolVLA Euler schedule."""
+    """Composed action projection plus a finite table of timestep biases."""
 
-    def __init__(self, weight, bias_table, output, steps, chunk_size):
+    def __init__(self, weight, bias_table, schedule, output, steps, chunk_size):
         self.weight = weight
         self.bias_table = bias_table
+        self.schedule = schedule
         self.output = output
         self.steps = int(steps)
         self.chunk_size = int(chunk_size)
 
-    def forward_step(self, noisy_actions, step_index):
-        if not 0 <= int(step_index) < self.steps:
-            raise IndexError(f"solver step {step_index} outside [0,{self.steps})")
-        bias = self.bias_table[int(step_index)].view(1, 1, -1)
+    def _indices(self, timestep, batch_size):
+        t = timestep.reshape(-1).to(device=self.schedule.device, dtype=self.schedule.dtype)
+        if t.numel() == 1 and batch_size > 1:
+            t = t.expand(batch_size)
+        if t.numel() != batch_size:
+            raise ValueError(
+                f"timestep batch {t.numel()} does not match action batch {batch_size}"
+            )
+        return (self.schedule[:, None] - t[None, :]).abs().argmin(dim=0)
+
+    def forward_timestep(self, noisy_actions, timestep):
+        batch_size, token_count = noisy_actions.shape[:2]
+        indices = self._indices(timestep, batch_size)
+        bias = self.bias_table.index_select(0, indices).unsqueeze(1)
         hidden = F.linear(noisy_actions, self.weight) + bias
         embs = self.output(F.silu(hidden))
-        b, n, _ = embs.shape
-        pad = torch.ones(b, n, dtype=torch.bool, device=embs.device)
-        att = torch.ones(b, n, dtype=embs.dtype, device=embs.device)
+        pad = torch.ones(batch_size, token_count, dtype=torch.bool, device=embs.device)
+        att = torch.ones(batch_size, token_count, dtype=embs.dtype, device=embs.device)
         return embs, pad, att
 
 
 def capture_solver_steps(policy, model, batch, noise):
-    """Capture the actual fixed Euler schedule without changing model outputs."""
+    """Capture the actual Euler schedule without changing model outputs."""
     captured = []
     original = model.denoise_step
     reset = getattr(policy, "reset", None)
@@ -65,8 +75,10 @@ def capture_solver_steps(policy, model, batch, noise):
     return captured
 
 
-def install_finite_step_action(model, captured_steps, max_abs_tolerance=0.03):
-    """Install the step-indexed action affine lowering and return (stats, undo)."""
+def install_finite_step_action(
+    model, captured_steps, max_abs_tolerance=0.03, controller_horizon=None
+):
+    """Install schedule-aware action-time partial evaluation; return stats and undo."""
     from lerobot.policies.smolvla.modeling_smolvla import create_sinusoidal_pos_embedding
 
     steps = int(model.config.num_steps)
@@ -87,115 +99,118 @@ def install_finite_step_action(model, captured_steps, max_abs_tolerance=0.03):
     action_in = model.action_in_proj
     time_in = model.action_time_mlp_in
     time_out = model.action_time_mlp_out
-    h, action_dim = action_in.weight.shape
-    if time_in.weight.shape != (h, 2 * h):
+    hidden, action_dim = action_in.weight.shape
+    if time_in.weight.shape != (hidden, 2 * hidden):
         raise ValueError("unsupported action-time projection shape")
     if action_in.weight.dtype != time_in.weight.dtype:
         raise ValueError("action and time projections must have the same dtype")
 
     dtype = action_in.weight.dtype
-    wa, wt = time_in.weight.detach().float().split(h, dim=1)
+    wa, wt = time_in.weight.detach().float().split(hidden, dim=1)
     wi = action_in.weight.detach().float()
     bi = (action_in.bias.detach().float() if action_in.bias is not None
-          else torch.zeros(h, device=wi.device, dtype=torch.float32))
+          else torch.zeros(hidden, device=wi.device, dtype=torch.float32))
     bt = (time_in.bias.detach().float() if time_in.bias is not None
-          else torch.zeros(h, device=wi.device, dtype=torch.float32))
+          else torch.zeros(hidden, device=wi.device, dtype=torch.float32))
 
     time_emb = create_sinusoidal_pos_embedding(
-        schedule, h, model.config.min_period, model.config.max_period,
+        schedule, hidden, model.config.min_period, model.config.max_period,
         device=schedule.device,
     ).to(dtype=dtype)
 
-    # The time-dependent half is evaluated once for each fixed Euler step.
-    # The dynamic action path becomes a single narrow affine projection.
+    # Compile-time action affine composition and per-step time-branch evaluation.
     weight = (wa @ wi).to(dtype).contiguous()
     bias_table = (F.linear(time_emb.float(), wt, bt) + wa @ bi).to(dtype).contiguous()
     lowered = FiniteStepActionAffine(
-        weight, bias_table, time_out, steps, model.config.chunk_size
+        weight, bias_table, schedule, time_out, steps, model.config.chunk_size
     )
 
-    original_sample = model.sample_actions
-    original_step = model.denoise_step
-    original_suffix = model.embed_suffix
-    state = {"active": False, "step": 0, "current_step": -1}
+    buffer_names = (
+        "_flowspec_finite_step_weight",
+        "_flowspec_finite_step_bias_table",
+        "_flowspec_finite_step_schedule",
+    )
+    if any(hasattr(model, name) for name in buffer_names):
+        raise RuntimeError("finite-step action buffers are already installed")
+    model.register_buffer(buffer_names[0], weight, persistent=False)
+    model.register_buffer(buffer_names[1], bias_table, persistent=False)
+    model.register_buffer(buffer_names[2], schedule, persistent=False)
 
+    original_suffix = model.embed_suffix
     per_step_errors = []
+
+    def embed_suffix(noisy_actions, timestep, *args, **kwargs):
+        if args or kwargs:
+            return original_suffix(noisy_actions, timestep, *args, **kwargs)
+        batch_size, token_count = noisy_actions.shape[:2]
+        t = timestep.reshape(-1).to(
+            device=model._flowspec_finite_step_schedule.device,
+            dtype=model._flowspec_finite_step_schedule.dtype,
+        )
+        if t.numel() == 1 and batch_size > 1:
+            t = t.expand(batch_size)
+        if t.numel() != batch_size:
+            raise ValueError(
+                f"timestep batch {t.numel()} does not match action batch {batch_size}"
+            )
+        indices = (
+            model._flowspec_finite_step_schedule[:, None] - t[None, :]
+        ).abs().argmin(dim=0)
+        bias = model._flowspec_finite_step_bias_table.index_select(
+            0, indices
+        ).unsqueeze(1)
+        hidden = F.linear(noisy_actions, model._flowspec_finite_step_weight) + bias
+        action_time_emb = model.action_time_mlp_out(F.silu(hidden))
+        device = action_time_emb.device
+        pad_masks = torch.ones(
+            batch_size, token_count, dtype=torch.bool, device=device
+        )
+        att_masks = torch.ones(
+            batch_size, token_count, dtype=action_time_emb.dtype, device=device
+        )
+        return action_time_emb, pad_masks, att_masks
+
     with torch.inference_mode():
         for index, (x, timestep) in enumerate(captured_steps):
             ref, ref_pad, ref_att = original_suffix(x, timestep)
-            out, pad, att = lowered.forward_step(x, index)
+            out, pad, att = lowered.forward_timestep(x, timestep)
             if (out.shape != ref.shape or out.dtype != ref.dtype
                     or not torch.equal(pad, ref_pad)
                     or not torch.equal(att, ref_att)
                     or not bool(torch.isfinite(out).all())):
-                raise RuntimeError(f"finite-step action lowering shape/dtype/mask failure at step {index}")
-            error = float((out.float() - ref.float()).abs().max())
-            per_step_errors.append(error)
+                raise RuntimeError(
+                    f"finite-step action lowering shape/dtype/mask failure at step {index}"
+                )
+            per_step_errors.append(float((out.float() - ref.float()).abs().max()))
+
     max_error = max(per_step_errors, default=0.0)
     if max_error > max_abs_tolerance:
+        for name in buffer_names:
+            delattr(model, name)
         raise RuntimeError(
-            f"finite-step action lowering numerical gate failed: {max_error:.8g} "
-            f"> {max_abs_tolerance:.8g}"
+            f"finite-step action lowering numerical gate failed: "
+            f"{max_error:.8g} > {max_abs_tolerance:.8g}"
         )
 
-    def begin_request():
-        if state["active"]:
-            raise RuntimeError("re-entrant SmolVLA action request is unsupported")
-        state["active"] = True
-        state["step"] = 0
-        state["current_step"] = -1
-
-    def end_request(validate=True):
-        count = state["step"]
-        state["active"] = False
-        state["step"] = 0
-        state["current_step"] = -1
-        if validate and count != steps:
-            raise RuntimeError(f"solver executed {count} steps, expected {steps}")
-
-    def sample_actions(*args, **kwargs):
-        begin_request()
-        try:
-            result = original_sample(*args, **kwargs)
-            end_request(validate=True)
-            return result
-        finally:
-            if state["active"]:
-                end_request(validate=False)
-
-    def denoise_step(prefix_pad_masks, past_key_values, x_t, timestep, *args, **kwargs):
-        if state["active"]:
-            index = state["step"]
-            if index >= steps:
-                raise RuntimeError("solver exceeded its compiled finite-step schedule")
-            state["current_step"] = index
-            state["step"] = index + 1
-        return original_step(prefix_pad_masks, past_key_values, x_t, timestep, *args, **kwargs)
-
-    def embed_suffix(noisy_actions, timestep, *args, **kwargs):
-        if state["active"] and not args and not kwargs:
-            return lowered.forward_step(noisy_actions, state["current_step"])
-        return original_suffix(noisy_actions, timestep, *args, **kwargs)
-
-    model.sample_actions = sample_actions
-    model.denoise_step = denoise_step
     model.embed_suffix = embed_suffix
     model._flowspec_finite_step_action = lowered
-    model._flowspec_begin_action_request = begin_request
-    model._flowspec_end_action_request = end_request
-
     chunk = int(model.config.chunk_size)
-    old_macs = chunk * (action_dim * h + 2 * h * h)
-    new_macs = chunk * action_dim * h
+    old_macs = chunk * (action_dim * hidden + 2 * hidden * hidden)
+    new_macs = chunk * action_dim * hidden
     stats = {
+        "enabled": True,
         "method": "finite_step_action_time_partial_evaluation",
         "steps": steps,
         "schedule": schedule.tolist(),
-        "action_dim": action_dim,
-        "hidden_dim": h,
+        "action_dim": int(action_dim),
+        "hidden_dim": int(hidden),
         "chunk_size": chunk,
-        "static_step_dispatch": True,
-        "runtime_timestep_index_lookup": False,
+        "controller_horizon": (
+            int(controller_horizon) if controller_horizon is not None else None
+        ),
+        "static_step_dispatch": False,
+        "runtime_timestep_index_lookup": True,
+        "lookup": "device-side nearest index over the captured fixed Euler schedule",
         "per_step_suffix_max_abs": per_step_errors,
         "max_abs": max_error,
         "max_abs_tolerance": max_abs_tolerance,
@@ -206,11 +221,8 @@ def install_finite_step_action(model, captured_steps, max_abs_tolerance=0.03):
     }
 
     def cleanup():
-        model.sample_actions = original_sample
-        model.denoise_step = original_step
         model.embed_suffix = original_suffix
-        for name in ("_flowspec_finite_step_action", "_flowspec_begin_action_request",
-                     "_flowspec_end_action_request"):
+        for name in (*buffer_names, "_flowspec_finite_step_action"):
             if hasattr(model, name):
                 delattr(model, name)
 
@@ -234,19 +246,21 @@ def self_test():
     wa, wt = time_in.weight.detach().float().split(hidden, dim=1)
     bi = action_in.bias.detach().float()
     bt = time_in.bias.detach().float()
-    w = (wa @ action_in.weight.detach().float()).contiguous()
+    weight = (wa @ action_in.weight.detach().float()).contiguous()
     bias = (F.linear(time_emb.float(), wt, bt) + wa @ bi).contiguous()
-    lowered = FiniteStepActionAffine(w, bias, time_out, steps, chunk)
+    lowered = FiniteStepActionAffine(
+        weight, bias, schedule, time_out, steps, chunk
+    )
 
     for index in range(steps):
         x = torch.randn(batch, chunk, action_dim)
         t = schedule[index].expand(batch)
-        a = action_in(x)
-        te = create_sinusoidal_pos_embedding(
+        action_emb = action_in(x)
+        time = create_sinusoidal_pos_embedding(
             t, hidden, 4e-3, 4.0, device=t.device
-        ).to(dtype=a.dtype).unsqueeze(1).expand_as(a)
-        ref = time_out(F.silu(time_in(torch.cat((a, te), dim=-1))))
-        out, pad, att = lowered.forward_step(x, index)
+        ).unsqueeze(1).expand_as(action_emb)
+        ref = time_out(F.silu(time_in(torch.cat((action_emb, time), dim=-1))))
+        out, pad, att = lowered.forward_timestep(x, t)
         torch.testing.assert_close(out, ref, atol=2e-5, rtol=2e-5)
         assert pad.all() and att.all()
     print("finite-step action affine self-test PASS", flush=True)
