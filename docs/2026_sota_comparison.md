@@ -52,7 +52,7 @@ FlowSpec 是 **USTC 编译原理课程 H 大作业**：面向 Vision-Language-Ac
 
 两组均通过当前 max_abs_diff ≤ 0.03 数值门控；最大绝对误差分别为 0.017632 和 0.014458。候选方案分别是 action-expert GEMM + action-projection collapse，以及 action-expert GEMM + grouped-5 capture。
 
-**重要的实验边界：** benchmarks/run_smolvla.py 的 build_batch 从真实 SmolVLA 模型的 feature spec 构造合法形状，但 image pixels、language token IDs、robot state 是随机生成的，noise 固定。因此这些数字是实际 SmolVLA 权重和完整 predict_action_chunk 执行路径上的 fixed-shape compiler benchmark，不是录制的 LIBERO observation，也不是闭环任务成功率。它证明了编译候选的数值与 steady-state latency，不证明超过外部 SOTA。
+**重要的实验边界：** 上表是 2026-12-17 的历史配对结果。它使用真实 SmolVLA 权重和完整 predict_action_chunk 路径，但 image pixels、language token IDs、robot state 是随机生成的，noise 固定。因此它们是 fixed-shape compiler benchmark，不是录制的 LIBERO observation，也不是闭环任务成功率。2026-12-18 已单独建立与 vla.cpp 相同的确定性输入、host wall-time 边界和 checkpoint 的 RTX 5090 对照；该运行尚未产出结果，不能把历史配对数字当成外部 SOTA 胜利。
 
 此外，VLAAgenticCompiler 现在支持两级提案：结构分析器生成有明确合法性条件的 VLA 候选；可选的 ai-vla LLM planner 在基线测量后提出一个受 scope 限制的 CompilePlan。ai_strategy.py 的 prompt / parse_plan 已接入闭环，LLM 不能执行代码或越过 CompilePlan.validate；deterministic critic 仍负责数值门控、实测延迟和最终采纳。无 OPENAI_API_KEY、FLOWSPEC_LLM_MODEL 或未显式设置 FLOWSPEC_AGENT_PLANNER=openai 时，系统明确退回结构化 agent，不声称使用了 LLM。当前已排队的 RTX 5090 matched run 使用结构化 agent；可选 LLM adapter 另有单元测试覆盖。
 
@@ -106,3 +106,36 @@ FlashVLA、Reflex、ActionCache、OxyGen、When One Step Is Enough 应单独报�
 2026 年最强的系统级对照应以 **FlashRT-PAI** 为主，**vla.cpp** 是当前最接近 SmolVLA 的公开 runtime 对照，**FlashVLA** 是同模型家族的重要算法级对照。
 
 FlowSpec 当前已经证明相对自身冻结编译基线有 2.92% / 5.59% 的正向增量，但还没有完成同 checkpoint、同输入、同精度、同计时边界下的外部 SOTA 复现。因此现阶段不能写“超过 2026 SOTA”。正确的课程项目论证应是：构建 VLA-aware compiler/agent，解释它利用了哪些 VLA 数据流语义，并用公平对照证明其相对强基线的增量。
+
+
+## 6. 2026-12-18 matched vla.cpp run
+
+The new RTX 5090 harness uses the input recipe in
+`vla.cpp/src/serving/vla-bench.cpp` rather than the older random-input
+`run_smolvla.py` recipe:
+
+- 2 camera views, each 512x512 RGB;
+- language token IDs 1..16;
+- 8-D LIBERO state, padded to the model's 32-D state width;
+- 50-token action chunk, 32-D padded action width (7 real action dimensions);
+- identical deterministic 50x32 initial noise and 10 Euler steps.
+
+State/noise generation uses float32 arithmetic. FlowSpec host wall timing
+includes per-call input refresh, policy execution and CPU action handoff;
+CUDA-event latency is reported separately. vla.cpp is measured in three
+independent 30-repetition rounds. Each FlowSpec candidate is measured in a
+fresh process with three 30-iteration repetitions and independent compiler
+caches. The baseline candidate's compiled output is frozen and reused as the
+numerical reference for every later candidate.
+
+The run also records the vla.cpp source commit, executable SHA-256 and GGUF
+SHA-256. The agentic search includes the conservative causal action-prefix
+candidate and two compact variants that shrink attention and QKV to the
+controller-consumed horizon. The correctness critic gates every adoption.
+
+- Target repository commit: `75d9b6205c10800612e2221ec44ed638653868f3`
+- RTX 5090 Slurm job: `33745` (queued for priority at the time of this update)
+- Regression tests before submission: **50 passed, 2 skipped**
+
+No external-SOTA win is claimed until the job finishes and the matched
+latency, numerical-error and compiler-pass reports are available.
