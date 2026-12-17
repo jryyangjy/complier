@@ -178,7 +178,7 @@ def main():
     base_dict = json.loads(args.plan.read_text())
     base_dict.pop("autotune_pin", None)
     base_dict["vla_optimizations"] = []
-    base_dict["source"] = "sota-matched"
+    base_dict["source"] = "ai-vla"
     base = CompilePlan.from_dict(base_dict)
     assert not base.validate(), base.validate()
 
