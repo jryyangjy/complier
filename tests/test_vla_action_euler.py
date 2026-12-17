@@ -102,7 +102,8 @@ def test_full_loop_chunk_euler_runs_action_head_custom_op_inside_compiled_chunk(
     real_compile = torch.compile
     monkeypatch.setattr(
         torch, "compile",
-        lambda fn, mode=None: real_compile(fn, backend="eager", mode=mode),
+        lambda fn, mode=None, **kwargs: real_compile(
+            fn, backend="eager", mode=mode, **kwargs),
     )
     uninstall = chunk_euler.install_chunk_euler("eager", 10)
     try:
