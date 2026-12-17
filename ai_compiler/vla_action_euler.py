@@ -180,6 +180,8 @@ try:
 except RuntimeError:
     # Module reloads in notebook/agent workers reuse the process-wide dispatcher op.
     _action_head_euler_custom_op = torch.ops.flowspec.action_head_euler.default
+except AttributeError:
+    _action_head_euler_custom_op = None
 
 
 def install_action_head_euler_fusion(model, report, modeling_module=None):
