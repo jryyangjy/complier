@@ -573,9 +573,11 @@ class CompilePlan:
         if unknown_vla:
             problems.append(f"unknown vla_optimizations: {unknown_vla}")
         if "action_head_euler_fusion" in self.vla_optimizations:
-            if not self.denoise.compile or self.denoise.cudagraph_scope != "per-unit":
+            if (not self.denoise.compile
+                    or self.denoise.cudagraph_scope not in (
+                        "per-unit", "grouped", "full-loop", "full-chunk")):
                 problems.append(
-                    "action_head_euler_fusion requires a compiled per-unit denoise region")
+                    "action_head_euler_fusion requires a compiled per-unit or chunk-Euler denoise region")
             if (a.get("executed_horizon", "off") != "off"
                     or a.get("request_region", "off") != "off"
                     or a.get("finite_step_action", "off") != "off"
