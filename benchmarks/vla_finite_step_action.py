@@ -196,11 +196,14 @@ def main():
                     "horizon_pass_count": sum(e is not None and e <= 0.03 for e in horizon_errors),
                     "gate_pass": all(e is not None and e <= 0.03 for e in errors),
                     "observable_gate_pass": (
-                        all(e is not None and e <= 0.03 for e in horizon_errors)
+                        all(e is not None and e <= 0.03 for e in errors)
+                        and all(e is not None and e <= 0.03 for e in horizon_errors)
                         and (
                             arm == "native_control"
                             or (
-                                len(baseline_horizon_errors) == len(data)
+                                len(baseline_full_errors) == len(data)
+                                and len(baseline_horizon_errors) == len(data)
+                                and all(e <= 0.03 for e in baseline_full_errors)
                                 and all(e <= 0.03 for e in baseline_horizon_errors)
                             )
                         )
