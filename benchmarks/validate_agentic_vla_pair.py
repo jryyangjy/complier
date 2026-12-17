@@ -46,7 +46,7 @@ def main():
         raise RuntimeError(f"no selected best_plan in {result_path}")
     baseline=CompilePlan.from_dict(
         json.loads((ROOT/"configs"/"final_plans"/f"B{a.batch}.json").read_text()),
-        source="paired-vla-baseline")
+        source="ai-vla")
     candidate=CompilePlan.from_dict(result["best_plan"],source="agentic-vla")
     if baseline.execution_fingerprint()==candidate.execution_fingerprint():
         raise RuntimeError("selected candidate is identical to baseline")
