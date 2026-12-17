@@ -309,6 +309,7 @@ python benchmarks/run_smolvla.py --mode eager --iters 50 --warmup 10
 - **Current VLA-specific compiler contributions**:
   1. **Finite-step action-time partial evaluation (FS-APE)**: precompute the shared timestep branch for the fixed Euler schedule without removing solver steps, actions, or changing weights.
   2. **Action-expert small-M GEMM lowering**: measured BF16 I/O / FP32-accumulation kernels for the repeated action-chunk shapes; no quantization.
-  3. **Agentic plan selection**: measure each pass and the FS-APE × action-GEMM interaction under a full-action numerical gate.
+  3. **Fused action-time projection + SiLU**: a tuned Triton candidate has 1.325×/3.187× isolated-kernel speedups for B=1/B=2; full-policy accuracy and latency evaluation is still pending.
+  4. **Agentic plan selection**: measure each pass and their interactions under a full-action numerical gate.
 - Cross-step expert K/V reuse remains experimental; it is not claimed as an adopted end-to-end speedup.
 - Baselines, limitations, and external comparison protocol: **[docs/vla_baselines_and_sota.md](docs/vla_baselines_and_sota.md)**.
