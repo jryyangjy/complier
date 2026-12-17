@@ -129,6 +129,7 @@ def test_agent_discovers_full_loop_aeef_as_separate_vla_candidate():
 
     values = {
         "baseline": 20.0,
+        "vla_action_gemm": 19.8,
         "vla_action_head_euler_fusion": 19.5,
         "vla_full_loop_euler": 15.0,
         "vla_action_head_euler_fusion_full_loop": 13.5,
@@ -155,9 +156,10 @@ def test_agent_discovers_full_loop_aeef_as_separate_vla_candidate():
             "compiler_report": report,
         }
 
-    result = agent.run(evaluator, budget=4)
+    result = agent.run(evaluator, budget=5)
     assert [row["candidate"] for row in result["evaluations"]] == [
         "baseline",
+        "vla_action_gemm",
         "vla_action_head_euler_fusion",
         "vla_full_loop_euler",
         "vla_action_head_euler_fusion_full_loop",
