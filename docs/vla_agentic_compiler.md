@@ -182,9 +182,12 @@ model checkpoint, action chunk, precision, and end-to-end protocol.
   `configs/libero_stepwise_default.json` control and gates it against eager
   before running FS-APE.
 
-- The latest agentic B=1 search completed baseline, action GEMM, FS-APE, and
-  cross-step K/V rounds. Per-round snapshots are now written atomically, so a
-  later CUDA process failure cannot erase completed candidate evidence.
+- The focused agentic B=1/B=2 screen completed baseline, action GEMM,
+  FS-APE, and their interaction on `smolvla_base`. Artifacts:
+  `results/agentic_vla_smolvla_base_B1_fsape_20261217.json` and
+  `results/agentic_vla_smolvla_base_B2_fsape_20261217.json`. Per-round
+  snapshots are written atomically, so later CUDA failure cannot erase
+  completed candidate evidence.
 
 ## First FS-APE screening result (SmolVLA base, B=1)
 
@@ -208,9 +211,47 @@ P50 for agent selection and keep CUDA-event P50 as a device diagnostic. These
 screening values are not paired ABBA/BAAB confidence-interval results and are
 not an external SOTA claim.
 
+## Focused agentic interaction screen (SmolVLA base, B1/B2, 2026-12-17)
+
+The pruned agent evaluates exactly four plans per batch: frozen FlowSpec
+baseline, action-expert GEMM, FS-APE, and action-GEMM + FS-APE. Each arm used
+five independent measurements of 50 timed inferences, fixed input/noise, and
+the complete 50-action output. Agent selection uses host-wall P50; CUDA-event
+P50 remains a separate device diagnostic. The checkpoint is the primary
+`smolvla_base` on RTX 5090.
+
+| Batch | Candidate | Host-wall P50 | Speedup vs frozen baseline | Max abs output error |
+|---|---|---:|---:|---:|
+| B=1 | Frozen FlowSpec | 16.720 ms | — | 0.017616 |
+| B=1 | Action GEMM | 16.438 ms | 1.687% | 0.020332 |
+| B=1 | FS-APE alone | 16.737 ms | -0.102% | 0.019975 |
+| B=1 | **Action GEMM + FS-APE** | **16.338 ms** | **2.285%** | **0.016608** |
+| B=2 | Frozen FlowSpec | 23.790 ms | — | 0.013441 |
+| B=2 | Action GEMM | 22.939 ms | 3.577% | 0.013515 |
+| B=2 | FS-APE alone | 23.787 ms | 0.013% | 0.013966 |
+| B=2 | **Action GEMM + FS-APE** | **22.781 ms** | **4.241%** | **0.014856** |
+
+All candidate outputs have full shapes `[1, 50, 6]` and `[2, 50, 6]`;
+all max-absolute errors are below the 0.03 full-chunk gate. FS-APE alone is
+not a latency win. Its value appears in the interaction: it adds another
+0.608% over Action GEMM for B=1 and 0.689% for B=2. The agent selected the
+combined plan for both batches.
+
+The action-GEMM backend patched 51 action-expert FX nodes at B=1 and 50 at
+B=2, with BF16 input/output and FP32 accumulation; no quantization or weight
+updates are used. The FS-APE compiler report verified all ten solver steps,
+all fifty actions, and a per-chunk reduction of 259.2M runtime MACs in the
+shared timestep branch.
+
+These are five-repeat agentic screening medians, not ABBA/BAAB confidence
+intervals. They establish a candidate worth paired confirmation, not external
+SOTA. The previous paired 2.92%/5.59% result remains a separate older
+interaction (projection-collapse/grouped capture) and must not be attributed
+to FS-APE.
+
 ## Current validation
 
-- scripts/run_tests_inline.py: 181/181 tests passed after pruning the default
+- scripts/run_tests_inline.py: 182/182 tests passed after pruning the default
   agent search to action GEMM, FS-APE, their interaction, and optional
   request-scoped cross-step K/V reuse.
 - Paired validation completed for both batch sizes in Slurm jobs 33066/33067.
