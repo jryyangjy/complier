@@ -563,9 +563,30 @@ def main():
             k: 1.0 - row["p50_gpu_ms"] / cache_baseline["p50_gpu_ms"]
             for k, row in result["arms"].items() if k.startswith("B7_")
         }
+    verified = [
+        (name, row) for name, row in result["arms"].items()
+        if name.startswith(("B5_", "B6_", "B7_"))
+        and row.get("prefix_equivalence_pass") == row.get("prefix_equivalence_total")
+        and row.get("rollback_bit_exact") is True
+    ]
+    if verified:
+        name, row = min(verified, key=lambda item: item[1]["p50_gpu_ms"])
+        result["best_verified_arm"] = {
+            "arm": name,
+            "p50_gpu_ms": row["p50_gpu_ms"],
+            "p50_wall_ms": row["p50_wall_ms"],
+            "speedup_vs_B4": result["incremental_vs_B4"].get(name),
+            "prefix_max_abs": row["prefix_max_abs"],
+        }
+    else:
+        result["best_verified_arm"] = None
     result["status"] = "COMPLETED"
     save()
-    print(json.dumps({"incremental_vs_B4": result["incremental_vs_B4"]}, indent=2), flush=True)
+    print(json.dumps({
+        "incremental_vs_B4": result["incremental_vs_B4"],
+        "incremental_vs_B6_cache": result.get("incremental_vs_B6_cache"),
+        "best_verified_arm": result["best_verified_arm"],
+    }, indent=2), flush=True)
 
 
 if __name__ == "__main__":
