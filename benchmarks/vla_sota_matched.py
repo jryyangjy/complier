@@ -14,6 +14,7 @@ from pathlib import Path
 
 import torch
 
+from ai_compiler.agentic import VLAAgenticCompiler, analyze_vla
 from ai_compiler.compiler import execute_plan
 from ai_compiler.plan import CompilePlan
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
@@ -181,12 +182,11 @@ def main():
     base = CompilePlan.from_dict(base_dict)
     assert not base.validate(), base.validate()
 
-    opt_dict = base.to_dict()
-    opt_dict["vla_optimizations"] = ["action_head_euler_fusion"]
-    optimized = CompilePlan.from_dict(opt_dict, source="agentic-vla")
-    assert not optimized.validate(), optimized.validate()
-
     cpp = parse_vla_cpp(args.vla_cpp_output)
+    architecture_facts = analyze_vla(policy.model)
+    if not architecture_facts.get("action_head_euler_fusion_eligible"):
+        raise RuntimeError(
+            f"Agent rejected action-head fusion for this SmolVLA structure: {architecture_facts}")
     result = {
         "status": "RUNNING",
         "device": torch.cuda.get_device_name(0),
@@ -222,15 +222,46 @@ def main():
         }
         save()
 
-        baseline = measure_arm(
-            policy, synthetic, plan=base, reps=args.reps, warmup=args.warmup)
-        result["arms"]["FlowSpec_B1"] = {
-            k: baseline[k] for k in ("p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms")
-        }
-        save()
+        # The compiler agent analyzes the instantiated VLA, proposes its
+        # structure-eligible transformation, compiles it, and accepts/rejects
+        # the candidate from full-chunk correctness and measured latency.
+        measured = {}
+        baseline_output = None
 
-        fused = measure_arm(
-            policy, synthetic, plan=optimized, reps=args.reps, warmup=args.warmup)
+        def evaluate(plan):
+            nonlocal baseline_output
+            key = tuple(plan.vla_optimizations)
+            measurement = measure_arm(
+                policy, synthetic, plan=plan, reps=args.reps, warmup=args.warmup)
+            measured[key] = measurement
+            if not key:
+                baseline_output = measurement["output"]
+                max_abs_diff = 0.0
+            else:
+                if baseline_output is None:
+                    raise RuntimeError("Agent evaluated a VLA rewrite before the baseline")
+                max_abs_diff = float(
+                    (measurement["output"].float() - baseline_output.float()).abs().max())
+            return {
+                "p50": measurement["p50_wall_ms"],
+                "p95": measurement["p90_wall_ms"],
+                "finite": bool(torch.isfinite(measurement["output"]).all()),
+                "max_abs_diff": max_abs_diff,
+                "compiler_report": measurement["compiler_report"],
+            }
+
+        agent = VLAAgenticCompiler(architecture_facts, base)
+        agent_result = agent.run(evaluate, budget=2)
+        baseline = measured[()]
+        fused = measured.get(("action_head_euler_fusion",))
+        if fused is None:
+            raise RuntimeError(
+                f"Agent did not evaluate action_head_euler_fusion: {agent_result}")
+        baseline_eval = next(
+            row for row in agent_result["evaluations"] if row["candidate"] == "baseline")
+        fused_eval = next(
+            row for row in agent_result["evaluations"]
+            if row["candidate"] == "vla_action_head_euler_fusion")
         pass_applied = bool(
             fused["compiler_report"].get("action_head_euler_fusion", {}).get("enabled")
             and any(
@@ -239,13 +270,36 @@ def main():
             )
         )
         max_diff = float((fused["output"].float() - baseline["output"].float()).abs().max())
+        result["arms"]["FlowSpec_B1"] = {
+            k: baseline[k] for k in ("p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms")
+        }
         result["arms"]["FlowSpec_B1_plus_action_head_euler_fusion"] = {
             k: fused[k] for k in ("p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms")
         }
         result["arms"]["FlowSpec_B1_plus_action_head_euler_fusion"]["pass_applied"] = pass_applied
+        result["agent"] = {
+            "architecture_facts": architecture_facts,
+            "best_candidate": agent_result.get("best_candidate"),
+            "best_p50_ms": agent_result.get("best_p50_ms"),
+            "decision": agent_result.get("decision"),
+            "next_step": agent_result.get("next_step"),
+            "evaluations": [
+                {
+                    "candidate": row["candidate"],
+                    "p50_ms": row["metrics"]["p50"],
+                    "p95_ms": row["metrics"]["p95"],
+                    "correct": row["correct"],
+                    "speedup_vs_baseline": row["speedup"],
+                }
+                for row in agent_result["evaluations"]
+            ],
+        }
         result["comparison"] = {
             "full_chunk_max_abs_diff": max_diff,
-            "correctness_gate_pass": bool(pass_applied and max_diff <= args.tol),
+            "correctness_gate_pass": bool(
+                pass_applied and fused_eval["correct"] and max_diff <= args.tol),
+            "agent_selected_fusion": agent_result.get("best_candidate")
+                == "vla_action_head_euler_fusion",
             "tolerance": args.tol,
             "B1_speedup_vs_vla_cpp_p50_percent": (
                 cpp["p50_ms"] / baseline["p50_wall_ms"] - 1.0) * 100.0,
