@@ -491,7 +491,10 @@ class VLAAgenticCompiler:
                         == int(self.architecture.get("flow_matching_steps", -2))
                     and int(fsape.get("controller_horizon", -1))
                         == int(self.architecture.get("controller_horizon", -2))
-                    and metrics.get("comparison_scope") == "controller_executed_prefix"
+                    # This pass leaves all action tokens and all solver steps
+                    # intact, so accepting only a consumed-prefix comparison
+                    # would weaken the compiler correctness contract.
+                    and metrics.get("comparison_scope") == "full_chunk"
                 )
                 correct = correct and applied
                 if not applied and status == "measured":
