@@ -8,6 +8,7 @@
 #SBATCH --time=00:30:00
 #SBATCH --output=/cluster/data/users/yjy/FlowSpec/logs/vla_cpp_matched_%j.out
 set -Eeuo pipefail
+export NVCC_PREPEND_FLAGS=""
 source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh
 conda activate /cluster/data/users/yjy/FlowSpec/tools/vla_cpp_env
 export PATH="$CONDA_PREFIX/bin:$PATH"
