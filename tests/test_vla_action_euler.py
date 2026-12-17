@@ -168,20 +168,31 @@ def test_full_loop_licm_context_is_prepared_outside_graph_and_passed_as_inputs(m
         counters["prepare"] += 1
         return (prefix_pad_masks, past_key_values["token"])
 
+    class DenoiseGraph(nn.Module):
+        def forward(self, x_t, timestep, prefix_pad_masks, token):
+            return (
+                torch.cat([x_t, x_t], dim=-1)
+                + timestep[:, None, None]
+                + 0.001 * prefix_pad_masks[:, None, None]
+                + 0.002 * token[:, None, None]
+            )
+
+    prefix_pad_masks = torch.tensor([1.0, 0.0])
+    past_key_values = {"token": torch.tensor([0.5, -0.5])}
+    sample_x = torch.randn(2, 5, 4)
+    sample_t = torch.ones(2)
+    from ai_compiler.compiler import _compile_safe_export_module
+    exported = torch.export.export(
+        DenoiseGraph(), (sample_x, sample_t, prefix_pad_masks, past_key_values["token"]))
+    denoise_graph = _compile_safe_export_module(exported)
+
     def compiled_solver_step(x_t, timestep, prefix_pad_masks, token):
         counters["compiled_step"] += 1
-        return (
-            torch.cat([x_t, x_t], dim=-1)
-            + timestep[:, None, None]
-            + 0.001 * prefix_pad_masks[:, None, None]
-            + 0.002 * token[:, None, None]
-        )
+        return denoise_graph(x_t, timestep, prefix_pad_masks, token)
 
     denoise_step._flowspec_prepare_solver_context = prepare_solver_context
     denoise_step._flowspec_compiled_solver_step = compiled_solver_step
     model = SimpleNamespace(denoise_step=denoise_step)
-    prefix_pad_masks = torch.tensor([1.0, 0.0])
-    past_key_values = {"token": torch.tensor([0.5, -0.5])}
 
     def make_denoise_fn(self, prefix_pad_masks, past_key_values):
         return lambda input_x_t, current_timestep: self.denoise_step(
