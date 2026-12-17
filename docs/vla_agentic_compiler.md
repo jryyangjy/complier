@@ -86,6 +86,34 @@ are not represented as ordinary single-user linear chains in the denoise FX
 graph. The cache candidate therefore retains shared-input fusion but removes
 the unrelated generic LICM rewrite.
 
+### Finite-step action-time partial evaluation (FS-APE)
+
+SmolVLA's action suffix has a fixed 50-token chunk and a 10-point Euler
+flow-matching schedule. At each denoising step, the action latent changes, but
+the timestep embedding is one vector shared by all action tokens. The first
+action-time linear receives the concatenation of the action-dependent hidden
+state and that shared timestep embedding.
+
+FS-APE captures the actual solver timesteps from the policy request and checks
+that they are unique, strictly descending, and shared across the batch. At
+compile time it evaluates the timestep half of the first action-time linear
+for every legal timestep and stores the resulting per-step bias table. At
+runtime it keeps `action_in_proj` and the action-dependent half of the first
+linear, adds the selected precomputed timestep contribution, then runs the
+original SiLU and output projection. The rewrite is installed before denoise
+FX capture, so the compiled denoise graph sees the specialized dataflow.
+
+This is not solver-step reduction, action-chunk truncation, weight
+quantization, or a model-weight rewrite. It preserves all ten solver
+evaluations and all fifty output actions. The agent critic requires the full
+action-chunk comparison, not only the controller-consumed prefix.
+
+For the current `H=720, C=50, S=10` SmolVLA configuration, the pass removes
+`S × C × H² = 259,200,000` runtime multiply-accumulates from the shared
+timestep branch per action chunk. This is a theoretical operation-count
+reduction for the action-suffix input linears, not an end-to-end speedup claim;
+the latter is accepted only after the matched RTX 5090 replay.
+
 ### Action projection collapse
 
 The adjacent affine maps in the action input path can be composed:
