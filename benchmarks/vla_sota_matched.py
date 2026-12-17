@@ -1,0 +1,271 @@
+"""Matched 2026 runtime comparison: FlowSpec vs vla.cpp on SmolVLA.
+
+The synthetic input recipe mirrors vla.cpp's src/serving/vla-bench.cpp:
+two deterministic 512x512 RGB views, 16 token IDs, deterministic state, and
+the same 50x32 initial noise vector. Both runtimes use the same HF checkpoint
+(the C++ arm uses its GGUF conversion), 10 Euler steps, and the RTX 5090.
+"""
+import argparse
+import json
+import re
+import statistics
+import time
+from pathlib import Path
+
+import torch
+
+from ai_compiler.compiler import execute_plan
+from ai_compiler.plan import CompilePlan
+from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
+
+
+def percentile(values, q):
+    ordered = sorted(float(x) for x in values)
+    return ordered[min(len(ordered) - 1, int(q * (len(ordered) - 1)))]
+
+
+def make_synthetic_cpu(policy):
+    cfg = policy.config
+    image_keys = list(cfg.image_features.keys())
+    if len(image_keys) != 2:
+        raise RuntimeError(f"vla.cpp comparison requires 2 camera inputs, got {image_keys}")
+
+    side = 512
+    yy = torch.arange(side, dtype=torch.int32).view(1, side, 1)
+    xx = torch.arange(side, dtype=torch.int32).view(side, 1, 1)
+    cc = torch.arange(3, dtype=torch.int32).view(1, 1, 3)
+    raw_images = []
+    for view in range(2):
+        pixels = ((xx + 2 * yy + 40 * cc + 17 * view) & 255).to(torch.uint8)
+        raw_images.append(pixels.permute(2, 0, 1).contiguous())
+
+    state_dim = int(cfg.input_features["observation.state"].shape[0])
+    state = torch.zeros((1, 1, state_dim), dtype=torch.float32)
+    for index in range(state_dim):
+        state[0, 0, index] = 0.01 * (index + 1)
+
+    tokens = torch.arange(1, 17, dtype=torch.long).view(1, 16)
+    token_mask = torch.ones((1, 16), dtype=torch.bool)
+
+    chunk = int(policy.model.config.chunk_size)
+    action_dim = int(policy.model.config.max_action_dim)
+    noise_values = [
+        0.001 * ((index * 2654435761) % 1000) - 0.5
+        for index in range(chunk * action_dim)
+    ]
+    noise = torch.tensor(noise_values, dtype=torch.float32).view(
+        1, chunk, action_dim)
+
+    return {
+        "image_keys": image_keys,
+        "raw_images": raw_images,
+        "state": state,
+        "tokens": tokens,
+        "token_mask": token_mask,
+        "noise": noise,
+        "state_dim": state_dim,
+        "chunk": chunk,
+        "action_dim": action_dim,
+    }
+
+
+def make_inputs(policy, synthetic):
+    batch = {}
+    for view, key in enumerate(synthetic["image_keys"]):
+        image = synthetic["raw_images"][view].unsqueeze(0).unsqueeze(0)
+        batch[key] = image.to(
+            device="cuda", dtype=torch.float32).div_(255.0)
+    batch["observation.language.tokens"] = synthetic["tokens"].to("cuda")
+    batch["observation.language.attention_mask"] = synthetic["token_mask"].to("cuda")
+    batch["observation.state"] = synthetic["state"].to("cuda")
+    noise = synthetic["noise"].to("cuda")
+    return batch, noise
+
+
+def measure_arm(policy, synthetic, plan=None, reps=30, warmup=3):
+    report = {}
+    cleanup = None
+    if plan is not None:
+        _, report, cleanup = execute_plan(
+            policy, *make_inputs(policy, synthetic), plan,
+            grouped_preheader="off")
+    try:
+        for _ in range(warmup):
+            batch, noise = make_inputs(policy, synthetic)
+            policy.reset()
+            policy.predict_action_chunk(batch, noise=noise)
+        torch.cuda.synchronize()
+
+        gpu_ms = []
+        wall_ms = []
+        last_output = None
+        for _ in range(reps):
+            start_event = torch.cuda.Event(enable_timing=True)
+            end_event = torch.cuda.Event(enable_timing=True)
+            wall_start = time.perf_counter()
+            start_event.record()
+            batch, noise = make_inputs(policy, synthetic)
+            policy.reset()
+            output = policy.predict_action_chunk(batch, noise=noise)
+            end_event.record()
+            torch.cuda.synchronize()
+            gpu_ms.append(float(start_event.elapsed_time(end_event)))
+            wall_ms.append((time.perf_counter() - wall_start) * 1000.0)
+            last_output = output.detach().cpu().clone()
+        return {
+            "p50_gpu_ms": statistics.median(gpu_ms),
+            "p90_gpu_ms": percentile(gpu_ms, 0.90),
+            "p50_wall_ms": statistics.median(wall_ms),
+            "p90_wall_ms": percentile(wall_ms, 0.90),
+            "gpu_ms": gpu_ms,
+            "wall_ms": wall_ms,
+            "output": last_output,
+            "compiler_report": report,
+        }
+    finally:
+        if cleanup is not None:
+            cleanup()
+        torch.cuda.synchronize()
+        torch.cuda.empty_cache()
+
+
+def parse_vla_cpp(path):
+    raw = Path(path).read_text()
+    match = re.search(
+        r"min\s+([0-9.]+)\s+ms\s+mean\s+([0-9.]+)\s+ms\s+"
+        r"p50\s+([0-9.]+)\s+ms\s+p90\s+([0-9.]+)\s+ms\s+"
+        r"vision\s+([0-9.]+)\s+ms",
+        raw,
+    )
+    if not match:
+        raise RuntimeError(f"cannot parse vla.cpp benchmark output: {raw}")
+    values = [float(x) for x in match.groups()]
+    return {
+        "raw_output": raw.strip(),
+        "min_ms": values[0],
+        "mean_ms": values[1],
+        "p50_ms": values[2],
+        "p90_ms": values[3],
+        "vision_ms": values[4],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--policy", type=Path, required=True)
+    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--vla-cpp-output", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--reps", type=int, default=30)
+    parser.add_argument("--warmup", type=int, default=3)
+    parser.add_argument("--tol", type=float, default=0.03)
+    args = parser.parse_args()
+
+    assert torch.cuda.is_available()
+    assert "5090" in torch.cuda.get_device_name(0)
+    torch.backends.cudnn.allow_tf32 = False
+
+    policy = SmolVLAPolicy.from_pretrained(args.policy).to("cuda").eval()
+    policy.config.device = "cuda"
+    policy.model.config.num_steps = 10
+    policy.config.num_steps = 10
+    policy.config.n_action_steps = 10
+    synthetic = make_synthetic_cpu(policy)
+    assert synthetic["chunk"] == 50
+    assert synthetic["action_dim"] == 32
+
+    base_dict = json.loads(args.plan.read_text())
+    base_dict.pop("autotune_pin", None)
+    base_dict["vla_optimizations"] = []
+    base_dict["source"] = "sota-matched"
+    base = CompilePlan.from_dict(base_dict)
+    assert not base.validate(), base.validate()
+
+    opt_dict = base.to_dict()
+    opt_dict["vla_optimizations"] = ["action_head_euler_fusion"]
+    optimized = CompilePlan.from_dict(opt_dict, source="agentic-vla")
+    assert not optimized.validate(), optimized.validate()
+
+    cpp = parse_vla_cpp(args.vla_cpp_output)
+    result = {
+        "status": "RUNNING",
+        "device": torch.cuda.get_device_name(0),
+        "checkpoint": str(args.policy),
+        "input_recipe": {
+            "source": "vla.cpp src/serving/vla-bench.cpp",
+            "views": 2,
+            "image_size": 512,
+            "language_tokens": 16,
+            "state_dim": synthetic["state_dim"],
+            "action_chunk": synthetic["chunk"],
+            "max_action_dim": synthetic["action_dim"],
+            "flow_matching_steps": 10,
+            "same_deterministic_noise": True,
+        },
+        "reps": args.reps,
+        "warmup": args.warmup,
+        "external_vla_cpp": cpp,
+        "arms": {},
+    }
+
+    def save():
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        tmp = args.output.with_suffix(".tmp")
+        tmp.write_text(json.dumps(result, indent=2, allow_nan=False, default=str))
+        tmp.replace(args.output)
+
+    with torch.inference_mode():
+        eager = measure_arm(
+            policy, synthetic, plan=None, reps=args.reps, warmup=args.warmup)
+        result["arms"]["eager"] = {
+            k: eager[k] for k in ("p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms")
+        }
+        save()
+
+        baseline = measure_arm(
+            policy, synthetic, plan=base, reps=args.reps, warmup=args.warmup)
+        result["arms"]["FlowSpec_B1"] = {
+            k: baseline[k] for k in ("p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms")
+        }
+        save()
+
+        fused = measure_arm(
+            policy, synthetic, plan=optimized, reps=args.reps, warmup=args.warmup)
+        pass_applied = bool(
+            fused["compiler_report"].get("action_head_euler_fusion", {}).get("enabled")
+            and any(
+                row.get("name") == "action_head_euler_fusion" and row.get("legal")
+                for row in fused["compiler_report"].get("vla_passes", [])
+            )
+        )
+        max_diff = float((fused["output"].float() - baseline["output"].float()).abs().max())
+        result["arms"]["FlowSpec_B1_plus_action_head_euler_fusion"] = {
+            k: fused[k] for k in ("p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms")
+        }
+        result["arms"]["FlowSpec_B1_plus_action_head_euler_fusion"]["pass_applied"] = pass_applied
+        result["comparison"] = {
+            "full_chunk_max_abs_diff": max_diff,
+            "correctness_gate_pass": bool(pass_applied and max_diff <= args.tol),
+            "tolerance": args.tol,
+            "B1_speedup_vs_vla_cpp_p50_percent": (
+                cpp["p50_ms"] / baseline["p50_wall_ms"] - 1.0) * 100.0,
+            "B1_plus_fusion_speedup_vs_vla_cpp_p50_percent": (
+                cpp["p50_ms"] / fused["p50_wall_ms"] - 1.0) * 100.0,
+            "B1_speedup_vs_eager_wall_percent": (
+                eager["p50_wall_ms"] / baseline["p50_wall_ms"] - 1.0) * 100.0,
+            "B1_plus_fusion_speedup_vs_B1_wall_percent": (
+                baseline["p50_wall_ms"] / fused["p50_wall_ms"] - 1.0) * 100.0,
+        }
+        result["status"] = "PASS" if result["comparison"]["correctness_gate_pass"] else "FAIL"
+        save()
+
+    print(json.dumps({
+        "status": result["status"],
+        "external_vla_cpp": cpp,
+        "arms": result["arms"],
+        "comparison": result["comparison"],
+    }, indent=2), flush=True)
+
+
+if __name__ == "__main__":
+    main()
