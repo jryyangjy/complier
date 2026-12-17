@@ -134,7 +134,7 @@ def run_isolated_candidate(plan, candidate_name, args, worker_dir, worker_runs):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--batch", type=int, choices=[1, 2], default=1)
-    ap.add_argument("--budget", type=int, default=10)
+    ap.add_argument("--budget", type=int, default=11)
     ap.add_argument("--iters", type=int, default=30)
     ap.add_argument("--warmup", type=int, default=5)
     ap.add_argument("--reps", type=int, default=5)
