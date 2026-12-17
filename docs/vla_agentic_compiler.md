@@ -172,6 +172,16 @@ model checkpoint, action chunk, precision, and end-to-end protocol.
   B=1 screening completed the cache candidate and passed full-chunk numerical
   validation (P50 17.006 ms vs 17.092 ms control), but the 0.50% change is
   within the near-tie band; no latency claim is made.
+- A first attempt to reuse the frozen `smolvla_base` B1 plan on the separate
+  `smolvla_libero` replay was rejected before attributing any candidate gain:
+  the B1 control itself differed from the eager LIBERO reference by max-abs
+  2.055 across the 24-sample screen. Action-GEMM and FS-APE results from that
+  run are therefore invalid as compiler-pass measurements. This is a
+  checkpoint-specific plan-transfer failure, not evidence against or for
+  FS-APE. The LIBERO cross-check now uses the conservative
+  `configs/libero_stepwise_default.json` control and gates it against eager
+  before running FS-APE.
+
 - The latest agentic B=1 search completed baseline, action GEMM, FS-APE, and
   cross-step K/V rounds. Per-round snapshots are now written atomically, so a
   later CUDA process failure cannot erase completed candidate evidence.
