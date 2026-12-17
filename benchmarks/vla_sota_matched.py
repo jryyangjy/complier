@@ -56,21 +56,23 @@ def make_synthetic_cpu(policy):
         raw_images.append(pixels.permute(2, 0, 1).contiguous())
 
     state_dim = int(cfg.input_features["observation.state"].shape[0])
-    state = torch.zeros((1, 1, state_dim), dtype=torch.float32)
-    for index in range(state_dim):
-        state[0, 0, index] = 0.01 * (index + 1)
+    state = torch.arange(
+        1, state_dim + 1, dtype=torch.float32
+    ).mul_(0.01).view(1, 1, state_dim)
 
     tokens = torch.arange(1, 17, dtype=torch.long).view(1, 16)
     token_mask = torch.ones((1, 16), dtype=torch.bool)
 
     chunk = int(policy.model.config.chunk_size)
     action_dim = int(policy.model.config.max_action_dim)
-    noise_values = [
-        0.001 * ((index * 2654435761) % 1000) - 0.5
-        for index in range(chunk * action_dim)
-    ]
-    noise = torch.tensor(noise_values, dtype=torch.float32).view(
-        1, chunk, action_dim)
+    noise_indices = torch.arange(
+        chunk * action_dim, dtype=torch.int64
+    )
+    noise = (
+        (noise_indices * 2654435761 % 1000).to(torch.float32)
+        .mul_(0.001).sub_(0.5)
+        .view(1, chunk, action_dim)
+    )
 
     return {
         "image_keys": image_keys,
