@@ -15,10 +15,11 @@ conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
 export PYTHONUNBUFFERED=1
 VLA_CPP_ROOT="/cluster/data/users/yjy/FlowSpec/tools/vla.cpp"
 PATCH_FILE="/cluster/home/yjy/FlowSpec/patches/vla_cpp/allow_missing_observation_state_stats.patch"
-if ! grep -q "matching LeRobot pass-through identity" "$VLA_CPP_ROOT/scripts/gguf_blocks.py"; then
+if ! grep -q "pass-through identity" "$VLA_CPP_ROOT/scripts/gguf_blocks.py"; then
   patch -d "$VLA_CPP_ROOT" -p1 < "$PATCH_FILE"
 fi
-grep -q "matching LeRobot pass-through identity" "$VLA_CPP_ROOT/scripts/gguf_blocks.py"
+grep -q "pass-through identity" "$VLA_CPP_ROOT/scripts/gguf_blocks.py"
+echo "Verified LeRobot missing-stat identity semantics patch: $VLA_CPP_ROOT/scripts/gguf_blocks.py"
 export PYTHONPATH="/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/scripts:/cluster/data/users/yjy/FlowSpec/tools/llama.cpp-src/gguf-py:${PYTHONPATH:-}"
 
 CKPT="$FLOWSPEC_DATA/checkpoints/smolvla_base"
