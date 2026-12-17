@@ -183,13 +183,15 @@ The next gate is paired confirmation and same-hardware external comparison.
 
 ### External baseline status
 
-- `vla.cpp` has been built for RTX 5090 (SM120). The published 512px/16-token
-  reproduction, the matched 256px/8-token LIBERO run, and a matched PyTorch
-  counterpart are queued. A separate conversion of the primary
-  `smolvla_base` checkpoint to GGUF is queued so the C++ runtime can also be
-  compared on the primary three-camera workload.
-- The PyTorch B0-B4 sweep now includes full-policy eager/compile/Inductor,
-  step-wise default, reduce-overhead, and max-autotune modes. Full-policy
+- `vla.cpp` has been built for RTX 5090 (SM120). The matched 256px/8-token
+  LIBERO run and its PyTorch counterpart are queued. The published 512px/16-token
+  reproduction is deferred; the published 38.2 ms value remains context, not
+  our measurement. A separate conversion of the primary `smolvla_base`
+  checkpoint to GGUF is queued so the C++ runtime can also be compared on the
+  primary three-camera workload.
+- The PyTorch B0-B4 runner now includes full-policy eager/compile/Inductor,
+  step-wise default, reduce-overhead, and max-autotune modes. The full sweep is
+  deferred until the paired FS-APE confirmation completes. Full-policy
   `torch.compile` can fail on SmolVLA's dynamic image-dependent token path;
   failures are recorded rather than silently omitted.
 - The vla.cpp GGUF model card identifies `HuggingFaceVLA/smolvla_libero` as
