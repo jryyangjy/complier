@@ -1,0 +1,27 @@
+#!/bin/bash
+#SBATCH --job-name=fs_vla_gguf
+#SBATCH --partition=compute
+#SBATCH --nodelist=gpu5090
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=64G
+#SBATCH --time=01:30:00
+#SBATCH --output=/cluster/data/users/yjy/FlowSpec/logs/vla_cpp_convert_base_%j.out
+set -Eeuo pipefail
+cd /cluster/home/yjy/FlowSpec
+source scripts/env.sh
+hostname
+source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh
+conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
+export PYTHONUNBUFFERED=1
+export PYTHONPATH="/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/scripts:${PYTHONPATH:-}"
+
+CKPT="$FLOWSPEC_DATA/checkpoints/smolvla_base"
+OUT="$FLOWSPEC_DATA/checkpoints/vla_cpp/smolvla-base-bf16.gguf"
+mkdir -p "$(dirname "$OUT")"
+test -s "$CKPT/model.safetensors"
+python -c 'import torch, safetensors, transformers; print("torch", torch.__version__, "transformers", transformers.__version__)'
+python /cluster/data/users/yjy/FlowSpec/tools/vla.cpp/scripts/convert_smolvla_to_gguf.py \
+  --ckpt "$CKPT" \
+  --out "$OUT"
+ls -lh "$OUT"
+sha256sum "$OUT"
