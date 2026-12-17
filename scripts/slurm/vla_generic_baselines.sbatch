@@ -24,7 +24,7 @@ mkdir -p "$OUT"
 for checkpoint in smolvla_base smolvla_libero; do
   CKPT="$FLOWSPEC_DATA/checkpoints/$checkpoint"
   for batch in 1 2; do
-    for mode in eager compile inductor reduce-overhead stepwise stepwise-reduce-overhead; do
+    for mode in eager compile inductor reduce-overhead stepwise stepwise-reduce-overhead stepwise-max-autotune; do
       echo "=== CHECKPOINT=$checkpoint BATCH=$batch MODE=$mode ==="
       python benchmarks/run_smolvla.py \
         --ckpt "$CKPT" \
