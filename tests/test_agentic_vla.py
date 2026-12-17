@@ -384,7 +384,7 @@ def test_agent_rejects_finite_step_specialization_with_prefix_only_proof():
                 "enabled": True, "runtime_timestep_index_lookup": True,
                 "steps": 10, "controller_horizon": 10,
             }
-            scope = "controller_executed_prefix"
+            scope = "full_chunk"
         return {
             "p50": 16.0, "finite": True, "max_abs_diff": 0.001,
             "comparison_scope": scope, "compiler_report": report,
