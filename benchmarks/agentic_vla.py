@@ -51,6 +51,23 @@ def main():
     raw = json.loads(plan_path.read_text())
     baseline = CompilePlan.from_dict(raw, source="agentic-vla")
     architecture = analyze_vla(policy, profile=profile_context_info())
+    image_inputs = {
+        key: value for key, value in batch.items()
+        if torch.is_tensor(value) and value.ndim == 5
+    }
+    architecture["runtime_input"] = {
+        "image_tensors": {key: list(value.shape) for key, value in image_inputs.items()},
+        "image_tensor_count": len(image_inputs),
+        "state_tensors": {
+            key: list(value.shape) for key, value in batch.items()
+            if torch.is_tensor(value) and "state" in key
+        },
+        "language_tensors": {
+            key: list(value.shape) for key, value in batch.items()
+            if torch.is_tensor(value) and ("language" in key or "token" in key)
+        },
+        "noise_shape": list(noise.shape),
+    }
     architecture["batch_size"] = int(args.batch)
     try:
         from ai_compiler.vla_kernel_patch import load_vla_vision_winners
