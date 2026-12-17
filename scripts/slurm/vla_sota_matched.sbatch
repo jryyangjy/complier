@@ -66,7 +66,7 @@ export FLOWSPEC_VLA_CPP_GGUF_SHA256="$(sha256sum "$TOOLS/smolvla-libero.gguf" | 
 
 "$V" benchmarks/agentic_vla.py \
   --batch 1 \
-  --budget 10 \
+  --budget 11 \
   --iters 30 \
   --warmup 3 \
   --reps 3 \
