@@ -672,7 +672,10 @@ class VLAAgenticCompiler:
                     "against the same-scope baseline.")
 
         horizon_fused = self.by_name.get("vla_executed_horizon_AEEF")
-        if horizon_fused and self._record(horizon_fused.name) is None:
+        minimum_horizon_row = self._record("vla_executed_horizon")
+        if (horizon_fused and minimum_horizon_row
+                and minimum_horizon_row.get("correct")
+                and self._record(horizon_fused.name) is None):
             return horizon_fused, (
                 "Measure causal-prefix execution with the action-head/Euler epilogue "
                 "only after the standalone prefix and cache mechanisms.")
