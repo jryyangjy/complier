@@ -90,11 +90,13 @@ def main():
         reps = []
         for rep in range(args.reps):
             try:
+                # Finite-step partial evaluation does not truncate the action
+                # chunk. It must preserve every predicted action, not merely the
+                # controller-consumed prefix. Only causal truncation narrows the
+                # comparison scope.
                 horizon = (
                     int(plan.architecture["executed_horizon_steps"])
                     if plan.architecture.get("executed_horizon") == "causal_truncate"
-                    else int(policy.config.n_action_steps)
-                    if plan.architecture.get("finite_step_action") == "affine"
                     else None
                 )
                 m = measure(policy, batch, noise, plan, warm=args.warmup,
