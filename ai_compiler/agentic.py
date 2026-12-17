@@ -321,6 +321,32 @@ class VLAAgenticCompiler:
                     cache_plan,
                     f"Compose causal H={horizon}/C={chunk} action-prefix execution with exact reuse of the unchanged VLM-prefix K/V across all flow-matching steps; compare against a full-C reference with the same cache and precision settings."))
 
+            # If the minimum controller prefix misses the strict numerical
+            # gate, try the next Tensor-Core-friendly width and then 2H.
+            # The agent stops at the first horizon that passes.
+            aligned_horizon = min(chunk, ((horizon + 15) // 16) * 16)
+            doubled_horizon = min(chunk, 2 * horizon)
+            for wider_horizon in sorted({aligned_horizon, doubled_horizon} - {horizon}):
+                wider_dict = hp.to_dict()
+                wider_dict["architecture"]["executed_horizon_steps"] = wider_horizon
+                wider_plan = CompilePlan.from_dict(
+                    wider_dict, source="agentic-vla")
+                wider_name = f"vla_executed_horizon_H{wider_horizon}"
+                candidates.append(Candidate(
+                    wider_name, wider_plan,
+                    f"Fallback causal prefix H={wider_horizon}/C={chunk} when the minimum H={horizon} prefix does not meet the strict consumed-action error gate."))
+
+                if facts.get("cross_step_kv_cache_eligible"):
+                    wider_cache_dict = wider_plan.to_dict()
+                    wider_cache_dict["vla_optimizations"] = [
+                        "cross_step_expert_kv_cache"]
+                    wider_cache_plan = CompilePlan.from_dict(
+                        wider_cache_dict, source="agentic-vla")
+                    candidates.append(Candidate(
+                        f"{wider_name}+cross_step_expert_kv_cache",
+                        wider_cache_plan,
+                        f"Compose the verified H={wider_horizon} causal prefix with exact cross-step VLM-prefix K/V reuse."))
+
         action_d = base.to_dict()
         action_d["kernel_tier"] = "triton_vla_action"
         action_p = CompilePlan.from_dict(action_d, source="agentic-vla")
