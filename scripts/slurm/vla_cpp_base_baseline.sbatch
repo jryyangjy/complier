@@ -17,12 +17,17 @@ source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/co
 conda activate /cluster/data/users/yjy/FlowSpec/tools/vla_cpp_env
 export HF_HUB_OFFLINE=1
 export LD_LIBRARY_PATH="/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/build-cuda:/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/build-cuda/bin:$CONDA_PREFIX/targets/x86_64-linux/lib:$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
+BUILD="/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/build-cuda"
 MODEL="$FLOWSPEC_DATA/checkpoints/vla_cpp/smolvla-base-bf16.gguf"
-BIN="/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/build-cuda/vla-bench"
+BIN="$BUILD/vla-bench"
+CUDA_BACKEND="$BUILD/bin/libggml-cuda.so"
 OUT="$FLOWSPEC_DATA/results/vla_cpp_base_rtx5090_20261217.log"
 mkdir -p "$(dirname "$OUT")"
 test -s "$MODEL"
 test -x "$BIN"
+test -s "$CUDA_BACKEND"
+nm -D --defined-only "$CUDA_BACKEND" | grep -q ggml_cuda_ext_forward
+nm -D --defined-only "$CUDA_BACKEND" | grep -q ggml_cuda_ext_fused_binbcast
 {
   echo "device=$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader)"
   echo "runtime=vla.cpp-v0.4.0"
