@@ -226,8 +226,19 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
         if (shared_time_stride is None or len(shared_time_stride) != 3
                 or shared_time_stride[1] != 0):
             continue
+        action_shape = tuple(action_value.shape) if action_value is not None else None
+        time_shape = tuple(time_value.shape) if time_value is not None else None
         if (action_value is None or time_value is None
-                or getattr(action_value, "dtype", None) is not torch.bfloat16
+                or len(action_shape or ()) != 3 or action_shape != time_shape):
+            report.setdefault("vla_action_time_fused_skipped", []).append({
+                "action_node": action_node.name,
+                "time_node": time_node.name,
+                "reason": "exported action/time shape is not a matching [B,C,H] pair",
+                "action_shape": list(action_shape) if action_shape is not None else None,
+                "time_shape": list(time_shape) if time_shape is not None else None,
+            })
+            continue
+        if (getattr(action_value, "dtype", None) is not torch.bfloat16
                 or getattr(time_value, "dtype", None) is not torch.bfloat16):
             report.setdefault("vla_action_time_fused_skipped", []).append({
                 "action_node": action_node.name,
@@ -293,6 +304,9 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
                 shared_time_stride is not None and len(shared_time_stride) == 3
                 and shared_time_stride[1] == 0),
             "dtype_proven_by_export": True,
+            "shape_proven_by_export": True,
+            "action_shape": list(action_shape),
+            "time_shape": list(time_shape),
             "action_dtype": str(action_value.dtype),
             "time_dtype": str(time_value.dtype),
             "weight_dtype": str(weight.dtype),
