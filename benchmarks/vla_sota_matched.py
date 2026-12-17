@@ -242,7 +242,13 @@ def main():
         def evaluate(plan):
             nonlocal horizon_measurement, horizon_reference_measurement
             scope = plan.denoise.cudagraph_scope
-            key = (tuple(plan.vla_optimizations), scope)
+            candidate = next((
+                item for item in agent.candidates
+                if item.plan.execution_fingerprint() == plan.execution_fingerprint()
+            ), None)
+            if candidate is None:
+                raise RuntimeError("Agent evaluated a plan absent from its candidate set")
+            key = candidate.name
             is_horizon = (
                 plan.architecture.get("executed_horizon") == "causal_truncate"
             )
@@ -316,7 +322,7 @@ def main():
                 policy, synthetic, plan=plan, reps=args.reps, warmup=args.warmup)
             measurements_by_fingerprint[plan.execution_fingerprint()] = measurement
             measured[key] = measurement
-            if not plan.vla_optimizations:
+            if candidate.name in ("baseline", "vla_full_loop_euler"):
                 baseline_outputs[scope] = measurement["output"]
                 max_abs_diff = 0.0
             else:
@@ -343,10 +349,10 @@ def main():
             planner_init_error = f"{type(exc).__name__}: {str(exc)[:300]}"
         agent = VLAAgenticCompiler(architecture_facts, base, planner=llm_planner)
         agent_result = agent.run(evaluate, budget=6 if llm_planner is not None else 5)
-        baseline = measured.get(((), "per-unit"))
-        full_loop_baseline = measured.get(((), "full-loop"))
-        fused = measured.get((("action_head_euler_fusion",), "per-unit"))
-        full_loop_fused = measured.get((("action_head_euler_fusion",), "full-loop"))
+        baseline = measured.get("baseline")
+        full_loop_baseline = measured.get("vla_full_loop_euler")
+        fused = measured.get("vla_action_head_euler_fusion")
+        full_loop_fused = measured.get("vla_action_head_euler_fusion_full_loop")
         evaluations = {
             row["candidate"]: row for row in agent_result.get("evaluations", [])
         }
