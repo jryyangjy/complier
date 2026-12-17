@@ -101,9 +101,11 @@ def main():
     combo_plan = CompilePlan.from_dict(combo_dict)
     assert not combo_plan.validate(), combo_plan.validate()
 
-    plans = {"native_control": base, "finite_step_action": fsape_plan}
+    plans = {"native_control": base}
     if not args.only_fsape:
         plans["action_gemm"] = action_plan
+    plans["finite_step_action"] = fsape_plan
+    if not args.only_fsape:
         plans["action_gemm_finite_step_action"] = combo_plan
 
     policy = SmolVLAPolicy.from_pretrained(args.policy).to("cuda").eval()
