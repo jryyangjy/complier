@@ -23,36 +23,6 @@ For SmolVLA, one observation is encoded into multimodal context; the action expe
 
 ## 3. Core VLA-specific compiler transformations
 
-Let (h_k) be the action-expert hidden state at Euler stage (k), and let the final action projection be (W_a,b_a). The ordinary implementation materializes the projected velocity and then launches separate elementwise operations:
-
-[
-v_k = W_a h_k+b_a,qquad
-x_{k+1}=x_k+Delta t_k v_k.
-]
-
-AEEF lowers the composition directly:
-
-[
-x_{k+1}=x_k+Delta t_k(W_a h_k+b_a).
-]
-
-A Triton GEMM epilogue computes the projection and Euler update in one kernel. It avoids materializing the velocity, scaled-velocity and updated-action intermediates as separate tensors. The transformation is applied at the VLA action-head/solver boundary, not indiscriminately to arbitrary linear layers.
-
-AEEF also precomputes the uniform (	exttt{NOISE_AT_ONE}) timestep schedule once on the target device. Each solver iteration uses a view of the shared schedule instead of launching a separate `torch.full` operation for each timestep.
-
-**Semantics preserved**
-- All 10 Euler steps execute.
-- All 50 action tokens and all action dimensions are retained.
-- No velocity reuse, solver-step skipping, token pruning, weight update, GT input, or action approximation is introduced.
-- The full action chunk is checked against the unmodified path; installation is rolled back if the legality or numerical gate fails.
-- RTC/debug-guidance and hard-prefix paths are excluded because their update semantics differ from the fixed Euler path.
-
-**Legality conditions**
-- SmolVLA's final `action_out_proj` is a linear projection with the expected expert-hidden and action dimensions.
-- The active solver convention is `NOISE_AT_ONE` with a fixed finite Euler schedule.
-- The model is in inference mode and RTC/debug guidance is inactive.
-- The denoise execution scope is per-unit, so the installed solver wrapper and compiled action head have a well-defined lifetime.
-
 ### 3.1 Causal action-prefix specialization
 
 The action expert emits a causal 50-token chunk, but the LIBERO controller
@@ -75,6 +45,49 @@ cache to the request's DynamicCache so it cannot leak into a new observation.
 
 ### 3.3 Action-Head/Euler Epilogue Fusion (AEEF)
 
+Let (h_k) be the action-expert hidden state at Euler stage (k), and let the
+final action projection be (W_a,b_a). The ordinary implementation materializes
+the projected velocity and then launches separate elementwise operations:
+
+[
+v_k = W_a h_k+b_a,\qquad
+x_{k+1}=x_k+\Delta t_k v_k.
+]
+
+AEEF lowers the composition directly:
+
+[
+x_{k+1}=x_k+\Delta t_k(W_a h_k+b_a).
+]
+
+A Triton GEMM epilogue computes the projection and Euler update in one kernel.
+It avoids materializing the velocity, scaled-velocity and updated-action
+intermediates as separate tensors. The transformation is applied at the VLA
+action-head/solver boundary, not indiscriminately to arbitrary linear layers.
+
+AEEF also precomputes the uniform `NOISE_AT_ONE` timestep schedule once on
+the target device. Each solver iteration uses a view of the shared schedule
+instead of launching a separate `torch.full` operation for each timestep.
+
+**Semantics preserved**
+- All 10 Euler steps execute.
+- All 50 action tokens and all action dimensions are retained by AEEF.
+- No velocity reuse, solver-step skipping, weight update, GT input, or action
+  approximation is introduced by AEEF.
+- The full action chunk is checked against the unmodified path; installation
+  is rolled back if the legality or numerical gate fails.
+- RTC/debug-guidance and hard-prefix paths are excluded because their update
+  semantics differ from the fixed Euler path.
+
+**Legality conditions**
+- SmolVLA's final `action_out_proj` is a linear projection with the expected
+  expert-hidden and action dimensions.
+- The active solver convention is `NOISE_AT_ONE` with a fixed finite Euler
+  schedule.
+- The model is in inference mode and RTC/debug guidance is inactive.
+- The denoise execution scope is per-unit, so the installed solver wrapper
+  and compiled action head have a well-defined lifetime.
+
 ## 4. Agentic compiler loop
 
 The agent analyzes the instantiated VLA rather than treating it as an arbitrary transformer. It checks action chunk and controller horizon, causal mask, cross-attention expert layers, request-cache eligibility, action-head dimensions, solver convention, step count, RTC state and compile scope. It creates typed CompilePlan candidates only for transformations whose structural preconditions hold.
@@ -83,13 +96,14 @@ An optional `ai-vla` LLM proposal adapter is also wired into this loop. After th
 
 The deterministic compiler then:
 1. validates the candidate's structural preconditions;
-2. measures the per-unit baseline and AEEF candidate;
-3. measures a full-loop Euler baseline with the same capture scope;
-4. installs AEEF as a graphable custom op and verifies it is captured in that
-   same full-loop graph;
-5. runs the same inputs and initial noise through each candidate;
-4. checks the complete action chunk against the baseline;
-5. measures latency and retains the candidate only when correctness and performance gates pass.
+2. measures the frozen FlowSpec baseline;
+3. evaluates causal-prefix, cross-step K/V and action-head/Euler candidates
+   in isolated CUDA processes;
+4. compares each candidate against the frozen compiled-baseline output;
+5. verifies that the requested VLA pass actually ran and that CUDA Graph
+   capture contains the intended custom operation;
+6. measures steady-state latency and retains only numerically correct,
+   faster candidates.
 
 The agent is evaluated on its actual candidate decision, not merely on whether a manually authored plan can execute. The matched benchmark records the candidate evaluations and the selected plan.
 
@@ -101,7 +115,9 @@ The agent is evaluated on its actual candidate decision, not merely on whether a
 | Per-request LICM and shared-input linear fusion | Strong generic compiler baseline | Not individually novel |
 | Static camera-body graph | Supporting perception-path optimization | Not the main contribution |
 | Request-local KV layout | Architecture-specific supporting optimization | Not the main contribution |
-| **AEEF** | **Action projection + Euler update fusion, with timestep-schedule hoisting** | **Primary VLA-specific compiler contribution** |
+| **Causal action-prefix lowering** | **Remove causally irrelevant future action-token work** | **Primary VLA-specific compiler contribution** |
+| **Cross-step expert K/V reuse** | **Hoist invariant prefix projections across the flow-matching loop** | **Primary VLA-specific compiler contribution** |
+| AEEF | Action projection + Euler update fusion, with timestep-schedule hoisting | Secondary VLA-specific epilogue fusion |
 | FS-APE / legacy affine-stage lowering | Separate ablation and prior candidate | Not the current headline method |
 | Agentic CompilePlan search and measured accept/reject loop | System contribution | Must be demonstrated with actual agent evaluations |
 
