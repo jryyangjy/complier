@@ -135,18 +135,68 @@ The main optimization focus is the repeated flow-matching action path and its cr
 
 ## Current internal results (not an external SOTA claim)
 
-The already paired FlowSpec results on `smolvla_base` show:
+### Earlier paired deliverable (separate compiler interaction)
 
-| Batch | Frozen FlowSpec baseline | Selected VLA plan | Paired CUDA-event speedup |
+The previously completed ABBA/BAAB experiment on `smolvla_base` measured
+an older plan interaction (action-expert GEMM + projection collapse for B=1;
+action-expert GEMM + grouped-5 denoising for B=2):
+
+| Batch | Frozen FlowSpec baseline | Older selected plan | Paired CUDA-event speedup |
 |---|---:|---:|---:|
 | 1 | 16.6085 ms | 16.1505 ms | 2.92% |
 | 2 | 23.7245 ms | 22.4685 ms | 5.59% |
 
-These are device-time CUDA-event measurements over our own frozen compiler
-stack, not host-wall SOTA comparisons. The first B=1 FS-APE screen also used
-CUDA-event P50: baseline 17.092 ms, action GEMM 16.841 ms, FS-APE alone
-17.044 ms, and cross-step K/V 17.006 ms. FS-APE passed full-chunk correctness
-(max abs 0.021184) but its standalone 0.28% device-time change is within the
-0.5% near-tie band. The next full-replay run evaluates action GEMM + FS-APE and
-records both host-wall and CUDA-event latency. No FS-APE speedup is claimed
-until the combined candidate wins under the full-chunk gate and paired replay.
+These are valid paired internal results, but they are **not FS-APE results**.
+Projection collapse and grouped-5 remain separate historical ablations and
+are not part of the focused default agent search.
+
+### New focused agentic screen: action GEMM + FS-APE
+
+The new bounded search uses the primary `smolvla_base` checkpoint on RTX 5090.
+Each candidate has five independent measurement rounds, 50 timed inferences
+per round, fixed inputs/noise, and full 50-action comparison. The agent selects
+on host-wall P50.
+
+| Batch | Candidate | Host-wall P50 | Speedup vs frozen baseline | Max abs full-chunk error |
+|---|---|---:|---:|---:|
+| 1 | Frozen FlowSpec | 16.720 ms | — | 0.017616 |
+| 1 | Action GEMM | 16.438 ms | 1.687% | 0.020332 |
+| 1 | FS-APE alone | 16.737 ms | -0.102% | 0.019975 |
+| 1 | **Action GEMM + FS-APE** | **16.338 ms** | **2.285%** | **0.016608** |
+| 2 | Frozen FlowSpec | 23.790 ms | — | 0.013441 |
+| 2 | Action GEMM | 22.939 ms | 3.577% | 0.013515 |
+| 2 | FS-APE alone | 23.787 ms | 0.013% | 0.013966 |
+| 2 | **Action GEMM + FS-APE** | **22.781 ms** | **4.241%** | **0.014856** |
+
+The output shapes are `[1,50,6]` and `[2,50,6]`; every candidate passes
+the 0.03 full-action-chunk gate. FS-APE alone has no meaningful standalone
+latency win. Its interaction with Action GEMM adds 0.608% over Action GEMM
+for B=1 and 0.689% for B=2. The FS-APE report confirms all ten solver steps
+and all fifty actions remain present; no quantization or weight updates occur.
+The pass removes 259.2M multiply-accumulates from the shared timestep branch
+per action chunk, a measured operation-count reduction rather than a direct
+end-to-end latency claim.
+
+These are screening medians, not ABBA/BAAB confidence-interval results.
+The combination is a promising internal result, not proof of external SOTA.
+The next gate is paired confirmation and same-hardware external comparison.
+
+### External baseline status
+
+- `vla.cpp` has been built for RTX 5090 (SM120). The published 512px/16-token
+  reproduction, the matched 256px/8-token LIBERO run, and a matched PyTorch
+  counterpart are queued. A separate conversion of the primary
+  `smolvla_base` checkpoint to GGUF is queued so the C++ runtime can also be
+  compared on the primary three-camera workload.
+- The PyTorch B0-B4 sweep now includes full-policy eager/compile/Inductor,
+  step-wise default, reduce-overhead, and max-autotune modes. Full-policy
+  `torch.compile` can fail on SmolVLA's dynamic image-dependent token path;
+  failures are recorded rather than silently omitted.
+- The vla.cpp GGUF model card identifies `HuggingFaceVLA/smolvla_libero` as
+  the source checkpoint, but does not declare its quantization variant. Do not
+  call that run same-precision until the loaded tensor types are verified.
+
+Claim “SOTA” only after a same-hardware, same-checkpoint, same-input-shape,
+same-precision, same-timing-boundary comparison with an accuracy gate. The
+published 38.2 ms vla.cpp value is author-reported and not re-measured; it is
+context, not a result we can claim to beat.
