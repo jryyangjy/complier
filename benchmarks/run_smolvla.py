@@ -48,12 +48,14 @@ def parse_args():
     p.add_argument("--iters", type=int, default=200)
     p.add_argument("--warmup", type=int, default=10)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--language-length", type=int, default=48)
+    p.add_argument("--real-language-tokens", type=int, default=8)
     p.add_argument("--out", default=None)
     return p.parse_args()
 
 
-def build_batch(policy, device, generator, B=1):
-    """Build one fixed, legal input batch (batch size B) from the feature specs."""
+def build_batch(policy, device, generator, B=1, language_length=None, real_language_tokens=8):
+    """Build one fixed legal batch; allow a matched synthetic prompt length."""
     from lerobot.utils.constants import (
         OBS_LANGUAGE_ATTENTION_MASK, OBS_LANGUAGE_TOKENS, OBS_STATE,
     )
@@ -69,12 +71,18 @@ def build_batch(policy, device, generator, B=1):
     # Language: fixed tokens, padded to tokenizer_max_length with a real mask.
     # Token ids MUST be < the VLM embedding size, else the embedding gather is OOB.
     # Read the real vocab from the model (robust); fallback confirmed 49280.
-    max_len = int(getattr(cfg, "tokenizer_max_length", 48))
+    max_len = int(
+        language_length
+        if language_length is not None
+        else getattr(cfg, "tokenizer_max_length", 48)
+    )
+    if max_len < 1 or real_language_tokens < 1 or real_language_tokens > max_len:
+        raise ValueError("language lengths must satisfy 1 <= real_language_tokens <= language_length")
     try:
         vocab = int(policy.model.vlm_with_expert.vlm.model.get_input_embeddings().num_embeddings)
     except Exception:
         vocab = 49280  # SmolVLM2-500M text_config.vocab_size (confirmed)
-    n_real = 8
+    n_real = int(real_language_tokens)
     tokens = torch.zeros(B, max_len, dtype=torch.long)
     # The language attention mask MUST be bool: SmolVLA cats it with the bool
     # image/state masks, and a Long mask makes make_att_2d_masks return Long,
@@ -200,6 +208,8 @@ def time_inference(policy, batch, noise, args, device):
             "iters": args.iters,
             "warmup": args.warmup,
             "seed": args.seed,
+            "language_length": args.language_length,
+            "real_language_tokens": args.real_language_tokens,
             "checkpoint": str(args.ckpt),
             "device": torch.cuda.get_device_name(0),
             "device_capability": list(torch.cuda.get_device_capability(0)),
@@ -281,7 +291,11 @@ def main():
         f"action_dim={policy.config.max_action_dim}",
         flush=True,
     )
-    batch, noise = build_batch(policy, "cuda", generator, B=args.batch)
+    batch, noise = build_batch(
+        policy, "cuda", generator, B=args.batch,
+        language_length=args.language_length,
+        real_language_tokens=args.real_language_tokens,
+    )
     try:
         _, result = time_inference(policy, batch, noise, args, "cuda")
     except Exception as exc:
