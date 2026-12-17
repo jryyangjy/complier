@@ -260,15 +260,27 @@ def main():
             save()
             print(json.dumps({arm: row}, default=str), flush=True)
 
-    base_ms = result["arms"]["native_control"]["p50_gpu_ms"]
-    result["incremental_speedup"] = {
-        "finite_step_action_vs_native": (
-            1.0 - result["arms"]["finite_step_action"]["p50_gpu_ms"] / base_ms
-        ),
+    baseline = result["arms"]["native_control"]
+    candidate = result["arms"]["finite_step_action"]
+    result["acceptance"] = {
+        "baseline_full_chunk_gate": bool(baseline["gate_pass"]),
+        "candidate_full_chunk_gate": bool(candidate["gate_pass"]),
+        "candidate_vs_baseline_full_chunk_gate": bool(candidate["observable_gate_pass"]),
+        "baseline_rollback_exact": baseline["rollback_max_abs"] == 0.0,
+        "candidate_rollback_exact": candidate["rollback_max_abs"] == 0.0,
     }
-    result["status"] = "COMPLETED"
+    accepted = all(result["acceptance"].values())
+    result["incremental_speedup"] = (
+        1.0 - candidate["p50_gpu_ms"] / baseline["p50_gpu_ms"]
+        if accepted else None
+    )
+    result["status"] = "COMPLETED_ACCEPTED" if accepted else "COMPLETED_REJECTED"
     save()
-    print(json.dumps({"incremental_speedup": result["incremental_speedup"]}, indent=2), flush=True)
+    print(json.dumps({
+        "status": result["status"],
+        "acceptance": result["acceptance"],
+        "incremental_speedup": result["incremental_speedup"],
+    }, indent=2), flush=True)
 
 
 if __name__ == "__main__":
