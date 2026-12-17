@@ -12,7 +12,7 @@ separate workloads; do not mix their latency rows.
 | Checkpoint | `$FLOWSPEC_DATA/checkpoints/smolvla_base` | `$FLOWSPEC_DATA/checkpoints/smolvla_libero` |
 | Cameras | 3 RGB views | 2 RGB views |
 | Image tensors | 3 × 256 × 256 | 2 × 256 × 256 |
-| Language | tokenizer max length 48 | tokenizer max length 48 |
+| Language | 48-token padded input, 8 active tokens | 48-token padded input, 8 active tokens |
 | Robot state | 6 task dimensions, padded to 32 | 8 task dimensions, padded to 32 |
 | Action output | 6 task dimensions | 7 task dimensions |
 | Action latent | 32-wide internal padded representation | 32-wide internal padded representation |
