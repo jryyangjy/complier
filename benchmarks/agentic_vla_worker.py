@@ -26,6 +26,7 @@ import torch
 from ai_compiler.plan import CompilePlan
 from p2_multilevel import load_policy, measure
 from run_smolvla import build_batch
+from vla_sota_matched import make_synthetic_cpu, make_inputs
 
 
 def _json_safe(value, seen=None):
@@ -88,6 +89,9 @@ def aggregate_measurements(rows: list[dict], requested_reps: int) -> dict:
         "compared_shape": worst.get("compared_shape"),
         "peak_mem_mb": max(float(row.get("peak_mem_mb") or 0.0)
                            for row in valid),
+        "wall_p50_ms": round(statistics.median(
+            float(row["wall_p50_ms"]) for row in valid
+            if row.get("wall_p50_ms") is not None), 3),
         "compiler_report": _json_safe(valid[-1].get("compiler_report", {})),
         "timings": {
             "install_s_max": max(
@@ -152,9 +156,18 @@ def main():
 
         torch.manual_seed(args.seed)
         torch.cuda.manual_seed_all(args.seed)
-        generator = torch.Generator().manual_seed(args.seed)
         policy = load_policy()
-        batch, noise = build_batch(policy, "cuda", generator, B=args.batch)
+        if args.batch == 1:
+            # Exact deterministic recipe used by vla.cpp src/serving/vla-bench.cpp:
+            # 2 x 512 RGB views, tokens 1..16, real state padded to max_state_dim,
+            # and the same 50x32 fixed initial noise vector.
+            synthetic = make_synthetic_cpu(policy)
+            batch, noise = make_inputs(policy, synthetic)
+            input_recipe = "vla.cpp src/serving/vla-bench.cpp exact synthetic recipe"
+        else:
+            generator = torch.Generator().manual_seed(args.seed)
+            batch, noise = build_batch(policy, "cuda", generator, B=args.batch)
+            input_recipe = "FlowSpec fixed-shape synthetic recipe (batch>1)"
 
         with torch.inference_mode():
             reset = getattr(policy, "reset", None)
@@ -238,6 +251,7 @@ def main():
             "device": device_name,
             "torch": torch.__version__,
             "hostname": socket.gethostname(),
+            "input_recipe": input_recipe,
         }
         _atomic_write(args.output, result)
         print(json.dumps({
