@@ -285,7 +285,7 @@ def self_test():
     schedule = torch.linspace(1.0, 0.1, steps)
     time_emb = create_sinusoidal_pos_embedding(
         schedule, hidden, 4e-3, 4.0, device=schedule.device
-    )
+    ).to(dtype=action_in.weight.dtype)
     wa, wt = time_in.weight.detach().float().split(hidden, dim=1)
     bi = action_in.bias.detach().float()
     bt = time_in.bias.detach().float()
