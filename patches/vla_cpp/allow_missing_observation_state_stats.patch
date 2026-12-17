@@ -1,6 +1,6 @@
 --- a/scripts/gguf_blocks.py
 +++ b/scripts/gguf_blocks.py
-@@ -363,12 +363,18 @@
+@@ -363,14 +363,15 @@
      with safe_open(str(sf_path), framework="pt") as f:
          keys = set(f.keys())
          mk, sk = f"{key}.mean", f"{key}.std"
@@ -19,7 +19,7 @@
 +        raise SystemExit(f"{mk} dim mismatch ({mean.size} vs {dim}) in {sf_path.name}")
      print(f"  stats: loaded {key} from {sf_path.name} ({mk}/{sk})")
      return mean.astype(np.float32, copy=False), std.astype(np.float32, copy=False)
-@@ -383,11 +389,11 @@
+@@ -383,11 +384,12 @@
      def _legacy(pfx: str, dim: int):
          mk, sk = f"{pfx}.mean", f"{pfx}.std"
 -        if mk not in keys or sk not in keys:
@@ -35,7 +35,9 @@
 +            raise SystemExit(f"legacy {mk} dim mismatch ({mean.size} vs {dim})")
          print(f"  stats: loaded {pfx} from model.safetensors [legacy]")
          return mean.astype(np.float32, copy=False), std.astype(np.float32, copy=False)
-@@ -409,5 +415,16 @@
+@@ -407,8 +409,19 @@
+         got = load_processor_stats(ckpt, meta_json, registry, key, dim)
+         for pfx in legacy:
              if got is None:
                  got = _legacy(pfx, dim)
          if got is None:
