@@ -355,6 +355,23 @@ def main():
                 torch.cuda.synchronize()
                 torch.cuda.empty_cache()
                 policy.config.n_action_steps = original_horizon
+
+            rollback_index = (output_horizon + 7) % len(data)
+            rollback_report, rollback_cleanup, rollback_prefix_cleanup = install_plan(base)
+            try:
+                for i in range(min(10, len(data))):
+                    predict(i)
+                rollback = predict(rollback_index)
+            finally:
+                if rollback_prefix_cleanup is not None:
+                    rollback_prefix_cleanup()
+                rollback_cleanup()
+                torch.cuda.synchronize()
+            rollback_ref = refs[rollback_index]
+            row["rollback_max_abs"] = float(
+                (rollback.float() - rollback_ref.float()).abs().max())
+            row["rollback_bit_exact"] = row["rollback_max_abs"] == 0.0
+            row["rollback_compile_report"] = rollback_report
             result["arms"][arm_name] = row
             save()
             print(json.dumps({arm_name: row}, default=str), flush=True)
