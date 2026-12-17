@@ -154,6 +154,8 @@ def main():
             "controller_horizon": int(policy.config.n_action_steps),
             "reference": "eager original policy",
             "incremental_reference": "native selected FlowSpec plan",
+            "selection_metric": "host_wall_p50_ms",
+            "diagnostic_metric": "cuda_event_p50_gpu_ms",
         },
     }
 
