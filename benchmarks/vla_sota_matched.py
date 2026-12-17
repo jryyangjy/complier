@@ -183,7 +183,7 @@ def main():
     assert not base.validate(), base.validate()
 
     cpp = parse_vla_cpp(args.vla_cpp_output)
-    architecture_facts = analyze_vla(policy.model)
+    architecture_facts = analyze_vla(policy)
     if not architecture_facts.get("action_head_euler_fusion_eligible"):
         raise RuntimeError(
             f"Agent rejected action-head fusion for this SmolVLA structure: {architecture_facts}")
