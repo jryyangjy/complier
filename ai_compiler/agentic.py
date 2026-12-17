@@ -296,6 +296,21 @@ class VLAAgenticCompiler:
                 "vla_executed_horizon", hp,
                 f"Exploit SmolVLA's causal action suffix: compute only controller-consumed H={horizon} of C={chunk} tokens, while retaining native QKV/attention reduction shapes and FP32 accumulation on the actual action-expert layers; preserve all Euler steps and verify every consumed action against a matched full-chunk reference."))
 
+            # The two VLA-specific rewrites are algebraically compatible:
+            # truncate only the causally unused action suffix, then fuse the
+            # terminal FP32 action projection with each Euler residual update.
+            combo_dict = hp.to_dict()
+            combo_dict["vla_optimizations"] = list(dict.fromkeys(
+                list(combo_dict.get("vla_optimizations") or [])
+                + ["action_head_euler_fusion"]
+            ))
+            combo_dict["denoise"]["cudagraph_scope"] = "full-loop"
+            combo_plan = CompilePlan.from_dict(
+                combo_dict, source="agentic-vla")
+            candidates.append(Candidate(
+                "vla_executed_horizon_AEEF", combo_plan,
+                f"Compose causal H={horizon}/C={chunk} action truncation with the fused FP32 action-head/Euler epilogue inside one full-loop CUDA graph; accept only if the matched full-chunk AEEF reference agrees on every consumed action."))
+
         action_d = base.to_dict()
         action_d["kernel_tier"] = "triton_vla_action"
         action_p = CompilePlan.from_dict(action_d, source="agentic-vla")
@@ -572,6 +587,9 @@ class VLAAgenticCompiler:
         horizon_candidate = self.by_name.get("vla_executed_horizon")
         if horizon_candidate and self._record("vla_executed_horizon") is None:
             return horizon_candidate, "The controller consumes only a causal prefix; test action-horizon specialization before kernel-level tuning."
+        horizon_fused = self.by_name.get("vla_executed_horizon_AEEF")
+        if horizon_fused and self._record("vla_executed_horizon_AEEF") is None:
+            return horizon_fused, "Test the measured causal action prefix together with the fused action-head/Euler epilogue in a single full-loop replay."
 
         # Measure each architecture-matched VLA kernel component separately.
         for name in ("vla_action_gemm", "cross_step_expert_kv_cache",
