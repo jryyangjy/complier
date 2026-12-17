@@ -54,7 +54,7 @@ FlowSpec 是 **USTC 编译原理课程 H 大作业**：面向 Vision-Language-Ac
 
 **重要的实验边界：** benchmarks/run_smolvla.py 的 build_batch 从真实 SmolVLA 模型的 feature spec 构造合法形状，但 image pixels、language token IDs、robot state 是随机生成的，noise 固定。因此这些数字是实际 SmolVLA 权重和完整 predict_action_chunk 执行路径上的 fixed-shape compiler benchmark，不是录制的 LIBERO observation，也不是闭环任务成功率。它证明了编译候选的数值与 steady-state latency，不证明超过外部 SOTA。
 
-此外，当前 VLAAgenticCompiler._next_candidate() 使用受约束的候选集合和规则化 critic 做 compile-measure-reject/replan；ai_strategy.py 中的 ai-vla LLM prompt/plan parsing 目前没有接入这个闭环。若课程评分要求“LLM 驱动的 Agentic AI”，这仍是系统集成缺口，不能仅凭类名宣称已完成。
+此外，VLAAgenticCompiler 现在支持两级提案：结构分析器生成有明确合法性条件的 VLA 候选；可选的 ai-vla LLM planner 在基线测量后提出一个受 scope 限制的 CompilePlan。ai_strategy.py 的 prompt / parse_plan 已接入闭环，LLM 不能执行代码或越过 CompilePlan.validate；deterministic critic 仍负责数值门控、实测延迟和最终采纳。无 OPENAI_API_KEY、FLOWSPEC_LLM_MODEL 或未显式设置 FLOWSPEC_AGENT_PLANNER=openai 时，系统明确退回结构化 agent，不声称使用了 LLM。当前已排队的 RTX 5090 matched run 使用结构化 agent；可选 LLM adapter 另有单元测试覆盖。
 
 ## 4. 公平的 SOTA 比较协议
 
