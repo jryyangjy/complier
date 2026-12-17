@@ -161,18 +161,19 @@ model checkpoint, action chunk, precision, and end-to-end protocol.
 
 - Camera-batched SigLIP GEMMs had strong isolated B=1 kernel results, but the
   end-to-end vision-only arm did not beat baseline and the combined arm did
-  not add at least 0.5% over action GEMM. The agent therefore prunes vision
-  GEMM from the current search.
-- The action-suffix one-kernel Triton fusion and cross-step expert K/V cache
-  remain experimental. The latter's generic LICM dependency was removed:
-  its VLA runtime cache is now tested independently of generic LICM. The
-  latest paired jobs hit a CUDA process segmentation fault after the baseline
-  arm, before a candidate result was recorded; no performance claim is made.
-- Multi-candidate agentic Slurm runs also showed process segmentation faults
-  after a measured action-GEMM arm. The independent paired validation above
-  completed successfully for both selected plans. The search harness still
-  needs per-candidate process isolation/checkpointing before long search
-  budgets are considered robust.
+  not add at least 0.5% over action GEMM. Vision GEMM is excluded from the
+  focused default search.
+- Projection collapse, one-kernel suffix fusion, grouped capture, and generic
+  vision GEMM remain separate ablations. They are not part of the main
+  contribution claim or the default agent search.
+- Earlier cross-step K/V jobs segfaulted when generic LICM attempted to hoist
+  projection chains. The pass was separated from generic LICM. The latest
+  B=1 screening completed the cache candidate and passed full-chunk numerical
+  validation (P50 17.006 ms vs 17.092 ms control), but the 0.50% change is
+  within the near-tie band; no latency claim is made.
+- The latest agentic B=1 search completed baseline, action GEMM, FS-APE, and
+  cross-step K/V rounds. Per-round snapshots are now written atomically, so a
+  later CUDA process failure cannot erase completed candidate evidence.
 
 ## First FS-APE screening result (SmolVLA base, B=1)
 
@@ -196,8 +197,9 @@ ABBA/BAAB confidence-interval results and are not an external SOTA claim.
 
 ## Current validation
 
-- scripts/run_tests_inline.py: 180/180 tests passed after the VLA action GEMM
-  FX lowering and the LICM-independent cross-step cache candidate change.
+- scripts/run_tests_inline.py: 181/181 tests passed after pruning the default
+  agent search to action GEMM, FS-APE, their interaction, and optional
+  request-scoped cross-step K/V reuse.
 - Paired validation completed for both batch sizes in Slurm jobs 33066/33067.
 - The selected plans and paired metrics are stored in the two
   paired_vla_*_projection_gemm_confirm.json artifacts.
