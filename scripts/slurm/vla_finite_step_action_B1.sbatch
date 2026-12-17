@@ -25,6 +25,8 @@ python benchmarks/vla_finite_step_action.py \
   --extra-replay "$D/generalize_libero_10_20261215_8b2e3ea" \
   --diagnostic "$D/gate_diag_20261215_3fb4900/seed_45/task_0/fast_arch_plan/gate_diagnostic.pt" \
   --policy "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
-  --plan configs/final_plans/B1.json \
+  --plan configs/libero_stepwise_default.json \
   --all-recorded \
-  --output results/vla_finite_step_action_B1_20261217.json
+  --only-fsape \
+  --fail-fast-baseline \
+  --output results/vla_finite_step_action_libero_20261217.json
