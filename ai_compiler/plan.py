@@ -528,9 +528,9 @@ class CompilePlan:
             if a.get("exact_action") and (self.graph_passes or self.denoise.compile or self.denoise.cudagraph or self.denoise.cudagraph_scope!="per-unit" or self.attention_qk_dtype!="fp32"):
                 problems.append("exact_action requires uncompiled original action arithmetic and per-unit scope")
             finite_step_action=a.get("finite_step_action","off")
-            if finite_step_action not in ("off","affine"):
+            if finite_step_action not in ("off","affine","time_branch"):
                 problems.append("invalid architecture.finite_step_action")
-            if finite_step_action=="affine":
+            if finite_step_action in ("affine","time_branch"):
                 if (self.graph_passes or self.denoise.compile or self.denoise.cudagraph
                         or self.denoise.cudagraph_scope!="per-unit"
                         or self.attention_qk_dtype!="fp32"):
