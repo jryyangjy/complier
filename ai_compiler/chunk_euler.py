@@ -102,7 +102,14 @@ def install_chunk_euler(denoise_mode, granularity):
         x_t = noise
         for start in range(0, num_steps, G):
             if start not in compiled:
-                compiled[start] = torch.compile(make_chunk(start), mode=denoise_mode)
+                # The primary full-loop candidate must be one graph, not a
+                # silently segmented Dynamo program. Graph breaks are compile
+                # errors and therefore cannot masquerade as full-loop capture.
+                compiled[start] = torch.compile(
+                    make_chunk(start),
+                    mode=denoise_mode,
+                    fullgraph=(G >= steps),
+                )
             x_t = compiled[start](x_t)
         return x_t
 
