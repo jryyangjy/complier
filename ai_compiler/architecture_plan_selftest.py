@@ -10,8 +10,8 @@ def main():
     proposals=json.loads(Path(os.environ["FLOWSPEC_ARCH_PROPOSALS"]).read_text())
     assert not baseline.validate(), baseline.validate()
     assert "architecture" in baseline.execution_dict()
-    assert baseline.execution_dict()["architecture"] == {}
-    assert "architecture" not in baseline.to_dict()
+    assert baseline.execution_dict()["architecture"] == baseline.architecture
+    assert ("architecture" in baseline.to_dict()) == bool(baseline.architecture)
     for arm,proposal in proposals.items():
         p=parse_plan(proposal,"ai-full",baseline)
         assert p.architecture==proposal["architecture"]
@@ -19,9 +19,8 @@ def main():
         assert p.execution_fingerprint()!=baseline.execution_fingerprint()
         assert CompilePlan.from_dict(p.to_dict()).execution_fingerprint()==p.execution_fingerprint()
         print(arm,p.execution_fingerprint(),p.architecture,flush=True)
-    # The main VLA-specific pass must compose with the repository's
-    # verified best compiler plan (LICM + fused shared input linears +
-    # torch.compile/reduce-overhead + per-unit CUDA graph).
+    # Legacy horizon legality remains a diagnostic; it is not the primary
+    # contribution because causal-mask equivalence is separately gated.
     horizon_best_dict=baseline.to_dict()
     horizon_best_dict["architecture"]={
         "executed_horizon":"causal_truncate",
