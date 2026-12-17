@@ -401,3 +401,38 @@ def test_agent_rejects_finite_step_specialization_with_prefix_only_proof():
                  if x["candidate"] == "vla_finite_step_action")
     assert fsape["correct"] is False
     assert fsape["status"] == "pass_not_observed"
+
+
+def test_agent_checkpoints_each_completed_round():
+    facts = dict(_facts())
+    facts["controller_horizon"] = 10
+    facts["action_chunk_tokens"] = 10
+    facts["vision_gemm_available"] = False
+    facts["cross_step_kv_cache_eligible"] = False
+    agent = VLAAgenticCompiler(facts, _baseline())
+    snapshots = []
+
+    def evaluator(plan):
+        candidate = next(c for c in agent.candidates
+                         if c.plan.execution_fingerprint() == plan.execution_fingerprint())
+        report = {"vla_passes": [], "kernel_tier": {"patched": 1}}
+        if candidate.name == "vla_finite_step_action":
+            report["finite_step_action"] = {
+                "enabled": True, "runtime_timestep_index_lookup": True,
+                "action_input_projection_preserved": True,
+                "time_branch_precomputed": True, "solver_steps_preserved": True,
+                "full_action_chunk_preserved": True, "weights_changed": False,
+                "steps": 10, "controller_horizon": 10,
+            }
+        return {
+            "p50": {"baseline": 20.0, "vla_action_gemm": 19.0,
+                    "vla_finite_step_action": 18.0}[candidate.name],
+            "finite": True, "max_abs_diff": 0.0,
+            "comparison_scope": "full_chunk", "compiler_report": report,
+        }
+
+    result = agent.run(evaluator, budget=3, on_round=snapshots.append)
+    assert len(snapshots) == 3
+    assert [len(s["evaluations"]) for s in snapshots] == [1, 2, 3]
+    assert all(s["status"] == "RUNNING" for s in snapshots)
+    assert result["best_candidate"] == "vla_finite_step_action"
