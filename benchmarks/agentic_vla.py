@@ -154,7 +154,7 @@ def main():
     # The controller only needs module structure and tensor metadata. Keep its
     # model on CPU; every measured candidate gets a fresh CUDA-owning worker.
     from lerobot.policies.smolvla import SmolVLAPolicy
-    policy = SmolVLAPolicy.from_pretrained(CKPT).eval()
+    policy = SmolVLAPolicy.from_pretrained(CKPT).to('cpu').eval()
     architecture = analyze_vla(policy, profile=profile_context_info())
     architecture["batch_size"] = int(args.batch)
     try:
