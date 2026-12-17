@@ -1,0 +1,16 @@
+--- a/scripts/gguf_blocks.py
++++ b/scripts/gguf_blocks.py
+@@ -409,6 +409,12 @@
+             if got is None:
+                 got = _legacy(pfx, dim)
+         if got is None:
++            if ftype == "STATE" and key == "observation.state" and registry == "normalizer_processor":
++                # LeRobot's NormalizerProcessorStep returns the input tensor
++                # unchanged when a feature has no entry in _tensor_stats.
++                # This checkpoint's normalizer file contains action stats but
++                # no observation.state stats, so identity is the exact Python
++                # preprocessing behavior rather than an invented statistic.
++                print("  stats: observation.state absent; matching LeRobot pass-through identity")
++                continue
+             raise SystemExit(f"no {key} mean/std in {meta_json} or model.safetensors ({', '.join(legacy)}); "
+                              f"refusing to bake identity stats for MEAN_STD {ftype}")
