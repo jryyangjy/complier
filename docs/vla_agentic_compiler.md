@@ -258,37 +258,43 @@ to FS-APE.
 
 ## Additional candidate under end-to-end evaluation: fused action-time kernel
 
-The repository already contains a tuned Triton kernel that fuses the shared
-timestep projection, action-time linear, and SiLU into one kernel, while the
-rest of the action expert uses the small-M GEMM lowering. The tuning artifacts
-`results/vla_action_time_tune_B1.json` and `B2.json` report isolated-kernel
-speedups of 1.325× (B=1) and 3.187× (B=2) over the unfused cat-linear-SiLU
-microbenchmark. These are microbenchmark ratios, not end-to-end policy gains.
-The local kernel max-absolute error is 0.03125, so the full-action-chunk
-0.03 gate remains authoritative.
+The first isolated tuner was a synthetic BF16 microbenchmark. It is not a
+valid tuning artifact for the actual `smolvla_base` checkpoint: inspection of
+`model.safetensors` shows `model.action_in_proj` and
+`model.action_time_mlp_in` weights/biases are FP32. The earlier BF16 tuner
+files have been moved to
+`results/archive/action_time_bf16_synthetic_20261217/`; their 1.325x/3.187x
+microbenchmark ratios are not used or reported as model results.
+
+The fused Triton kernel now supports the checkpoint's FP32 path. The action
+projection uses `tf32x3` Tensor Core dot products, the shared timestep
+projection accumulates in FP32, and the output remains FP32. The tuner now
+loads the real action/time projection weights and bias from the checkpoint,
+constructs action activations through the real `action_in_proj`, and uses a
+sinusoidal timestep embedding. Each B=1/B=2 artifact records its dtype and is
+gated at max absolute error 0.03 and mean absolute error 0.003. New real-weight
+tuning jobs 33309/33310 are queued.
 
 The agentic compiler adds this as a fifth candidate only when the live
 architecture facts prove the shared-timestep action path is eligible. The FX
-rewrite now requires exported proof of a zero token stride, matching
-`[B,C,H]` action/time shapes, tuned batch/hidden dimensions, bias shape, and
-BF16 action, timestep, weight, and bias.
-Unsupported dtypes are left untouched rather than routed through a silent
-PyTorch fallback. Agent acceptance independently checks those proofs and the
-batch-specific tuning artifact. This closes a false-positive path in which a
-rewritten FX node could be counted as a Triton win even if runtime dispatch
-would fall back.
+rewrite requires exported proof of zero token stride, matching `[B,C,H]`
+action/time shapes, tuned batch/hidden dimensions, bias shape, and equal
+supported activation/weight/bias dtypes. It also requires a batch- and
+dtype-matched tuning artifact. Unsupported paths remain exact PyTorch and
+cannot be reported as a Triton dispatch.
 
-The first expanded jobs 33255/33256 were stopped before completion because
-they had started from the previous commit, which lacked this dtype/shape
-dispatch proof; their partial outputs are archived and are not evidence.
-The corrected B=1/B=2 full-policy searches are queued as jobs 33294/33295.
-They compare this kernel against Action GEMM, FS-APE, and Action GEMM + FS-APE.
-Paired ABBA/BAAB confirmations 33301/33302 and the primary vla.cpp baseline
-33300 are dependency-gated on both searches.
+The initial expanded searches 33255/33256 were stopped before completion
+because they had started from a commit without runtime dtype/shape proof; their
+partial outputs are archived. The subsequent 33294/33295 searches were
+cancelled after the real checkpoint's FP32 weights were identified and the
+BF16-only tuner was rejected. They are not evidence. The next agentic searches
+will be submitted only after the FP32 tuning artifacts pass their numeric
+gate; paired confirmation will be dependency-gated on those searches.
+
 
 ## Current validation
 
-- scripts/run_tests_inline.py: 186/186 tests passed after pruning the default
+- scripts/run_tests_inline.py: 187/187 tests passed after pruning the default
   agent search to action GEMM, FS-APE, their interaction, and optional
   request-scoped cross-step K/V reuse.
 - Paired validation completed for both batch sizes in Slurm jobs 33066/33067;
