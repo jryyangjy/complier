@@ -93,6 +93,8 @@ def main():
                 horizon = (
                     int(plan.architecture["executed_horizon_steps"])
                     if plan.architecture.get("executed_horizon") == "causal_truncate"
+                    else int(policy.config.n_action_steps)
+                    if plan.architecture.get("finite_step_action") == "affine"
                     else None
                 )
                 m = measure(policy, batch, noise, plan, warm=args.warmup,
