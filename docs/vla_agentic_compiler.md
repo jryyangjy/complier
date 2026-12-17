@@ -256,9 +256,28 @@ SOTA. The previous paired 2.92%/5.59% result remains a separate older
 interaction (projection-collapse/grouped capture) and must not be attributed
 to FS-APE.
 
+## Additional candidate under end-to-end evaluation: fused action-time kernel
+
+The repository already contains a tuned Triton kernel that fuses the shared
+timestep projection, action-time linear, and SiLU into one kernel, while the
+rest of the action expert uses the small-M GEMM lowering. The tuning artifacts
+`results/vla_action_time_tune_B1.json` and `B2.json` report isolated-kernel
+speedups of 1.325× (B=1) and 3.187× (B=2) over the unfused cat-linear-SiLU
+microbenchmark. These are microbenchmark ratios, not end-to-end policy gains.
+The local kernel max-absolute error is 0.03125, so the full-action-chunk
+0.03 gate remains authoritative.
+
+The agentic compiler now adds this as a fifth candidate only when the live
+architecture facts prove the shared-timestep action path is eligible. It
+requires the batch-specific tuning artifact, a nonzero fused-node count, and
+the exported zero-stride proof that the timestep is shared. The new B=1/B=2
+full-policy searches are queued as jobs 33255/33256; they compare this kernel
+against Action GEMM, FS-APE, and Action GEMM + FS-APE before choosing the
+candidate for paired confirmation.
+
 ## Current validation
 
-- scripts/run_tests_inline.py: 182/182 tests passed after pruning the default
+- scripts/run_tests_inline.py: 184/184 tests passed after pruning the default
   agent search to action GEMM, FS-APE, their interaction, and optional
   request-scoped cross-step K/V reuse.
 - Paired validation completed for both batch sizes in Slurm jobs 33066/33067;
