@@ -293,80 +293,39 @@ class VLAAgenticCompiler:
 
     def _next_candidate(self):
         if not self.history:
-            return self.by_name.get("baseline"), "Establish same-process VLA baseline."
+            return self.by_name.get("baseline"), "Establish the same-checkpoint, same-batch full-action baseline."
 
-        horizon_candidate = self.by_name.get("vla_executed_horizon")
-        if horizon_candidate and self._record("vla_executed_horizon") is None:
-            return horizon_candidate, "The controller consumes only a causal prefix; test action-horizon specialization before kernel-level tuning."
-
-        # Measure each architecture-matched VLA kernel component separately.
-        for name in ("vla_action_gemm", "vla_finite_step_action",
-                     "vla_action_gemm+finite_step_action",
-                     "cross_step_expert_kv_cache", "vla_action_time_fused",
-                     "vla_vision_gemm", "vla_combined_gemm"):
+        # First measure the primary pass and its interaction with the supporting
+        # action-GEMM lowering. Never truncate the action chunk or remove steps.
+        for name in (
+            "vla_action_gemm",
+            "vla_finite_step_action",
+            "vla_action_gemm+finite_step_action",
+            "cross_step_expert_kv_cache",
+        ):
             candidate = self.by_name.get(name)
             if candidate and self._record(name) is None:
-                return candidate, f"Measure the {name} component against the frozen same-batch baseline."
+                return candidate, f"Measure the architecture-legal {name} candidate against the frozen full-chunk baseline."
 
+        # Only test the cache × GEMM interaction after both components are
+        # independently correct and action GEMM has a clear standalone win.
         base = self._record("baseline")
-        singles = [
-            r for r in self.history
-            if r["candidate"] in ("vla_action_gemm", "vla_action_time_fused",
-                                  "vla_vision_gemm", "vla_combined_gemm")
-            and r.get("correct") and r.get("p50") is not None
-        ]
-        if base and base.get("correct"):
-            action_row = self._record("vla_action_gemm")
-            cache_row = self._record("cross_step_expert_kv_cache")
-            combo = self.by_name.get("vla_action_gemm+cross_step_expert_kv_cache")
-            if (combo and self._record(combo.name) is None
-                    and action_row and cache_row
-                    and action_row.get("correct") and cache_row.get("correct")
-                    and action_row.get("p50") is not None
-                    and cache_row.get("p50") is not None
-                    and action_row["p50"] < base["p50"] * 0.995):
-                return combo, "The action GEMM arm beats baseline and exact cross-denoise prefix K/V reuse is numerically valid; measure their interaction even if standalone cache launch overhead masks its benefit."
-        if singles and base and base.get("correct"):
-            best_single = min(singles, key=lambda r: r["p50"])
-            grouped_name = best_single["candidate"] + "+grouped_5"
-            grouped = self.by_name.get(grouped_name)
-            if grouped and self._record(grouped_name) is None:
-                return grouped, f"Test grouped-5 only on the best measured VLA tier ({best_single['candidate']})."
-
-        collapse = self.by_name.get("action_projection_collapse")
-        if collapse and self._record(collapse.name) is None:
-            return collapse, "Test the algebraically composed action-input path after the measured VLA GEMM candidates."
-
-        combo = self.by_name.get("vla_action_gemm+projection_collapse")
-        if combo and self._record(combo.name) is None:
-            return combo, "Cross the independently measured VLA action-GEMM lowering with the action/time projection-collapse rewrite."
-        combo_row = self._record("vla_action_gemm+projection_collapse")
-
-        fused_suffix = self.by_name.get("vla_action_suffix_fused")
-        if fused_suffix and self._record(fused_suffix.name) is None:
-            return fused_suffix, "Test the one-kernel collapsed action/time suffix against the separately measured multi-kernel rewrite."
-        fused_row = self._record("vla_action_suffix_fused")
-
-        # Let the critic choose which VLA suffix/GEMM combination deserves a
-        # grouped-capture trial; do not privilege the first hand-written branch.
-        interaction_rows = [
-            r for r in (combo_row, fused_row)
-            if r and r.get("correct") and r.get("p50") is not None
+        action_row = self._record("vla_action_gemm")
+        cache_row = self._record("cross_step_expert_kv_cache")
+        combo = self.by_name.get("vla_action_gemm+cross_step_expert_kv_cache")
+        if (
+            combo and self._record(combo.name) is None
             and base and base.get("correct") and base.get("p50") is not None
-            and r["p50"] < base["p50"] * 0.995
-        ]
-        if interaction_rows:
-            best_interaction = min(interaction_rows, key=lambda r: r["p50"])
-            grouped_name = best_interaction["candidate"] + "+grouped_5"
-            grouped_interaction = self.by_name.get(grouped_name)
-            if grouped_interaction and self._record(grouped_name) is None:
-                return grouped_interaction, (
-                    f"Group the best measured interaction ({best_interaction['candidate']}) "
-                    "only after it independently beats baseline.")
-        temporal = self.by_name.get("action_time_partial_eval")
-        if temporal and self._record(temporal.name) is None:
-            return temporal, "Test the shared-timestep projection rewrite as the remaining low-risk VLA alternative."
-        return None, "All architecture-matched VLA candidates have been evaluated."
+            and action_row and action_row.get("correct") and action_row.get("p50") is not None
+            and cache_row and cache_row.get("correct") and cache_row.get("p50") is not None
+            and action_row["p50"] < base["p50"] * 0.995
+        ):
+            return combo, (
+                "Both the action-GEMM component and request-scoped prefix K/V "
+                "cache are numerically valid; test their interaction."
+            )
+
+        return None, "All primary VLA compiler candidates have been evaluated."
 
     def run(
         self,
@@ -560,25 +519,14 @@ class VLAAgenticCompiler:
             raw_min = min(float(r["p50"]) for r in valid)
             near = [r for r in valid if float(r["p50"]) <= raw_min * 1.005]
             def _complexity(row):
-                name = row["candidate"]
-                base_name = name.replace("+grouped_5", "")
                 rank = {
                     "baseline": 0,
-                    "vla_executed_horizon": 1,
                     "vla_action_gemm": 1,
                     "cross_step_expert_kv_cache": 1,
-                    "vla_action_gemm+cross_step_expert_kv_cache": 2,
-                    "vla_action_time_fused": 2,
-                    "vla_vision_gemm": 2,
-                    "vla_combined_gemm": 3,
-                    "action_projection_collapse": 2,
-                    "vla_action_gemm+projection_collapse": 3,
-                    "vla_action_suffix_fused": 2,
-                    "action_time_partial_eval": 2,
                     "vla_finite_step_action": 2,
-                }.get(base_name, 4)
-                if name.endswith("+grouped_5"):
-                    rank += 1
+                    "vla_action_gemm+cross_step_expert_kv_cache": 2,
+                    "vla_action_gemm+finite_step_action": 3,
+                }.get(row["candidate"], 4)
                 return (rank, float(row["p50"]))
             best = min(near, key=_complexity)
             selection_policy["raw_min_p50_ms"] = raw_min
