@@ -466,8 +466,17 @@ class VLAAgenticCompiler:
             return temporal, "Test the shared-timestep projection rewrite as the remaining low-risk VLA alternative."
         return None, "All architecture-matched VLA candidates have been evaluated."
 
-    def run(self, evaluator: Callable[[CompilePlan], dict], budget: int = 4):
-        """Run bounded autonomous compile/measure/verify rounds."""
+    def run(
+        self,
+        evaluator: Callable[[CompilePlan], dict],
+        budget: int = 4,
+        on_round: Callable[[dict], None] | None = None,
+    ):
+        """Run bounded autonomous compile/measure/verify rounds.
+
+        on_round receives a durable partial snapshot after each completed
+        candidate, so a later CUDA/runtime crash cannot erase earlier evidence.
+        """
         started = time.perf_counter()
         for round_index in range(max(0, int(budget))):
             candidate, reason = self._next_candidate()
@@ -602,6 +611,31 @@ class VLAAgenticCompiler:
                 "measured_p50_ms": p50,
                 "best_so_far_ms": self.best["p50"] if self.best else None,
             })
+            if on_round is not None:
+                baseline_now = self._record("baseline")
+                snapshot = {
+                    "format": "flowspec-agentic-vla-v1",
+                    "status": "RUNNING",
+                    "architecture": self.architecture,
+                    "correctness_gate_max_abs": self.correctness_gate,
+                    "budget": int(budget),
+                    "evaluations": self.history,
+                    "decisions": self.decisions,
+                    "baseline_p50_ms": baseline_now.get("p50") if baseline_now else None,
+                    "best_candidate": self.best.get("candidate") if self.best else None,
+                    "best_p50_ms": self.best.get("p50") if self.best else None,
+                    "best_plan": self.best.get("plan") if self.best else None,
+                    "completed_rounds": len(self.history),
+                    "search_wall_s": round(time.perf_counter() - started, 3),
+                }
+                try:
+                    on_round(snapshot)
+                except Exception as exc:
+                    self.decisions.append({
+                        "round": round_index + 1,
+                        "decision": "checkpoint_warning",
+                        "reason": f"{type(exc).__name__}: {str(exc)[:200]}",
+                    })
         baseline = self._record("baseline")
         valid = [r for r in self.history if r.get("correct") and r.get("p50") is not None]
         best = self.best
