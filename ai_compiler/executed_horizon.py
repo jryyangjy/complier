@@ -84,7 +84,8 @@ def install_executed_horizon(
     # selecting a different BF16 kernel for H versus C rows, which otherwise
     # causes shape-dependent rounding drift in the action prefix.
     import torch
-    import torch.nn.functional as F
+    import torch
+import torch.nn.functional as F
 
     expert = model.vlm_with_expert.lm_expert
     restored_forwards = []
