@@ -7,6 +7,7 @@
 #SBATCH --time=01:30:00
 #SBATCH --output=/cluster/data/users/yjy/FlowSpec/logs/vla_cpp_convert_base_%j.out
 set -Eeuo pipefail
+export NVCC_PREPEND_FLAGS=""
 cd /cluster/home/yjy/FlowSpec
 source scripts/env.sh
 hostname
