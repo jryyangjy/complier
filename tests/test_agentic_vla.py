@@ -377,14 +377,14 @@ def test_agent_rejects_finite_step_specialization_with_prefix_only_proof():
     def evaluator(plan):
         candidate = next(c for c in agent.candidates
                          if c.plan.execution_fingerprint() == plan.execution_fingerprint())
-        report = {"vla_passes": [], "kernel_tier": {"patched": 0}}
+        report = {"vla_passes": [], "kernel_tier": {"patched": 1}}
         scope = "full_chunk"
         if candidate.name == "vla_finite_step_action":
             report["finite_step_action"] = {
                 "enabled": True, "runtime_timestep_index_lookup": True,
                 "steps": 10, "controller_horizon": 10,
             }
-            scope = "full_chunk"
+            scope = "controller_executed_prefix"
         return {
             "p50": 16.0, "finite": True, "max_abs_diff": 0.001,
             "comparison_scope": scope, "compiler_report": report,
