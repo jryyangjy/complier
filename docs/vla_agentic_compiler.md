@@ -267,17 +267,26 @@ microbenchmark. These are microbenchmark ratios, not end-to-end policy gains.
 The local kernel max-absolute error is 0.03125, so the full-action-chunk
 0.03 gate remains authoritative.
 
-The agentic compiler now adds this as a fifth candidate only when the live
-architecture facts prove the shared-timestep action path is eligible. It
-requires the batch-specific tuning artifact, a nonzero fused-node count, and
-the exported zero-stride proof that the timestep is shared. The new B=1/B=2
-full-policy searches are queued as jobs 33255/33256; they compare this kernel
-against Action GEMM, FS-APE, and Action GEMM + FS-APE before choosing the
-candidate for paired confirmation.
+The agentic compiler adds this as a fifth candidate only when the live
+architecture facts prove the shared-timestep action path is eligible. The FX
+rewrite now requires exported proof of a zero token stride, matching
+`[B,C,H]` action/time shapes, and BF16 action, timestep, weight, and bias.
+Unsupported dtypes are left untouched rather than routed through a silent
+PyTorch fallback. Agent acceptance independently checks those proofs and the
+batch-specific tuning artifact. This closes a false-positive path in which a
+rewritten FX node could be counted as a Triton win even if runtime dispatch
+would fall back.
+
+The first expanded jobs 33255/33256 were stopped before completion because
+they had started from the previous commit, which lacked this dtype/shape
+dispatch proof; their partial outputs are archived and are not evidence.
+The corrected B=1/B=2 full-policy searches are running as jobs 33294/33295.
+They compare this kernel against Action GEMM, FS-APE, and Action GEMM + FS-APE
+before selecting a candidate for paired confirmation.
 
 ## Current validation
 
-- scripts/run_tests_inline.py: 184/184 tests passed after pruning the default
+- scripts/run_tests_inline.py: 185/185 tests passed after pruning the default
   agent search to action GEMM, FS-APE, their interaction, and optional
   request-scoped cross-step K/V reuse.
 - Paired validation completed for both batch sizes in Slurm jobs 33066/33067;
