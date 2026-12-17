@@ -3,9 +3,9 @@
 #SBATCH --partition=compute
 #SBATCH --nodelist=gpu5090
 #SBATCH --gres=gpu:rtx_5090:1
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=96G
-#SBATCH --time=03:00:00
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=01:00:00
 #SBATCH --output=/cluster/data/users/yjy/FlowSpec/logs/fsape_B1_%j.out
 set -Eeuo pipefail
 cd /cluster/home/yjy/FlowSpec
