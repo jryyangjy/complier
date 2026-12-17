@@ -357,6 +357,7 @@ def test_agent_discovers_controller_horizon_candidate_and_checks_proof():
     assert horizon.plan.architecture["executed_horizon"] == "causal_truncate"
     assert horizon.plan.architecture["executed_horizon_steps"] == 10
     assert horizon.plan.architecture["executed_horizon_preserve_qkv_shape"] is True
+    assert horizon.plan.architecture["executed_horizon_preserve_attention_shape"] is True
     assert horizon.plan.attention_qk_dtype == "fp32"
     assert horizon.plan.prefill.compile is True
     assert not horizon.plan.validate()
