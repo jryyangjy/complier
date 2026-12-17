@@ -16,6 +16,7 @@ from .triton_kernels import gemm_kn, gemm_nk
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULT_TEMPLATE = "vla_action_gemm_v2_B{batch}.json"
+ACTION_TIME_RESULT_TEMPLATE = "vla_action_time_tune_B{batch}.json"
 SHAPE_TO_NK = {
     "expert_q_proj_960x720": (960, 720),
     "expert_o_proj_720x960": (720, 960),
