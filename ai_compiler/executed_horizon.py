@@ -28,7 +28,10 @@ def _resolve_horizons(controller_horizon, full_chunk, compute_horizon=None):
     return controller_horizon, compute_horizon
 
 
-def install_executed_horizon(policy, model, horizon=None, preserve_projection_shape=False, preserve_qkv_shape=False):
+def install_executed_horizon(
+    policy, model, horizon=None, preserve_projection_shape=False,
+    preserve_qkv_shape=False, preserve_attention_shape=False,
+):
     from lerobot.policies.smolvla.modeling_smolvla import make_att_2d_masks
 
     full_chunk = int(model.config.chunk_size)
@@ -49,6 +52,10 @@ def install_executed_horizon(policy, model, horizon=None, preserve_projection_sh
             "executed_horizon": horizon,
             "controller_horizon": controller_horizon,
         }, (lambda: None)
+    if preserve_attention_shape and not preserve_qkv_shape:
+        raise ValueError(
+            "shape-preserving attention requires shape-preserving QKV projections"
+        )
     if model.training:
         raise RuntimeError("executed-horizon truncation requires eval mode")
     if getattr(model, "_rtc_enabled", lambda: False)():
@@ -132,6 +139,15 @@ def install_executed_horizon(policy, model, horizon=None, preserve_projection_sh
             )
         return noise[:, :horizon, :]
 
+    # Preserve the native Cx(prefix+C) attention reduction when strict
+    # prefix equivalence requires it. QKV projections are padded separately
+    # above; this wrapper restores the original attention operands and mask
+    # shape, then discards only the unused future-query outputs.
+    attention_cleanup = (
+        install_shape_preserving_attention(model, full_chunk=full_chunk)
+        if preserve_attention_shape else None
+    )
+
     # Make the action horizon a plan-time shape contract so FX/Inductor
     # capture sees H rather than tracing the full chunk and recompiling later.
     model.config.chunk_size = horizon
@@ -177,6 +193,8 @@ def install_executed_horizon(policy, model, horizon=None, preserve_projection_sh
         "causal_mask_verified": True,
         "projection_padding_length": full_chunk if projection_mode != "none" else None,
         "projection_padding_mode": projection_mode,
+        "attention_shape_preserved": bool(preserve_attention_shape),
+        "attention_query_padding_length": full_chunk if preserve_attention_shape else None,
         "solver_steps_preserved": int(model.config.num_steps),
         "expert_weights_changed": False,
         "action_weights_changed": False,
@@ -184,6 +202,8 @@ def install_executed_horizon(policy, model, horizon=None, preserve_projection_sh
     }
 
     def cleanup():
+        if attention_cleanup is not None:
+            attention_cleanup()
         model.sample_actions = original_sample
         for module, original_forward in restored_forwards:
             module.forward = original_forward
