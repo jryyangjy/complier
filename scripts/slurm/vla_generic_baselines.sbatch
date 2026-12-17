@@ -30,6 +30,8 @@ for checkpoint in smolvla_base smolvla_libero; do
         --batch "$batch" \
         --mode "$mode" \
         --seed 0 \
+        --language-length 16 \
+        --real-language-tokens 16 \
         --warmup 10 \
         --iters 200 \
         --out "$OUT/${checkpoint}_B${batch}_${mode}.json"
