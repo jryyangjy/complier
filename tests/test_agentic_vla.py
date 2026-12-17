@@ -23,6 +23,7 @@ def _facts():
         "flow_matching_steps": 10,
         "action_chunk_tokens": 50,
         "action_hidden": 16,
+        "cross_attention_expert_layers": list(range(8, 16)),
         "action_time_mlp": {
             "partial_eval_eligible": True,
             "estimated_linear_flop_reduction": 0.49,
@@ -358,6 +359,9 @@ def test_agent_discovers_controller_horizon_candidate_and_checks_proof():
     assert horizon.plan.architecture["executed_horizon_steps"] == 10
     assert horizon.plan.architecture["executed_horizon_preserve_qkv_shape"] is True
     assert horizon.plan.architecture["executed_horizon_preserve_attention_shape"] is True
+    assert horizon.plan.architecture["action_attention_fp32"] is True
+    assert horizon.plan.architecture["action_qkv_fp32_accum"] is True
+    assert horizon.plan.architecture["action_qkv_fp32_layers"] == list(range(8, 16))
     assert horizon.plan.attention_qk_dtype == "fp32"
     assert horizon.plan.prefill.compile is True
     assert not horizon.plan.validate()
@@ -382,6 +386,14 @@ def test_agent_discovers_controller_horizon_candidate_and_checks_proof():
     assert result["evaluations"][1]["correct"] is True
     assert result["evaluations"][1]["comparison_scope"] == "controller_executed_prefix"
     assert result["best_candidate"] == "vla_executed_horizon"
+
+
+def test_agent_does_not_propose_unverified_horizon_without_action_expert_layers():
+    facts = dict(_facts())
+    facts["controller_horizon"] = 10
+    facts["cross_attention_expert_layers"] = []
+    agent = VLAAgenticCompiler(facts, _baseline())
+    assert "vla_executed_horizon" not in agent.by_name
 
 
 def test_agent_rejects_horizon_without_causal_mask_proof():
