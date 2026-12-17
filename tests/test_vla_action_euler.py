@@ -129,6 +129,88 @@ def test_full_loop_chunk_euler_runs_action_head_custom_op_inside_compiled_chunk(
         uninstall()
 
 
+def test_full_loop_licm_context_is_prepared_outside_graph_and_passed_as_inputs(monkeypatch):
+    if _action_head_euler_custom_op is None:
+        pytest.skip("PyTorch custom_op API unavailable")
+    from ai_compiler import chunk_euler
+
+    if not chunk_euler._HAS:
+        pytest.skip("LeRobot flow integrator unavailable")
+
+    torch.manual_seed(173)
+    weight = torch.randn(4, 8)
+    bias = torch.randn(4)
+    counters = {"prepare": 0, "compiled_step": 0, "wrapper": 0}
+
+    def denoise_step(prefix_pad_masks, past_key_values, x_t, timestep):
+        counters["wrapper"] += 1
+        raise AssertionError("full-loop graph called the stateful LICM wrapper")
+
+    def prepare_solver_context(prefix_pad_masks, past_key_values):
+        counters["prepare"] += 1
+        return (prefix_pad_masks, past_key_values["token"])
+
+    def compiled_solver_step(x_t, timestep, prefix_pad_masks, token):
+        counters["compiled_step"] += 1
+        return (
+            torch.cat([x_t, x_t], dim=-1)
+            + timestep[:, None, None]
+            + 0.001 * prefix_pad_masks[:, None, None]
+            + 0.002 * token[:, None, None]
+        )
+
+    denoise_step._flowspec_prepare_solver_context = prepare_solver_context
+    denoise_step._flowspec_compiled_solver_step = compiled_solver_step
+    model = SimpleNamespace(denoise_step=denoise_step)
+    prefix_pad_masks = torch.tensor([1.0, 0.0])
+    past_key_values = {"token": torch.tensor([0.5, -0.5])}
+
+    def make_denoise_fn(self, prefix_pad_masks, past_key_values):
+        return lambda input_x_t, current_timestep: self.denoise_step(
+            prefix_pad_masks=prefix_pad_masks,
+            past_key_values=past_key_values,
+            x_t=input_x_t,
+            timestep=current_timestep,
+        )
+
+    denoise_fn = make_denoise_fn(model, prefix_pad_masks, past_key_values)
+
+    def original(*args, **kwargs):
+        raise AssertionError("compiled Euler path called the original integrator")
+
+    original._flowspec_action_head_euler = {
+        "op": _action_head_euler_custom_op,
+        "weight": weight,
+        "bias": bias,
+    }
+    monkeypatch.setattr(chunk_euler._ms, "euler_integrate", original)
+    real_compile = torch.compile
+    monkeypatch.setattr(
+        torch, "compile",
+        lambda fn, mode=None, **kwargs: real_compile(
+            fn, backend="eager", mode=mode, **kwargs),
+    )
+    uninstall = chunk_euler.install_chunk_euler("eager", 10)
+    try:
+        noise = torch.randn(2, 5, 4)
+        expected = noise.clone()
+        dt = -0.1
+        for step in range(10):
+            timestep = torch.full((2,), 1.0 + step * dt)
+            hidden = compiled_solver_step(
+                expected, timestep, prefix_pad_masks, past_key_values["token"])
+            expected = expected + dt * F.linear(hidden, weight, bias)
+
+        actual = chunk_euler._ms.euler_integrate(
+            denoise_fn, noise, 10,
+            convention=chunk_euler.FlowConvention.NOISE_AT_ONE,
+        )
+        assert torch.equal(actual, expected)
+        assert counters == {"prepare": 1, "compiled_step": 20, "wrapper": 0}
+    finally:
+        uninstall()
+
+
 def test_installed_integrator_preserves_all_euler_steps_and_rolls_back():
     torch.manual_seed(18)
     module = SimpleNamespace(
