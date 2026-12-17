@@ -81,7 +81,7 @@ def build_comparison(cpp_p50s: list[float], agentic: dict,
     incremental = _speedup_percent(baseline_wall, best_full_ms)
 
     return {
-        "format": "flowspec-vla-cpp-matched-comparison-v1",
+        "format": "flowspec-vla-cpp-matched-comparison-v2",
         "status": "COMPLETED",
         "matched_protocol": matched,
         "device": provenance.get("device"),
