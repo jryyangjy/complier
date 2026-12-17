@@ -7,6 +7,7 @@ the same 50x32 initial noise vector. Both runtimes use the same HF checkpoint
 """
 import argparse
 import json
+import os
 import re
 import statistics
 import time
