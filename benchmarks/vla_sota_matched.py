@@ -98,6 +98,26 @@ def make_inputs(policy, synthetic):
     return batch, noise
 
 
+def make_input_refresher(synthetic, batch, noise):
+    """Refresh static graph inputs from the same host-side recipe as vla.cpp."""
+    device = next(iter(batch.values())).device
+
+    def refresh():
+        for view, key in enumerate(synthetic["image_keys"]):
+            image = synthetic["raw_images"][view].unsqueeze(0).unsqueeze(0)
+            image = image.to(device=device, dtype=torch.float32).div_(255.0)
+            batch[key].copy_(image)
+        batch["observation.language.tokens"].copy_(
+            synthetic["tokens"].to(device=device))
+        batch["observation.language.attention_mask"].copy_(
+            synthetic["token_mask"].to(device=device))
+        batch["observation.state"].copy_(
+            synthetic["state"].to(device=device))
+        noise.copy_(synthetic["noise"].to(device=device))
+
+    return refresh
+
+
 def measure_arm(policy, synthetic, plan=None, reps=30, warmup=3):
     report = {}
     cleanup = None
