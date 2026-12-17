@@ -63,6 +63,7 @@ def install_chunk_euler(denoise_mode, granularity):
             "full-loop AEEF requires torch.library.custom_op support"
         )
     schedule_cache = {}
+    full_loop_graph_cache = {}
 
     def compiled_euler(*args, **kwargs):
         denoise_fn = args[0]; noise = args[1]
@@ -127,6 +128,65 @@ def install_chunk_euler(denoise_mode, granularity):
                         x_t = x_t + uniform_dt * hidden_or_velocity
                 return x_t
             return chunk
+
+        # For a true full-loop VLA solver, capture the Python Euler loop once
+        # with request-dependent LICM tensors as explicit static-buffer inputs.
+        # This avoids asking Dynamo to trace the stateful torch.export GraphModule
+        # (which PyTorch deliberately marks as non-traceable), while retaining
+        # one replayable CUDA graph for all ten solver steps and the fused head.
+        if (
+            G >= steps
+            and prepared_step is not None
+            and noise.is_cuda
+            and torch.cuda.is_available()
+            and all(torch.is_tensor(x) for x in solver_context)
+        ):
+            def tensor_sig(x):
+                return (
+                    tuple(x.shape), str(x.dtype), str(x.device), tuple(x.stride())
+                )
+
+            cache_key = (
+                tensor_sig(noise),
+                tuple(tensor_sig(x) for x in solver_context),
+                steps,
+                noise_at_one,
+                action_head is not None,
+            )
+            entry = full_loop_graph_cache.get(cache_key)
+            if entry is None:
+                static_noise = torch.empty_like(noise)
+                static_context = tuple(torch.empty_like(x) for x in solver_context)
+                static_noise.copy_(noise)
+                for dst, src in zip(static_context, solver_context):
+                    dst.copy_(src)
+
+                full_loop = make_chunk(0)
+                current_stream = torch.cuda.current_stream(device=device)
+                warmup_stream = torch.cuda.Stream(device=device)
+                warmup_stream.wait_stream(current_stream)
+                with torch.cuda.stream(warmup_stream):
+                    for _ in range(3):
+                        full_loop(static_noise, *static_context)
+                current_stream.wait_stream(warmup_stream)
+                torch.cuda.synchronize(device)
+
+                graph = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(graph, stream=current_stream):
+                    graph_output = full_loop(static_noise, *static_context)
+                entry = {
+                    "graph": graph,
+                    "noise": static_noise,
+                    "context": static_context,
+                    "output": graph_output,
+                }
+                full_loop_graph_cache[cache_key] = entry
+
+            entry["noise"].copy_(noise)
+            for dst, src in zip(entry["context"], solver_context):
+                dst.copy_(src)
+            entry["graph"].replay()
+            return entry["output"].clone()
 
         compiled = {}
         x_t = noise
