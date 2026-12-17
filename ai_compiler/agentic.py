@@ -494,8 +494,14 @@ class VLAAgenticCompiler:
                     "evaluations": copy.deepcopy(self.history),
                     "decisions": copy.deepcopy(self.decisions),
                     "baseline_p50_ms": baseline_now.get("p50") if baseline_now else None,
+                    "baseline_p50_gpu_ms": (
+                        baseline_now.get("p50_gpu_ms") if baseline_now else None
+                    ),
                     "best_candidate": self.best.get("candidate") if self.best else None,
                     "best_p50_ms": self.best.get("p50") if self.best else None,
+                    "best_p50_gpu_ms": (
+                        self.best.get("p50_gpu_ms") if self.best else None
+                    ),
                     "best_plan": self.best.get("plan") if self.best else None,
                     "completed_rounds": len(self.history),
                     "search_wall_s": round(time.perf_counter() - started, 3),
@@ -539,8 +545,12 @@ class VLAAgenticCompiler:
             "evaluations": self.history,
             "decisions": self.decisions,
             "baseline_p50_ms": baseline.get("p50") if baseline else None,
+            "baseline_p50_gpu_ms": (
+                baseline.get("p50_gpu_ms") if baseline else None
+            ),
             "best_candidate": best.get("candidate") if best else None,
             "best_p50_ms": best.get("p50") if best else None,
+            "best_p50_gpu_ms": best.get("p50_gpu_ms") if best else None,
             "best_plan": best.get("plan") if best else None,
             "selection_policy": selection_policy,
             "search_wall_s": round(time.perf_counter() - started, 3),
