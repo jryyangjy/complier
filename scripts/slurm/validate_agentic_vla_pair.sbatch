@@ -9,6 +9,7 @@
 #SBATCH --time=03:00:00
 #SBATCH --output=/cluster/data/users/yjy/FlowSpec/logs/paired_vla_%j.out
 set -euo pipefail
+export NVCC_PREPEND_FLAGS=""
 source /cluster/home/yjy/FlowSpec/scripts/env.sh
 export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
