@@ -109,6 +109,8 @@ def vla_action_time_fused(
     """Fuse the shared-timestep action MLP projection and SiLU."""
     if (action_emb.dtype is not torch.bfloat16
             or time_emb_expanded.dtype is not torch.bfloat16
+            or weight.dtype is not torch.bfloat16
+            or (bias is not None and bias.dtype is not torch.bfloat16)
             or not action_emb.is_cuda
             or action_emb.ndim != 3
             or time_emb_expanded.ndim != 3
@@ -136,11 +138,16 @@ def _vla_action_time_fused_fake(
     return action_emb.new_empty(action_emb.shape)
 
 
-def _fx_value_stride(node):
+def _fx_value(node):
     meta = getattr(node, "meta", {}) or {}
     value = meta.get("val")
     if value is None:
         value = meta.get("example_value")
+    return value
+
+
+def _fx_value_stride(node):
+    value = _fx_value(node)
     if value is None or not hasattr(value, "stride"):
         return None
     try:
@@ -208,12 +215,27 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
         if not isinstance(parts, (tuple, list)) or len(parts) != 2:
             continue
         action_node, time_node = parts
+        action_value = _fx_value(action_node)
+        time_value = _fx_value(time_node)
         shared_time_stride = _fx_value_stride(time_node)
-        # Require export metadata to prove the time embedding is expanded
-        # with a zero token stride. Unknown or materialized per-token times
-        # are not eligible for this VLA-only rewrite.
+        # Require export metadata to prove both VLA semantic invariants:
+        # (1) the timestep is broadcast across the action chunk, and
+        # (2) operands use the BF16 dtype implemented by this Triton kernel.
+        # Otherwise this rewrite would silently dispatch its exact eager
+        # fallback and the agent could mistake a no-op for a kernel win.
         if (shared_time_stride is None or len(shared_time_stride) != 3
                 or shared_time_stride[1] != 0):
+            continue
+        if (action_value is None or time_value is None
+                or getattr(action_value, "dtype", None) is not torch.bfloat16
+                or getattr(time_value, "dtype", None) is not torch.bfloat16):
+            report.setdefault("vla_action_time_fused_skipped", []).append({
+                "action_node": action_node.name,
+                "time_node": time_node.name,
+                "reason": "exported action/time activation dtype is not proven BF16",
+                "action_dtype": str(getattr(action_value, "dtype", None)),
+                "time_dtype": str(getattr(time_value, "dtype", None)),
+            })
             continue
         weight_node = linear_node.args[1]
         if getattr(weight_node, "op", None) != "get_attr":
@@ -228,6 +250,24 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
         if tuple(weight.shape) != (hidden, 2 * hidden):
             continue
         bias_node = linear_node.args[2] if len(linear_node.args) > 2 else None
+        bias = None
+        if bias_node is not None:
+            if getattr(bias_node, "op", None) != "get_attr":
+                continue
+            try:
+                bias = _resolve_attr(gm, bias_node.target)
+            except Exception:
+                continue
+        if (weight.dtype is not torch.bfloat16
+                or (bias is not None and bias.dtype is not torch.bfloat16)):
+            report.setdefault("vla_action_time_fused_skipped", []).append({
+                "action_node": action_node.name,
+                "time_node": time_node.name,
+                "reason": "exported action-time weight/bias dtype is not BF16",
+                "weight_dtype": str(weight.dtype),
+                "bias_dtype": str(bias.dtype if bias is not None else None),
+            })
+            continue
         with gm.graph.inserting_before(silu_node):
             replacement = gm.graph.call_function(
                 torch.ops.flowspec.vla_action_time_fused.default,
@@ -252,15 +292,21 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
             "shared_time_proven_by_export": bool(
                 shared_time_stride is not None and len(shared_time_stride) == 3
                 and shared_time_stride[1] == 0),
+            "dtype_proven_by_export": True,
+            "action_dtype": str(action_value.dtype),
+            "time_dtype": str(time_value.dtype),
+            "weight_dtype": str(weight.dtype),
+            "bias_dtype": str(bias.dtype if bias is not None else None),
             "tile": [bm, bn, bk, nw, ns],
             "time_projection_flop_reduction": 0.49,
-            "semantics": "shared timestep projected once per CTA tile; FP32 accumulation; BF16 output",
+            "semantics": "shared BF16 timestep projected once per CTA tile; FP32 accumulation; BF16 output",
         })
     gm.graph.eliminate_dead_code()
     gm.graph.lint()
     gm.recompile()
     report["vla_action_time_fused"] = {
         "n_patched": len(fused), "patched": fused,
+        "skipped": report.get("vla_action_time_fused_skipped", []),
         "config": [bm, bn, bk, nw, ns],
         "batch_size": int(batch_size) if batch_size is not None else None,
         "tuning": tuning,
