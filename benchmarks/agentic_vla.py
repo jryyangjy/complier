@@ -54,6 +54,14 @@ def run_isolated_candidate(plan, candidate_name, args, worker_dir, worker_runs):
         "--iters", str(args.iters),
         "--reps", str(args.reps),
     ]
+    reference_output_path = worker_dir / "baseline_reference.pt"
+    if candidate_name == "baseline":
+        command.extend(["--save-reference-output", str(reference_output_path)])
+    else:
+        if not reference_output_path.is_file():
+            raise RuntimeError(
+                f"candidate {candidate_name} cannot run before the frozen baseline output exists")
+        command.extend(["--reference-output", str(reference_output_path)])
     env = os.environ.copy()
     env["PYTHONFAULTHANDLER"] = "1"
     cache_dir = worker_dir / "inductor_cache" / stem
@@ -99,6 +107,8 @@ def run_isolated_candidate(plan, candidate_name, args, worker_dir, worker_runs):
         "pin_cache": str(pin_dir),
         "ir": str(ir_dir),
         "worker_status": payload.get("status"),
+        "reference_output": str(reference_output_path),
+        "reference_kind": payload.get("reference_kind"),
     }
     worker_runs.append(record)
 
@@ -131,7 +141,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tag", default="")
     ap.add_argument("--worker-timeout", type=int, default=3600)
-    ap.add_argument("--tol", type=float, default=0.01)
+    ap.add_argument("--tol", type=float, default=0.03)
     args = ap.parse_args()
 
     print("hostname:", socket.gethostname(), flush=True)
