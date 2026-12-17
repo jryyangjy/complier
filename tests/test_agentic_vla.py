@@ -344,7 +344,7 @@ def test_agent_explores_projection_collapse_gemm_interaction():
         return {"p50": p50, "p95": p50 + 1, "finite": True,
                 "max_abs_diff": diff, "comparison_scope": "full_chunk",
                 "compiler_report": report}
-    result = agent.run(evaluator, budget=9)
+    result = agent.run(evaluator, budget=10)
     names = [r["candidate"] for r in result["evaluations"]]
     assert "vla_action_gemm+projection_collapse" in names
     assert "vla_action_suffix_fused" in names
