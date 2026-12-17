@@ -192,6 +192,7 @@ class VLAAgenticCompiler:
         self.planner = planner
         self.planner_status = {
             "enabled": planner is not None,
+            "backend": getattr(planner, "name", "custom_callback") if planner is not None else "structural",
             "attempted": False,
             "used": False,
         }
@@ -444,6 +445,11 @@ class VLAAgenticCompiler:
             errors = plan.validate()
             if errors:
                 raise ValueError(f"LLM plan failed CompilePlan validation: {errors}")
+            if len(plan.vla_optimizations) > 1:
+                raise ValueError(
+                    "LLM candidate must test one VLA semantic rewrite at a time "
+                    "so the numerical and latency critic can attribute its effect"
+                )
 
             def plan_key(candidate_plan):
                 data = candidate_plan.to_dict()
