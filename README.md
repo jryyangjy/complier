@@ -38,6 +38,16 @@ Its VLA-specific transformations are:
   cache is attached to that request's DynamicCache and is never shared across
   observations. The agent only enables it when the instantiated model reports
   cross-attention layers and use_cache=True.
+- **Action-Head/Euler Epilogue Fusion (AEEF)**: fuse the final
+  `action_out_proj` and the fixed Euler update
+  `x_next = x + dt * (W_action h + b_action)` into one Triton GEMM epilogue.
+  Precompute the shared 10-stage timestep schedule once instead of filling a
+  timestep tensor at every solver step. It preserves all 10 solver steps,
+  all 50 action tokens and the full action chunk; RTC/debug-guidance paths are
+  rejected by the legality gate. The agent proposes this only when the
+  instantiated action-head dimensions and solver convention match. Its
+  301-input replay and matched vla.cpp RTX 5090 comparison are in the active
+  benchmark queue; no speedup claim is made before those results finish.
 
 The agent uses the same frozen per-batch FlowSpec plan as its baseline, applies
 a strict max_abs_diff <= 0.03 correctness gate, and only promotes measured
