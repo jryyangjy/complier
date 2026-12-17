@@ -457,7 +457,15 @@ class VLAAgenticCompiler:
                     and tuning.get("used") is True
                     and int(fused_time.get("batch_size", -2)) == expected_batch
                     and fused_patches
-                    and all(p.get("shared_time_proven_by_export") for p in fused_patches)
+                    and all(
+                        p.get("shared_time_proven_by_export")
+                        and p.get("dtype_proven_by_export")
+                        and p.get("action_dtype") == "torch.bfloat16"
+                        and p.get("time_dtype") == "torch.bfloat16"
+                        and p.get("weight_dtype") == "torch.bfloat16"
+                        and p.get("bias_dtype") in ("torch.bfloat16", "None")
+                        for p in fused_patches
+                    )
                 )
                 correct = correct and applied
                 if not applied and status == "measured":
