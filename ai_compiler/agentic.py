@@ -47,8 +47,12 @@ def _json_safe(value, seen=None):
 
 def analyze_vla(policy, profile=None):
     """Extract the actual instantiated VLA graph structure and measured bottleneck."""
-    model = policy.model
-    cfg = policy.config
+    # Accept either the public policy wrapper or its already-unwrapped
+    # VLAFlowMatching model. Benchmark entrypoints often hold the latter.
+    model = getattr(policy, "model", policy)
+    cfg = getattr(policy, "config", getattr(model, "config", None))
+    if cfg is None:
+        raise TypeError("analyze_vla expects a policy or VLA model with a config")
     ve = model.vlm_with_expert
     action_linear = model.action_time_mlp_in
     hidden = int(ve.expert_hidden_size)
