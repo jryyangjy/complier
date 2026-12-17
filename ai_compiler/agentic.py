@@ -155,6 +155,7 @@ def analyze_vla(policy, profile=None):
             "shared_timestep_per_action_chunk": True,
             "finite_euler_schedule_points": steps,
             "partial_eval_eligible": eligible,
+            "fused_kernel_eligible": eligible,
             "action_time_mlp_runtime_macs_before_per_step": action_time_mlp_before,
             "action_time_mlp_runtime_macs_after_per_step": action_time_mlp_after,
             "timestep_branch_macs_saved_per_step": chunk * hidden * hidden,
@@ -223,7 +224,7 @@ class VLAAgenticCompiler:
         facts = self.architecture
         steps = int(facts.get("flow_matching_steps", 0))
         action_time = facts.get("action_time_mlp") or {}
-        if action_time.get("shared_timestep_per_action_chunk"):
+        if action_time.get("fused_kernel_eligible"):
             fused_time_dict = action_plan.to_dict()
             fused_time_dict["vla_optimizations"] = ["action_time_fused_triton"]
             fused_time_plan = CompilePlan.from_dict(
