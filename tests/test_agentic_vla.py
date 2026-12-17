@@ -295,7 +295,8 @@ def test_agent_measures_cross_step_cache_and_its_action_gemm_interaction():
             "kernel_tier": {"patched": 1 if plan.kernel_tier.startswith("triton_vla") else 0},
             "cross_step_expert_kv_cache": {
                 "enabled": True, "runtime_populated": True,
-                "n_cached_layers": 2},
+                "n_cached_layers": 2, "prefix_tokens": 7,
+                "cache_bytes": 128},
         }
         return {"p50": values[candidate.name], "finite": True,
                 "max_abs_diff": 0.001, "compiler_report": report}
