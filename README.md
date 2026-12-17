@@ -66,7 +66,7 @@ The agent changes compile plans/kernels, not the learned policy.
 
 ### Current paired internal evidence (not an external SOTA claim)
 
-| Batch size | Frozen FlowSpec plan | Previously selected VLA plan | Paired speedup |
+| Batch size | Frozen FlowSpec plan | Previously selected VLA plan | Paired CUDA-event speedup |
 |---|---:|---:|---:|
 | 1 | 16.6085 ms | 16.1505 ms | 2.92% |
 | 2 | 23.7245 ms | 22.4685 ms | 5.59% |
