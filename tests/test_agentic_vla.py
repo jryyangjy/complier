@@ -354,6 +354,27 @@ def test_agent_prefers_simpler_plan_within_noise_band():
     assert result["selection_policy"]["near_tie_relative_tolerance"] == 0.005
 
 
+def test_agent_composes_causal_horizon_with_full_loop_euler_fusion():
+    facts = dict(_facts())
+    facts.update({
+        "controller_horizon": 10,
+        "action_head_euler_fusion_eligible": True,
+        "action_head": {"hidden_width": 16, "action_dim": 7},
+    })
+    agent = VLAAgenticCompiler(facts, _baseline())
+    candidate = agent.by_name["vla_executed_horizon_AEEF"]
+    plan = candidate.plan
+    assert plan.architecture["executed_horizon"] == "causal_truncate"
+    assert plan.architecture["executed_horizon_steps"] == 10
+    assert plan.denoise.cudagraph_scope == "full-loop"
+    assert plan.vla_optimizations == ["action_head_euler_fusion"]
+    assert not plan.validate()
+
+    per_unit = plan.to_dict()
+    per_unit["denoise"]["cudagraph_scope"] = "per-unit"
+    assert CompilePlan.from_dict(per_unit).validate()
+
+
 def test_agent_discovers_controller_horizon_candidate_and_checks_proof():
     facts = dict(_facts())
     facts["controller_horizon"] = 10
