@@ -226,8 +226,6 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
             raise RuntimeError("RTC-guided Euler integration is unsupported")
         if execution_horizon is not None or hard_prefix is not None or hard_prefix_mask is not None:
             raise RuntimeError("hard-prefix/execution-horizon integration is unsupported")
-        if precompute_times:
-            raise RuntimeError("precomputed-time integration is unsupported")
         if (rtc_processor is not None
                 and callable(getattr(rtc_processor, "is_debug_enabled", None))
                 and rtc_processor.is_debug_enabled()):
@@ -239,13 +237,16 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
         dt = -1.0 / steps
         x_t = noise
         batch_size = int(noise.shape[0])
+        # The NOISE_AT_ONE schedule is uniform and shared across the batch.
+        # Materialize it once, matching LeRobot's precompute_times semantics,
+        # instead of launching one torch.full kernel for every Euler step.
+        times = torch.tensor(
+            [1.0 + step * dt for step in range(steps)],
+            dtype=torch.float32,
+            device=noise.device,
+        )
         for step in range(steps):
-            timestep = torch.full(
-                (batch_size,),
-                1.0 + step * dt,
-                dtype=torch.float32,
-                device=noise.device,
-            )
+            timestep = times[step].expand(batch_size)
             suffix_hidden = denoise_fn(x_t, timestep)
             x_t = fused_action_head_euler(
                 suffix_hidden, x_t, weight, bias, dt)
@@ -267,6 +268,8 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
             "action latent residual add",
         ],
         "removed_intermediates": ["velocity tensor", "scaled velocity tensor"],
+        "time_schedule": "precomputed once on target device; shared timestep view per batch",
+        "time_fill_kernels_removed_per_inference": max(0, solver_steps - 1),
         "kernel": "one Triton FP32 GEMM+Euler epilogue per solver step",
         "precision": "matches torch.backends.cuda.matmul.allow_tf32 at execution time",
         "semantics": "all action tokens and all solver steps retained; no weight or schedule change",
@@ -280,6 +283,7 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
         "solver_steps": solver_steps,
         "fused_operations": 3,
         "launches_removed_per_solver_step": 2,
+        "time_schedule_precomputed": True,
     })
 
     def restore():
