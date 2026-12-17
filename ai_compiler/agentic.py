@@ -211,26 +211,18 @@ class VLAAgenticCompiler:
 
         if facts.get("cross_step_kv_cache_eligible"):
             cache_d = base.to_dict()
-            # Keep per-request promotion, but disable generic projection-chain
-            # hoisting: the VLA pass has already computed expert K/V once at
-            # prefix time. Promotion-only mode makes both raw and projected
-            # prefix tensors explicit inputs, preventing capture-time staleness.
-            # The cache is installed at the model runtime boundary, not by
-            # generic LICM. Keeping per_request_licm here makes the FX pass
-            # demand separate k_proj/v_proj users after shared-input fusion,
-            # where those projections may already be represented differently.
-            cache_d["graph_passes"] = [
-                name for name in cache_d.get("graph_passes", [])
-                if name != "per_request_licm"]
+            # The cross-step cache already computes expert K/V at the
+            # prefix boundary. Keep per_request_licm in promotion-only mode:
+            # it turns raw and projected request-local K/V into explicit FX
+            # inputs without trying to hoist the same projection chains again.
+            cache_d.setdefault("licm", {})["hoist_chains"] = False
             cache_d["vla_optimizations"] = ["cross_step_expert_kv_cache"]
             cache_p = CompilePlan.from_dict(cache_d, source="agentic-vla")
             candidates.append(Candidate(
                 "cross_step_expert_kv_cache", cache_p,
                 "Precompute the fixed VLM-prefix K/V in each action-expert cross-attention layer once per observation, then reuse it across all flow-matching steps."))
             cache_combo_d = base.to_dict()
-            cache_combo_d["graph_passes"] = [
-                name for name in cache_combo_d.get("graph_passes", [])
-                if name != "per_request_licm"]
+            cache_combo_d.setdefault("licm", {})["hoist_chains"] = False
             cache_combo_d["kernel_tier"] = "triton_vla_action"
             cache_combo_d["vla_optimizations"] = ["cross_step_expert_kv_cache"]
             cache_combo_p = CompilePlan.from_dict(
@@ -249,6 +241,18 @@ class VLAAgenticCompiler:
             candidates.append(Candidate(
                 "vla_action_time_fused", action_time_p,
                 "Fuse shared timestep projection, action-time linear and SiLU into one Triton kernel; retain action GEMM lowering."))
+
+            # SmolVLA's Euler grid is finite and fixed per request. Partially
+            # evaluate the shared timestep branch into a small bias table and
+            # compose the action-affine maps before denoise FX capture.
+            fsape_d = base.to_dict()
+            fsape_arch = dict(fsape_d.get("architecture") or {})
+            fsape_arch["finite_step_action"] = "affine"
+            fsape_d["architecture"] = fsape_arch
+            fsape_p = CompilePlan.from_dict(fsape_d, source="agentic-vla")
+            candidates.append(Candidate(
+                "vla_finite_step_action", fsape_p,
+                "Partially evaluate the fixed 10-step Euler timestep branch and collapse the action-time affine path; preserve every solver step and certify the controller-consumed action prefix."))
 
         if bool(facts.get("vision_gemm_available", False)):
             vision_d = base.to_dict()
@@ -362,8 +366,8 @@ class VLAAgenticCompiler:
 
         # Measure each architecture-matched VLA kernel component separately.
         for name in ("vla_action_gemm", "cross_step_expert_kv_cache",
-                     "vla_action_time_fused", "vla_vision_gemm",
-                     "vla_combined_gemm"):
+                     "vla_action_time_fused", "vla_finite_step_action",
+                     "vla_vision_gemm", "vla_combined_gemm"):
             candidate = self.by_name.get(name)
             if candidate and self._record(name) is None:
                 return candidate, f"Measure the {name} component against the frozen same-batch baseline."
@@ -478,6 +482,20 @@ class VLAAgenticCompiler:
                 correct = correct and applied
                 if not applied and status == "measured":
                     status = "pass_not_observed"
+            if candidate.plan.architecture.get("finite_step_action") == "affine":
+                fsape = compiler_report.get("finite_step_action") or {}
+                applied = bool(
+                    fsape.get("enabled")
+                    and fsape.get("runtime_timestep_index_lookup")
+                    and int(fsape.get("steps", -1))
+                        == int(self.architecture.get("flow_matching_steps", -2))
+                    and int(fsape.get("controller_horizon", -1))
+                        == int(self.architecture.get("controller_horizon", -2))
+                    and metrics.get("comparison_scope") == "controller_executed_prefix"
+                )
+                correct = correct and applied
+                if not applied and status == "measured":
+                    status = "pass_not_observed"
             if candidate.plan.vla_optimizations:
                 expected_pass = candidate.plan.vla_optimizations[0]
                 applied = any(
@@ -516,6 +534,7 @@ class VLAAgenticCompiler:
                     "vla_fx_gemm": compiler_report.get("vla_fx_gemm"),
                     "vla_action_time_fused": compiler_report.get("vla_action_time_fused"),
                     "cross_step_expert_kv_cache": compiler_report.get("cross_step_expert_kv_cache"),
+                    "finite_step_action": compiler_report.get("finite_step_action"),
                     "vla_vision_gemm": compiler_report.get("vla_vision_gemm"),
                     "fx_linear_inventory": compiler_report.get("fx_linear_inventory"),
                     "vision_batch": compiler_report.get("vision_batch"),
@@ -567,6 +586,7 @@ class VLAAgenticCompiler:
                     "vla_action_gemm+projection_collapse": 3,
                     "vla_action_suffix_fused": 2,
                     "action_time_partial_eval": 2,
+                    "vla_finite_step_action": 2,
                 }.get(base_name, 4)
                 if name.endswith("+grouped_5"):
                     rank += 1
