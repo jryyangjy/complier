@@ -277,48 +277,70 @@ def main():
             result, indent=2, allow_nan=False, default=str))
         temp.replace(args.output)
 
+    def try_arm(name, plan, collect_outputs=True):
+        try:
+            arm = run_arm(plan, collect_outputs=collect_outputs)
+            result["arms"][name] = arm_metrics(arm)
+            if name.startswith("AEEF_"):
+                result["arms"][name]["compiler_report"] = (
+                    arm["report"].get("action_head_euler_fusion"))
+            if name == "AEEF_full_loop":
+                result["arms"][name]["denoise_region"] = (
+                    arm["report"].get("regions", {}).get("denoise"))
+            save()
+            return arm
+        except Exception as exc:
+            result["arms"][name] = {
+                "error": f"{type(exc).__name__}: {str(exc)[:600]}"
+            }
+            save()
+            return None
+
     with torch.inference_mode():
-        per_unit_pre = run_arm(base)
-        result["arms"]["B1_per_unit_pre"] = arm_metrics(per_unit_pre)
-        save()
+        per_unit_pre = try_arm("B1_per_unit_pre", base)
+        per_unit_fused = try_arm("AEEF_per_unit", per_unit_fused)
+        full_loop_pre = try_arm("full_loop_pre", full_loop)
+        full_loop_fused = try_arm("AEEF_full_loop", full_loop_fused)
+        full_loop_post = (
+            try_arm("full_loop_post", full_loop, collect_outputs=False)
+            if full_loop_pre is not None and full_loop_fused is not None else None
+        )
+        per_unit_post = (
+            try_arm("B1_per_unit_post", base, collect_outputs=False)
+            if per_unit_pre is not None and per_unit_fused is not None else None
+        )
 
-        full_loop_pre = run_arm(full_loop)
-        result["arms"]["full_loop_pre"] = arm_metrics(full_loop_pre)
-        save()
+        if all(x is not None for x in (
+            per_unit_pre, per_unit_fused, per_unit_post
+        )):
+            result["comparisons"]["AEEF_per_unit_vs_B1"] = compare_pair(
+                per_unit_pre, per_unit_fused, per_unit_post, "AEEF_per_unit")
+        else:
+            result["comparisons"]["AEEF_per_unit_vs_B1"] = {
+                "correctness_gate_pass": False,
+                "error": "one or more per-unit arms failed to compile or run",
+            }
 
-        per_unit_fused = run_arm(per_unit_fused)
-        result["arms"]["AEEF_per_unit"] = arm_metrics(per_unit_fused)
-        result["arms"]["AEEF_per_unit"]["compiler_report"] = (
-            per_unit_fused["report"].get("action_head_euler_fusion"))
-        save()
+        if all(x is not None for x in (
+            full_loop_pre, full_loop_fused, full_loop_post
+        )):
+            result["comparisons"]["AEEF_full_loop_vs_full_loop_baseline"] = compare_pair(
+                full_loop_pre, full_loop_fused, full_loop_post, "AEEF_full_loop")
+            primary = result["comparisons"][
+                "AEEF_full_loop_vs_full_loop_baseline"
+            ]
+            ci = primary["paired_sample_speedup_95pct_bootstrap_ci_percent"]
+            primary["performance_gate_pass"] = bool(ci and ci[0] > 0.0)
+        else:
+            primary = {
+                "correctness_gate_pass": False,
+                "performance_gate_pass": False,
+                "error": "full-loop baseline, fused arm, or post-baseline failed",
+            }
+            result["comparisons"]["AEEF_full_loop_vs_full_loop_baseline"] = primary
 
-        full_loop_fused = run_arm(full_loop_fused)
-        result["arms"]["AEEF_full_loop"] = arm_metrics(full_loop_fused)
-        result["arms"]["AEEF_full_loop"]["compiler_report"] = (
-            full_loop_fused["report"].get("action_head_euler_fusion"))
-        result["arms"]["AEEF_full_loop"]["denoise_region"] = (
-            full_loop_fused["report"].get("regions", {}).get("denoise"))
-        save()
-
-        full_loop_post = run_arm(full_loop, collect_outputs=False)
-        result["arms"]["full_loop_post"] = arm_metrics(full_loop_post)
-        save()
-
-        per_unit_post = run_arm(base, collect_outputs=False)
-        result["arms"]["B1_per_unit_post"] = arm_metrics(per_unit_post)
-        save()
-
-        result["comparisons"]["AEEF_per_unit_vs_B1"] = compare_pair(
-            per_unit_pre, per_unit_fused, per_unit_post, "AEEF_per_unit")
-        result["comparisons"]["AEEF_full_loop_vs_full_loop_baseline"] = compare_pair(
-            full_loop_pre, full_loop_fused, full_loop_post, "AEEF_full_loop")
-        # The full-loop graph is the primary contribution; per-unit AEEF is
-        # retained as an ablation and cannot veto a correct full-loop result.
-        primary = result["comparisons"][
-            "AEEF_full_loop_vs_full_loop_baseline"
-        ]
-        ci = primary["paired_sample_speedup_95pct_bootstrap_ci_percent"]
-        primary["performance_gate_pass"] = bool(ci and ci[0] > 0.0)
+        # Full-loop capture is the primary contribution; the per-unit arm is
+        # retained as an ablation and cannot mask a full-loop compile failure.
         result["status"] = (
             "PASS" if (
                 primary["correctness_gate_pass"]
