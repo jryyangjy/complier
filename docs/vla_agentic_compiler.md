@@ -109,6 +109,16 @@ baseline execution fingerprints differ. The paired results are archived at
 results/paired_vla_B1_projection_gemm_confirm.json and
 results/paired_vla_B2_projection_gemm_confirm.json.
 
+**Workload boundary:** the harness calls the actual SmolVLA weights and full
+predict_action_chunk path, but run_smolvla.py builds its inputs from random
+image pixels, random valid language token IDs, random robot state, and fixed
+initial noise. The shapes come from the real checkpoint's feature specs; the
+observations are not recorded LIBERO frames or simulator episodes. Therefore
+the paired numbers above establish numerical behavior and steady-state
+compiler latency on fixed-shape synthetic inputs, not task success and not
+an external-SOTA win. The external 2026 comparison and fair reproduction
+rules are in [2026 SOTA comparison](2026_sota_comparison.md).
+
 The B=1 winning interaction composes the adjacent action-input and
 action-time affine maps, removes the intermediate H-wide action activation,
 then applies measured small-M GEMM schedules to the action expert. B=2's
