@@ -349,6 +349,24 @@ def main():
             planner_init_error = f"{type(exc).__name__}: {str(exc)[:300]}"
         agent = VLAAgenticCompiler(architecture_facts, base, planner=llm_planner)
         agent_result = agent.run(evaluate, budget=6 if llm_planner is not None else 5)
+        result["agent_run"] = {
+            "planner_status": agent_result.get("planner_status"),
+            "best_candidate": agent_result.get("best_candidate"),
+            "best_p50_ms": agent_result.get("best_p50_ms"),
+            "evaluations": [
+                {
+                    "candidate": row.get("candidate"),
+                    "status": row.get("status"),
+                    "error": row.get("error"),
+                    "p50_ms": row.get("p50"),
+                    "p95_ms": row.get("p95"),
+                    "correct": row.get("correct"),
+                    "max_abs_diff": row.get("max_abs_diff"),
+                }
+                for row in agent_result.get("evaluations", [])
+            ],
+        }
+        save()
         baseline = measured.get("baseline")
         full_loop_baseline = measured.get("vla_full_loop_euler")
         fused = measured.get("vla_action_head_euler_fusion")
@@ -443,7 +461,12 @@ def main():
                     "correct": row.get("correct"),
                     "speedup_vs_baseline_percent": (
                         (baseline_eval["p50"] / row["p50"] - 1.0) * 100.0
-                        if baseline_eval and row.get("p50") else None
+                        if (
+                            baseline_eval is not None
+                            and baseline_eval.get("p50") is not None
+                            and row.get("p50") is not None
+                            and float(row["p50"]) > 0.0
+                        ) else None
                     ),
                 }
                 for row in agent_result.get("evaluations", [])
