@@ -226,8 +226,13 @@ def install_shape_preserving_attention(model, full_chunk=None):
     """
     import torch.nn.functional as F
 
-    original_attention = model.vlm_with_expert.eager_attention_forward
+    vlm = model.vlm_with_expert
+    original_attention = vlm.eager_attention_forward
+    original_forward_attn = vlm.forward_attn_layer
+    had_forward_attn_override = "forward_attn_layer" in vlm.__dict__
+    original_forward_attn_override = vlm.__dict__.get("forward_attn_layer")
     full_chunk = int(model.config.chunk_size if full_chunk is None else full_chunk)
+    call_state = {"kind": None}
 
     def shape_preserving_attention(
         attention_mask, batch_size, head_dim, query_states, key_states, value_states
@@ -236,20 +241,36 @@ def install_shape_preserving_attention(model, full_chunk=None):
         key_len = int(key_states.shape[1])
         pad_len = full_chunk - query_len
         if 0 < query_len < full_chunk and pad_len > 0 and attention_mask is not None:
-            # SmolVLA alternates action self-attention (K/V length == H) and
-            # cross-attention to the fixed VLM cache (K/V length == prefix).
-            # Restore the native C-query shape in both cases, but only pad K/V
-            # for self-attention. Padding cross-attention K/V would change its
-            # reduction shape from prefix to prefix+(C-H), which is not what
-            # the full-chunk reference executes.
+            # The SmolVLA forward path distinguishes two different attention
+            # contracts. Self-attention appends the current action suffix to
+            # the cached VLM prefix (K/V = [prefix, H]); cross-attention reads
+            # only the fixed VLM prefix (K/V = [prefix]). The caller tag comes
+            # from forward_attn_layer, not a shape heuristic: both paths have
+            # key_len > query_len when the prefix is longer than H.
             query_states = F.pad(query_states, (0, 0, 0, 0, 0, pad_len))
-            if key_len == query_len:
-                key_states = F.pad(key_states, (0, 0, 0, 0, 0, pad_len))
-                value_states = F.pad(value_states, (0, 0, 0, 0, 0, pad_len))
+            is_self_attention = (
+                call_state["kind"] == "self" or key_len == query_len
+            )
+            if is_self_attention:
+                prefix_len = key_len - query_len
+                key_prefix = key_states[:, :prefix_len]
+                key_suffix = key_states[:, prefix_len:]
+                value_prefix = value_states[:, :prefix_len]
+                value_suffix = value_states[:, prefix_len:]
+                key_suffix = F.pad(
+                    key_suffix, (0, 0, 0, 0, 0, pad_len)
+                )
+                value_suffix = F.pad(
+                    value_suffix, (0, 0, 0, 0, 0, pad_len)
+                )
+                key_states = torch.cat((key_prefix, key_suffix), dim=1)
+                value_states = torch.cat((value_prefix, value_suffix), dim=1)
                 attention_mask = F.pad(
                     attention_mask, (0, pad_len, 0, pad_len), value=False
                 )
             else:
+                # Cross-attention's prefix K/V are already identical in B4
+                # and B5; pad query rows only, preserving the prefix reduction.
                 attention_mask = F.pad(
                     attention_mask, (0, 0, 0, pad_len), value=False
                 )
@@ -263,10 +284,23 @@ def install_shape_preserving_attention(model, full_chunk=None):
             query_states, key_states, value_states
         )
 
-    model.vlm_with_expert.eager_attention_forward = shape_preserving_attention
+    def self_attention_forward(*args, **kwargs):
+        previous = call_state["kind"]
+        call_state["kind"] = "self"
+        try:
+            return original_forward_attn(*args, **kwargs)
+        finally:
+            call_state["kind"] = previous
+
+    vlm.eager_attention_forward = shape_preserving_attention
+    vlm.forward_attn_layer = self_attention_forward
 
     def cleanup():
-        model.vlm_with_expert.eager_attention_forward = original_attention
+        vlm.eager_attention_forward = original_attention
+        if had_forward_attn_override:
+            vlm.forward_attn_layer = original_forward_attn_override
+        else:
+            vlm.__dict__.pop("forward_attn_layer", None)
 
     return cleanup
 
