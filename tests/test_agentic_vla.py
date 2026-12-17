@@ -77,6 +77,10 @@ def test_analyze_vla_gates_action_head_fusion_on_real_parameter_dtype():
 
     facts = analyze_vla(policy)
     assert facts["action_head_euler_fusion_eligible"] is True
+    # The compiler may receive the unwrapped VLAFlowMatching module directly.
+    model.config = policy.config
+    raw_model_facts = analyze_vla(model)
+    assert raw_model_facts["action_head_euler_fusion_eligible"] is True
     assert facts["action_head"]["fp32_kernel_eligible"] is True
     assert facts["action_head"]["weight_dtype"] == "torch.float32"
 
