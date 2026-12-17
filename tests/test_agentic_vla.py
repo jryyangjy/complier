@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ai_compiler.agentic import VLAAgenticCompiler
+from ai_compiler.agentic import VLAAgenticCompiler, analyze_vla
 from ai_compiler.plan import CompilePlan
 from ai_compiler.ai_strategy import parse_plan
 
@@ -30,6 +30,59 @@ def _facts():
         "profile": {"denoise_share_of_e2e": 0.4},
         "vision_gemm_available": True,
     }
+
+
+def test_analyze_vla_gates_action_head_fusion_on_real_parameter_dtype():
+    import torch
+    from torch import nn
+    from types import SimpleNamespace
+
+    vision = SimpleNamespace(config=SimpleNamespace(
+        model_type="siglip_vision_model",
+        num_hidden_layers=1,
+        hidden_size=8,
+        patch_size=16,
+    ))
+    ve = SimpleNamespace(
+        expert_hidden_size=8,
+        config=SimpleNamespace(text_config=SimpleNamespace(hidden_size=4)),
+        attention_mode="self",
+        num_vlm_layers=2,
+        num_expert_layers=2,
+        self_attn_every_n_layers=0,
+        lm_expert=nn.Sequential(nn.Linear(4, 8)),
+        get_vlm_model=lambda: SimpleNamespace(vision_model=vision),
+    )
+    model = SimpleNamespace(
+        vlm_with_expert=ve,
+        action_time_mlp_in=nn.Linear(16, 8),
+        action_in_proj=nn.Linear(7, 8),
+        action_out_proj=nn.Linear(8, 7),
+        training=False,
+        rtc_processor=SimpleNamespace(is_debug_enabled=lambda: False),
+        _rtc_enabled=lambda: False,
+    )
+    policy = SimpleNamespace(
+        model=model,
+        config=SimpleNamespace(
+            max_action_dim=7,
+            chunk_size=5,
+            n_action_steps=3,
+            num_steps=10,
+            use_cache=False,
+            image_features={"cam": torch.zeros(1, 3, 64, 64)},
+        ),
+    )
+
+    facts = analyze_vla(policy)
+    assert facts["action_head_euler_fusion_eligible"] is True
+    assert facts["action_head"]["fp32_kernel_eligible"] is True
+    assert facts["action_head"]["weight_dtype"] == "torch.float32"
+
+    model.action_out_proj = nn.Linear(8, 7).to(dtype=torch.bfloat16)
+    facts = analyze_vla(policy)
+    assert facts["action_head_euler_fusion_eligible"] is False
+    assert facts["action_head"]["fp32_kernel_eligible"] is False
 
 
 def test_candidate_plans_are_vla_specific_and_legal():
