@@ -25,8 +25,8 @@ for mode in eager compile inductor reduce-overhead stepwise stepwise-reduce-over
     --batch 1 \
     --mode "$mode" \
     --seed 0 \
-    --language-length 16 \
-    --real-language-tokens 16 \
+    --language-length 8 \
+    --real-language-tokens 8 \
     --warmup 10 \
     --iters 100 \
     --out "$OUT/B1_${mode}.json"
