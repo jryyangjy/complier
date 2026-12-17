@@ -63,6 +63,9 @@ def main():
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--all-recorded", action="store_true")
+    parser.add_argument("--max-samples", type=int, default=0)
+    parser.add_argument("--only-fsape", action="store_true")
+    parser.add_argument("--fail-fast-baseline", action="store_true")
     args = parser.parse_args()
 
     assert torch.cuda.is_available()
@@ -71,6 +74,10 @@ def main():
     torch.backends.cudnn.allow_tf32 = False
 
     files = load_samples(args)
+    if args.max_samples > 0:
+        files = files[:args.max_samples]
+    if not files:
+        raise RuntimeError("no replay samples selected")
     data = [torch.load(path, map_location="cpu", weights_only=False) for path in files]
     base_dict = json.loads(args.plan.read_text())
     base = CompilePlan.from_dict(base_dict)
@@ -94,12 +101,10 @@ def main():
     combo_plan = CompilePlan.from_dict(combo_dict)
     assert not combo_plan.validate(), combo_plan.validate()
 
-    plans = {
-        "native_control": base,
-        "action_gemm": action_plan,
-        "finite_step_action": fsape_plan,
-        "action_gemm_finite_step_action": combo_plan,
-    }
+    plans = {"native_control": base, "finite_step_action": fsape_plan}
+    if not args.only_fsape:
+        plans["action_gemm"] = action_plan
+        plans["action_gemm_finite_step_action"] = combo_plan
 
     policy = SmolVLAPolicy.from_pretrained(args.policy).to("cuda").eval()
     policy.config.device = "cuda"
@@ -243,6 +248,16 @@ def main():
                         )
                     ),
                     "bit_exact": all(e == 0 for e in errors),
+                    "full_errors": errors,
+                    "horizon_errors": horizon_errors,
+                    "full_failed_samples": [
+                        str(files[i]) for i, e in enumerate(errors)
+                        if e is None or e > 0.03
+                    ],
+                    "horizon_failed_samples": [
+                        str(files[i]) for i, e in enumerate(horizon_errors)
+                        if e is None or e > 0.03
+                    ],
                     "max_abs": max(e for e in errors if e is not None),
                     "horizon_max_abs": max(e for e in horizon_errors if e is not None),
                     "baseline_full_max_abs": (
@@ -255,6 +270,8 @@ def main():
                         sum(e <= 0.03 for e in baseline_horizon_errors)
                         if baseline_horizon_errors else None
                     ),
+                    "incremental_full_errors": baseline_full_errors,
+                    "incremental_horizon_errors": baseline_horizon_errors,
                     "p50_gpu_ms": median(gpu_ms),
                     "p95_gpu_ms": percentile(gpu_ms, 0.95),
                     "p50_wall_ms": median(wall_ms),
@@ -282,10 +299,21 @@ def main():
             result["arms"][arm] = row
             save()
             print(json.dumps({arm: row}, default=str), flush=True)
+            if arm == "native_control" and args.fail_fast_baseline and not row["gate_pass"]:
+                result["status"] = "BASELINE_REJECTED"
+                result["baseline_failure"] = {
+                    "max_abs": row["max_abs"],
+                    "full_pass_count": row["full_pass_count"],
+                    "samples": row["full_failed_samples"],
+                }
+                save()
+                raise SystemExit(3)
 
     baseline = result["arms"]["native_control"]
-    candidate_names = (
-        "action_gemm", "finite_step_action", "action_gemm_finite_step_action"
+    candidate_names = tuple(
+        name for name in (
+            "action_gemm", "finite_step_action", "action_gemm_finite_step_action"
+        ) if name in result["arms"]
     )
     result["acceptance"] = {
         "baseline_full_chunk_gate": bool(baseline["gate_pass"]),
@@ -296,7 +324,11 @@ def main():
     result["incremental_speedup_gpu"] = {}
     base_wall_ms = baseline["p50_wall_ms"]
     base_gpu_ms = baseline["p50_gpu_ms"]
-    accepted_rows = [("native_control", baseline)]
+    accepted_rows = (
+        [("native_control", baseline)]
+        if baseline["gate_pass"] and baseline["rollback_max_abs"] == 0.0
+        else []
+    )
     for name in candidate_names:
         row = result["arms"][name]
         accepted = bool(
@@ -339,13 +371,19 @@ def main():
             - result["arms"]["action_gemm_finite_step_action"]["p50_gpu_ms"]
             / result["arms"]["action_gemm"]["p50_gpu_ms"]
         )
-    selected_name, selected_row = min(
-        accepted_rows, key=lambda item: item[1]["p50_wall_ms"]
-    )
-    result["selected_candidate"] = selected_name
-    result["selected_p50_wall_ms"] = selected_row["p50_wall_ms"]
-    result["selected_p50_gpu_ms"] = selected_row["p50_gpu_ms"]
-    result["status"] = "COMPLETED"
+    if accepted_rows:
+        selected_name, selected_row = min(
+            accepted_rows, key=lambda item: item[1]["p50_wall_ms"]
+        )
+        result["selected_candidate"] = selected_name
+        result["selected_p50_wall_ms"] = selected_row["p50_wall_ms"]
+        result["selected_p50_gpu_ms"] = selected_row["p50_gpu_ms"]
+        result["status"] = "COMPLETED_ACCEPTED"
+    else:
+        result["selected_candidate"] = None
+        result["selected_p50_wall_ms"] = None
+        result["selected_p50_gpu_ms"] = None
+        result["status"] = "COMPLETED_REJECTED"
     save()
     print(json.dumps({
         "status": result["status"],
