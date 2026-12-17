@@ -155,7 +155,7 @@ These are valid paired internal results, but they are **not FS-APE results**.
 Projection collapse and grouped-5 remain separate historical ablations and
 are not part of the focused default agent search.
 
-### New focused agentic screen: action GEMM + FS-APE
+### Initial four-plan agentic screen: action GEMM + FS-APE
 
 The new bounded search uses the primary `smolvla_base` checkpoint on RTX 5090.
 Each candidate has five independent measurement rounds, 50 timed inferences
@@ -184,7 +184,9 @@ end-to-end latency claim.
 
 These are screening medians, not ABBA/BAAB confidence-interval results.
 The combination is a promising internal result, not proof of external SOTA.
-The next gate is paired confirmation and same-hardware external comparison.
+The expanded five-plan search now includes the tuned action-time fused
+candidate; its full-policy result will determine which plan enters paired
+confirmation and same-hardware external comparison.
 
 ### External baseline status
 
