@@ -1,23 +1,36 @@
 # VLA compiler: baselines, contribution boundary, and fair SOTA protocol
 
-## Target workload
+## Target workloads
 
-The controlled target is the Hugging Face LeRobot SmolVLA LIBERO checkpoint on one RTX 5090. The reference request is fixed across systems:
+The primary agentic compiler search is run on the `smolvla_base` checkpoint.
+A second `smolvla_libero` checkpoint is used for cross-checking the same
+compiler passes and for the external `vla.cpp` comparison. These are two
+separate workloads; do not mix their latency rows.
 
-| Field | Fixed value |
-|---|---|
-| Checkpoint | `smolvla_libero` |
-| Cameras | 2 RGB views (checkpoint input features) |
-| Image tensor | 2 × 256 × 256 |
-| Language | 48-token padded input (8 active tokens in the deterministic synthetic replay) |
-| Robot state | 8 task dimensions, padded to the 32-wide model state representation |
-| Action chunk | 50 actions |
-| Action width | 32-wide internal padded representation; current policy inference API returns a 6D action chunk (recorded output shape [B,50,6]) |
-| Action generation | 10 Euler flow-matching steps |
-| Precision | BF16 model weights/activations, with the same explicitly recorded attention and accumulation policy |
-| Batches | B=1 and B=2, reported separately |
+| Field | Primary: `smolvla_base` | External cross-check: `smolvla_libero` |
+|---|---|---|
+| Checkpoint | `$FLOWSPEC_DATA/checkpoints/smolvla_base` | `$FLOWSPEC_DATA/checkpoints/smolvla_libero` |
+| Cameras | 3 RGB views | 2 RGB views |
+| Image tensors | 3 × 256 × 256 | 2 × 256 × 256 |
+| Language | tokenizer max length 48 | tokenizer max length 48 |
+| Robot state | 6 task dimensions, padded to 32 | 8 task dimensions, padded to 32 |
+| Action output | 6 task dimensions | 7 task dimensions |
+| Action latent | 32-wide internal padded representation | 32-wide internal padded representation |
+| Action chunk | 50 actions | 50 actions |
+| Flow matching | 10 Euler steps | 10 Euler steps |
+| Batches | B=1 and B=2, reported separately | B=1 and B=2, reported separately |
 
-The timing boundary starts after image preprocessing and ends when the complete action chunk is returned. Report both CUDA-event device latency and host wall latency. Never compare a denoise-only number against a full observation-to-action number.
+Both checkpoints use the same 720-wide action expert and the same finite-step
+action-time structure. The primary `smolvla_base` search is the source of the
+existing FlowSpec paired results. The `smolvla_libero` replay is separately
+validated against its own eager output and is the checkpoint represented by
+the public vla.cpp GGUF conversion.
+
+The timing boundary starts after image preprocessing and ends when the complete
+action chunk is returned. Report both CUDA-event device latency and host wall
+latency. Never compare a denoise-only number against a full observation-to-action
+number.
+
 
 ## Baseline hierarchy
 
