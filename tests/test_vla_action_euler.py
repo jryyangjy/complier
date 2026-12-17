@@ -95,6 +95,7 @@ def test_installed_integrator_preserves_all_euler_steps_and_rolls_back():
         inference_delay=None,
         prev_chunk_left_over=None,
         execution_horizon=None,
+        precompute_times=True,
     )
     assert torch.equal(actual, expected)
 
