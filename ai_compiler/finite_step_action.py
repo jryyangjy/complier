@@ -17,26 +17,52 @@ from torch.nn import functional as F
 
 
 class FiniteStepActionAffine:
-    """Runtime table for one fixed SmolVLA Euler schedule."""
+    """Stage-indexed action/time lowering with two precision modes.
 
-    def __init__(self, weight, bias_table, output, steps, chunk_size):
-        self.weight = weight
-        self.bias_table = bias_table
+    The affine mode is the older fully composed action projection. The
+    time_branch mode preserves action projection rounding boundaries while
+    evaluating the shared timestep half once per Euler stage.
+    """
+
+    def __init__(
+        self, output, steps, chunk_size, *, mode,
+        weight=None, bias_table=None,
+        action_in=None, action_weight=None, time_table=None, bias=None,
+    ):
+        self.mode = mode
         self.output = output
         self.steps = int(steps)
         self.chunk_size = int(chunk_size)
+        self.weight = weight
+        self.bias_table = bias_table
+        self.action_in = action_in
+        self.action_weight = action_weight
+        self.time_table = time_table
+        self.bias = bias
 
     def forward_step(self, noisy_actions, step_index):
-        if not 0 <= int(step_index) < self.steps:
-            raise IndexError(f"solver step {step_index} outside [0,{self.steps})")
-        bias = self.bias_table[int(step_index)].view(1, 1, -1)
-        hidden = F.linear(noisy_actions, self.weight) + bias
+        index = int(step_index)
+        if not 0 <= index < self.steps:
+            raise IndexError(f"solver step {index} outside [0,{self.steps})")
+        if self.mode == "affine":
+            bias = self.bias_table[index].view(1, 1, -1)
+            hidden = F.linear(noisy_actions, self.weight) + bias
+        elif self.mode == "time_branch":
+            # Preserve the original action_in_proj rounding boundary. Only the
+            # timestep half is stage-specialized and shared across all C tokens.
+            action_emb = self.action_in(noisy_actions)
+            action_term = F.linear(action_emb, self.action_weight, None)
+            time_term = self.time_table[index].view(1, 1, -1)
+            hidden = action_term + time_term
+            if self.bias is not None:
+                hidden = hidden + self.bias.view(1, 1, -1)
+        else:
+            raise RuntimeError(f"unknown finite-step lowering mode: {self.mode}")
         embs = self.output(F.silu(hidden))
         b, n, _ = embs.shape
         pad = torch.ones(b, n, dtype=torch.bool, device=embs.device)
         att = torch.ones(b, n, dtype=embs.dtype, device=embs.device)
         return embs, pad, att
-
 
 def capture_solver_steps(policy, model, batch, noise):
     """Capture the actual fixed Euler schedule without changing model outputs."""
