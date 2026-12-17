@@ -34,6 +34,7 @@ cd "$RUN/code"
 bash -n scripts/slurm/vla_action_head_euler.sbatch
 "$V" -m pytest -q \
   tests/test_vla_action_euler.py \
+  tests/test_executed_horizon.py \
   tests/test_agentic_vla.py \
   tests/test_vla_passes.py
 
