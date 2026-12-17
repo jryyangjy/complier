@@ -67,12 +67,17 @@ The paper must distinguish an internal ablation baseline from external systems. 
 
 ### Public evidence and limits
 
-The historical [`docs/baseline_report.md`](baseline_report.md) measured the
-older `smolvla_base` checkpoint with three 256×256 camera views and six action
-dimensions. Its eager/Inductor timings are useful historical evidence, but are
-**not numerically comparable** to the current `smolvla_libero` workload (two
-512×512 views, seven task action dimensions, same 50-token/10-step action
-structure). Do not copy those historical values into the current SOTA table.
+[`docs/baseline_report.md`](baseline_report.md) is the same primary
+`smolvla_base` workload: three 256×256 RGB views, eight active language tokens,
+six state/action dimensions, a 50-action chunk, and 10 solver steps on RTX 5090.
+It is therefore relevant same-checkpoint evidence, not a different-model
+comparison. It records B0 eager at 151.3 ms, B2 Inductor-default at 42.56 ms,
+Static+CUDA-Graph at 38.91 ms, and Static+compiled-prefill at 30.22 ms. The
+older report used a different timing harness and did not retain the new
+CUDA-event/host-wall pair for every arm, so rerun those baselines with
+`benchmarks/run_smolvla.py` before putting them in the final paired table.
+The `smolvla_libero` workload remains a separate cross-check and must not be
+mixed with the base-checkpoint rows.
 
 
 - [VLA-Triage / Where Is VLA Inference Time Spent?](https://arxiv.org/abs/2611.06710) evaluates eager, CUDA graphs, and `torch.compile` across seven VLAs and four GPU families. It specifically reports that whole-call `torch.compile` does not help SmolVLA because image-dependent token selection has a runtime-dependent shape; it compiles the denoising step instead. It also warns that gains measured against unfused attention can overstate gains over a production FlashAttention/SDPA path.
@@ -122,11 +127,18 @@ The main optimization focus is the repeated flow-matching action path and its cr
 
 ## Current internal results (not an external SOTA claim)
 
-The already paired FlowSpec results show:
+The already paired FlowSpec results on `smolvla_base` show:
 
-| Batch | Frozen FlowSpec baseline | Selected VLA plan | Paired speedup |
+| Batch | Frozen FlowSpec baseline | Selected VLA plan | Paired CUDA-event speedup |
 |---|---:|---:|---:|
 | 1 | 16.6085 ms | 16.1505 ms | 2.92% |
 | 2 | 23.7245 ms | 22.4685 ms | 5.59% |
 
-These establish incremental gains over our own frozen compiler stack only. The FS-APE candidate is under full-action-chunk correctness and RTX 5090 replay; it must not be reported as a gain until that run completes and the external baselines are re-measured.
+These are device-time CUDA-event measurements over our own frozen compiler
+stack, not host-wall SOTA comparisons. The first B=1 FS-APE screen also used
+CUDA-event P50: baseline 17.092 ms, action GEMM 16.841 ms, FS-APE alone
+17.044 ms, and cross-step K/V 17.006 ms. FS-APE passed full-chunk correctness
+(max abs 0.021184) but its standalone 0.28% device-time change is within the
+0.5% near-tie band. The next full-replay run evaluates action GEMM + FS-APE and
+records both host-wall and CUDA-event latency. No FS-APE speedup is claimed
+until the combined candidate wins under the full-chunk gate and paired replay.
