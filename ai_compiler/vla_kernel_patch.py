@@ -107,10 +107,11 @@ def vla_action_time_fused(
     num_stages: int,
 ) -> torch.Tensor:
     """Fuse the shared-timestep action MLP projection and SiLU."""
-    if (action_emb.dtype is not torch.bfloat16
-            or time_emb_expanded.dtype is not torch.bfloat16
-            or weight.dtype is not torch.bfloat16
-            or (bias is not None and bias.dtype is not torch.bfloat16)
+    supported_dtypes = (torch.float16, torch.bfloat16, torch.float32)
+    if (action_emb.dtype not in supported_dtypes
+            or time_emb_expanded.dtype is not action_emb.dtype
+            or weight.dtype is not action_emb.dtype
+            or (bias is not None and bias.dtype is not action_emb.dtype)
             or not action_emb.is_cuda
             or action_emb.ndim != 3
             or time_emb_expanded.ndim != 3
@@ -156,9 +157,9 @@ def _fx_value_stride(node):
         return None
 
 
-def load_action_time_fused_config(batch_size, results_path=None,
-                                  min_speedup=1.05, max_abs_diff=0.08,
-                                  max_mean_abs_diff=0.006):
+def load_action_time_fused_config(batch_size, results_path=None, dtype=None,
+                                  min_speedup=1.05, max_abs_diff=0.03,
+                                  max_mean_abs_diff=0.003):
     """Load a same-batch, numerically gated action-time kernel winner."""
     path = (Path(results_path) if results_path else
             ROOT / "results" / ACTION_TIME_RESULT_TEMPLATE.format(batch=int(batch_size)))
@@ -168,6 +169,12 @@ def load_action_time_fused_config(batch_size, results_path=None,
     data = json.loads(path.read_text())
     if int(data.get("batch", -1)) != int(batch_size):
         raise ValueError(f"action-time tuning batch mismatch: {data.get('batch')} != {batch_size}")
+    artifact_dtype = data.get("dtype")
+    if dtype is not None and artifact_dtype != str(dtype):
+        return (16, 64, 32, 4, 3), {
+            "used": False, "reason": "tuning dtype mismatch",
+            "artifact": str(path), "artifact_dtype": artifact_dtype,
+            "required_dtype": str(dtype)}
     best = data.get("best") or {}
     speedup = float(best.get("speedup_vs_cat_linear_silu", 0.0))
     maxdiff = float(best.get("max_abs_diff", float("inf")))
@@ -180,8 +187,9 @@ def load_action_time_fused_config(batch_size, results_path=None,
             "artifact": str(path), "best_speedup": speedup,
             "best_max_abs_diff": maxdiff, "best_mean_abs_diff": meandiff}
     return tuple(int(x) for x in best["config"]), {
-        "used": True, "artifact": str(path), "speedup": speedup,
-        "max_abs_diff": maxdiff, "mean_abs_diff": meandiff}
+        "used": True, "artifact": str(path), "dtype": artifact_dtype,
+        "speedup": speedup, "max_abs_diff": maxdiff,
+        "mean_abs_diff": meandiff}
 
 
 def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
@@ -189,9 +197,8 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
     """Replace cat -> action_time_mlp_in -> SiLU with one opaque Triton op."""
     report = report if report is not None else {}
     tuning = None
-    if config is None and batch_size is not None:
-        config, tuning = load_action_time_fused_config(
-            batch_size, results_path=results_path)
+    tuning_required = config is None and batch_size is not None
+    tuning_loaded = False
     if config is None:
         config = (16, 64, 32, 4, 3)
     bm, bn, bk, nw, ns = (int(x) for x in config)
@@ -238,14 +245,16 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
                 "time_shape": list(time_shape) if time_shape is not None else None,
             })
             continue
-        if (getattr(action_value, "dtype", None) is not torch.bfloat16
-                or getattr(time_value, "dtype", None) is not torch.bfloat16):
+        supported_dtypes = (torch.float16, torch.bfloat16, torch.float32)
+        action_dtype = getattr(action_value, "dtype", None)
+        time_dtype = getattr(time_value, "dtype", None)
+        if action_dtype not in supported_dtypes or time_dtype is not action_dtype:
             report.setdefault("vla_action_time_fused_skipped", []).append({
                 "action_node": action_node.name,
                 "time_node": time_node.name,
-                "reason": "exported action/time activation dtype is not proven BF16",
-                "action_dtype": str(getattr(action_value, "dtype", None)),
-                "time_dtype": str(getattr(time_value, "dtype", None)),
+                "reason": "exported action/time activation dtype is unsupported or mismatched",
+                "action_dtype": str(action_dtype),
+                "time_dtype": str(time_dtype),
             })
             continue
         weight_node = linear_node.args[1]
@@ -290,14 +299,28 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
                 "expected_hidden": hidden,
             })
             continue
-        if (weight.dtype is not torch.bfloat16
-                or (bias is not None and bias.dtype is not torch.bfloat16)):
+        if (weight.dtype is not action_dtype
+                or (bias is not None and bias.dtype is not action_dtype)):
             report.setdefault("vla_action_time_fused_skipped", []).append({
                 "action_node": action_node.name,
                 "time_node": time_node.name,
-                "reason": "exported action-time weight/bias dtype is not BF16",
+                "reason": "exported action-time activation/weight/bias dtypes do not match",
+                "action_dtype": str(action_dtype),
                 "weight_dtype": str(weight.dtype),
                 "bias_dtype": str(bias.dtype if bias is not None else None),
+            })
+            continue
+        if tuning_required and not tuning_loaded:
+            config, tuning = load_action_time_fused_config(
+                batch_size, results_path=results_path, dtype=str(action_dtype))
+            tuning_loaded = True
+            bm, bn, bk, nw, ns = (int(x) for x in config)
+        if tuning is not None and not tuning.get("used"):
+            report.setdefault("vla_action_time_fused_skipped", []).append({
+                "action_node": action_node.name,
+                "time_node": time_node.name,
+                "reason": tuning.get("reason", "no validated tuning config"),
+                "tuning": tuning,
             })
             continue
         with gm.graph.inserting_before(silu_node):
@@ -339,7 +362,7 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
             "bias_dtype": str(bias.dtype if bias is not None else None),
             "tile": [bm, bn, bk, nw, ns],
             "time_projection_flop_reduction": 0.49,
-            "semantics": "shared BF16 timestep projected once per CTA tile; FP32 accumulation; BF16 output",
+            "semantics": f"shared {action_dtype} timestep projected once per CTA tile; FP32 accumulation; {action_dtype} output",
         })
     gm.graph.eliminate_dead_code()
     gm.graph.lint()
@@ -350,7 +373,7 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
         "config": [bm, bn, bk, nw, ns],
         "batch_size": int(batch_size) if batch_size is not None else None,
         "tuning": tuning,
-        "shared_time_contract": "export stride(1)==0 required; runtime stride(1)==0 rechecked; otherwise exact stock F.linear + SiLU fallback",
+        "shared_time_contract": "export stride(1)==0, matching [B,C,H], supported equal dtypes, and tuned batch/dtype required; runtime rechecks shape/stride/dtype",
         "fallback": "stock F.linear + SiLU if input shape/dtype/shared-time contract is unsupported",
     }
     report.setdefault("vla_passes", []).append({
