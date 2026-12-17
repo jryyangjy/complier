@@ -1,7 +1,16 @@
-#!/usr/bin/env python
-"""Run the VLA-aware compiler agent on fixed-shape synthetic inputs through the real SmolVLA model."""
+#!/usr/bin/env python3
+"""Run the VLA-aware compiler agent with one isolated GPU process per candidate."""
 from __future__ import annotations
-import argparse, json, socket, subprocess, sys, statistics
+
+import argparse
+import datetime
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -9,11 +18,97 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "benchmarks"))
 
 import torch
+from lerobot.policies.smolvla import SmolVLAPolicy
 from ai_compiler.agentic import analyze_vla, VLAAgenticCompiler
 from ai_compiler.ai_strategy import profile_context_info
 from ai_compiler.plan import CompilePlan
-from p2_multilevel import load_policy, measure
-from run_smolvla import build_batch
+from p2_multilevel import CKPT
+
+
+def _slug(value: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", str(value)).strip("_")[:80] or "candidate"
+
+
+def run_isolated_candidate(plan, candidate_name, args, worker_dir, worker_runs):
+    """Execute one CompilePlan in a fresh process and return its measured metrics."""
+    sequence = len(worker_runs) + 1
+    stem = f"{sequence:02d}_{_slug(candidate_name)}"
+    plan_path = worker_dir / f"{stem}.plan.json"
+    output_path = worker_dir / f"{stem}.result.json"
+    log_path = worker_dir / f"{stem}.log"
+    worker_script = ROOT / "benchmarks" / "agentic_vla_worker.py"
+
+    worker_dir.mkdir(parents=True, exist_ok=True)
+    plan_path.write_text(json.dumps(
+        plan.to_dict(), indent=2, ensure_ascii=False, default=str))
+    if output_path.exists():
+        output_path.unlink()
+
+    command = [
+        sys.executable, str(worker_script),
+        "--plan", str(plan_path),
+        "--output", str(output_path),
+        "--candidate", str(candidate_name),
+        "--batch", str(args.batch),
+        "--seed", str(args.seed),
+        "--warmup", str(args.warmup),
+        "--iters", str(args.iters),
+        "--reps", str(args.reps),
+    ]
+    env = os.environ.copy()
+    env["PYTHONFAULTHANDLER"] = "1"
+    started = time.perf_counter()
+    return_code = None
+    timed_out = False
+    try:
+        with log_path.open("w") as log:
+            completed = subprocess.run(
+                command, cwd=ROOT, env=env, stdout=log,
+                stderr=subprocess.STDOUT, text=True,
+                timeout=args.worker_timeout, check=False)
+        return_code = int(completed.returncode)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+
+    elapsed = round(time.perf_counter() - started, 3)
+    payload = {}
+    if output_path.exists():
+        try:
+            payload = json.loads(output_path.read_text())
+        except Exception as exc:
+            payload = {"status": "INVALID_RESULT",
+                       "error": f"{type(exc).__name__}: {exc}"}
+
+    record = {
+        "candidate": candidate_name,
+        "sequence": sequence,
+        "return_code": return_code,
+        "timed_out": timed_out,
+        "elapsed_s": elapsed,
+        "plan": str(plan_path),
+        "result": str(output_path),
+        "log": str(log_path),
+        "worker_status": payload.get("status"),
+    }
+    worker_runs.append(record)
+
+    if timed_out:
+        raise RuntimeError(
+            f"isolated worker timed out after {args.worker_timeout}s; log={log_path}")
+    if return_code != 0 or payload.get("status") != "COMPLETED":
+        try:
+            tail = log_path.read_text(errors="replace")[-3000:]
+        except Exception:
+            tail = ""
+        raise RuntimeError(
+            f"isolated worker failed: exit={return_code}, "
+            f"status={payload.get('status')}, result={output_path}, "
+            f"log={log_path}\n{tail}")
+
+    metrics = payload.get("metrics")
+    if not isinstance(metrics, dict):
+        raise RuntimeError(f"isolated worker returned no metrics: {output_path}")
+    return metrics
 
 
 def main():
@@ -25,6 +120,8 @@ def main():
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tag", default="")
+    ap.add_argument("--worker-timeout", type=int, default=3600)
+    ap.add_argument("--tol", type=float, default=0.01)
     args = ap.parse_args()
 
     print("hostname:", socket.gethostname(), flush=True)
@@ -35,32 +132,31 @@ def main():
             timeout=20).stdout.strip(), flush=True)
     except Exception as exc:
         print("nvidia-smi unavailable:", exc, flush=True)
-    assert torch.cuda.is_available(), "RTX 5090 GPU node required"
+    assert torch.cuda.is_available(), "RTX 5090 GPU allocation required"
     print("torch:", torch.__version__, "capability:",
           torch.cuda.get_device_capability(0), flush=True)
 
     torch.manual_seed(args.seed)
-    torch.cuda.manual_seed_all(args.seed)
-    generator = torch.Generator().manual_seed(args.seed)
-    policy = load_policy()
-    batch, noise = build_batch(policy, "cuda", generator, B=args.batch)
-    with torch.inference_mode():
-        reference = policy.predict_action_chunk(batch, noise=noise).detach().cpu()
-
     plan_path = ROOT / "configs" / "final_plans" / f"B{args.batch}.json"
     raw = json.loads(plan_path.read_text())
     baseline = CompilePlan.from_dict(raw, source="agentic-vla")
+
+    # The controller only needs module structure and tensor metadata. Keep its
+    # model on CPU; every measured candidate gets a fresh CUDA-owning worker.
+    policy = SmolVLAPolicy.from_pretrained(CKPT).eval()
     architecture = analyze_vla(policy, profile=profile_context_info())
     architecture["batch_size"] = int(args.batch)
     try:
         from ai_compiler.vla_kernel_patch import load_vla_vision_winners
-        architecture["vision_gemm_available"] = bool(load_vla_vision_winners(args.batch))
+        architecture["vision_gemm_available"] = bool(
+            load_vla_vision_winners(args.batch))
     except Exception:
         architecture["vision_gemm_available"] = False
+
     # Reuse prior paired E2E evidence: the B=1 vision-only tier did not beat
     # baseline, and vision+action was within the 0.5% noise band of action-only.
-    # Keep the microbench artifact, but prune this component from the next search.
-    vision_e2e_path = ROOT / "results" / f"agentic_vla_B{args.batch}_vla_split_v1.json"
+    vision_e2e_path = (
+        ROOT / "results" / f"agentic_vla_B{args.batch}_vla_split_v1.json")
     if architecture["vision_gemm_available"] and vision_e2e_path.exists():
         prior = json.loads(vision_e2e_path.read_text())
         rows = {r.get("candidate"): r for r in prior.get("evaluations", [])}
@@ -79,57 +175,27 @@ def main():
                 "vision_only_p50_ms": vision, "combined_p50_ms": combined,
                 "reason": "vision-only did not beat baseline; combined gain over action-only was below 0.5%",
             }
-    print("VLA architecture:", json.dumps(architecture, indent=2), flush=True)
 
-    agent = VLAAgenticCompiler(architecture, baseline)
+    print("VLA architecture:", json.dumps(
+        architecture, indent=2, default=str), flush=True)
+    del policy
+
+    agent = VLAAgenticCompiler(
+        architecture, baseline, correctness_gate=float(args.tol))
+    tag = args.tag or f"B{args.batch}_s{architecture['flow_matching_steps']}"
+    run_stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    worker_dir = (
+        ROOT / "results" / "agentic_vla_workers" / f"{tag}_{run_stamp}")
+    worker_runs = []
 
     def evaluate(plan):
-        # Repeated independent capture/measure/rollback rounds. The agent sees
-        # the median, while raw repetitions and worst-case numerical drift stay
-        # in the artifact so sub-percent noise cannot masquerade as a win.
-        reps = []
-        for rep in range(args.reps):
-            try:
-                horizon = (
-                    int(plan.architecture["executed_horizon_steps"])
-                    if plan.architecture.get("executed_horizon") == "causal_truncate"
-                    else None
-                )
-                m = measure(policy, batch, noise, plan, warm=args.warmup,
-                            iters=args.iters, ref=reference,
-                            compare_prefix_length=horizon)
-                reps.append(m)
-                print(f"  rep={rep+1}/{args.reps} p50={m['p50']:.3f} "
-                      f"p95={m['p95']:.3f} max_abs={m['max_abs_diff']:.6f}",
-                      flush=True)
-            except Exception as exc:
-                msg = f"{type(exc).__name__}: {str(exc)[:500]}"
-                print(f"  rep={rep+1}/{args.reps} ERROR {msg}", flush=True)
-                reps.append({"error": msg})
-        ok = [m for m in reps if "p50" in m]
-        if not ok:
-            raise RuntimeError("all repeated measurements failed: " +
-                               "; ".join(m["error"] for m in reps))
-        worst = max(ok, key=lambda m: m.get("max_abs_diff") or 0.0)
-        return {
-            "p50": round(statistics.median(m["p50"] for m in ok), 3),
-            "p95": round(statistics.median(m["p95"] for m in ok), 3),
-            "p50_min": min(m["p50"] for m in ok),
-            "p50_max": max(m["p50"] for m in ok),
-            "per_rep_p50": [m["p50"] for m in reps if "p50" in m],
-            "reps": len(ok), "finite": all(m["finite"] for m in ok),
-            "max_abs_diff": worst.get("max_abs_diff"),
-            "mae": worst.get("mae"),
-            "comparison_scope": worst.get("comparison_scope"),
-            "output_shape": worst.get("output_shape"),
-            "compared_shape": worst.get("compared_shape"),
-            "peak_mem_mb": max(m["peak_mem_mb"] for m in ok),
-            "compiler_report": ok[-1].get("compiler_report", {}),
-            "timings": {
-                "install_s_max": max(m["timings"]["install_s"] for m in ok),
-                "first_call_s_max": max(m["timings"]["first_call_s"] for m in ok),
-            },
-        }
+        candidate = next(
+            (c for c in agent.candidates
+             if c.plan.execution_fingerprint() == plan.execution_fingerprint()),
+            None)
+        name = candidate.name if candidate is not None else "unregistered_candidate"
+        return run_isolated_candidate(
+            plan, name, args, worker_dir, worker_runs)
 
     result = agent.run(evaluate, budget=args.budget)
     result["provenance"] = {
@@ -138,25 +204,32 @@ def main():
             text=True).stdout.strip(),
         "plan_source": str(plan_path.relative_to(ROOT)),
         "batch": args.batch,
-        "steps": int(policy.config.num_steps),
+        "steps": int(architecture["flow_matching_steps"]),
         "seed": args.seed,
         "warmup": args.warmup,
         "iters": args.iters,
         "reps": args.reps,
         "device": torch.cuda.get_device_name(0),
+        "correctness_tolerance": float(args.tol),
+        "candidate_process_isolation": True,
+        "worker_timeout_s": int(args.worker_timeout),
+        "worker_dir": str(worker_dir.relative_to(ROOT)),
     }
-    tag = args.tag or f"B{args.batch}_s{policy.config.num_steps}"
+    result["worker_runs"] = worker_runs
+
     out = ROOT / "results" / f"agentic_vla_{tag}.json"
-    out.write_text(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+    out.write_text(json.dumps(
+        result, indent=2, ensure_ascii=False, default=str))
     print(json.dumps({
         "best_candidate": result["best_candidate"],
         "baseline_p50_ms": result["baseline_p50_ms"],
         "best_p50_ms": result["best_p50_ms"],
+        "worker_runs": worker_runs,
         "evaluations": [
-            {k: r.get(k) for k in ("candidate", "status", "correct",
-                                   "max_abs_diff", "p50", "p95",
-                                   "p50_min", "p50_max", "per_rep_p50")}
-            for r in result["evaluations"]],
+            {k: row.get(k) for k in (
+                "candidate", "status", "correct", "max_abs_diff", "p50",
+                "p95", "p50_min", "p50_max", "per_rep_p50")}
+            for row in result["evaluations"]],
         "output": str(out),
     }, indent=2), flush=True)
 
