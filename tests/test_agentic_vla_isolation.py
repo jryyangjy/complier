@@ -79,6 +79,8 @@ def test_candidate_is_run_in_fresh_worker_and_result_is_read(monkeypatch, tmp_pa
         assert command[0] == sys.executable
         assert command[1].endswith("agentic_vla_worker.py")
         assert "--candidate" in command
+        assert "--reference-output" in command
+        assert Path(command[command.index("--reference-output") + 1]).read_bytes() == b"frozen baseline"
         output_path = Path(command[command.index("--output") + 1])
         plan_path = Path(command[command.index("--plan") + 1])
         assert json.loads(plan_path.read_text())["denoise"]["cudagraph_scope"] == "per-unit"
@@ -91,9 +93,12 @@ def test_candidate_is_run_in_fresh_worker_and_result_is_read(monkeypatch, tmp_pa
         }))
         return SimpleNamespace(returncode=0)
 
+    worker_dir = tmp_path / "workers"
+    worker_dir.mkdir()
+    (worker_dir / "baseline_reference.pt").write_bytes(b"frozen baseline")
     monkeypatch.setattr(controller.subprocess, "run", fake_run)
     metrics = controller.run_isolated_candidate(
-        plan, "candidate_a", args, tmp_path / "workers", worker_runs)
+        plan, "candidate_a", args, worker_dir, worker_runs)
     assert metrics["p50"] == 9.5
     assert metrics["max_abs_diff"] == 0.002
     assert worker_runs[0]["return_code"] == 0
@@ -112,9 +117,12 @@ def test_candidate_worker_failure_is_not_silently_accepted(monkeypatch, tmp_path
         }))
         return SimpleNamespace(returncode=139)
 
+    worker_dir = tmp_path / "workers"
+    worker_dir.mkdir()
+    (worker_dir / "baseline_reference.pt").write_bytes(b"frozen baseline")
     monkeypatch.setattr(controller.subprocess, "run", fake_run)
     with pytest.raises(RuntimeError, match="isolated worker failed"):
         controller.run_isolated_candidate(
-            plan, "candidate_bad", _args(), tmp_path / "workers", worker_runs)
+            plan, "candidate_bad", _args(), worker_dir, worker_runs)
     assert worker_runs[0]["return_code"] == 139
     assert worker_runs[0]["worker_status"] == "FAILED"
