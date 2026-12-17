@@ -1308,6 +1308,10 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                 install_action_projection_collapse_fused_triton(
                     model, report, batch_size=int(noise.shape[0]))
                 _saved_attrs.append((model, "embed_suffix", orig_embed_suffix))
+            elif vla_opt == "action_head_euler_fusion":
+                from .vla_action_euler import install_action_head_euler_fusion
+                undo = install_action_head_euler_fusion(model, report)
+                _architecture_cleanups.append(undo)
             elif vla_opt == "cross_step_expert_kv_cache":
                 # Install after _install_prefill_scope below. That lets the
                 # prefill compiler keep compiling the original VLM forward;
