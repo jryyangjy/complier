@@ -13,6 +13,7 @@ from ai_compiler.vla_action_euler import (
     action_head_euler_reference,
     fused_action_head_euler,
     install_action_head_euler_fusion,
+    _action_head_euler_custom_op,
 )
 
 
@@ -48,6 +49,27 @@ def test_fused_action_head_euler_cpu_matches_original_operation_order():
 
     assert torch.equal(actual, expected)
     assert torch.equal(fallback, expected)
+
+
+def test_action_head_euler_custom_op_is_torch_compile_graphable():
+    if _action_head_euler_custom_op is None:
+        pytest.skip("PyTorch custom_op API unavailable")
+    torch.manual_seed(171)
+    hidden = torch.randn(2, 5, 16)
+    x_t = torch.randn(2, 5, 4)
+    weight = torch.randn(4, 16)
+    bias = torch.randn(4)
+    dt = -0.1
+
+    expected = action_head_euler_reference(hidden, x_t, weight, bias, dt)
+    direct = _action_head_euler_custom_op(hidden, x_t, weight, bias, dt)
+    compiled = torch.compile(
+        lambda h, x, w, b: _action_head_euler_custom_op(h, x, w, b, dt),
+        backend="eager",
+    )
+    graph_result = compiled(hidden, x_t, weight, bias)
+    assert torch.equal(direct, expected)
+    assert torch.equal(graph_result, expected)
 
 
 def test_installed_integrator_preserves_all_euler_steps_and_rolls_back():
