@@ -57,6 +57,8 @@ AEEF also precomputes the uniform (	exttt{NOISE_AT_ONE}) timestep schedule once 
 
 The agent analyzes the instantiated VLA rather than treating it as an arbitrary transformer. It checks the action-head dimensions, solver convention, step count, RTC state and compile scope. When AEEF is eligible, it creates a typed CompilePlan candidate.
 
+An optional `ai-vla` LLM proposal adapter is also wired into this loop. After the baseline is measured, the planner receives the VLA architecture facts, tensor shapes and baseline profile; `parse_plan` applies the `ai-vla` scope mask. The LLM can propose one VLA rewrite, but cannot execute code or bypass validation. The deterministic critic still owns correctness, measured latency and adoption. Without explicit planner configuration and credentials, the structural agent runs and reports that no LLM was used.
+
 The deterministic compiler then:
 1. validates the candidate's structural preconditions;
 2. installs the action-head/Euler lowering and the shared timestep schedule;
