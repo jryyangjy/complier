@@ -461,10 +461,13 @@ class VLAAgenticCompiler:
                         p.get("shared_time_proven_by_export")
                         and p.get("shape_proven_by_export")
                         and p.get("dtype_proven_by_export")
-                        and p.get("action_dtype") == "torch.bfloat16"
-                        and p.get("time_dtype") == "torch.bfloat16"
-                        and p.get("weight_dtype") == "torch.bfloat16"
-                        and p.get("bias_dtype") in ("torch.bfloat16", "None")
+                        and p.get("action_dtype") in (
+                            "torch.float16", "torch.bfloat16", "torch.float32"
+                        )
+                        and p.get("time_dtype") == p.get("action_dtype")
+                        and p.get("weight_dtype") == p.get("action_dtype")
+                        and p.get("bias_dtype") in (p.get("action_dtype"), "None")
+                        and tuning.get("dtype") == p.get("action_dtype")
                         for p in fused_patches
                     )
                 )
