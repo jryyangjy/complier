@@ -357,6 +357,9 @@ def test_agent_checkpoints_each_completed_round():
     def evaluator(plan):
         candidate = next(c for c in agent.candidates
                          if c.plan.execution_fingerprint() == plan.execution_fingerprint())
+        report = _compiler_report(plan)
+        if "finite_step_action" in report:
+            report["finite_step_action"]["controller_horizon"] = 10
         return {
             "p50": {
                 "baseline": 20.0,
@@ -367,7 +370,7 @@ def test_agent_checkpoints_each_completed_round():
             "finite": True,
             "max_abs_diff": 0.0,
             "comparison_scope": "full_chunk",
-            "compiler_report": _compiler_report(plan),
+            "compiler_report": report,
         }
 
     result = agent.run(evaluator, budget=3, on_round=snapshots.append)
