@@ -197,207 +197,96 @@ class VLAAgenticCompiler:
         self.best = None
 
     def _build_candidates(self, baseline):
-        # Preserve the frozen strongest per-batch plan and its adopted pin table.
+        """Build the deliberately small VLA search space.
+
+        FS-APE is the primary new pass. Action GEMM is a supporting backend
+        tier; cross-step expert K/V reuse is an optional second VLA-specific
+        candidate. Other transformations remain separate ablations and are
+        not mixed into the default agent search.
+        """
         base_dict = baseline.to_dict()
         base_dict["vla_optimizations"] = []
         base = CompilePlan.from_dict(base_dict, source="agentic-vla")
         candidates = [Candidate(
             "baseline", base,
-            "Frozen FlowSpec strongest per-batch deliverable, including adopted autotune pins.")]
+            "Frozen strongest same-batch FlowSpec plan; full action chunk is the control."
+        )]
+
+        action_dict = base.to_dict()
+        action_dict["kernel_tier"] = "triton_vla_action"
+        action_plan = CompilePlan.from_dict(action_dict, source="agentic-vla")
+        candidates.append(Candidate(
+            "vla_action_gemm", action_plan,
+            "Supporting lowering for the measured B×C action-expert small-M GEMM shapes."
+        ))
+
         facts = self.architecture
         steps = int(facts.get("flow_matching_steps", 0))
-
-        # VLA-specific semantic specialization: the controller consumes only
-        # H actions from a C-token causal action chunk. Keep the VLM/prefill
-        # stack from the strongest plan; specialize only the action suffix.
-        horizon = int(facts.get("controller_horizon", 0))
-        chunk = int(facts.get("action_chunk_tokens", 0))
-        if 0 < horizon < chunk:
-            hd = base.to_dict()
-            hd["autotune_pin"] = ""  # full-chunk pin table cannot certify H-token shapes
-            hd["attention_qk_dtype"] = "fp32"
-            hd["denoise"]["cudagraph_scope"] = "per-unit"
-            arch = dict(hd.get("architecture") or {})
-            for key in ("prefix_graph", "camera_body", "exact_action",
-                        "request_region", "finite_step_action", "grouped_preheader"):
-                arch.pop(key, None)
-            arch.update({
-                "executed_horizon": "causal_truncate",
-                "executed_horizon_steps": horizon,
-                "executed_horizon_preserve_qkv_shape": True,
-            })
-            hd["architecture"] = arch
-            hp = CompilePlan.from_dict(hd, source="agentic-vla")
-            candidates.append(Candidate(
-                "vla_executed_horizon", hp,
-                f"Compile only the controller-consumed H={horizon} actions from the C={chunk} causal chunk; verify prefix equivalence on the full replay set."))
-
-        action_d = base.to_dict()
-        action_d["kernel_tier"] = "triton_vla_action"
-        action_p = CompilePlan.from_dict(action_d, source="agentic-vla")
-        candidates.append(Candidate(
-            "vla_action_gemm", action_p,
-            "Lower only action-expert BF16 small-M GEMMs after export and shared-input fusion."))
-
-        if facts.get("cross_step_kv_cache_eligible"):
-            cache_d = base.to_dict()
-            # The cross-step cache already computes expert K/V at the
-            # prefix boundary. Keep per_request_licm in promotion-only mode:
-            # it turns raw and projected request-local K/V into explicit FX
-            # inputs without trying to hoist the same projection chains again.
-            cache_d.setdefault("licm", {})["hoist_chains"] = False
-            cache_d["vla_optimizations"] = ["cross_step_expert_kv_cache"]
-            cache_p = CompilePlan.from_dict(cache_d, source="agentic-vla")
-            candidates.append(Candidate(
-                "cross_step_expert_kv_cache", cache_p,
-                "Precompute the fixed VLM-prefix K/V in each action-expert cross-attention layer once per observation, then reuse it across all flow-matching steps."))
-            cache_combo_d = base.to_dict()
-            cache_combo_d.setdefault("licm", {})["hoist_chains"] = False
-            cache_combo_d["kernel_tier"] = "triton_vla_action"
-            cache_combo_d["vla_optimizations"] = ["cross_step_expert_kv_cache"]
-            cache_combo_p = CompilePlan.from_dict(
-                cache_combo_d, source="agentic-vla")
-            candidates.append(Candidate(
-                "vla_action_gemm+cross_step_expert_kv_cache",
-                cache_combo_p,
-                "Combine exact cross-denoise prefix K/V reuse with action-chunk-specific GEMM lowering."))
-
-        facts = self.architecture
-        if (facts.get("action_time_mlp") or {}).get("partial_eval_eligible"):
-            action_time_d = base.to_dict()
-            action_time_d["kernel_tier"] = "triton_vla_action"
-            action_time_d["vla_optimizations"] = ["action_time_fused_triton"]
-            action_time_p = CompilePlan.from_dict(action_time_d, source="agentic-vla")
-            candidates.append(Candidate(
-                "vla_action_time_fused", action_time_p,
-                "Fuse shared timestep projection, action-time linear and SiLU into one Triton kernel; retain action GEMM lowering."))
-
-            # SmolVLA's Euler grid is finite and fixed per request. Partially
-            # evaluate the shared timestep branch into a small bias table and
-            # compose the action-affine maps before denoise FX capture.
-            fsape_d = base.to_dict()
-            fsape_arch = dict(fsape_d.get("architecture") or {})
+        action_time = facts.get("action_time_mlp") or {}
+        if action_time.get("partial_eval_eligible"):
+            fsape_dict = base.to_dict()
+            fsape_arch = dict(fsape_dict.get("architecture") or {})
             fsape_arch["finite_step_action"] = "affine"
-            fsape_d["architecture"] = fsape_arch
-            fsape_p = CompilePlan.from_dict(fsape_d, source="agentic-vla")
-            saved_macs = int((facts.get("action_time_mlp") or {}).get(
-                "action_suffix_linear_macs_saved_per_chunk", 0))
-            reduction = float((facts.get("action_time_mlp") or {}).get(
-                "estimated_linear_flop_reduction", 0.0))
-            candidates.append(Candidate(
-                "vla_finite_step_action", fsape_p,
-                f"Pre-evaluate the shared timestep half of the action-time MLP for all {steps} fixed Euler points; remove {saved_macs:,} runtime MACs per action chunk ({reduction:.1%} of the suffix input-linear path), while preserving all solver steps, all action tokens, and model weights."))
-
-            fsape_action_d = action_p.to_dict()
-            fsape_action_arch = dict(fsape_action_d.get("architecture") or {})
-            fsape_action_arch["finite_step_action"] = "affine"
-            fsape_action_d["architecture"] = fsape_action_arch
-            fsape_action_p = CompilePlan.from_dict(
-                fsape_action_d, source="agentic-vla"
+            fsape_dict["architecture"] = fsape_arch
+            fsape_plan = CompilePlan.from_dict(
+                fsape_dict, source="agentic-vla"
+            )
+            saved_macs = int(
+                action_time.get("action_suffix_linear_macs_saved_per_chunk", 0)
+            )
+            reduction = float(
+                action_time.get("estimated_linear_flop_reduction", 0.0)
             )
             candidates.append(Candidate(
-                "vla_action_gemm+finite_step_action",
-                fsape_action_p,
-                "Combine the measured action-chunk small-M GEMM lowering with FS-APE's finite Euler timestep table; keep the complete action chunk and all solver steps."))
+                "vla_finite_step_action", fsape_plan,
+                f"Primary new pass: pre-evaluate the shared timestep branch for all "
+                f"{steps} fixed Euler points; remove {saved_macs:,} runtime MACs "
+                f"per action chunk ({reduction:.1%} of the suffix input-linear path) "
+                "without changing weights, action tokens, or solver steps."
+            ))
 
-        if bool(facts.get("vision_gemm_available", False)):
-            vision_d = base.to_dict()
-            vision_d["kernel_tier"] = "triton_vla_vision"
-            vision_p = CompilePlan.from_dict(vision_d, source="agentic-vla")
+            combo_dict = action_plan.to_dict()
+            combo_arch = dict(combo_dict.get("architecture") or {})
+            combo_arch["finite_step_action"] = "affine"
+            combo_dict["architecture"] = combo_arch
+            combo_plan = CompilePlan.from_dict(
+                combo_dict, source="agentic-vla"
+            )
             candidates.append(Candidate(
-                "vla_vision_gemm", vision_p,
-                "Patch only camera-batched SigLIP BF16 GEMMs using exact B*camera*patch-token tuning."))
+                "vla_action_gemm+finite_step_action", combo_plan,
+                "Measure the interaction between the new finite-step action-time "
+                "partial evaluation and the supporting action-GEMM lowering."
+            ))
 
-            combined_d = base.to_dict()
-            combined_d["kernel_tier"] = "triton_vla"
-            combined_p = CompilePlan.from_dict(combined_d, source="agentic-vla")
+        if facts.get("cross_step_kv_cache_eligible"):
+            cache_dict = base.to_dict()
+            # The VLA cache computes expert K/V at the prefix boundary. Keep
+            # generic LICM in promotion-only mode; do not hoist the same chains.
+            cache_dict.setdefault("licm", {})["hoist_chains"] = False
+            cache_dict["vla_optimizations"] = ["cross_step_expert_kv_cache"]
+            cache_plan = CompilePlan.from_dict(
+                cache_dict, source="agentic-vla"
+            )
             candidates.append(Candidate(
-                "vla_combined_gemm", combined_p,
-                "Combine measured action-expert and camera-batched vision GEMM tiers."))
+                "cross_step_expert_kv_cache", cache_plan,
+                "Secondary VLA-specific pass: compute each request's fixed "
+                "VLM-prefix K/V once and reuse it across denoise steps."
+            ))
 
-        # Grouped-5 is tested only after the best single VLA tier is known.
-        for tier_name, tier in (
-            ("vla_action_gemm", "triton_vla_action"),
-            ("vla_action_time_fused", "triton_vla_action"),
-            ("vla_vision_gemm", "triton_vla_vision"),
-            ("vla_combined_gemm", "triton_vla"),
-        ):
-            if tier_name not in {c.name for c in candidates}:
-                continue
-            source_plan = next(c.plan for c in candidates if c.name == tier_name)
-            gd = source_plan.to_dict()
-            gd["kernel_tier"] = tier
-            gd["denoise"]["cudagraph_scope"] = "grouped"
-            gd["denoise"]["granularity"] = 5
-            gp = CompilePlan.from_dict(gd, source="agentic-vla")
+            cache_combo_dict = action_plan.to_dict()
+            cache_combo_dict.setdefault("licm", {})["hoist_chains"] = False
+            cache_combo_dict["vla_optimizations"] = ["cross_step_expert_kv_cache"]
+            cache_combo_plan = CompilePlan.from_dict(
+                cache_combo_dict, source="agentic-vla"
+            )
             candidates.append(Candidate(
-                f"{tier_name}+grouped_5", gp,
-                "Test grouped-5 flow capture only after this VLA GEMM tier is measured."))
+                "vla_action_gemm+cross_step_expert_kv_cache",
+                cache_combo_plan,
+                "Combine request-scoped cross-step expert K/V reuse with the "
+                "supporting action-GEMM lowering."
+            ))
 
-        if (facts.get("action_time_mlp") or {}).get("partial_eval_eligible"):
-            d_collapse = base.to_dict()
-            d_collapse["vla_optimizations"] = ["action_projection_collapse"]
-            p_collapse = CompilePlan.from_dict(d_collapse, source="agentic-vla")
-            candidates.append(Candidate(
-                "action_projection_collapse", p_collapse,
-                "Compose adjacent action input projections to remove a per-token H->H action branch."))
-            d = base.to_dict()
-            d["vla_optimizations"] = ["action_time_partial_eval"]
-            p = CompilePlan.from_dict(d, source="agentic-vla")
-            candidates.append(Candidate(
-                "action_time_partial_eval", p,
-                "Factor the shared timestep projection before denoise compilation."))
-
-            # Cross the two independently validated VLA-specific transformations:
-            # collapse the action/time input algebra, then lower the resulting
-            # action-token GEMMs using the exact B*C small-M schedule. This is
-            # not a generic pass cocktail: both rewrites target the same
-            # SmolVLA action-suffix dataflow and are only legal together when
-            # the numerical gate confirms the changed accumulation order.
-            combo = base.to_dict()
-            combo["kernel_tier"] = "triton_vla_action"
-            combo["vla_optimizations"] = ["action_projection_collapse"]
-            combo_plan = CompilePlan.from_dict(combo, source="agentic-vla")
-            candidates.append(Candidate(
-                "vla_action_gemm+projection_collapse", combo_plan,
-                "Compose SmolVLA action/time projections and apply measured small-M GEMM lowering to the resulting action-token graph."))
-            grouped_combo = combo_plan.to_dict()
-            grouped_combo["denoise"]["cudagraph_scope"] = "grouped"
-            grouped_combo["denoise"]["granularity"] = 5
-            grouped_combo_plan = CompilePlan.from_dict(grouped_combo, source="agentic-vla")
-            candidates.append(Candidate(
-                "vla_action_gemm+projection_collapse+grouped_5",
-                grouped_combo_plan,
-                "Test grouped-5 flow capture only after the combined VLA action projection/GEMM rewrite clears correctness."))
-
-            fused_suffix = base.to_dict()
-            fused_suffix["kernel_tier"] = "triton_vla_action"
-            fused_suffix["vla_optimizations"] = [
-                "action_projection_collapse_fused_triton"]
-            fused_suffix_plan = CompilePlan.from_dict(
-                fused_suffix, source="agentic-vla")
-            candidates.append(Candidate(
-                "vla_action_suffix_fused", fused_suffix_plan,
-                "Compose SmolVLA's adjacent action/time affine maps and lower the shared-timestep action suffix to one Triton kernel; retain action-expert GEMM lowering."))
-            fused_grouped = fused_suffix_plan.to_dict()
-            fused_grouped["denoise"]["cudagraph_scope"] = "grouped"
-            fused_grouped["denoise"]["granularity"] = 5
-            fused_grouped_plan = CompilePlan.from_dict(
-                fused_grouped, source="agentic-vla")
-            candidates.append(Candidate(
-                "vla_action_suffix_fused+grouped_5", fused_grouped_plan,
-                "Test grouped-5 flow capture only after the one-kernel VLA action-suffix rewrite clears correctness."))
-
-        legal = []
-        for c in candidates:
-            problems = c.plan.validate()
-            if not problems:
-                legal.append(c)
-            else:
-                self.decisions.append({
-                    "candidate": c.name, "decision": "pruned",
-                    "reason": "CompilePlan legality: " + "; ".join(problems)})
-        return legal
+        return candidates
 
     def _record(self, name):
         return next((r for r in self.history if r["candidate"] == name), None)
