@@ -484,14 +484,9 @@ def main():
                     "p95_ms": row.get("p95"),
                     "correct": row.get("correct"),
                     "compiler_report": row.get("compiler_report"),
-                    "speedup_vs_baseline_percent": (
-                        (baseline_eval["p50"] / row["p50"] - 1.0) * 100.0
-                        if (
-                            baseline_eval is not None
-                            and baseline_eval.get("p50") is not None
-                            and row.get("p50") is not None
-                            and float(row["p50"]) > 0.0
-                        ) else None
+                    "speedup_vs_baseline_percent": safe_speedup_percent(
+                        baseline_eval.get("p50") if baseline_eval else None,
+                        row.get("p50"),
                     ),
                 }
                 for row in agent_result.get("evaluations", [])
