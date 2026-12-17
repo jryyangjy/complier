@@ -412,7 +412,7 @@ def test_agent_accepts_action_time_fusion_only_with_tuning_and_export_proof():
             report["vla_action_time_fused"] = {
                 "n_patched": 1,
                 "batch_size": 1,
-                "patched": [{"shared_time_proven_by_export": True, "dtype_proven_by_export": True, "action_dtype": "torch.bfloat16", "time_dtype": "torch.bfloat16", "weight_dtype": "torch.bfloat16", "bias_dtype": "torch.bfloat16"}],
+                "patched": [{"shared_time_proven_by_export": True, "shape_proven_by_export": True, "dtype_proven_by_export": True, "action_dtype": "torch.bfloat16", "time_dtype": "torch.bfloat16", "weight_dtype": "torch.bfloat16", "bias_dtype": "torch.bfloat16"}],
                 "tuning": {"used": True},
             }
         return {
@@ -445,7 +445,7 @@ def test_agent_rejects_action_time_fusion_without_tuned_runtime_dispatch():
             report["vla_action_time_fused"] = {
                 "n_patched": 1,
                 "batch_size": 1,
-                "patched": [{"shared_time_proven_by_export": True, "dtype_proven_by_export": True, "action_dtype": "torch.bfloat16", "time_dtype": "torch.bfloat16", "weight_dtype": "torch.bfloat16", "bias_dtype": "torch.bfloat16"}],
+                "patched": [{"shared_time_proven_by_export": True, "shape_proven_by_export": True, "dtype_proven_by_export": True, "action_dtype": "torch.bfloat16", "time_dtype": "torch.bfloat16", "weight_dtype": "torch.bfloat16", "bias_dtype": "torch.bfloat16"}],
                 "tuning": {"used": False},
             }
         return {
