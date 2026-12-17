@@ -269,7 +269,7 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
         ],
         "removed_intermediates": ["velocity tensor", "scaled velocity tensor"],
         "time_schedule": "precomputed once on target device; shared timestep view per batch",
-        "time_fill_kernels_removed_per_inference": max(0, solver_steps - 1),
+        "time_fill_kernels_removed_per_inference": solver_steps,
         "kernel": "one Triton FP32 GEMM+Euler epilogue per solver step",
         "precision": "matches torch.backends.cuda.matmul.allow_tf32 at execution time",
         "semantics": "all action tokens and all solver steps retained; no weight or schedule change",
