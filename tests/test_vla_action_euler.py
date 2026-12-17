@@ -144,14 +144,18 @@ def test_action_head_fusion_rejects_rtc_guidance():
         install_action_head_euler_fusion(model, {}, modeling_module=module)
 
 
-def test_plan_rejects_grouped_euler_capture_for_action_head_fusion():
+def test_plan_accepts_chunked_and_full_loop_euler_capture_for_action_head_fusion():
     plan = _baseline()
     plan.vla_optimizations = ["action_head_euler_fusion"]
     assert not plan.validate()
 
     plan.denoise.cudagraph_scope = "grouped"
-    errors = plan.validate()
-    assert any("compiled per-unit denoise region" in item for item in errors)
+    plan.denoise.granularity = 5
+    assert not plan.validate()
+
+    plan.denoise.cudagraph_scope = "full-loop"
+    plan.denoise.granularity = 10
+    assert not plan.validate()
 
 
 def test_agent_discovers_and_measures_action_head_euler_fusion():
