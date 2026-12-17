@@ -35,7 +35,7 @@
 +            raise SystemExit(f"legacy {mk} dim mismatch ({mean.size} vs {dim})")
          print(f"  stats: loaded {pfx} from model.safetensors [legacy]")
          return mean.astype(np.float32, copy=False), std.astype(np.float32, copy=False)
-@@ -407,8 +409,19 @@
+@@ -407,8 +409,20 @@
          got = load_processor_stats(ckpt, meta_json, registry, key, dim)
          for pfx in legacy:
              if got is None:
