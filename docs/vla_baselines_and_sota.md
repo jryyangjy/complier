@@ -52,7 +52,7 @@ and `B2.json`, where B1/B2 denote batch sizes:
 | B1 | Official LeRobot `torch.compile` entrypoint, using the checkpoint's configured compile mode |
 | B2 | TorchInductor `mode="default"` |
 | B3 | TorchInductor `mode="reduce-overhead"` (CUDA Graph path) |
-| B4 | Step-wise compilation: compile one denoise step and loop over the fixed solver steps |
+| B4 | Step-wise compilation: compile one denoise step and loop over fixed solver steps; report default, reduce-overhead, and max-autotune modes separately |
 
 The frozen FlowSpec B1/B2 plans are the strongest in-project compiled
 deliverables for batch sizes one and two; call them **FlowSpec-Batch1** and
@@ -66,7 +66,7 @@ The paper must distinguish an internal ablation baseline from external systems. 
 |---|---|---|
 | PyTorch eager | Numerical reference and unoptimized runtime | Same checkpoint, tensors, initial noise, dtype, and output shape |
 | PyTorch `torch.compile` + CUDA Graph | Strong generic compiler/runtime baseline | For SmolVLA compile the denoising step, not blindly the entire policy: its image-dependent token-selection mask makes the full-call shape dynamic and whole-call compilation can fall back to eager |
-| PyTorch `max-autotune` denoise + CUDA Graph | Stronger generic compiler configuration; tests kernel search as well as launch reduction | Same denoise-region boundary and exact full-chunk output gate |
+| PyTorch step-wise `max-autotune` denoise + CUDA Graph | Strong generic compiler configuration; tests kernel search as well as launch reduction | Compile exactly one denoise step, loop over all solver steps, and enforce the full-chunk output gate |
 | Frozen FlowSpec B1/B2 plans | Strongest existing in-project compiler baseline; the incremental contribution must beat these plans | B1 and B2 are distinct frozen plans; no retuning the baseline while measuring the candidate |
 | `vla.cpp` CUDA runtime | Direct external VLA-specific inference runtime; explicitly supports SmolVLA and publishes RTX 5090 measurements | Rebuild/re-measure on the same RTX 5090 and checkpoint family. The published RTX 5090 SmolVLA value (38.2 ms) is only a historical reference: its report says it was not re-measured by the maintainers and reports a minimum over five alternating rounds, not a p50 |
 | ExecuTorch-TensorRT / ONNX-TensorRT / Torch-TensorRT | Strong production compiler/deployment baselines for LeRobot robot policies | Run on the same hardware if supported; otherwise report as cross-hardware context only. The published Jetson results are not RTX 5090 comparisons |
