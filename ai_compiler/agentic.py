@@ -671,6 +671,11 @@ class VLAAgenticCompiler:
                     and horizon_report.get("rtc_enabled") is False
                     and horizon_report.get("expert_weights_changed") is False
                     and horizon_report.get("action_weights_changed") is False
+                    and (
+                        not candidate.plan.architecture.get(
+                            "executed_horizon_preserve_attention_shape", False)
+                        or horizon_report.get("attention_shape_preserved") is True
+                    )
                     and metrics.get("comparison_scope") == "controller_executed_prefix"
                 )
                 correct = correct and applied
