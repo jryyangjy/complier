@@ -254,8 +254,11 @@ to FS-APE.
 - scripts/run_tests_inline.py: 182/182 tests passed after pruning the default
   agent search to action GEMM, FS-APE, their interaction, and optional
   request-scoped cross-step K/V reuse.
-- Paired validation completed for both batch sizes in Slurm jobs 33066/33067.
-- The selected plans and paired metrics are stored in the two
-  paired_vla_*_projection_gemm_confirm.json artifacts.
+- Paired validation completed for both batch sizes in Slurm jobs 33066/33067;
+  those artifacts belong to the earlier projection-collapse/grouped-5
+  interaction, not FS-APE.
+- New FS-APE + action-GEMM ABBA/BAAB confirmation jobs 33230/33231 are queued:
+  five pairs, 40 CUDA-event iterations per measurement, fixed input/noise,
+  full 50-action numerical gate.
 - Cross-step cache follow-up jobs 33074/33075 did not reach candidate
   measurement because the CUDA process segfaulted after baseline measurement.
