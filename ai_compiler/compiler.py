@@ -1357,6 +1357,19 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         if not _vision_active:
             _apply_kernel_tier()
 
+        # Finite-step action-time partial evaluation must be installed BEFORE
+        # FX export / Dynamo capture. Its fixed Euler schedule is captured from
+        # the real policy request, then the step-indexed bias table becomes part
+        # of the compiled denoise graph (rather than wrapping a compiled method).
+        if architecture.get("finite_step_action", "off") == "affine":
+            from .finite_step_action import capture_solver_steps, install_finite_step_action
+            captured_steps = capture_solver_steps(policy, model, batch, noise)
+            report["finite_step_action"], undo = install_finite_step_action(
+                model, captured_steps,
+                controller_horizon=getattr(policy.config, "n_action_steps", None),
+            )
+            _architecture_cleanups.append(undo)
+
         # 3) denoise region: (a) optional IR graph passes, then (b) CUDA-graph scope
         den = plan.denoise
         ctx = {"model": model}
@@ -1583,11 +1596,6 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         if architecture.get("camera_body"):
             from .vision_static import install_static_camera_graph
             report["camera_graph"], undo = install_static_camera_graph(model, "body")
-            _architecture_cleanups.append(undo)
-        if architecture.get("finite_step_action","off") == "affine":
-            from .finite_step_action import capture_solver_steps, install_finite_step_action
-            captured_steps = capture_solver_steps(policy, model, batch, noise)
-            report["finite_step_action"], undo = install_finite_step_action(model, captured_steps)
             _architecture_cleanups.append(undo)
         if architecture.get("exact_action"):
             from .exact_prefix_graph import install_exact_action_graph
