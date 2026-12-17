@@ -2,9 +2,9 @@
 
 SmolVLA's inference solver uses a fixed, finite Euler timestep schedule. The
 action latent changes at every solver step, but the sinusoidal timestep branch
-does not: its projection can be evaluated once per legal schedule point and
-selected by the actual timestep tensor. The action-dependent affine maps are
-composed once at compile time.
+does not. Its projection can be evaluated once per legal schedule point and
+selected from a small bias table at runtime. The action input projection is
+kept intact; only the shared timestep branch is partially evaluated.
 
 This preserves every solver evaluation, the full action chunk, and model
 weights. The transformation is legal only when the captured timestep schedule
@@ -17,10 +17,12 @@ from torch.nn import functional as F
 
 
 class FiniteStepActionAffine:
-    """Composed action projection plus a finite table of timestep biases."""
+    """Action-dependent linear plus a finite table of timestep biases."""
 
-    def __init__(self, weight, bias_table, schedule, output, steps, chunk_size):
-        self.weight = weight
+    def __init__(self, action_in, action_weight, bias_table, schedule, output,
+                 steps, chunk_size):
+        self.action_in = action_in
+        self.action_weight = action_weight
         self.bias_table = bias_table
         self.schedule = schedule
         self.output = output
@@ -39,9 +41,11 @@ class FiniteStepActionAffine:
 
     def forward_timestep(self, noisy_actions, timestep):
         batch_size, token_count = noisy_actions.shape[:2]
+        action_emb = self.action_in(noisy_actions)
         indices = self._indices(timestep, batch_size)
         bias = self.bias_table.index_select(0, indices).unsqueeze(1)
-        hidden = F.linear(noisy_actions, self.weight) + bias
+        action_term = F.linear(action_emb.float(), self.action_weight.float(), None)
+        hidden = (action_term + bias.float()).to(action_emb.dtype)
         embs = self.output(F.silu(hidden))
         pad = torch.ones(batch_size, token_count, dtype=torch.bool, device=embs.device)
         att = torch.ones(batch_size, token_count, dtype=embs.dtype, device=embs.device)
@@ -106,23 +110,25 @@ def install_finite_step_action(
         raise ValueError("action and time projections must have the same dtype")
 
     dtype = action_in.weight.dtype
-    wa, wt = time_in.weight.detach().float().split(hidden, dim=1)
-    wi = action_in.weight.detach().float()
-    bi = (action_in.bias.detach().float() if action_in.bias is not None
-          else torch.zeros(hidden, device=wi.device, dtype=torch.float32))
-    bt = (time_in.bias.detach().float() if time_in.bias is not None
-          else torch.zeros(hidden, device=wi.device, dtype=torch.float32))
-
+    action_weight, time_weight = time_in.weight.detach().float().split(hidden, dim=1)
+    time_bias = (
+        time_in.bias.detach().float()
+        if time_in.bias is not None
+        else torch.zeros(hidden, device=time_weight.device, dtype=torch.float32)
+    )
     time_emb = create_sinusoidal_pos_embedding(
         schedule, hidden, model.config.min_period, model.config.max_period,
         device=schedule.device,
     ).to(dtype=dtype)
 
-    # Compile-time action affine composition and per-step time-branch evaluation.
-    weight = (wa @ wi).to(dtype).contiguous()
-    bias_table = (F.linear(time_emb.float(), wt, bt) + wa @ bi).to(dtype).contiguous()
+    # The timestep branch is constant for each solver stage and shared by all
+    # action tokens. Evaluate it once per stage; preserve action_in_proj and its
+    # native rounding boundary, then add the selected bias in FP32.
+    bias_table = F.linear(time_emb.float(), time_weight, time_bias).to(dtype).contiguous()
+    action_weight = action_weight.contiguous()
     lowered = FiniteStepActionAffine(
-        weight, bias_table, schedule, time_out, steps, model.config.chunk_size
+        action_in, action_weight, bias_table, schedule, time_out,
+        steps, model.config.chunk_size,
     )
 
     buffer_names = (
@@ -132,7 +138,7 @@ def install_finite_step_action(
     )
     if any(hasattr(model, name) for name in buffer_names):
         raise RuntimeError("finite-step action buffers are already installed")
-    model.register_buffer(buffer_names[0], weight, persistent=False)
+    model.register_buffer(buffer_names[0], action_weight, persistent=False)
     model.register_buffer(buffer_names[1], bias_table, persistent=False)
     model.register_buffer(buffer_names[2], schedule, persistent=False)
 
@@ -143,6 +149,7 @@ def install_finite_step_action(
         if args or kwargs:
             return original_suffix(noisy_actions, timestep, *args, **kwargs)
         batch_size, token_count = noisy_actions.shape[:2]
+        action_emb = model.action_in_proj(noisy_actions)
         t = timestep.reshape(-1).to(
             device=model._flowspec_finite_step_schedule.device,
             dtype=model._flowspec_finite_step_schedule.dtype,
@@ -159,7 +166,10 @@ def install_finite_step_action(
         bias = model._flowspec_finite_step_bias_table.index_select(
             0, indices
         ).unsqueeze(1)
-        hidden = F.linear(noisy_actions, model._flowspec_finite_step_weight) + bias
+        action_term = F.linear(
+            action_emb.float(), model._flowspec_finite_step_weight.float(), None
+        )
+        hidden = (action_term + bias.float()).to(action_emb.dtype)
         action_time_emb = model.action_time_mlp_out(F.silu(hidden))
         device = action_time_emb.device
         pad_masks = torch.ones(
@@ -178,6 +188,8 @@ def install_finite_step_action(
                     or not torch.equal(pad, ref_pad)
                     or not torch.equal(att, ref_att)
                     or not bool(torch.isfinite(out).all())):
+                for name in buffer_names:
+                    delattr(model, name)
                 raise RuntimeError(
                     f"finite-step action lowering shape/dtype/mask failure at step {index}"
                 )
@@ -196,7 +208,7 @@ def install_finite_step_action(
     model._flowspec_finite_step_action = lowered
     chunk = int(model.config.chunk_size)
     old_macs = chunk * (action_dim * hidden + 2 * hidden * hidden)
-    new_macs = chunk * action_dim * hidden
+    new_macs = chunk * (action_dim * hidden + hidden * hidden)
     stats = {
         "enabled": True,
         "method": "finite_step_action_time_partial_evaluation",
@@ -211,6 +223,8 @@ def install_finite_step_action(
         "static_step_dispatch": False,
         "runtime_timestep_index_lookup": True,
         "lookup": "device-side nearest index over the captured fixed Euler schedule",
+        "action_input_projection_preserved": True,
+        "time_branch_precomputed": True,
         "per_step_suffix_max_abs": per_step_errors,
         "max_abs": max_error,
         "max_abs_tolerance": max_abs_tolerance,
@@ -230,7 +244,6 @@ def install_finite_step_action(
 
 
 def self_test():
-    import torch
     from torch import nn
     from lerobot.policies.smolvla.modeling_smolvla import create_sinusoidal_pos_embedding
 
@@ -243,13 +256,10 @@ def self_test():
     time_emb = create_sinusoidal_pos_embedding(
         schedule, hidden, 4e-3, 4.0, device=schedule.device
     ).to(dtype=action_in.weight.dtype)
-    wa, wt = time_in.weight.detach().float().split(hidden, dim=1)
-    bi = action_in.bias.detach().float()
-    bt = time_in.bias.detach().float()
-    weight = (wa @ action_in.weight.detach().float()).contiguous()
-    bias = (F.linear(time_emb.float(), wt, bt) + wa @ bi).contiguous()
+    action_weight, time_weight = time_in.weight.detach().float().split(hidden, dim=1)
+    bias_table = F.linear(time_emb.float(), time_weight, time_in.bias.detach().float())
     lowered = FiniteStepActionAffine(
-        weight, bias, schedule, time_out, steps, chunk
+        action_in, action_weight, bias_table, schedule, time_out, steps, chunk
     )
 
     for index in range(steps):
@@ -263,7 +273,7 @@ def self_test():
         out, pad, att = lowered.forward_timestep(x, t)
         torch.testing.assert_close(out, ref, atol=2e-5, rtol=2e-5)
         assert pad.all() and att.all()
-    print("finite-step action affine self-test PASS", flush=True)
+    print("finite-step action partial-eval self-test PASS", flush=True)
 
 
 if __name__ == "__main__":
