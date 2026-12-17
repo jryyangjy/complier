@@ -105,13 +105,14 @@ def run(batch: int, out_path: str | Path, ckpt: str | Path):
 
     reference_out = reference()
     baseline_ms = bench(reference)
+    # Coarse 24-point search: enough to expose the M/N/K and warp tradeoffs
+    # while fitting a short Slurm backfill window on the shared 5090 node.
     configs = [
-        (bm, bn, bk, warps, stages)
+        (bm, bn, bk, warps, 3)
         for bm in (16, 32, 64)
-        for bn in (32, 64, 128)
+        for bn in (64, 128)
         for bk in (32, 64)
         for warps in (4, 8)
-        for stages in (2, 3)
     ]
     rows, rejected = [], []
     for index, cfg in enumerate(configs, 1):
