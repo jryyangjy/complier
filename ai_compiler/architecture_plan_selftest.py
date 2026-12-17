@@ -27,6 +27,7 @@ def main():
         "executed_horizon":"causal_truncate",
         "executed_horizon_steps":20,
         "executed_horizon_preserve_qkv_shape":True,
+        "executed_horizon_preserve_attention_shape":True,
         "action_qkv_fp32_accum":True,
         "action_qkv_fp32_layers":[8,9,10,11,12,13,14,15],
     }
@@ -68,6 +69,9 @@ def main():
          "denoise":{"compile":False,"cudagraph":False,"cudagraph_scope":"per-unit"}},
         {"architecture":{"action_qkv_fp32":True,"action_qkv_fp32_accum":True}},
         {"architecture":{"executed_horizon_preserve_qkv_shape":True}},
+        {"architecture":{"executed_horizon_preserve_attention_shape":True}},
+        {"architecture":{"executed_horizon":"causal_truncate",
+                         "executed_horizon_preserve_attention_shape":True}},
     ):
         try:
             parse_plan(proposal,"ai-full",baseline)
