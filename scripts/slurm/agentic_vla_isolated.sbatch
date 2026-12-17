@@ -27,7 +27,8 @@ export FLOWSPEC_ARTIFACTS="$RUN/ir_parent"
 cd "$RUN/code"
 "$V" -m py_compile   benchmarks/agentic_vla.py   benchmarks/agentic_vla_worker.py   ai_compiler/agentic.py   ai_compiler/compiler.py
 bash -n scripts/slurm/agentic_vla_isolated.sbatch
-"$V" -m pytest -q -p no:cacheprovider   tests/test_agentic_vla.py   tests/test_agentic_vla_isolation.py   tests/test_vla_action_euler.py   tests/test_vla_passes.py
+"$V" -m pytest -q -p no:cacheprovider   tests/test_agentic_vla.py   tests/test_agentic_vla_isolation.py   tests/test_vla_action_euler.py   tests/test_vla_passes.py \
+  tests/test_vla_sota_matched.py
 
 "$V" benchmarks/agentic_vla.py   --batch "${VLA_BATCH:-1}"   --budget "${VLA_BUDGET:-8}"   --iters "${VLA_ITERS:-30}"   --warmup "${VLA_WARMUP:-5}"   --reps "${VLA_REPS:-3}"   --tag "iso_${SLURM_JOB_ID}"   --worker-timeout "${VLA_WORKER_TIMEOUT:-3600}"   --tol "${VLA_TOL:-0.01}"
 
