@@ -271,5 +271,5 @@ def test_action_time_fx_fusion_rejects_fp32_even_when_time_is_shared():
     assert apply_action_time_fused_fx(gm, report) == 0
     assert report["vla_action_time_fused"]["n_patched"] == 0
     assert report["vla_action_time_fused_skipped"][0]["reason"].startswith(
-        "exported action-time"
+        "exported action/time"
     )
