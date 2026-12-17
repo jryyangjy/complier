@@ -264,7 +264,7 @@ are complete.
 
 ### Latest code validation
 
-At commit `75d9b6205c10800612e2221ec44ed638653868f3`, the targeted VLA
-compiler, isolation, action-Euler, pass, matched-runtime and comparison tests
-passed: **50 passed, 2 skipped**. This is unit/regression validation, not a
+At commit `a76db889d7726f04b424f5ba1ec0ea78dd2e7a1e`, the targeted VLA
+compiler, candidate-ordering, isolation, action-Euler, pass, matched-runtime
+and comparison tests passed: **50 passed, 2 skipped**. This is unit/regression validation, not a
 latency result.
