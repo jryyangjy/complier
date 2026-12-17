@@ -247,6 +247,10 @@ def main():
         "planner": planner_name,
         "planner_init_error": planner_init_error,
         "candidate_process_isolation": True,
+        "input_recipe": (
+            "vla.cpp src/serving/vla-bench.cpp exact synthetic recipe"
+            if args.batch == 1 else "FlowSpec fixed-shape synthetic recipe (batch>1)"
+        ),
         "worker_timeout_s": int(args.worker_timeout),
         "worker_dir": str(worker_dir.relative_to(ROOT)),
     }
@@ -259,11 +263,14 @@ def main():
         "best_candidate": result["best_candidate"],
         "baseline_p50_ms": result["baseline_p50_ms"],
         "best_p50_ms": result["best_p50_ms"],
+        "best_wall_candidate": result.get("best_wall_candidate"),
+        "best_wall_p50_ms": result.get("best_wall_p50_ms"),
+        "baseline_wall_p50_ms": result.get("baseline_wall_p50_ms"),
         "worker_runs": worker_runs,
         "evaluations": [
             {k: row.get(k) for k in (
                 "candidate", "status", "correct", "max_abs_diff", "p50",
-                "p95", "p50_min", "p50_max", "per_rep_p50")}
+                "p95", "wall_p50_ms", "p50_min", "p50_max", "per_rep_p50")}
             for row in result["evaluations"]],
         "output": str(out),
     }, indent=2), flush=True)
