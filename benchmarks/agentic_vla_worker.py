@@ -26,7 +26,7 @@ import torch
 from ai_compiler.plan import CompilePlan
 from p2_multilevel import load_policy, measure
 from run_smolvla import build_batch
-from vla_sota_matched import make_synthetic_cpu, make_inputs
+from vla_sota_matched import make_synthetic_cpu, make_inputs, make_input_refresher
 
 
 def _json_safe(value, seen=None):
@@ -168,10 +168,14 @@ def main():
             # and the same 50x32 fixed initial noise vector.
             synthetic = make_synthetic_cpu(policy)
             batch, noise = make_inputs(policy, synthetic)
-            input_recipe = "vla.cpp src/serving/vla-bench.cpp exact synthetic recipe"
+            before_call = make_input_refresher(synthetic, batch, noise)
+            include_output_transfer = True
+            input_recipe = "vla.cpp src/serving/vla-bench.cpp exact synthetic recipe; host input refresh and CPU action handoff timed"
         else:
             generator = torch.Generator().manual_seed(args.seed)
             batch, noise = build_batch(policy, "cuda", generator, B=args.batch)
+            before_call = None
+            include_output_transfer = False
             input_recipe = "FlowSpec fixed-shape synthetic recipe (batch>1)"
 
         with torch.inference_mode():
@@ -209,6 +213,8 @@ def main():
                         warm=args.warmup, iters=args.iters, ref=reference,
                         compare_prefix_length=horizon,
                         return_output=args.save_reference_output is not None,
+                        before_call=before_call,
+                        include_output_transfer=include_output_transfer,
                     )
                     candidate_output = metrics.pop("_output_cpu", None)
                     if candidate_output is not None:
