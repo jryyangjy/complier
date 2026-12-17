@@ -1,5 +1,7 @@
 """Correctness and agent-discovery tests for SmolVLA action-head/Euler fusion."""
 import enum
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -156,6 +158,23 @@ def test_plan_accepts_chunked_and_full_loop_euler_capture_for_action_head_fusion
     plan.denoise.cudagraph_scope = "full-loop"
     plan.denoise.granularity = 10
     assert not plan.validate()
+
+
+def test_final_b1_plan_accepts_full_loop_aef():
+    root = Path(__file__).resolve().parents[1]
+    base = CompilePlan.from_dict(
+        json.loads((root / "configs/final_plans/B1.json").read_text()))
+    loop_dict = base.to_dict()
+    loop_dict["denoise"]["cudagraph_scope"] = "full-loop"
+    loop_dict["denoise"]["granularity"] = 10
+    loop_dict["denoise"]["cudagraph"] = True
+    loop = CompilePlan.from_dict(loop_dict, source="agentic-vla")
+    assert not loop.validate(), loop.validate()
+
+    fused_dict = loop.to_dict()
+    fused_dict["vla_optimizations"] = ["action_head_euler_fusion"]
+    fused = CompilePlan.from_dict(fused_dict, source="agentic-vla")
+    assert not fused.validate(), fused.validate()
 
 
 def test_agent_discovers_and_measures_action_head_euler_fusion():
