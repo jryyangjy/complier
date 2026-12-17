@@ -487,6 +487,11 @@ class VLAAgenticCompiler:
                 applied = bool(
                     fsape.get("enabled")
                     and fsape.get("runtime_timestep_index_lookup")
+                    and fsape.get("action_input_projection_preserved")
+                    and fsape.get("time_branch_precomputed")
+                    and fsape.get("solver_steps_preserved")
+                    and fsape.get("full_action_chunk_preserved")
+                    and fsape.get("weights_changed") is False
                     and int(fsape.get("steps", -1))
                         == int(self.architecture.get("flow_matching_steps", -2))
                     and int(fsape.get("controller_horizon", -1))
