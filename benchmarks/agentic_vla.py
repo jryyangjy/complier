@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Run the autonomous VLA-aware compiler agent on a real SmolVLA workload."""
+"""Run the VLA-aware compiler agent on fixed-shape synthetic inputs through the real SmolVLA model."""
 from __future__ import annotations
 import argparse, json, socket, subprocess, sys, statistics
 from pathlib import Path
