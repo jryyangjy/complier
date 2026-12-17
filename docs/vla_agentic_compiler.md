@@ -35,14 +35,14 @@ The candidate generator is restricted to legal plans:
    suffix has a verified causal mask and the controller horizon is known;
 5. cross-step expert K/V reuse only when the instantiated VLA has cross-attention
    expert layers and a request-scoped prefix cache;
-5. optional camera-batched vision GEMM only when a measured artifact exists;
-6. grouped-5 capture only after a single candidate has been measured;
-7. action projection collapse;
-8. projection-collapse x action-GEMM interaction, with grouped capture
+6. optional camera-batched vision GEMM only when a measured artifact exists;
+7. grouped-5 capture only after a single candidate has been measured;
+8. action projection collapse;
+9. projection-collapse x action-GEMM interaction, with grouped capture
    tested only if the combined candidate beats baseline;
-9. AEEF with the action projection fused into the fixed-step Euler epilogue;
-10. full-loop Euler capture without AEEF as a same-scope control;
-11. full-loop AEEF, where the fused Triton epilogue is a graphable custom op
+10. AEEF with the action projection fused into the fixed-step Euler epilogue;
+11. full-loop Euler capture without AEEF as a same-scope control;
+12. full-loop AEEF, where the fused Triton epilogue is a graphable custom op
     captured inside the same CUDA graph as all solver steps.
 
 The critic requires finite output and max_abs_diff <= 0.03, verifies that
