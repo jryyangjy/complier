@@ -516,8 +516,7 @@ class CompilePlan:
             # it is independent of the vision/prefix execution path and must
             # remain composable with the strongest compiled VLM baseline.
             if (a.get("prefix_graph") or a.get("camera_body") or a.get("exact_action")
-                    or a.get("request_region","off")!="off"
-                    or a.get("finite_step_action","off")!="off") and (
+                    or a.get("request_region","off")!="off") and (
                     self.prefill.compile or self.prefill.vision!="off"
                     or self.vision_batch_cameras or self.autotune_pin
                     or self.cache.functionalize!="static_cache"):
@@ -530,14 +529,16 @@ class CompilePlan:
             if finite_step_action not in ("off","affine"):
                 problems.append("invalid architecture.finite_step_action")
             if finite_step_action=="affine":
-                if (self.graph_passes or self.denoise.compile or self.denoise.cudagraph
-                        or self.denoise.cudagraph_scope!="per-unit"
-                        or self.attention_qk_dtype!="fp32"):
-                    problems.append("finite_step_action requires original uncompiled action expert, FP32 attention, and per-unit scope")
+                # FS-APE rewrites only the action-time affine in embed_suffix.
+                # It is installed before denoise FX/Dynamo capture, so it is
+                # composable with the frozen compiled VLM/prefill baseline,
+                # per-request LICM, CUDA graphs, and either QK precision.
+                if self.denoise.cudagraph_scope!="per-unit":
+                    problems.append("finite_step_action currently requires per-unit denoise capture")
                 if (a.get("exact_action")
-                        or a.get("request_region","off") not in ("off","exact_layout")
+                        or a.get("request_region","off")!="off"
                         or a.get("grouped_preheader","off")!="off"):
-                    problems.append("finite_step_action permits only the exact_layout request region; it is exclusive with exact_action, compiled request_region, and grouped_preheader")
+                    problems.append("finite_step_action is exclusive with exact_action, request_region, and grouped_preheader")
             executed_horizon=a.get("executed_horizon","off")
             if executed_horizon not in ("off","causal_truncate"):
                 problems.append("invalid architecture.executed_horizon")
