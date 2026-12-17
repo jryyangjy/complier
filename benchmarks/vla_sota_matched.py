@@ -362,18 +362,20 @@ def main():
         )
 
         def save_arm(name, measurement, candidate_name=None):
+            arm = dict(result["arms"].get(name, {}))
             if measurement is not None:
-                result["arms"][name] = {
+                arm.update({
                     k: measurement[k] for k in (
                         "p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms"
                     )
-                }
+                })
             else:
                 row = evaluations.get(candidate_name, {})
-                result["arms"][name] = {
+                arm.update({
                     "status": row.get("status", "not_evaluated"),
                     "error": row.get("error", "candidate did not produce a measurement"),
-                }
+                })
+            result["arms"][name] = arm
 
         save_arm("FlowSpec_B1_per_unit", baseline, "baseline")
         save_arm("FlowSpec_AEEF_per_unit", fused, "vla_action_head_euler_fusion")
