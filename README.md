@@ -44,23 +44,23 @@ a strict max_abs_diff <= 0.03 correctness gate, and only promotes measured
 candidates. No quantization, weight updates, denoising-step skipping, or
 algorithmic action changes are used.
 
-**Pilot end-to-end evidence (single-process repeated medians; not an external
-SOTA claim):**
+**Paired fixed-input compiler evidence (not an external SOTA or closed-loop task claim):**
 
-| Batch | Frozen FlowSpec baseline | Best VLA agent candidate | Change |
-|---|---:|---:|---:|
-| 1 | 17.041 ms | 16.548 ms | 2.89% faster |
-| 2 | 23.734 ms | 22.333 ms | 5.90% faster |
+| Batch | Frozen FlowSpec baseline | Best VLA agent candidate | Paired speedup | 95% bootstrap CI |
+|---|---:|---:|---:|---:|
+| 1 | 16.6085 ms | 16.1505 ms | 2.92% | [2.30%, 3.42%] |
+| 2 | 23.7245 ms | 22.4685 ms | 5.59% | [5.11%, 6.03%] |
 
-Both selected candidates passed the current numerical gate (B=1 max error
-0.016189; B=2 max error 0.014364). B=1 selects the projection-collapse x GEMM
-interaction; B=2 selects the simpler GEMM x grouped-5 plan because the more
-complex projection-collapse x GEMM x grouped-5 result is within the agent's
-0.5% near-tie band. A one-kernel collapsed action-suffix candidate is under
-a second agentic search. Paired alternating replay is still required before
-final performance claims. See docs/vla_agentic_compiler.md and
-results/agentic_vla_B{1,2}_agentic_current_20261217.json.
-
+Both candidates passed the current numerical gate (B=1 max error 0.017632;
+B=2 max error 0.014458; threshold 0.03). The benchmark uses actual SmolVLA
+weights and the full predict_action_chunk path, but its fixed-shape images,
+language token IDs and robot states are synthetic random inputs generated
+from the model feature specs, with fixed initial noise. It is a compiler
+correctness / steady-state latency benchmark, **not recorded LIBERO episodes
+and not a task-success result**. See [paired compiler evidence](docs/vla_agentic_compiler.md),
+[2026 SOTA comparison](docs/2026_sota_comparison.md), and the archived
+[Batch 1](results/paired_vla_B1_projection_gemm_confirm.json) /
+[Batch 2](results/paired_vla_B2_projection_gemm_confirm.json) results.
 ## Current architecture-specialization study (2026-12-16)
 
 **Completed final closed-loop comparison: 120 episodes (jobs 32372–32375).**
