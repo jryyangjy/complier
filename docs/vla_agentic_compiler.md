@@ -38,8 +38,10 @@ The candidate generator is restricted to legal plans:
 7. action projection collapse;
 8. projection-collapse x action-GEMM interaction, with grouped capture
    tested only if the combined candidate beats baseline;
-8. a one-kernel collapsed action-suffix Triton op that combines the action
-   affine, shared timestep affine, BF16 rounding boundary, and SiLU.
+9. AEEF with the action projection fused into the fixed-step Euler epilogue;
+10. full-loop Euler capture without AEEF as a same-scope control;
+11. full-loop AEEF, where the fused Triton epilogue is a graphable custom op
+    captured inside the same CUDA graph as all solver steps.
 
 The critic requires finite output and max_abs_diff <= 0.03, verifies that
 the requested VLA compiler pass actually ran, and compares steady-state
@@ -81,6 +83,37 @@ expert K/V projections are consumed through the VLA cross-attention path and
 are not represented as ordinary single-user linear chains in the denoise FX
 graph. The cache candidate therefore retains shared-input fusion but removes
 the unrelated generic LICM rewrite.
+
+### Action-Head/Euler Epilogue Fusion (AEEF)
+
+SmolVLA's denoise step ends with a linear action projection. The flow solver
+immediately consumes that velocity in a residual update:
+
+\[
+v_k = W_a h_k + b_a, \qquad
+x_{k+1} = x_k + \Delta t\,v_k.
+\]
+
+AEEF moves the projection to the solver boundary and evaluates the projection,
+time-step scaling and residual add in one Triton GEMM epilogue. This removes
+the materialized velocity and scaled-velocity tensors and avoids separate
+pointwise update launches. It keeps every denoise step, every action token and
+the original action weights.
+
+Two execution scopes are evaluated independently:
+
+- **Per-unit:** the denoise region is compiled as before; the fused epilogue
+  runs directly after each denoise step.
+- **Full-loop:** the compiler captures all dependent Euler steps in one graph.
+  AEEF is registered as a torch.library custom op, so the Triton epilogue is
+  captured inside that same graph instead of falling back to an eager launch.
+
+The agent measures a full-loop baseline without AEEF before testing full-loop
+AEEF. It requires a compiler report proving that the custom op was captured;
+a candidate that merely installs the pass but misses graph capture is rejected.
+The full 50-token action chunk is compared against the matching baseline, not
+just the 10-token controller prefix. RTC, hard-prefix and nonuniform-schedule
+paths are not rewritten.
 
 ### Action projection collapse
 
