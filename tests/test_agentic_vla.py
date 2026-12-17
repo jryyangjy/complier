@@ -369,7 +369,8 @@ def test_agent_discovers_controller_horizon_candidate_and_checks_proof():
             "solver_steps_preserved": 10,
             "removed_action_tokens_per_solver_step": 40,
             "rtc_enabled": False, "expert_weights_changed": False,
-            "action_weights_changed": False}}
+            "action_weights_changed": False,
+            "attention_shape_preserved": True}}
         return {"p50": 15.0 if plan.architecture.get("executed_horizon") else 20.0,
                 "p95": 16.0, "finite": True, "max_abs_diff": 0.001,
                 "comparison_scope": "controller_executed_prefix",
