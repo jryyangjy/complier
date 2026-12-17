@@ -272,8 +272,8 @@ projection accumulates in FP32, and the output remains FP32. The tuner now
 loads the real action/time projection weights and bias from the checkpoint,
 constructs action activations through the real `action_in_proj`, and uses a
 sinusoidal timestep embedding. Each B=1/B=2 artifact records its dtype and is
-gated at max absolute error 0.03 and mean absolute error 0.003. New real-weight
-tuning jobs 33309/33310 are queued.
+gated at max absolute error 0.03 and mean absolute error 0.003. New real-weight tuning jobs 33320/33321 are queued. They use a 24-point
+coarse tile search to fit a short Slurm backfill window.
 
 The agentic compiler adds this as a fifth candidate only when the live
 architecture facts prove the shared-timestep action path is eligible. The FX
@@ -287,9 +287,9 @@ The initial expanded searches 33255/33256 were stopped before completion
 because they had started from a commit without runtime dtype/shape proof; their
 partial outputs are archived. The subsequent 33294/33295 searches were
 cancelled after the real checkpoint's FP32 weights were identified and the
-BF16-only tuner was rejected. They are not evidence. The next agentic searches
-will be submitted only after the FP32 tuning artifacts pass their numeric
-gate; paired confirmation will be dependency-gated on those searches.
+BF16-only tuner was rejected. They are not evidence. The corrected FP32-tuned agentic searches 33327/33328 are dependency-gated on
+both tuner jobs. Paired ABBA/BAAB confirmation 33329/33330 and the rebuilt
+vla.cpp runtime baseline 33331 are dependency-gated on both agentic searches.
 
 
 ## Current validation
