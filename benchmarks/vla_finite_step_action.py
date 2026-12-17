@@ -84,7 +84,7 @@ def main():
     assert base.denoise.compile is False and base.attention_qk_dtype == "fp32"
 
     new_dict = base.to_dict()
-    new_dict["architecture"] = {**base.architecture, "finite_step_action": "affine"}
+    new_dict["architecture"] = {**base.architecture, "finite_step_action": "time_branch"}
     new_plan = CompilePlan.from_dict(new_dict)
     assert not new_plan.validate(), new_plan.validate()
 
@@ -95,7 +95,7 @@ def main():
 
     request_fsape_dict = base.to_dict()
     request_fsape_dict["architecture"] = {
-        **base.architecture, "request_region": "exact_layout", "finite_step_action": "affine"
+        **base.architecture, "request_region": "exact_layout", "finite_step_action": "time_branch"
     }
     request_fsape_plan = CompilePlan.from_dict(request_fsape_dict)
     assert not request_fsape_plan.validate(), request_fsape_plan.validate()
@@ -103,9 +103,9 @@ def main():
     plans = {
         "native_control": base,
         "legacy_affine_lookup": base,
-        "finite_step_action": new_plan,
+        "finite_step_action_time_branch": new_plan,
         "request_region_exact": request_plan,
-        "request_region_fsape": request_fsape_plan,
+        "request_region_fsape_time_branch": request_fsape_plan,
     }
 
     policy = SmolVLAPolicy.from_pretrained(args.policy).to("cuda").eval()
@@ -169,8 +169,9 @@ def main():
         assert 0 < horizon <= references[0].shape[1]
 
         arms = (
-            "native_control", "legacy_affine_lookup", "finite_step_action",
-            "request_region_exact", "request_region_fsape",
+            "native_control", "legacy_affine_lookup",
+            "finite_step_action_time_branch", "request_region_exact",
+            "request_region_fsape_time_branch",
         )
         for arm in arms:
             setup_start = time.perf_counter()
@@ -236,12 +237,13 @@ def main():
 
     base_ms = result["arms"]["native_control"]["p50_gpu_ms"]
     request_ms = result["arms"]["request_region_exact"]["p50_gpu_ms"]
+    fsape_ms = result["arms"]["request_region_fsape_time_branch"]["p50_gpu_ms"]
     result["incremental_speedup"] = {
         "legacy_affine_lookup_vs_native": 1.0 - result["arms"]["legacy_affine_lookup"]["p50_gpu_ms"] / base_ms,
-        "finite_step_action_vs_native": 1.0 - result["arms"]["finite_step_action"]["p50_gpu_ms"] / base_ms,
+        "finite_step_time_branch_vs_native": 1.0 - result["arms"]["finite_step_action_time_branch"]["p50_gpu_ms"] / base_ms,
         "request_region_exact_vs_native": 1.0 - request_ms / base_ms,
-        "request_region_fsape_vs_request_region_exact": 1.0 - result["arms"]["request_region_fsape"]["p50_gpu_ms"] / request_ms,
-        "request_region_fsape_vs_native": 1.0 - result["arms"]["request_region_fsape"]["p50_gpu_ms"] / base_ms,
+        "request_region_fsape_time_branch_vs_request_region_exact": 1.0 - fsape_ms / request_ms,
+        "request_region_fsape_time_branch_vs_native": 1.0 - fsape_ms / base_ms,
     }
     result["status"] = "COMPLETED"
     save()
