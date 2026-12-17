@@ -150,6 +150,38 @@ def fused_action_head_euler(
     return out
 
 
+def _action_head_euler_custom_impl(
+    hidden: torch.Tensor,
+    x_t: torch.Tensor,
+    weight: torch.Tensor,
+    bias: torch.Tensor | None,
+    dt: float,
+) -> torch.Tensor:
+    return fused_action_head_euler(hidden, x_t, weight, bias, dt)
+
+
+def _action_head_euler_fake(
+    hidden: torch.Tensor,
+    x_t: torch.Tensor,
+    weight: torch.Tensor,
+    bias: torch.Tensor | None,
+    dt: float,
+) -> torch.Tensor:
+    return torch.empty_like(x_t)
+
+
+try:
+    _action_head_euler_custom_op = torch.library.custom_op(
+        "flowspec::action_head_euler",
+        _action_head_euler_custom_impl,
+        mutates_args=(),
+    )
+    _action_head_euler_custom_op.register_fake(_action_head_euler_fake)
+except RuntimeError:
+    # Module reloads in notebook/agent workers reuse the process-wide dispatcher op.
+    _action_head_euler_custom_op = torch.ops.flowspec.action_head_euler.default
+
+
 def install_action_head_euler_fusion(model, report, modeling_module=None):
     """Install the exact SmolVLA action-head/Euler fusion and return rollback."""
     if modeling_module is None:
@@ -250,6 +282,13 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
                 suffix_hidden, x_t, weight, bias, dt)
         return x_t
 
+    # The chunk-Euler compiler consumes this descriptor and places the same
+    # fused Triton epilogue inside its captured full-loop graph.
+    fused_euler_integrate._flowspec_action_head_euler = {
+        "op": _action_head_euler_custom_op,
+        "weight": weight,
+        "bias": bias,
+    }
     modeling_module.euler_integrate = fused_euler_integrate
     model._flowspec_action_head_euler_fusion = True
 
@@ -268,7 +307,7 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
         "removed_intermediates": ["velocity tensor", "scaled velocity tensor"],
         "time_schedule": "precomputed once on target device; shared timestep view per batch",
         "time_fill_kernels_removed_per_inference": solver_steps,
-        "kernel": "one Triton FP32 GEMM+Euler epilogue per solver step",
+        "kernel": "Triton FP32 GEMM+Euler epilogue; direct per-unit or opaque custom-op inside full-loop capture",
         "precision": "matches torch.backends.cuda.matmul.allow_tf32 at execution time",
         "semantics": "all action tokens and all solver steps retained; no weight or schedule change",
         "rtc_enabled": False,
@@ -299,5 +338,6 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
 __all__ = [
     "action_head_euler_reference",
     "fused_action_head_euler",
+    "_action_head_euler_custom_op",
     "install_action_head_euler_fusion",
 ]
