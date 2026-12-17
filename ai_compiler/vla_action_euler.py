@@ -158,7 +158,9 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
         if modeling_module is None:
             import lerobot.policies.smolvla.modeling_smolvla as modeling_module
 
-    from lerobot.policies.common.flow_matching import FlowConvention
+    FlowConvention = getattr(modeling_module, "FlowConvention", None)
+    if FlowConvention is None:
+        from lerobot.policies.common.flow_matching import FlowConvention
 
     projection = getattr(model, "action_out_proj", None)
     if not isinstance(projection, torch.nn.Linear):
