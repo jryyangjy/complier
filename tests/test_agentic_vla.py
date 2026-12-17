@@ -334,6 +334,7 @@ def test_agent_explores_projection_collapse_gemm_interaction():
 def test_agent_accepts_finite_step_specialization_only_with_prefix_proof():
     facts = dict(_facts())
     facts["controller_horizon"] = 10
+    facts["action_chunk_tokens"] = 10
     facts["vision_gemm_available"] = False
     agent = VLAAgenticCompiler(facts, _baseline())
 
