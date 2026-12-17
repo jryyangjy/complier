@@ -31,7 +31,9 @@ The candidate generator is restricted to legal plans:
 1. frozen strongest FlowSpec plan;
 2. action-expert small-M GEMM lowering;
 3. shared-timestep/action fusion;
-4. cross-step expert K/V reuse only when the instantiated VLA has cross-attention
+4. causal action-prefix specialization only when the instantiated action
+   suffix has a verified causal mask and the controller horizon is known;
+5. cross-step expert K/V reuse only when the instantiated VLA has cross-attention
    expert layers and a request-scoped prefix cache;
 5. optional camera-batched vision GEMM only when a measured artifact exists;
 6. grouped-5 capture only after a single candidate has been measured;
@@ -64,6 +66,18 @@ The suffix path is [action_token, timestep] -> Linear -> SiLU. The timestep
 is identical for all action tokens in a denoise step. The fused kernel avoids
 the expanded [B,C,2H] concatenation and computes the action projection,
 shared timestep contribution, and SiLU in one kernel.
+
+### Causal action-prefix specialization
+
+The action expert emits a causal 50-token chunk, but the LIBERO controller
+consumes the first 10 actions before requesting a new observation. The first
+H action outputs cannot depend on future tokens H..C-1. The compiler verifies
+the instantiated suffix mask and tests three legal shapes: full-shape QKV and
+attention as a numerical control; full-row QKV with compact H-query attention;
+and compact H-row QKV plus attention with FP32 accumulation. All 10 solver
+steps remain. Only work for action tokens that the controller will not execute
+is removed. The numerical critic compares the complete consumed prefix against
+the frozen compiled baseline.
 
 ### Cross-step expert K/V reuse
 
