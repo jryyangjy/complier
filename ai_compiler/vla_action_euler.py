@@ -183,6 +183,8 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
     if rtc_enabled or rtc_debug:
         raise RuntimeError("action_head_euler_fusion requires RTC guidance/debug to be disabled")
 
+    had_forward_override = "forward" in projection.__dict__
+    original_forward_override = projection.__dict__.get("forward")
     original_forward = projection.forward
     original_integrate = modeling_module.euler_integrate
     if getattr(model, "_flowspec_action_head_euler_fusion", False):
@@ -281,7 +283,10 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
     })
 
     def restore():
-        projection.forward = original_forward
+        if had_forward_override:
+            projection.forward = original_forward_override
+        else:
+            projection.__dict__.pop("forward", None)
         modeling_module.euler_integrate = original_integrate
         if hasattr(model, "_flowspec_action_head_euler_fusion"):
             delattr(model, "_flowspec_action_head_euler_fusion")
