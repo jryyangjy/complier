@@ -135,8 +135,10 @@ def main():
             },
         }
 
-    result = agent.run(evaluate, budget=args.budget)
-    result["provenance"] = {
+    tag = args.tag or f"B{args.batch}_s{policy.config.num_steps}"
+    out = ROOT / "results" / f"agentic_vla_{tag}.json"
+    partial_out = out.with_name(out.stem + ".partial.json")
+    provenance = {
         "repo_commit": subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
             text=True).stdout.strip(),
@@ -149,9 +151,20 @@ def main():
         "reps": args.reps,
         "device": torch.cuda.get_device_name(0),
     }
-    tag = args.tag or f"B{args.batch}_s{policy.config.num_steps}"
-    out = ROOT / "results" / f"agentic_vla_{tag}.json"
+
+    def checkpoint(snapshot):
+        snapshot["provenance"] = provenance
+        tmp = partial_out.with_suffix(".tmp")
+        tmp.write_text(json.dumps(
+            snapshot, indent=2, ensure_ascii=False, default=str
+        ))
+        tmp.replace(partial_out)
+
+    result = agent.run(evaluate, budget=args.budget, on_round=checkpoint)
+    result["provenance"] = provenance
+    result["status"] = "COMPLETED"
     out.write_text(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+    partial_out.unlink(missing_ok=True)
     print(json.dumps({
         "best_candidate": result["best_candidate"],
         "baseline_p50_ms": result["baseline_p50_ms"],
