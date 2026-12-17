@@ -291,6 +291,10 @@ def main():
                         "p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms"
                     )
                 }
+                result["arms"]["FlowSpec_executed_horizon_reference"][
+                    "cross_step_expert_kv_cache"] = (
+                        horizon_reference_measurement["compiler_report"].get(
+                            "cross_step_expert_kv_cache"))
                 result["arms"]["FlowSpec_executed_horizon"] = {
                     k: measurement[k] for k in (
                         "p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms"
@@ -304,6 +308,10 @@ def main():
                         horizon_reference_measurement["output"].shape),
                     "compiler_report": measurement["compiler_report"].get(
                         "executed_horizon"),
+                    "cross_step_expert_kv_cache": (
+                        measurement["compiler_report"].get(
+                            "cross_step_expert_kv_cache")),
+                    "vla_passes": measurement["compiler_report"].get("vla_passes", []),
                 })
                 save()
                 return {
@@ -461,6 +469,7 @@ def main():
                     "p50_ms": row.get("p50"),
                     "p95_ms": row.get("p95"),
                     "correct": row.get("correct"),
+                    "compiler_report": row.get("compiler_report"),
                     "speedup_vs_baseline_percent": (
                         (baseline_eval["p50"] / row["p50"] - 1.0) * 100.0
                         if (
