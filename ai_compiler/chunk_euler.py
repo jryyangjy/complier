@@ -35,6 +35,10 @@ def install_chunk_euler(denoise_mode, granularity):
     # Carry that descriptor into the compiled chunk so the Triton epilogue is
     # captured by the same full-loop CUDA graph instead of launching eagerly.
     action_head = getattr(orig, "_flowspec_action_head_euler", None)
+    if action_head is not None and action_head.get("op") is None:
+        raise RuntimeError(
+            "full-loop AEEF requires torch.library.custom_op support"
+        )
 
     def compiled_euler(*args, **kwargs):
         denoise_fn = args[0]; noise = args[1]
