@@ -205,6 +205,7 @@ class VLAAgenticCompiler:
             "baseline", base,
             "Frozen FlowSpec strongest per-batch deliverable, including adopted autotune pins.")]
         facts = self.architecture
+        steps = int(facts.get("flow_matching_steps", 0))
 
         # VLA-specific semantic specialization: the controller consumes only
         # H actions from a C-token causal action chunk. Keep the VLM/prefill
