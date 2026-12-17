@@ -288,6 +288,18 @@ class VLAAgenticCompiler:
                 "vla_finite_step_action", fsape_p,
                 f"Pre-evaluate the shared timestep half of the action-time MLP for all {steps} fixed Euler points; remove {saved_macs:,} runtime MACs per action chunk ({reduction:.1%} of the suffix input-linear path), while preserving all solver steps, all action tokens, and model weights."))
 
+            fsape_action_d = action_p.to_dict()
+            fsape_action_arch = dict(fsape_action_d.get("architecture") or {})
+            fsape_action_arch["finite_step_action"] = "affine"
+            fsape_action_d["architecture"] = fsape_action_arch
+            fsape_action_p = CompilePlan.from_dict(
+                fsape_action_d, source="agentic-vla"
+            )
+            candidates.append(Candidate(
+                "vla_action_gemm+finite_step_action",
+                fsape_action_p,
+                "Combine the measured action-chunk small-M GEMM lowering with FS-APE's finite Euler timestep table; keep the complete action chunk and all solver steps."))
+
         if bool(facts.get("vision_gemm_available", False)):
             vision_d = base.to_dict()
             vision_d["kernel_tier"] = "triton_vla_vision"
@@ -400,6 +412,7 @@ class VLAAgenticCompiler:
 
         # Measure each architecture-matched VLA kernel component separately.
         for name in ("vla_action_gemm", "vla_finite_step_action",
+                     "vla_action_gemm+finite_step_action",
                      "cross_step_expert_kv_cache", "vla_action_time_fused",
                      "vla_vision_gemm", "vla_combined_gemm"):
             candidate = self.by_name.get(name)
