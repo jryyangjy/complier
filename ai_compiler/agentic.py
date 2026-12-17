@@ -459,6 +459,7 @@ class VLAAgenticCompiler:
                     and fused_patches
                     and all(
                         p.get("shared_time_proven_by_export")
+                        and p.get("shape_proven_by_export")
                         and p.get("dtype_proven_by_export")
                         and p.get("action_dtype") == "torch.bfloat16"
                         and p.get("time_dtype") == "torch.bfloat16"
