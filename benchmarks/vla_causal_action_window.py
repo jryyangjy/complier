@@ -66,6 +66,7 @@ def main():
     parser.add_argument("--fp32-qkv", action="store_true")
     parser.add_argument("--fp32-qkv-accum", action="store_true")
     parser.add_argument("--preserve-qkv-shape", action="store_true")
+    parser.add_argument("--preserve-attention-shape", action="store_true")
     parser.add_argument("--fp32-qkv-layers", default="")
     parser.add_argument("--compare-native-qkv", action="store_true")
     parser.add_argument("--exact-vlm-prefix", action="store_true")
@@ -75,6 +76,8 @@ def main():
         raise ValueError("--fp32-qkv and --fp32-qkv-accum are mutually exclusive")
     if args.fp32_qkv_layers and not (args.fp32_qkv or args.fp32_qkv_accum):
         raise ValueError("--fp32-qkv-layers requires --fp32-qkv or --fp32-qkv-accum")
+    if args.preserve_attention_shape and not args.preserve_qkv_shape:
+        raise ValueError("--preserve-attention-shape requires --preserve-qkv-shape")
 
     assert torch.cuda.is_available()
     assert "5090" in torch.cuda.get_device_name(0)
@@ -173,6 +176,7 @@ def main():
         "fp32_qkv": args.fp32_qkv,
         "fp32_qkv_accum": args.fp32_qkv_accum,
         "preserve_qkv_shape": args.preserve_qkv_shape,
+        "preserve_attention_shape": args.preserve_attention_shape,
         "compare_native_qkv": args.compare_native_qkv,
         "fp32_qkv_layers": (
             [int(x) for x in args.fp32_qkv_layers.split(",") if x]
@@ -296,6 +300,8 @@ def main():
                 "executed_horizon_steps": horizon,
                 **({"executed_horizon_preserve_qkv_shape": True}
                    if args.preserve_qkv_shape else {}),
+                **({"executed_horizon_preserve_attention_shape": True}
+                   if args.preserve_attention_shape else {}),
             }
             plan = CompilePlan.from_dict(plan_dict)
             assert not plan.validate(), plan.validate()
