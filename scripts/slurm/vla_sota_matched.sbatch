@@ -19,6 +19,7 @@ D="$FLOWSPEC_DATA/checkpoints/smolvla_libero"
 V="$FLOWSPEC_DATA/environments/flowspec_libero_demo/bin/python"
 VLA_CPP_BIN="$(find "$TOOLS/build-cuda-v1" -type f -name vla-bench -perm -111 | head -1)"
 test -x "$VLA_CPP_BIN"
+mkdir -p "$RUN" "$RUN/inductor_cache" "$RUN/pin_cache" "$RUN/ir"
 test -s "$TOOLS/smolvla-libero.gguf"
 export LD_LIBRARY_PATH="$TOOLS/build-cuda-v1:$TOOLS/build-cuda-v1/bin:${LD_LIBRARY_PATH:-}"
 
