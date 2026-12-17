@@ -55,6 +55,7 @@ def analyze_vla(policy, profile=None):
     action_dim = int(model.action_in_proj.in_features)
     out_projection = getattr(model, "action_out_proj", None)
     try:
+        import torch
         import torch.nn as nn
         rtc_enabled = bool(model._rtc_enabled()) if callable(
             getattr(model, "_rtc_enabled", None)) else False
