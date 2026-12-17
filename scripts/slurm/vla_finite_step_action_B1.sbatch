@@ -1,0 +1,29 @@
+#!/bin/bash
+#SBATCH --job-name=fs_fsape_B1
+#SBATCH --partition=compute
+#SBATCH --nodelist=gpu5090
+#SBATCH --gres=gpu:rtx_5090:1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=96G
+#SBATCH --time=03:00:00
+#SBATCH --output=/cluster/data/users/yjy/FlowSpec/logs/fsape_B1_%j.out
+set -Eeuo pipefail
+cd /cluster/home/yjy/FlowSpec
+source scripts/env.sh
+hostname
+nvidia-smi
+source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh
+conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONUNBUFFERED=1
+
+D="$FLOWSPEC_DATA/artifacts/libero_demo"
+python benchmarks/vla_finite_step_action.py \
+  --replay "$D/fp32_ten_20261215_48cceea" \
+  --extra-replay "$D/generalize_libero_object_20261215_8b2e3ea" \
+  --extra-replay "$D/generalize_libero_goal_20261215_8b2e3ea" \
+  --extra-replay "$D/generalize_libero_10_20261215_8b2e3ea" \
+  --diagnostic "$D/gate_diag_20261215_3fb4900/seed_45/task_0/fast_arch_plan/gate_diagnostic.pt" \
+  --policy "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
+  --plan configs/final_plans/B1.json \
+  --all-recorded \
+  --output results/vla_finite_step_action_B1_20261217.json
