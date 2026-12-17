@@ -7,7 +7,7 @@
 #SBATCH --mem=32G
 #SBATCH --time=02:00:00
 #SBATCH --output=/cluster/data/users/yjy/FlowSpec/logs/vla_cpp_torch_%j.out
-set -Eeuo pipefail
+set -uo pipefail
 cd /cluster/home/yjy/FlowSpec
 source scripts/env.sh
 source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh
@@ -30,4 +30,6 @@ for mode in eager compile inductor reduce-overhead stepwise stepwise-reduce-over
     --warmup 10 \
     --iters 100 \
     --out "$OUT/B1_${mode}.json"
+  rc=$?
+  echo "=== MATCHED MODE=$mode EXIT=$rc ==="
 done
