@@ -61,6 +61,7 @@ def test_agent_feedback_changes_next_action():
         "vla_action_gemm": (18.0, 0.001),
         "vla_action_time_fused": (16.8, 0.001),
         "vla_finite_step_action": (15.5, 0.001),
+        "vla_action_gemm+finite_step_action": (14.8, 0.001),
         "vla_vision_gemm": (19.0, 0.001),
         "vla_combined_gemm": (17.0, 0.001),
         "vla_action_gemm+grouped_5": (18.5, 0.002),
@@ -84,10 +85,10 @@ def test_agent_feedback_changes_next_action():
     result = agent.run(evaluator, budget=7)
     assert [x["candidate"] for x in result["evaluations"]] == [
         "baseline", "vla_action_gemm", "vla_finite_step_action",
-        "vla_action_time_fused", "vla_vision_gemm", "vla_combined_gemm",
-        "vla_action_time_fused+grouped_5"]
-    assert result["best_candidate"] == "vla_action_time_fused+grouped_5"
-    assert result["best_p50_ms"] == 16.0
+        "vla_action_gemm+finite_step_action", "vla_action_time_fused",
+        "vla_vision_gemm", "vla_combined_gemm"]
+    assert result["best_candidate"] == "vla_action_gemm+finite_step_action"
+    assert result["best_p50_ms"] == 14.8
 
 
 def test_agent_rejects_numerically_invalid_candidate():
@@ -305,6 +306,7 @@ def test_agent_explores_projection_collapse_gemm_interaction():
         "baseline": (20.0, 0.0),
         "vla_action_gemm": (18.0, 0.001),
         "vla_finite_step_action": (19.0, 0.001),
+        "vla_action_gemm+finite_step_action": (17.8, 0.001),
         "vla_action_time_fused": (18.5, 0.001),
         "vla_action_gemm+grouped_5": (18.2, 0.001),
         "action_projection_collapse": (19.9, 0.001),
