@@ -55,6 +55,14 @@ def run_isolated_candidate(plan, candidate_name, args, worker_dir, worker_runs):
     ]
     env = os.environ.copy()
     env["PYTHONFAULTHANDLER"] = "1"
+    cache_dir = worker_dir / "inductor_cache" / stem
+    pin_dir = worker_dir / "pin_cache" / stem
+    ir_dir = worker_dir / "ir" / stem
+    for path in (cache_dir, pin_dir, ir_dir):
+        path.mkdir(parents=True, exist_ok=True)
+    env["TORCHINDUCTOR_CACHE_DIR"] = str(cache_dir)
+    env["FLOWSPEC_PIN_CACHE_BASE"] = str(pin_dir)
+    env["FLOWSPEC_ARTIFACTS"] = str(ir_dir)
     started = time.perf_counter()
     return_code = None
     timed_out = False
@@ -86,6 +94,9 @@ def run_isolated_candidate(plan, candidate_name, args, worker_dir, worker_runs):
         "plan": str(plan_path),
         "result": str(output_path),
         "log": str(log_path),
+        "inductor_cache": str(cache_dir),
+        "pin_cache": str(pin_dir),
+        "ir": str(ir_dir),
         "worker_status": payload.get("status"),
     }
     worker_runs.append(record)
@@ -198,10 +209,13 @@ def main():
             plan, name, args, worker_dir, worker_runs)
 
     result = agent.run(evaluate, budget=args.budget)
+    repo_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
+        text=True).stdout.strip()
+    if not repo_commit and (ROOT / "commit.sha").exists():
+        repo_commit = (ROOT / "commit.sha").read_text().strip()
     result["provenance"] = {
-        "repo_commit": subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
-            text=True).stdout.strip(),
+        "repo_commit": repo_commit,
         "plan_source": str(plan_path.relative_to(ROOT)),
         "batch": args.batch,
         "steps": int(architecture["flow_matching_steps"]),
