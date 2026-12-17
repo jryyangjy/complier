@@ -30,9 +30,9 @@ test -x "$BIN"
     for rep in 1 2 3; do
       echo "=== mode=$mode rep=$rep ==="
       if [[ "$mode" == "default" ]]; then
-        "$BIN" --ckpt "$MODEL" --label "smolvla_${mode}_${rep}" --images 2 --size 512 --tokens 8 --warmup 3 --reps 20
+        "$BIN" --ckpt "$MODEL" --label "smolvla_${mode}_${rep}" --images 2 --size 256 --tokens 8 --warmup 3 --reps 20
       else
-        "$BIN" --ckpt "$MODEL" --label "smolvla_${mode}_${rep}" --images 2 --size 512 --tokens 8 --warmup 3 --reps 20 --flash-attn --mm-prec default
+        "$BIN" --ckpt "$MODEL" --label "smolvla_${mode}_${rep}" --images 2 --size 256 --tokens 8 --warmup 3 --reps 20 --flash-attn --mm-prec default
       fi
     done
   done
