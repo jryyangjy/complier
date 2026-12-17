@@ -181,6 +181,13 @@ model checkpoint, action chunk, precision, and end-to-end protocol.
   FS-APE. The LIBERO cross-check now uses the conservative
   `configs/libero_stepwise_default.json` control and gates it against eager
   before running FS-APE.
+- The new 4-sample LIBERO smoke passed both the conservative-control and
+  FS-APE full-chunk gates: control max-abs 0.009820, FS-APE max-abs 0.012125,
+  candidate-vs-control max-abs 0.006908; all four samples passed. Its wall
+  P50 was 53.54 ms for control and 54.53 ms for FS-APE, so this is a
+  correctness cross-check only, not a latency win. The full all-recorded
+  LIBERO FS-APE replay is queued as Slurm job 33243.
+
 
 - The focused agentic B=1/B=2 screen completed baseline, action GEMM,
   FS-APE, and their interaction on `smolvla_base`. Artifacts:
