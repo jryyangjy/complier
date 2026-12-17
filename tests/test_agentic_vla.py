@@ -329,3 +329,37 @@ def test_agent_explores_projection_collapse_gemm_interaction():
     assert "vla_action_suffix_fused" in names
     assert "vla_action_gemm+projection_collapse+grouped_5" in names
     assert result["best_candidate"] == "vla_action_gemm+projection_collapse+grouped_5"
+
+
+def test_agent_accepts_finite_step_specialization_only_with_prefix_proof():
+    facts = dict(_facts())
+    facts["vision_gemm_available"] = False
+    agent = VLAAgenticCompiler(facts, _baseline())
+
+    def evaluator(plan):
+        candidate = next(c for c in agent.candidates
+                         if c.plan.execution_fingerprint() == plan.execution_fingerprint())
+        report = {
+            "vla_passes": [],
+            "kernel_tier": {"patched": 1 if plan.kernel_tier.startswith("triton_vla") else 0},
+        }
+        scope = "full_chunk"
+        if candidate.name == "vla_finite_step_action":
+            report["finite_step_action"] = {
+                "enabled": True, "runtime_timestep_index_lookup": True,
+                "steps": 10, "controller_horizon": 10,
+            }
+            scope = "controller_executed_prefix"
+        return {
+            "p50": {"baseline": 20.0, "vla_action_gemm": 18.0,
+                    "vla_finite_step_action": 16.5}[candidate.name],
+            "finite": True, "max_abs_diff": 0.001,
+            "comparison_scope": scope, "compiler_report": report,
+        }
+
+    result = agent.run(evaluator, budget=3)
+    fsape = next(x for x in result["evaluations"]
+                 if x["candidate"] == "vla_finite_step_action")
+    assert fsape["correct"] is True
+    assert fsape["comparison_scope"] == "controller_executed_prefix"
+    assert result["best_candidate"] == "vla_finite_step_action"
