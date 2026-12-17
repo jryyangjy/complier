@@ -24,18 +24,22 @@ def test_comparison_uses_correct_wall_time_candidate_and_checks_protocol():
             {
                 "candidate": "baseline", "correct": True, "p50": 15.0,
                 "wall_p50_ms": 18.0, "max_abs_diff": 0.02,
+                "comparison_scope": "full_chunk",
             },
             {
                 "candidate": "gpu_best", "correct": True, "p50": 12.0,
                 "wall_p50_ms": 17.0, "max_abs_diff": 0.001,
+                "comparison_scope": "full_chunk",
             },
             {
                 "candidate": "wall_best", "correct": True, "p50": 13.0,
                 "wall_p50_ms": 16.0, "max_abs_diff": 0.002,
+                "comparison_scope": "controller_executed_prefix",
             },
             {
                 "candidate": "invalid_fast", "correct": False, "p50": 8.0,
                 "wall_p50_ms": 9.0, "max_abs_diff": 0.2,
+                "comparison_scope": "controller_executed_prefix",
             },
         ],
         "provenance": {
@@ -47,12 +51,15 @@ def test_comparison_uses_correct_wall_time_candidate_and_checks_protocol():
     }
     result = build_comparison([38.7, 38.4, 38.6], agentic, "cpp123", "binsha", "ggufsha")
     assert result["matched_protocol"] is True
-    assert result["flowspec"]["best_wall_candidate"] == "wall_best"
-    assert result["flowspec"]["best_wall_p50_ms"] == 16.0
-    assert result["comparison"]["flowspec_best_wall_speedup_vs_vla_cpp_percent"] == pytest.approx(
-        (38.6 / 16.0 - 1.0) * 100.0
+    assert result["flowspec"]["best_full_chunk_candidate"] == "gpu_best"
+    assert result["flowspec"]["best_full_chunk_wall_p50_ms"] == 17.0
+    assert result["flowspec"]["best_controller_horizon_candidate"] == "wall_best"
+    assert result["flowspec"]["best_controller_horizon_wall_p50_ms"] == 16.0
+    assert result["comparison"]["flowspec_best_full_chunk_speedup_vs_vla_cpp_percent"] == pytest.approx(
+        (38.6 / 17.0 - 1.0) * 100.0
     )
-    assert result["comparison"]["beats_vla_cpp_on_matched_wall_latency"] is True
+    assert result["comparison"]["beats_vla_cpp_on_matched_full_chunk_wall_latency"] is True
+    assert result["comparison"]["controller_horizon_result_excluded_from_full_chunk_sota_claim"] is True
     assert result["vla_cpp"]["commit"] == "cpp123"
 
 
@@ -63,4 +70,4 @@ def test_comparison_refuses_unmatched_input_recipe():
     }
     result = build_comparison([40.0], agentic)
     assert result["matched_protocol"] is False
-    assert result["comparison"]["beats_vla_cpp_on_matched_wall_latency"] is False
+    assert result["comparison"]["beats_vla_cpp_on_matched_full_chunk_wall_latency"] is False
