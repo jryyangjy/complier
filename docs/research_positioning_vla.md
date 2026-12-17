@@ -45,7 +45,7 @@ AEEF also precomputes the uniform (	exttt{NOISE_AT_ONE}) timestep schedule once 
 - All 50 action tokens and all action dimensions are retained.
 - No velocity reuse, solver-step skipping, token pruning, weight update, GT input, or action approximation is introduced.
 - The full action chunk is checked against the unmodified path; installation is rolled back if the legality or numerical gate fails.
-- RTC/debug-guidance paths are excluded because their update semantics differ from the fixed Euler path.
+- RTC/debug-guidance and hard-prefix paths are excluded because their update semantics differ from the fixed Euler path.
 
 **Legality conditions**
 - SmolVLA's final `action_out_proj` is a linear projection with the expected expert-hidden and action dimensions.
@@ -61,8 +61,11 @@ An optional `ai-vla` LLM proposal adapter is also wired into this loop. After th
 
 The deterministic compiler then:
 1. validates the candidate's structural preconditions;
-2. installs the action-head/Euler lowering and the shared timestep schedule;
-3. runs the same inputs and initial noise through the candidate;
+2. measures the per-unit baseline and AEEF candidate;
+3. measures a full-loop Euler baseline with the same capture scope;
+4. installs AEEF as a graphable custom op and verifies it is captured in that
+   same full-loop graph;
+5. runs the same inputs and initial noise through each candidate;
 4. checks the complete action chunk against the baseline;
 5. measures latency and retains the candidate only when correctness and performance gates pass.
 
@@ -99,6 +102,7 @@ Published speedups from different GPUs, checkpoints, image sizes, view counts, p
 
 ### Real-input replay
 - Freeze the 301 recorded input/noise pairs and their hashes.
+- Compare B1 per-unit, per-unit AEEF, full-loop baseline, and full-loop AEEF.
 - Report full-action and executed-horizon errors separately.
 - Report max absolute error, P50/P95 CUDA-event latency, wall latency, memory and setup/compile time.
 - Require rollback to reproduce the original path exactly.
