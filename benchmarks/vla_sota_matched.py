@@ -177,7 +177,9 @@ def main():
     assert synthetic["action_dim"] == 32
 
     base_dict = json.loads(args.plan.read_text())
-    base_dict.pop("autotune_pin", None)
+    # Preserve the frozen B1 autotune pin for the strongest per-unit baseline.
+    # Full-loop candidates clear this pin because its capture-scope fingerprint
+    # is intentionally different.
     base_dict["vla_optimizations"] = []
     base_dict["source"] = "ai-vla"
     base = CompilePlan.from_dict(base_dict)
