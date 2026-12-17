@@ -18,7 +18,6 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "benchmarks"))
 
 import torch
-from lerobot.policies.smolvla import SmolVLAPolicy
 from ai_compiler.agentic import analyze_vla, VLAAgenticCompiler
 from ai_compiler.ai_strategy import profile_context_info
 from ai_compiler.plan import CompilePlan
@@ -143,6 +142,7 @@ def main():
 
     # The controller only needs module structure and tensor metadata. Keep its
     # model on CPU; every measured candidate gets a fresh CUDA-owning worker.
+    from lerobot.policies.smolvla import SmolVLAPolicy
     policy = SmolVLAPolicy.from_pretrained(CKPT).eval()
     architecture = analyze_vla(policy, profile=profile_context_info())
     architecture["batch_size"] = int(args.batch)
