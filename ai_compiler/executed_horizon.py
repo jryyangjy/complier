@@ -235,21 +235,24 @@ def install_shape_preserving_attention(model, full_chunk=None):
         query_len = int(query_states.shape[1])
         key_len = int(key_states.shape[1])
         pad_len = full_chunk - query_len
-        if (
-            0 < query_len < full_chunk
-            and pad_len > 0
-            and key_len > query_len
-            and attention_mask is not None
-        ):
-            # SmolVLA's cached action attention has K/V = [prefix, action].
-            # Appending masked zero action slots recreates the full C query/key
-            # matrix shape without changing any valid prefix score or value.
+        if 0 < query_len < full_chunk and pad_len > 0 and attention_mask is not None:
+            # SmolVLA alternates action self-attention (K/V length == H) and
+            # cross-attention to the fixed VLM cache (K/V length == prefix).
+            # Restore the native C-query shape in both cases, but only pad K/V
+            # for self-attention. Padding cross-attention K/V would change its
+            # reduction shape from prefix to prefix+(C-H), which is not what
+            # the full-chunk reference executes.
             query_states = F.pad(query_states, (0, 0, 0, 0, 0, pad_len))
-            key_states = F.pad(key_states, (0, 0, 0, 0, 0, pad_len))
-            value_states = F.pad(value_states, (0, 0, 0, 0, 0, pad_len))
-            attention_mask = F.pad(
-                attention_mask, (0, pad_len, 0, pad_len), value=False
-            )
+            if key_len == query_len:
+                key_states = F.pad(key_states, (0, 0, 0, 0, 0, pad_len))
+                value_states = F.pad(value_states, (0, 0, 0, 0, 0, pad_len))
+                attention_mask = F.pad(
+                    attention_mask, (0, pad_len, 0, pad_len), value=False
+                )
+            else:
+                attention_mask = F.pad(
+                    attention_mask, (0, 0, 0, pad_len), value=False
+                )
             output = original_attention(
                 attention_mask, batch_size, head_dim,
                 query_states, key_states, value_states
