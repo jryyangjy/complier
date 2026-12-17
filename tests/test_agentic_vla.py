@@ -311,10 +311,6 @@ def test_agent_accepts_finite_step_specialization_only_with_full_chunk_proof():
     assert fsape["correct"] is True
     assert fsape["comparison_scope"] == "full_chunk"
     assert result["best_candidate"] == "vla_finite_step_action"
-    assert result["evaluations"][0]["p50_gpu_ms"] == 18.0
-    assert result["evaluations"][0]["wall_p50_ms"] == 20.0
-    assert result["evaluations"][0]["per_rep_p50_gpu_ms"] == [18.0, 18.1, 17.9]
-    assert snapshots[-1]["best_p50_gpu_ms"] == 17.9
 
 
 def test_agent_rejects_finite_step_specialization_with_prefix_only_proof():
@@ -396,3 +392,7 @@ def test_agent_checkpoints_each_completed_round():
     assert [len(snapshot["evaluations"]) for snapshot in snapshots] == [1, 2, 3]
     assert all(snapshot["status"] == "RUNNING" for snapshot in snapshots)
     assert result["best_candidate"] == "vla_finite_step_action"
+    assert result["evaluations"][0]["p50_gpu_ms"] == 18.0
+    assert result["evaluations"][0]["wall_p50_ms"] == 20.0
+    assert result["evaluations"][0]["per_rep_p50_gpu_ms"] == [18.0, 18.1, 17.9]
+    assert snapshots[-1]["best_p50_gpu_ms"] == 17.9
