@@ -82,7 +82,8 @@ PLAN_SOURCES = {"rules", "ai-graph", "ai-region", "ai-kernel", "ai-runtime",
 VLA_OPTIMIZATIONS = {"action_time_partial_eval", "action_time_fused_triton",
                      "action_projection_collapse",
                      "action_projection_collapse_fused_triton",
-                     "cross_step_expert_kv_cache"}
+                     "cross_step_expert_kv_cache",
+                     "action_head_euler_fusion"}
 # Phase V kernel tier: which low-level GEMM implementation the hot vision-tower
 # Linears use (measured verdicts in results/p1_triton_gemm.json; executor:
 # ai_compiler/kernel_patch.py). "default" = stock cuBLAS/addmm path.
@@ -571,5 +572,17 @@ class CompilePlan:
                        if name not in VLA_OPTIMIZATIONS]
         if unknown_vla:
             problems.append(f"unknown vla_optimizations: {unknown_vla}")
+        if "action_head_euler_fusion" in self.vla_optimizations:
+            if not self.denoise.compile or self.denoise.cudagraph_scope != "per-unit":
+                problems.append(
+                    "action_head_euler_fusion requires a compiled per-unit denoise region")
+            if (a.get("executed_horizon", "off") != "off"
+                    or a.get("request_region", "off") != "off"
+                    or a.get("finite_step_action", "off") != "off"
+                    or a.get("exact_action")
+                    or a.get("grouped_preheader", "off") != "off"):
+                problems.append(
+                    "action_head_euler_fusion is exclusive with action-horizon, "
+                    "request-region, finite-step, exact-action, and grouped-preheader rewrites")
         problems.extend(validate_kernel_schedule(ks))
         return problems
