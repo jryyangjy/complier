@@ -174,6 +174,26 @@ model checkpoint, action chunk, precision, and end-to-end protocol.
   needs per-candidate process isolation/checkpointing before long search
   budgets are considered robust.
 
+## First FS-APE screening result (SmolVLA base, B=1)
+
+A same-process agentic screening run on the primary `smolvla_base` checkpoint
+used 5 repeated measurements per candidate, 30 timed iterations per
+measurement, the same fixed input/noise, and full 50-action output comparison:
+
+| Candidate | P50 | Max absolute output error | Decision |
+|---|---:|---:|---|
+| Frozen FlowSpec baseline | 17.092 ms | 0 | Control |
+| Action-chunk GEMM | 16.841 ms | 0.017632 | Faster; retain as supporting kernel |
+| FS-APE alone | 17.044 ms | 0.021184 | Correct, but only 0.28% faster; inside the 0.5% near-tie band |
+| Cross-step expert K/V | 17.006 ms | 0.019267 | Correct, but no clear standalone latency win |
+
+FS-APE passed the complete output gate and its compiler report confirmed the
+10-point schedule table was installed. The first screening does **not** show
+a meaningful end-to-end gain from FS-APE alone. The next agent search now
+tests the interaction `action GEMM + FS-APE`, rather than presenting the
+operation-count reduction as a speedup. These screening values are not paired
+ABBA/BAAB confidence-interval results and are not an external SOTA claim.
+
 ## Current validation
 
 - scripts/run_tests_inline.py: 180/180 tests passed after the VLA action GEMM
