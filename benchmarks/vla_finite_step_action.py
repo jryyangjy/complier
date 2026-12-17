@@ -292,6 +292,9 @@ def main():
         "candidates": {},
     }
     result["incremental_speedup"] = {}
+    result["incremental_speedup_gpu"] = {}
+    base_wall_ms = baseline["p50_wall_ms"]
+    base_gpu_ms = baseline["p50_gpu_ms"]
     accepted_rows = [("native_control", baseline)]
     for name in candidate_names:
         row = result["arms"][name]
@@ -317,20 +320,29 @@ def main():
             "baseline_full_max_abs": row["baseline_full_max_abs"],
         }
         result["incremental_speedup"][name + "_vs_native"] = (
-            1.0 - row["p50_gpu_ms"] / baseline["p50_gpu_ms"]
+            1.0 - row["p50_wall_ms"] / base_wall_ms
+        )
+        result["incremental_speedup_gpu"][name + "_vs_native"] = (
+            1.0 - row["p50_gpu_ms"] / base_gpu_ms
         )
         if accepted:
             accepted_rows.append((name, row))
     if "action_gemm_finite_step_action" in result["arms"]:
         result["incremental_speedup"]["action_gemm_plus_fsape_vs_action_gemm"] = (
             1.0
+            - result["arms"]["action_gemm_finite_step_action"]["p50_wall_ms"]
+            / result["arms"]["action_gemm"]["p50_wall_ms"]
+        )
+        result["incremental_speedup_gpu"]["action_gemm_plus_fsape_vs_action_gemm"] = (
+            1.0
             - result["arms"]["action_gemm_finite_step_action"]["p50_gpu_ms"]
             / result["arms"]["action_gemm"]["p50_gpu_ms"]
         )
     selected_name, selected_row = min(
-        accepted_rows, key=lambda item: item[1]["p50_gpu_ms"]
+        accepted_rows, key=lambda item: item[1]["p50_wall_ms"]
     )
     result["selected_candidate"] = selected_name
+    result["selected_p50_wall_ms"] = selected_row["p50_wall_ms"]
     result["selected_p50_gpu_ms"] = selected_row["p50_gpu_ms"]
     result["status"] = "COMPLETED"
     save()
@@ -338,8 +350,10 @@ def main():
         "status": result["status"],
         "acceptance": result["acceptance"],
         "selected_candidate": result["selected_candidate"],
+        "selected_p50_wall_ms": result["selected_p50_wall_ms"],
         "selected_p50_gpu_ms": result["selected_p50_gpu_ms"],
-        "incremental_speedup": result["incremental_speedup"],
+        "incremental_speedup_wall": result["incremental_speedup"],
+        "incremental_speedup_gpu": result["incremental_speedup_gpu"],
     }, indent=2), flush=True)
 
 
