@@ -227,8 +227,8 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
         shared_time_stride = _fx_value_stride(time_node)
         # Require export metadata to prove both VLA semantic invariants:
         # (1) the timestep is broadcast across the action chunk, and
-        # (2) operands use the BF16 dtype implemented by this Triton kernel.
-        # Otherwise this rewrite would silently dispatch its exact eager
+        # (2) action/time/weights share a supported dtype with a matching tune.
+        # Otherwise this rewrite could silently dispatch its exact eager
         # fallback and the agent could mistake a no-op for a kernel win.
         if (shared_time_stride is None or len(shared_time_stride) != 3
                 or shared_time_stride[1] != 0):
