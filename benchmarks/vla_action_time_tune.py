@@ -69,13 +69,15 @@ def _load_action_time_weights(ckpt: Path, device: torch.device):
 
 def _sinusoidal_time(batch, hidden, min_period, max_period, device, dtype):
     # SmolVLA's time embedding is sinusoidal over logarithmically spaced periods.
-    positions = torch.full((batch,), 0.5, device=device, dtype=torch.float32)
+    # Match LeRobot's create_sinusoidal_pos_embedding (float64 frequencies).
+    positions = torch.full((batch,), 0.5, device=device, dtype=torch.float64)
     half = hidden // 2
-    fraction = torch.linspace(0.0, 1.0, half, device=device, dtype=torch.float32)
+    fraction = torch.linspace(0.0, 1.0, half, device=device, dtype=torch.float64)
     periods = float(min_period) * (
         float(max_period) / float(min_period)
     ) ** fraction
-    phase = (2.0 * math.pi * positions[:, None]) / periods[None, :]
+    scaling = (1.0 / periods) * (2.0 * math.pi)
+    phase = positions[:, None] * scaling[None, :]
     embedding = torch.cat((torch.sin(phase), torch.cos(phase)), dim=-1)
     if embedding.shape[-1] < hidden:
         embedding = F.pad(embedding, (0, hidden - embedding.shape[-1]))
