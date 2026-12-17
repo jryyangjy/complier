@@ -37,6 +37,8 @@ def test_candidate_plans_are_vla_specific_and_legal():
     names = {c.name for c in agent.candidates}
     assert "vla_action_gemm" in names
     assert "vla_action_time_fused" in names
+    assert "vla_finite_step_action" in names
+    assert agent.by_name["vla_finite_step_action"].plan.architecture["finite_step_action"] == "affine"
     assert "vla_action_time_fused+grouped_5" in names
     assert "vla_vision_gemm" in names
     assert "vla_combined_gemm" in names
@@ -58,6 +60,7 @@ def test_agent_feedback_changes_next_action():
         "baseline": (20.0, 0.0),
         "vla_action_gemm": (18.0, 0.001),
         "vla_action_time_fused": (16.8, 0.001),
+        "vla_finite_step_action": (15.5, 0.001),
         "vla_vision_gemm": (19.0, 0.001),
         "vla_combined_gemm": (17.0, 0.001),
         "vla_action_gemm+grouped_5": (18.5, 0.002),
@@ -78,10 +81,10 @@ def test_agent_feedback_changes_next_action():
         return {"p50": p50, "p95": p50 + 1, "finite": True,
                 "max_abs_diff": diff, "mae": diff / 2,
                 "compiler_report": report}
-    result = agent.run(evaluator, budget=6)
+    result = agent.run(evaluator, budget=7)
     assert [x["candidate"] for x in result["evaluations"]] == [
-        "baseline", "vla_action_gemm", "vla_action_time_fused",
-        "vla_vision_gemm", "vla_combined_gemm",
+        "baseline", "vla_action_gemm", "vla_finite_step_action",
+        "vla_action_time_fused", "vla_vision_gemm", "vla_combined_gemm",
         "vla_action_time_fused+grouped_5"]
     assert result["best_candidate"] == "vla_action_time_fused+grouped_5"
     assert result["best_p50_ms"] == 16.0
@@ -118,11 +121,13 @@ def test_agent_adds_cross_denoise_kv_cache_only_for_vla_cross_attention():
     assert "vla_action_gemm+cross_step_expert_kv_cache" in agent.by_name
     cache_plan = agent.by_name["cross_step_expert_kv_cache"].plan
     assert cache_plan.vla_optimizations == ["cross_step_expert_kv_cache"]
-    assert "per_request_licm" not in cache_plan.graph_passes
+    assert "per_request_licm" in cache_plan.graph_passes
+    assert cache_plan.licm.hoist_chains is False
     assert cache_plan.vla_optimizations == ["cross_step_expert_kv_cache"]
     assert "fuse_shared_input_linears" in cache_plan.graph_passes
     combo_plan = agent.by_name["vla_action_gemm+cross_step_expert_kv_cache"].plan
-    assert "per_request_licm" not in combo_plan.graph_passes
+    assert "per_request_licm" in combo_plan.graph_passes
+    assert combo_plan.licm.hoist_chains is False
     assert "fuse_shared_input_linears" in combo_plan.graph_passes
     assert "fuse_shared_input_linears" in combo_plan.graph_passes
     assert not cache_plan.validate()
@@ -137,6 +142,7 @@ def test_agent_rejects_cross_step_cache_when_runtime_cache_was_not_populated():
     facts = dict(_facts())
     facts["cross_step_kv_cache_eligible"] = True
     facts["cross_attention_expert_layers"] = [1, 3]
+    facts["action_time_mlp"]["partial_eval_eligible"] = False
     agent = VLAAgenticCompiler(facts, _baseline())
 
     def evaluator(plan):
@@ -161,6 +167,7 @@ def test_agent_measures_cross_step_cache_and_its_action_gemm_interaction():
     facts["vision_gemm_available"] = False
     facts["cross_step_kv_cache_eligible"] = True
     facts["cross_attention_expert_layers"] = [1, 3]
+    facts["action_time_mlp"]["partial_eval_eligible"] = False
     agent = VLAAgenticCompiler(facts, _baseline())
     values = {
         "baseline": 20.0,
@@ -168,7 +175,6 @@ def test_agent_measures_cross_step_cache_and_its_action_gemm_interaction():
         # Cache alone can be neutral/slightly slower due one-time setup,
         # yet combine with the action GEMM schedule may still win.
         "cross_step_expert_kv_cache": 20.1,
-        "vla_action_time_fused": 19.0,
         "vla_action_gemm+cross_step_expert_kv_cache": 15.0,
     }
 
@@ -186,11 +192,11 @@ def test_agent_measures_cross_step_cache_and_its_action_gemm_interaction():
         return {"p50": values[candidate.name], "finite": True,
                 "max_abs_diff": 0.001, "compiler_report": report}
 
-    result = agent.run(evaluator, budget=5)
+    result = agent.run(evaluator, budget=4)
     names = [x["candidate"] for x in result["evaluations"]]
     assert names == [
         "baseline", "vla_action_gemm", "cross_step_expert_kv_cache",
-        "vla_action_time_fused", "vla_action_gemm+cross_step_expert_kv_cache"]
+        "vla_action_gemm+cross_step_expert_kv_cache"]
     assert result["best_candidate"] == "vla_action_gemm+cross_step_expert_kv_cache"
 
 def test_plan_roundtrip_carries_vla_pass():
@@ -222,6 +228,7 @@ def test_agent_prefers_simpler_plan_within_noise_band():
     values = {
         "baseline": 20.0,
         "vla_action_gemm": 18.0,
+        "vla_finite_step_action": 18.5,
         "vla_action_time_fused": 19.0,
         "vla_vision_gemm": 19.0,
         "vla_combined_gemm": 17.95,
@@ -297,6 +304,7 @@ def test_agent_explores_projection_collapse_gemm_interaction():
     values = {
         "baseline": (20.0, 0.0),
         "vla_action_gemm": (18.0, 0.001),
+        "vla_finite_step_action": (19.0, 0.001),
         "vla_action_time_fused": (18.5, 0.001),
         "vla_action_gemm+grouped_5": (18.2, 0.001),
         "action_projection_collapse": (19.9, 0.001),
@@ -315,7 +323,7 @@ def test_agent_explores_projection_collapse_gemm_interaction():
         }
         return {"p50": p50, "p95": p50 + 1, "finite": True,
                 "max_abs_diff": diff, "compiler_report": report}
-    result = agent.run(evaluator, budget=8)
+    result = agent.run(evaluator, budget=9)
     names = [r["candidate"] for r in result["evaluations"]]
     assert "vla_action_gemm+projection_collapse" in names
     assert "vla_action_suffix_fused" in names
