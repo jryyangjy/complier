@@ -270,7 +270,8 @@ The local kernel max-absolute error is 0.03125, so the full-action-chunk
 The agentic compiler adds this as a fifth candidate only when the live
 architecture facts prove the shared-timestep action path is eligible. The FX
 rewrite now requires exported proof of a zero token stride, matching
-`[B,C,H]` action/time shapes, and BF16 action, timestep, weight, and bias.
+`[B,C,H]` action/time shapes, tuned batch/hidden dimensions, bias shape, and
+BF16 action, timestep, weight, and bias.
 Unsupported dtypes are left untouched rather than routed through a silent
 PyTorch fallback. Agent acceptance independently checks those proofs and the
 batch-specific tuning artifact. This closes a false-positive path in which a
@@ -280,13 +281,14 @@ would fall back.
 The first expanded jobs 33255/33256 were stopped before completion because
 they had started from the previous commit, which lacked this dtype/shape
 dispatch proof; their partial outputs are archived and are not evidence.
-The corrected B=1/B=2 full-policy searches are running as jobs 33294/33295.
-They compare this kernel against Action GEMM, FS-APE, and Action GEMM + FS-APE
-before selecting a candidate for paired confirmation.
+The corrected B=1/B=2 full-policy searches are queued as jobs 33294/33295.
+They compare this kernel against Action GEMM, FS-APE, and Action GEMM + FS-APE.
+Paired ABBA/BAAB confirmations 33301/33302 and the primary vla.cpp baseline
+33300 are dependency-gated on both searches.
 
 ## Current validation
 
-- scripts/run_tests_inline.py: 185/185 tests passed after pruning the default
+- scripts/run_tests_inline.py: 186/186 tests passed after pruning the default
   agent search to action GEMM, FS-APE, their interaction, and optional
   request-scoped cross-step K/V reuse.
 - Paired validation completed for both batch sizes in Slurm jobs 33066/33067;
