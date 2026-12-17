@@ -15,7 +15,30 @@ denoise_fn, so the math is unchanged. For RTC/time-grid/hard-prefix/step-aware
 calls it falls back to the original euler_integrate verbatim.
 """
 from __future__ import annotations
+import inspect
 import torch
+
+
+def _prepare_explicit_solver_context(denoise_fn):
+    """Move SmolVLA request-dependent LICM inputs outside the captured loop."""
+    try:
+        nonlocals = inspect.getclosurevars(denoise_fn).nonlocals
+    except (TypeError, ValueError):
+        return None
+    prefix_pad_masks = nonlocals.get("prefix_pad_masks")
+    past_key_values = nonlocals.get("past_key_values")
+    if prefix_pad_masks is None or past_key_values is None:
+        return None
+    for owner in nonlocals.values():
+        step = getattr(owner, "denoise_step", None)
+        prepare = getattr(step, "_flowspec_prepare_solver_context", None)
+        compiled_step = getattr(step, "_flowspec_compiled_solver_step", None)
+        if callable(prepare) and callable(compiled_step):
+            # The preheader performs all Python cache identity checks and
+            # projection hoists before torch.compile sees the solver body.
+            return compiled_step, tuple(prepare(prefix_pad_masks, past_key_values))
+    return None
+
 
 try:
     import lerobot.policies.smolvla.modeling_smolvla as _ms
@@ -67,6 +90,10 @@ def install_chunk_euler(denoise_mode, granularity):
         noise_at_one = conv is FlowConvention.NOISE_AT_ONE
         uniform_dt = (-1.0 if noise_at_one else 1.0) / steps
         G = max(1, min(int(granularity), steps))
+        prepared = _prepare_explicit_solver_context(denoise_fn)
+        prepared_step, solver_context = (
+            prepared if prepared is not None else (None, ())
+        )
         # The VLA schedule is fixed and batch-shared; one device tensor replaces
         # one torch.full launch per Euler step.
         schedule_key = (str(device), steps, noise_at_one)
@@ -81,10 +108,13 @@ def install_chunk_euler(denoise_mode, granularity):
             schedule_cache[schedule_key] = times
 
         def make_chunk(start):
-            def chunk(x_t):
+            def chunk(x_t, *context):
                 for k in range(start, min(start + G, steps)):
                     tt = times[k].expand(bsize)
-                    hidden_or_velocity = denoise_fn(x_t, tt)
+                    hidden_or_velocity = (
+                        prepared_step(x_t, tt, *context)
+                        if prepared_step is not None else denoise_fn(x_t, tt)
+                    )
                     if action_head is not None:
                         if not noise_at_one:
                             raise RuntimeError("AEEF requires NOISE_AT_ONE convention")
@@ -110,7 +140,7 @@ def install_chunk_euler(denoise_mode, granularity):
                     mode=denoise_mode,
                     fullgraph=(G >= steps),
                 )
-            x_t = compiled[start](x_t)
+            x_t = compiled[start](x_t, *solver_context)
         return x_t
 
     _ms.euler_integrate = compiled_euler
