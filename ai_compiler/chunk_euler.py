@@ -55,6 +55,10 @@ def install_chunk_euler(denoise_mode, granularity):
                 or kwargs.get("time_grid") is not None
                 or kwargs.get("velocity_scale") is not None
                 or kwargs.get("hard_prefix") is not None
+                or kwargs.get("hard_prefix_mask") is not None
+                or kwargs.get("inference_delay") is not None
+                or kwargs.get("prev_chunk_left_over") is not None
+                or kwargs.get("execution_horizon") is not None
                 or kwargs.get("step_aware")):
             return orig(*args, **kwargs)
         bsize = int(noise.shape[0]); device = noise.device
