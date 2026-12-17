@@ -245,7 +245,7 @@ def time_inference(policy, batch, noise, args, device):
             ),
             "latency_ms": {
                 "mean": round(statistics.mean(xs), 4),
-                "p50": round(percentile(0.50), 4),
+                "p50": round(statistics.median(xs), 4),
                 "p95": round(percentile(0.95), 4),
                 "min": round(xs[0], 4),
                 "max": round(xs[-1], 4),
@@ -253,7 +253,7 @@ def time_inference(policy, batch, noise, args, device):
             },
             "host_wall_latency_ms": {
                 "mean": round(statistics.mean(wall_times_ms), 4),
-                "p50": round(sorted(wall_times_ms)[len(wall_times_ms)//2], 4),
+                "p50": round(statistics.median(wall_times_ms), 4),
                 "p95": round(sorted(wall_times_ms)[min(len(wall_times_ms)-1, int(0.95*len(wall_times_ms)))], 4),
             },
             "peak_alloc_bytes": peak_alloc,
