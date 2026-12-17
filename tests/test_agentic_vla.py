@@ -52,6 +52,62 @@ def test_candidate_plans_are_vla_specific_and_legal():
     assert all(not c.plan.autotune_pin for c in agent.candidates)
 
 
+def test_agent_discovers_full_loop_aeef_as_separate_vla_candidate():
+    facts = dict(_facts())
+    facts["action_head_euler_fusion_eligible"] = True
+    facts["action_head"] = {"hidden_width": 16, "action_dim": 7}
+    agent = VLAAgenticCompiler(facts, _baseline())
+
+    assert agent.by_name["vla_action_head_euler_fusion"].plan.denoise.cudagraph_scope == "per-unit"
+    full_loop = agent.by_name["vla_full_loop_euler"].plan
+    fused = agent.by_name["vla_action_head_euler_fusion_full_loop"].plan
+    assert full_loop.denoise.cudagraph_scope == "full-loop"
+    assert full_loop.denoise.granularity == 10
+    assert fused.denoise.cudagraph_scope == "full-loop"
+    assert fused.vla_optimizations == ["action_head_euler_fusion"]
+    assert not full_loop.autotune_pin
+    assert not full_loop.validate()
+    assert not fused.validate()
+
+    values = {
+        "baseline": 20.0,
+        "vla_action_head_euler_fusion": 19.5,
+        "vla_full_loop_euler": 15.0,
+        "vla_action_head_euler_fusion_full_loop": 13.5,
+    }
+
+    def evaluator(plan):
+        candidate = next(
+            c for c in agent.candidates
+            if c.plan.execution_fingerprint() == plan.execution_fingerprint())
+        report = {
+            "vla_passes": [
+                {"name": name, "legal": True} for name in plan.vla_optimizations
+            ],
+            "action_head_euler_fusion": {
+                "enabled": "action_head_euler_fusion" in plan.vla_optimizations,
+                "custom_op_captured": plan.denoise.cudagraph_scope == "full-loop",
+            },
+        }
+        return {
+            "p50": values[candidate.name],
+            "p95": values[candidate.name] + 1.0,
+            "finite": True,
+            "max_abs_diff": 0.001,
+            "compiler_report": report,
+        }
+
+    result = agent.run(evaluator, budget=4)
+    assert [row["candidate"] for row in result["evaluations"]] == [
+        "baseline",
+        "vla_action_head_euler_fusion",
+        "vla_full_loop_euler",
+        "vla_action_head_euler_fusion_full_loop",
+    ]
+    assert result["evaluations"][-1]["correct"] is True
+    assert result["best_candidate"] == "vla_action_head_euler_fusion_full_loop"
+
+
 def test_agent_feedback_changes_next_action():
     agent = VLAAgenticCompiler(_facts(), _baseline())
     synthetic = {
