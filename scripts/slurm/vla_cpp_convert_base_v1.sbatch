@@ -3,9 +3,9 @@
 #SBATCH --partition=compute
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=64G
-#SBATCH --time=00:45:00
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=32G
+#SBATCH --time=00:30:00
 #SBATCH --output=/cluster/data/users/yjy/FlowSpec/logs/vla_cpp_convert_base_v1_%j.out
 set -Eeuo pipefail
 export NVCC_PREPEND_FLAGS=""
