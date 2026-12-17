@@ -396,3 +396,70 @@ def test_agent_checkpoints_each_completed_round():
     assert result["evaluations"][0]["wall_p50_ms"] == 20.0
     assert result["evaluations"][0]["per_rep_p50_gpu_ms"] == [18.0, 18.1, 17.9]
     assert snapshots[-1]["best_p50_gpu_ms"] == 17.9
+
+
+def test_agent_accepts_action_time_fusion_only_with_tuning_and_export_proof():
+    facts = dict(_facts())
+    facts["batch_size"] = 1
+    facts["action_time_mlp"]["fused_kernel_eligible"] = True
+    agent = VLAAgenticCompiler(facts, _baseline())
+    assert "vla_action_time_fused" in agent.by_name
+
+    def evaluator(plan):
+        candidate = next(c for c in agent.candidates if c.plan is plan)
+        report = _compiler_report(plan)
+        if candidate.name == "vla_action_time_fused":
+            report["vla_action_time_fused"] = {
+                "n_patched": 1,
+                "batch_size": 1,
+                "patched": [{"shared_time_proven_by_export": True}],
+                "tuning": {"used": True},
+            }
+        return {
+            "p50": 15.0 if candidate.name == "vla_action_time_fused" else 20.0,
+            "finite": True,
+            "max_abs_diff": 0.001,
+            "comparison_scope": "full_chunk",
+            "compiler_report": report,
+        }
+
+    result = agent.run(evaluator, budget=3)
+    fused = next(
+        row for row in result["evaluations"]
+        if row["candidate"] == "vla_action_time_fused"
+    )
+    assert fused["correct"] is True
+    assert result["best_candidate"] == "vla_action_time_fused"
+
+
+def test_agent_rejects_action_time_fusion_without_tuned_runtime_dispatch():
+    facts = dict(_facts())
+    facts["batch_size"] = 1
+    facts["action_time_mlp"]["fused_kernel_eligible"] = True
+    agent = VLAAgenticCompiler(facts, _baseline())
+
+    def evaluator(plan):
+        candidate = next(c for c in agent.candidates if c.plan is plan)
+        report = _compiler_report(plan)
+        if candidate.name == "vla_action_time_fused":
+            report["vla_action_time_fused"] = {
+                "n_patched": 1,
+                "batch_size": 1,
+                "patched": [{"shared_time_proven_by_export": True}],
+                "tuning": {"used": False},
+            }
+        return {
+            "p50": 10.0,
+            "finite": True,
+            "max_abs_diff": 0.001,
+            "comparison_scope": "full_chunk",
+            "compiler_report": report,
+        }
+
+    result = agent.run(evaluator, budget=3)
+    fused = next(
+        row for row in result["evaluations"]
+        if row["candidate"] == "vla_action_time_fused"
+    )
+    assert fused["correct"] is False
+    assert fused["status"] == "pass_not_observed"
