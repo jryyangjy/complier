@@ -250,8 +250,15 @@ def main():
                 "compiler_report": measurement["compiler_report"],
             }
 
-        agent = VLAAgenticCompiler(architecture_facts, base)
-        agent_result = agent.run(evaluate, budget=2)
+        planner_init_error = None
+        try:
+            from ai_compiler.llm_planner import planner_from_env
+            llm_planner = planner_from_env()
+        except Exception as exc:
+            llm_planner = None
+            planner_init_error = f"{type(exc).__name__}: {str(exc)[:300]}"
+        agent = VLAAgenticCompiler(architecture_facts, base, planner=llm_planner)
+        agent_result = agent.run(evaluate, budget=3 if llm_planner is not None else 2)
         baseline = measured[()]
         fused = measured.get(("action_head_euler_fusion",))
         if fused is None:
@@ -279,6 +286,8 @@ def main():
         result["arms"]["FlowSpec_B1_plus_action_head_euler_fusion"]["pass_applied"] = pass_applied
         result["agent"] = {
             "architecture_facts": architecture_facts,
+            "planner_status": agent_result.get("planner_status"),
+            "planner_init_error": planner_init_error,
             "best_candidate": agent_result.get("best_candidate"),
             "best_p50_ms": agent_result.get("best_p50_ms"),
             "decisions": agent_result.get("decisions", []),
