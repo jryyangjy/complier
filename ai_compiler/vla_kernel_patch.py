@@ -260,6 +260,18 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
         hidden = int(weight.shape[0])
         if tuple(weight.shape) != (hidden, 2 * hidden):
             continue
+        expected_batch = int(batch_size) if batch_size is not None else None
+        if (action_shape[-1] != hidden
+                or (expected_batch is not None and action_shape[0] != expected_batch)):
+            report.setdefault("vla_action_time_fused_skipped", []).append({
+                "action_node": action_node.name,
+                "time_node": time_node.name,
+                "reason": "exported batch/hidden dimensions do not match the tuned kernel contract",
+                "action_shape": list(action_shape),
+                "expected_batch": expected_batch,
+                "expected_hidden": hidden,
+            })
+            continue
         bias_node = linear_node.args[2] if len(linear_node.args) > 2 else None
         bias = None
         if bias_node is not None:
@@ -269,6 +281,15 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
                 bias = _resolve_attr(gm, bias_node.target)
             except Exception:
                 continue
+        if (bias is not None and tuple(bias.shape) != (hidden,)):
+            report.setdefault("vla_action_time_fused_skipped", []).append({
+                "action_node": action_node.name,
+                "time_node": time_node.name,
+                "reason": "exported action-time bias shape does not match hidden width",
+                "bias_shape": list(bias.shape),
+                "expected_hidden": hidden,
+            })
+            continue
         if (weight.dtype is not torch.bfloat16
                 or (bias is not None and bias.dtype is not torch.bfloat16)):
             report.setdefault("vla_action_time_fused_skipped", []).append({
@@ -304,9 +325,14 @@ def apply_action_time_fused_fx(gm, report=None, config=None, batch_size=None,
                 shared_time_stride is not None and len(shared_time_stride) == 3
                 and shared_time_stride[1] == 0),
             "dtype_proven_by_export": True,
-            "shape_proven_by_export": True,
+            "shape_proven_by_export": bool(
+                action_shape == time_shape
+                and action_shape[-1] == hidden
+                and (expected_batch is None or action_shape[0] == expected_batch)
+                and (bias is None or tuple(bias.shape) == (hidden,))),
             "action_shape": list(action_shape),
             "time_shape": list(time_shape),
+            "expected_batch": expected_batch,
             "action_dtype": str(action_value.dtype),
             "time_dtype": str(time_value.dtype),
             "weight_dtype": str(weight.dtype),
