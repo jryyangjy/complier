@@ -15,7 +15,7 @@ conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
 export PYTHONPATH="$PWD:$PWD/third_party/lerobot/src:${PYTHONPATH:-}"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONUNBUFFERED=1
 CKPT="$FLOWSPEC_DATA/checkpoints/smolvla_libero"
-OUT="$FLOWSPEC_DATA/results/vla_cpp_matched_torch_20261217"
+OUT="$FLOWSPEC_DATA/results/vla_cpp_matched_torch_20261217_retry"
 mkdir -p "$OUT"
 python -c 'import torch; assert torch.cuda.is_available(); print("torch", torch.__version__, "cuda", torch.version.cuda, "device", torch.cuda.get_device_name(0))'
 for mode in eager compile inductor reduce-overhead stepwise stepwise-reduce-overhead stepwise-max-autotune; do
