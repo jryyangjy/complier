@@ -9,6 +9,7 @@ export NVCC_PREPEND_FLAGS=""
 conda activate /cluster/data/users/yjy/FlowSpec/tools/vla_cpp_env
 
 CUDA_ENV=/cluster/data/users/yjy/FlowSpec/tools/vla_cpp_env
+PYTHON=/cluster/data/users/yjy/FlowSpec/environments/flowspec/bin/python
 VLA_SRC=/cluster/data/users/yjy/FlowSpec/artifacts/external_vla_cpp/source
 LLAMA_SRC=/cluster/data/users/yjy/FlowSpec/artifacts/external_vla_cpp/llama.cpp-v1.0.0
 BUILD=/cluster/data/users/yjy/FlowSpec/artifacts/external_vla_cpp/build-cuda-v1
@@ -25,7 +26,7 @@ test -f "$LLAMA_SRC/ggml/src/ggml-cuda/ggml-cuda.cu"
 
 # FETCHCONTENT_SOURCE_DIR_LLAMA bypasses FetchContent's PATCH_COMMAND, so
 # apply the version-matched vla.cpp hook explicitly before CMake configure.
-python "$VLA_SRC/scripts/patch_ggml_cuda_ext_hook.py" "$LLAMA_SRC"
+"$PYTHON" "$VLA_SRC/scripts/patch_ggml_cuda_ext_hook.py" "$LLAMA_SRC"
 grep -q "vla.cpp: CUDA extension hook" "$LLAMA_SRC/ggml/src/ggml-cuda/ggml-cuda.cu"
 
 if [[ -f "$BUILD/CMakeCache.txt" ]] && ! grep -q '^CMAKE_GENERATOR:INTERNAL=Ninja \
