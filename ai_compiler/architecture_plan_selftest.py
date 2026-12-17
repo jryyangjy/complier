@@ -51,6 +51,16 @@ def main():
         assert composed.prefill.compile
         print("compiled-prefill + causal-horizon composition PASS",flush=True)
 
+        fsape_dict=final_plan.to_dict()
+        fsape_dict["architecture"]={"finite_step_action":"affine"}
+        fsape_plan=CompilePlan.from_dict(fsape_dict)
+        assert not fsape_plan.validate(), fsape_plan.validate()
+        assert fsape_plan.prefill.compile and fsape_plan.denoise.compile
+        assert fsape_plan.denoise.cudagraph
+        assert fsape_plan.denoise.cudagraph_scope=="per-unit"
+        assert "per_request_licm" in fsape_plan.graph_passes
+        print("compiled B1 + finite-step action partial evaluation composition PASS",flush=True)
+
     for proposal in (
         {"architecture":{"camera_body":"yes"}},
         {"architecture":{"made_up":True}},
@@ -61,8 +71,7 @@ def main():
          "prefill":{"compile":False,"vision":"off"},
          "denoise":{"compile":False,"cudagraph":False,"cudagraph_scope":"per-unit"}},
         {"architecture":{"finite_step_action":"affine"},
-         "prefill":{"compile":False,"vision":"off"},
-         "denoise":{"compile":True,"cudagraph":False,"cudagraph_scope":"per-unit"}},
+         "denoise":{"cudagraph_scope":"grouped"}},
         {"architecture":{"finite_step_action":"affine","request_region":"compiled"},
          "prefill":{"compile":False,"vision":"off"},
          "denoise":{"compile":False,"cudagraph":False,"cudagraph_scope":"per-unit"}},
