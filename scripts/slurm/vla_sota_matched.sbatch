@@ -30,15 +30,22 @@ export FLOWSPEC_ARTIFACTS="$RUN/ir"
 cd "$RUN/code"
 
 "$V" -m py_compile benchmarks/vla_sota_matched.py
-"$VLA_CPP_BIN" \
-  --ckpt "$TOOLS/smolvla-libero.gguf" \
-  --images 2 \
-  --size 512 \
-  --tokens 16 \
-  --warmup 3 \
-  --reps 30 \
-  --label vla.cpp \
-  > "$RUN/vla_cpp_bench.txt"
+if [ ! -s "$RUN/vla_cpp_bench.txt" ]; then
+  "$VLA_CPP_BIN" \
+    --ckpt "$TOOLS/smolvla-libero.gguf" \
+    --images 2 \
+    --size 512 \
+    --tokens 16 \
+    --warmup 3 \
+    --reps 30 \
+    --label vla.cpp \
+    > "$RUN/vla_cpp_bench.txt"
+else
+  echo "Reusing matched vla.cpp baseline: $RUN/vla_cpp_bench.txt"
+fi
+export FLOWSPEC_VLA_CPP_COMMIT="$(git -C "$TOOLS/source" rev-parse HEAD)"
+export FLOWSPEC_VLA_CPP_BINARY_SHA256="$(sha256sum "$VLA_CPP_BIN" | cut -d ' ' -f1)"
+export FLOWSPEC_VLA_CPP_GGUF_SHA256="$(sha256sum "$TOOLS/smolvla-libero.gguf" | cut -d ' ' -f1)"
 
 "$V" benchmarks/vla_sota_matched.py \
   --policy "$D" \
