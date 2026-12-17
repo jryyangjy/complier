@@ -258,6 +258,110 @@ def test_full_loop_licm_context_is_prepared_outside_graph_and_passed_as_inputs(m
         uninstall()
 
 
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA graph test requires an NVIDIA GPU")
+def test_full_loop_cuda_graph_replays_fresh_licm_context_without_dynamo(monkeypatch):
+    if _action_head_euler_custom_op is None:
+        pytest.skip("PyTorch custom_op API unavailable")
+    from ai_compiler import chunk_euler
+    from ai_compiler.compiler import _compile_safe_export_module
+
+    if not chunk_euler._HAS:
+        pytest.skip("LeRobot flow integrator unavailable")
+
+    torch.manual_seed(175)
+    device = torch.device("cuda")
+    weight = torch.randn(4, 8, device=device)
+    bias = torch.randn(4, device=device)
+
+    class DenoiseGraph(nn.Module):
+        def forward(self, x_t, timestep, prefix, token):
+            return (
+                torch.cat([x_t, x_t], dim=-1)
+                + timestep[:, None, None]
+                + 0.001 * prefix[:, None, None]
+                + 0.002 * token[:, None, None]
+            )
+
+    graph_module = DenoiseGraph().eval()
+    sample_x = torch.randn(2, 5, 4, device=device)
+    sample_t = torch.ones(2, device=device)
+    sample_prefix = torch.tensor([1.0, 0.0], device=device)
+    sample_token = torch.tensor([0.5, -0.5], device=device)
+    exported = torch.export.export(
+        graph_module, (sample_x, sample_t, sample_prefix, sample_token))
+    denoise_graph = _compile_safe_export_module(exported)
+
+    def denoise_step(prefix_pad_masks, past_key_values, x_t, timestep):
+        raise AssertionError("full-loop graph entered the stateful Python wrapper")
+
+    def prepare_solver_context(prefix_pad_masks, past_key_values):
+        return (prefix_pad_masks, past_key_values["token"])
+
+    def compiled_solver_step(x_t, timestep, prefix_pad_masks, token):
+        return denoise_graph(x_t, timestep, prefix_pad_masks, token)
+
+    denoise_step._flowspec_prepare_solver_context = prepare_solver_context
+    denoise_step._flowspec_compiled_solver_step = compiled_solver_step
+    model = SimpleNamespace(denoise_step=denoise_step)
+
+    def make_denoise_fn(prefix, cache):
+        return lambda x_t, timestep: model.denoise_step(
+            prefix_pad_masks=prefix, past_key_values=cache,
+            x_t=x_t, timestep=timestep)
+
+    def original(*args, **kwargs):
+        raise AssertionError("full-loop path called the original Python integrator")
+
+    original._flowspec_action_head_euler = {
+        "op": _action_head_euler_custom_op,
+        "weight": weight,
+        "bias": bias,
+    }
+    monkeypatch.setattr(chunk_euler._ms, "euler_integrate", original)
+    monkeypatch.setattr(
+        torch, "compile",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("full-loop CUDA graph must not invoke Dynamo")),
+    )
+    uninstall = chunk_euler.install_chunk_euler("reduce-overhead", 10)
+    try:
+        dt = -0.1
+
+        def reference(noise, prefix, cache):
+            out = noise.clone()
+            for step in range(10):
+                timestep = torch.full((2,), 1.0 + step * dt, device=device)
+                hidden = compiled_solver_step(
+                    out, timestep, prefix, cache["token"])
+                out = out + dt * F.linear(hidden, weight, bias)
+            return out
+
+        noise_1 = torch.randn(2, 5, 4, device=device)
+        prefix_1 = torch.tensor([1.0, 0.0], device=device)
+        cache_1 = {"token": torch.tensor([0.5, -0.5], device=device)}
+        actual_1 = chunk_euler._ms.euler_integrate(
+            make_denoise_fn(prefix_1, cache_1), noise_1, 10,
+            convention=chunk_euler.FlowConvention.NOISE_AT_ONE)
+        expected_1 = reference(noise_1, prefix_1, cache_1)
+        torch.cuda.synchronize()
+        torch.testing.assert_close(actual_1, expected_1, rtol=1e-4, atol=1e-5)
+
+        # Same shapes, different request cache and noise: graph replay must
+        # consume the new static-buffer contents, not the first request.
+        noise_2 = torch.randn(2, 5, 4, device=device)
+        prefix_2 = torch.tensor([0.0, 1.0], device=device)
+        cache_2 = {"token": torch.tensor([-0.25, 0.75], device=device)}
+        actual_2 = chunk_euler._ms.euler_integrate(
+            make_denoise_fn(prefix_2, cache_2), noise_2, 10,
+            convention=chunk_euler.FlowConvention.NOISE_AT_ONE)
+        expected_2 = reference(noise_2, prefix_2, cache_2)
+        torch.cuda.synchronize()
+        torch.testing.assert_close(actual_2, expected_2, rtol=1e-4, atol=1e-5)
+        assert not torch.equal(actual_1, actual_2)
+    finally:
+        uninstall()
+
+
 def test_installed_integrator_preserves_all_euler_steps_and_rolls_back():
     torch.manual_seed(18)
     module = SimpleNamespace(
