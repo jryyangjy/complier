@@ -67,6 +67,7 @@ def main():
     parser.add_argument("--fp32-qkv-accum", action="store_true")
     parser.add_argument("--preserve-qkv-shape", action="store_true")
     parser.add_argument("--preserve-attention-shape", action="store_true")
+    parser.add_argument("--include-cross-step-cache", action="store_true")
     parser.add_argument("--fp32-qkv-layers", default="")
     parser.add_argument("--compare-native-qkv", action="store_true")
     parser.add_argument("--exact-vlm-prefix", action="store_true")
@@ -177,6 +178,7 @@ def main():
         "fp32_qkv_accum": args.fp32_qkv_accum,
         "preserve_qkv_shape": args.preserve_qkv_shape,
         "preserve_attention_shape": args.preserve_attention_shape,
+        "include_cross_step_cache": args.include_cross_step_cache,
         "compare_native_qkv": args.compare_native_qkv,
         "fp32_qkv_layers": (
             [int(x) for x in args.fp32_qkv_layers.split(",") if x]
@@ -288,6 +290,85 @@ def main():
             "baseline_pre": baseline_pre,
         }
         save()
+
+        def replay_cache_arm(plan, arm_name, output_horizon, reference_outputs,
+                             comparison_horizon):
+            setup_start = time.perf_counter()
+            torch.cuda.reset_peak_memory_stats()
+            report, cleanup, prefix_cleanup = install_plan(plan)
+            try:
+                for i in range(min(10, len(data))):
+                    predict(i)
+                outputs = [predict(i) for i in range(len(data))]
+                assert all(x.shape[1] == output_horizon for x in outputs), [
+                    tuple(x.shape) for x in outputs[:3]
+                ]
+                errors = []
+                details = []
+                for index, (out, ref) in enumerate(zip(outputs, reference_outputs)):
+                    diff = (
+                        out[:, :comparison_horizon].float()
+                        - ref[:, :comparison_horizon].float()
+                    ).abs()
+                    err = float(diff.max()) if torch.isfinite(diff).all() else float("inf")
+                    errors.append(err)
+                    details.append({
+                        "sample": str(files[index]), "max_abs": err,
+                        "argmax": [int(x) for x in torch.unravel_index(
+                            diff.argmax(), diff.shape)],
+                    })
+                torch.cuda.reset_peak_memory_stats()
+                times = [
+                    predict(i, timed=True)
+                    for _ in range(3) for i in range(len(data))
+                ]
+                gpu = [x[1] for x in times]
+                wall = [x[2] for x in times]
+                row = {
+                    "samples": len(data),
+                    "output_horizon": output_horizon,
+                    "comparison_horizon": comparison_horizon,
+                    "prefix_equivalence_pass": sum(e <= args.tol for e in errors),
+                    "prefix_equivalence_total": len(errors),
+                    "prefix_equivalence": all(e <= args.tol for e in errors),
+                    "prefix_strict_pass_1e4": sum(e <= 1e-4 for e in errors),
+                    "prefix_strict_total": len(errors),
+                    "bit_exact_prefix": all(e == 0.0 for e in errors),
+                    "prefix_max_abs": max(errors),
+                    "prefix_p99_abs": percentile(errors, 0.99),
+                    "worst_samples": sorted(
+                        details, key=lambda x: x["max_abs"], reverse=True)[:10],
+                    "p50_gpu_ms": statistics.median(gpu),
+                    "p95_gpu_ms": percentile(gpu, 0.95),
+                    "p50_wall_ms": statistics.median(wall),
+                    "p95_wall_ms": percentile(wall, 0.95),
+                    "peak_alloc_bytes": torch.cuda.max_memory_allocated(),
+                    "setup_s": time.perf_counter() - setup_start,
+                    "compile_report": report,
+                    "cross_step_expert_kv_cache": report.get(
+                        "cross_step_expert_kv_cache"),
+                }
+            finally:
+                if prefix_cleanup is not None:
+                    prefix_cleanup()
+                cleanup()
+                torch.cuda.synchronize()
+                torch.cuda.empty_cache()
+                policy.config.n_action_steps = original_horizon
+            result["arms"][arm_name] = row
+            save()
+            print(json.dumps({arm_name: row}, default=str), flush=True)
+            return outputs, row
+
+        cache_refs = None
+        if args.include_cross_step_cache:
+            cache_dict = base.to_dict()
+            cache_dict["vla_optimizations"] = ["cross_step_expert_kv_cache"]
+            cache_plan = CompilePlan.from_dict(cache_dict)
+            assert not cache_plan.validate(), cache_plan.validate()
+            cache_refs, cache_row = replay_cache_arm(
+                cache_plan, "B6_cross_step_expert_kv_cache",
+                full_chunk, refs, full_chunk)
 
         for horizon in horizons:
             assert horizon >= original_horizon, (
@@ -406,6 +487,26 @@ def main():
             save()
             print(json.dumps({f"H{horizon}": row}, default=str), flush=True)
 
+            if cache_refs is not None:
+                cache_horizon_dict = base.to_dict()
+                cache_horizon_dict["architecture"] = {
+                    **base.architecture,
+                    "executed_horizon": "causal_truncate",
+                    "executed_horizon_steps": horizon,
+                    **({"executed_horizon_preserve_qkv_shape": True}
+                       if args.preserve_qkv_shape else {}),
+                    **({"executed_horizon_preserve_attention_shape": True}
+                       if args.preserve_attention_shape else {}),
+                }
+                cache_horizon_dict["vla_optimizations"] = [
+                    "cross_step_expert_kv_cache"]
+                cache_horizon_plan = CompilePlan.from_dict(cache_horizon_dict)
+                assert not cache_horizon_plan.validate(), cache_horizon_plan.validate()
+                replay_cache_arm(
+                    cache_horizon_plan,
+                    f"B7_causal_slice_plus_cross_step_cache_H{horizon}",
+                    horizon, cache_refs, original_horizon)
+
     # Re-measure the verified B4 plan after B5 to control for clock / thermal
     # drift. Use the mean of pre/post medians as the paired reference.
     policy.config.n_action_steps = original_horizon
@@ -436,8 +537,15 @@ def main():
 
     result["incremental_vs_B4"] = {
         k: 1.0 - row["p50_gpu_ms"] / baseline["p50_gpu_ms"]
-        for k, row in result["arms"].items() if k.startswith("B5_")
+        for k, row in result["arms"].items()
+        if k.startswith(("B5_", "B6_", "B7_"))
     }
+    if "B6_cross_step_expert_kv_cache" in result["arms"]:
+        cache_baseline = result["arms"]["B6_cross_step_expert_kv_cache"]
+        result["incremental_vs_B6_cache"] = {
+            k: 1.0 - row["p50_gpu_ms"] / cache_baseline["p50_gpu_ms"]
+            for k, row in result["arms"].items() if k.startswith("B7_")
+        }
     result["status"] = "COMPLETED"
     save()
     print(json.dumps({"incremental_vs_B4": result["incremental_vs_B4"]}, indent=2), flush=True)
