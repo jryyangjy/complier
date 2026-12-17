@@ -331,7 +331,7 @@ def test_agent_explores_projection_collapse_gemm_interaction():
     assert result["best_candidate"] == "vla_action_gemm+projection_collapse+grouped_5"
 
 
-def test_agent_accepts_finite_step_specialization_only_with_prefix_proof():
+def test_agent_accepts_finite_step_specialization_only_with_full_chunk_proof():
     facts = dict(_facts())
     facts["controller_horizon"] = 10
     facts["action_chunk_tokens"] = 10
@@ -351,7 +351,7 @@ def test_agent_accepts_finite_step_specialization_only_with_prefix_proof():
                 "enabled": True, "runtime_timestep_index_lookup": True,
                 "steps": 10, "controller_horizon": 10,
             }
-            scope = "controller_executed_prefix"
+            scope = "full_chunk"
         return {
             "p50": {"baseline": 20.0, "vla_action_gemm": 18.0,
                     "vla_finite_step_action": 16.5}[candidate.name],
@@ -363,5 +363,34 @@ def test_agent_accepts_finite_step_specialization_only_with_prefix_proof():
     fsape = next(x for x in result["evaluations"]
                  if x["candidate"] == "vla_finite_step_action")
     assert fsape["correct"] is True
-    assert fsape["comparison_scope"] == "controller_executed_prefix"
+    assert fsape["comparison_scope"] == "full_chunk"
     assert result["best_candidate"] == "vla_finite_step_action"
+
+
+def test_agent_rejects_finite_step_specialization_with_prefix_only_proof():
+    facts = dict(_facts())
+    facts["controller_horizon"] = 10
+    facts["vision_gemm_available"] = False
+    agent = VLAAgenticCompiler(facts, _baseline())
+
+    def evaluator(plan):
+        candidate = next(c for c in agent.candidates
+                         if c.plan.execution_fingerprint() == plan.execution_fingerprint())
+        report = {"vla_passes": [], "kernel_tier": {"patched": 0}}
+        scope = "full_chunk"
+        if candidate.name == "vla_finite_step_action":
+            report["finite_step_action"] = {
+                "enabled": True, "runtime_timestep_index_lookup": True,
+                "steps": 10, "controller_horizon": 10,
+            }
+            scope = "controller_executed_prefix"
+        return {
+            "p50": 16.0, "finite": True, "max_abs_diff": 0.001,
+            "comparison_scope": scope, "compiler_report": report,
+        }
+
+    result = agent.run(evaluator, budget=3)
+    fsape = next(x for x in result["evaluations"]
+                 if x["candidate"] == "vla_finite_step_action")
+    assert fsape["correct"] is False
+    assert fsape["status"] == "pass_not_observed"
