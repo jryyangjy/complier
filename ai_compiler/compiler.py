@@ -955,6 +955,30 @@ def _fx_linear_inventory(gm):
     return rows
 
 
+def _compile_safe_export_module(exported_program):
+    """Unlift an exported graph without Python hooks that Dynamo cannot trace.
+
+    ExportedProgram.module() installs stateful input-guard pre/post hooks. The
+    compiled VLA region already has static tensor signatures and Dynamo guards,
+    so these wrapper hooks are redundant and prevent fullgraph solver capture.
+    """
+    try:
+        gm = exported_program.module(check_guards=False)
+    except TypeError:
+        gm = exported_program.module()
+    for name in (
+        "_forward_pre_hooks",
+        "_forward_hooks",
+        "_forward_pre_hooks_with_kwargs",
+        "_forward_hooks_with_kwargs",
+        "_forward_hooks_always_called",
+    ):
+        hooks = getattr(gm, name, None)
+        if hooks is not None:
+            hooks.clear()
+    return gm
+
+
 def _capture_ir(policy, batch, noise, explicit_pfm=False, capture_out=None):
     """Export one denoise step on the real FX graph; return (gm, prefix_k, prefix_v).
 
@@ -1009,7 +1033,7 @@ def _capture_ir(policy, batch, noise, explicit_pfm=False, capture_out=None):
                 return self._m.denoise_step(self._p, self._c, xt, t)
         step = _Step()
         ep = torch.export.export(step, (x_t.clone(), ts.clone()), strict=False)
-    gm = ep.module()
+    gm = _compile_safe_export_module(ep)
     pk_by, pv_by = {}, {}
     for li, layer in enumerate(pkv.layers):
         if getattr(layer, "_prefix_k", None) is not None:
@@ -1438,7 +1462,12 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                                                    "max-autotune",
                                                    "max-autotune-no-cudagraphs") \
                     else "default"
-                cgm = torch.compile(gm, mode=ir_mode) if den.compile else gm
+                chunked_solver = den.cudagraph_scope in (
+                    "grouped", "full-loop", "full-chunk")
+                cgm = (
+                    gm if chunked_solver or not den.compile
+                    else torch.compile(gm, mode=ir_mode)
+                )
                 state = {"pkv": None, "prefix_vals": (), "hoist_vals": (), "condition_vals": ()}
                 grouped_fn = None
                 if grouped_preheader != "off":
@@ -1578,7 +1607,12 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                     "per_request_licm was rejected; refusing to run the 3-input "
                     f"export through the 2-arg fallback: {detail}")
             else:
-                cgm = torch.compile(gm, mode="default") if den.compile else gm
+                chunked_solver = den.cudagraph_scope in (
+                    "grouped", "full-loop", "full-chunk")
+                cgm = (
+                    gm if chunked_solver or not den.compile
+                    else torch.compile(gm, mode="default")
+                )
                 model.denoise_step = (lambda prefix_pad_masks, past_key_values,
                                       x_t, timestep: cgm(x_t, timestep))
                 used_ir = True
