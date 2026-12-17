@@ -348,7 +348,9 @@ def main():
             llm_planner = None
             planner_init_error = f"{type(exc).__name__}: {str(exc)[:300]}"
         agent = VLAAgenticCompiler(architecture_facts, base, planner=llm_planner)
-        agent_result = agent.run(evaluate, budget=6 if llm_planner is not None else 5)
+        # Include both VLA-specific action-prefix candidates in every run;
+        # otherwise the default budget stops immediately before the main result.
+        agent_result = agent.run(evaluate, budget=7)
         result["agent_run"] = {
             "planner_status": agent_result.get("planner_status"),
             "best_candidate": agent_result.get("best_candidate"),
