@@ -47,7 +47,13 @@ def _action_time_fused_kernel(
             W + rn[:, None] * sw0 + (H + k[None, :]) * sw1,
             mask=(rn[:, None] < H) & (k[None, :] < H), other=0.0)
         t = tl.load(T + pid_b * st0 + k * st1, mask=k < H, other=0.0)
-        acc_action += tl.dot(a, tl.trans(wa))
+        if A.dtype.element_ty == tl.float32:
+            # SmolVLA's checkpoint stores action-time projection weights in
+            # FP32. tf32x3 keeps the fused action matmul close to IEEE FP32
+            # while still using Blackwell Tensor Cores.
+            acc_action += tl.dot(a, tl.trans(wa), input_precision="tf32x3")
+        else:
+            acc_action += tl.dot(a, tl.trans(wa))
         acc_time += tl.sum(wt.to(tl.float32) * t[None, :].to(tl.float32), axis=1)
 
     z = acc_action + acc_time[None, :]
@@ -75,10 +81,10 @@ def action_time_fused_from_weights(
         raise ValueError(f"time shape {tuple(time_emb.shape)} != {(batch, hidden)}")
     if tuple(weight.shape) != (hidden, 2 * hidden):
         raise ValueError(f"weight must be {(hidden, 2 * hidden)}, got {tuple(weight.shape)}")
-    if action_emb.dtype not in (torch.float16, torch.bfloat16):
+    if action_emb.dtype not in (torch.float16, torch.bfloat16, torch.float32):
         raise ValueError(f"unsupported action dtype: {action_emb.dtype}")
     if time_emb.dtype != action_emb.dtype or weight.dtype != action_emb.dtype:
-        raise ValueError("action, time and weight must share fp16/bf16 dtype")
+        raise ValueError("action, time and weight must share fp16/bf16/fp32 dtype")
     if bias is not None and bias.dtype != action_emb.dtype:
         raise ValueError("bias dtype must match action dtype")
     if not action_emb.is_contiguous():
