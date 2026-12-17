@@ -31,31 +31,57 @@ def install_chunk_euler(denoise_mode, granularity):
     if not _HAS:
         raise RuntimeError("lerobot not importable")
     orig = _ms.euler_integrate
+    # AEEF installs its projection/Euler descriptor on the original integrator.
+    # Carry that descriptor into the compiled chunk so the Triton epilogue is
+    # captured by the same full-loop CUDA graph instead of launching eagerly.
+    action_head = getattr(orig, "_flowspec_action_head_euler", None)
 
     def compiled_euler(*args, **kwargs):
         denoise_fn = args[0]; noise = args[1]
         num_steps = args[2] if len(args) > 2 else kwargs.get("num_steps")
         conv = kwargs.get("convention", FlowConvention.NOISE_AT_ONE)
+        processor = kwargs.get("rtc_processor")
+        rtc_debug = bool(
+            processor is not None
+            and callable(getattr(processor, "is_debug_enabled", None))
+            and processor.is_debug_enabled()
+        )
         # Fallback for any non-plain path (RTC guidance, time grid, scale, prefix, step-aware).
-        if (kwargs.get("rtc_enabled")
-                or (kwargs.get("rtc_processor") is not None
-                    and kwargs["rtc_processor"].is_debug_enabled())
+        if (kwargs.get("rtc_enabled") or rtc_debug
                 or kwargs.get("time_grid") is not None
                 or kwargs.get("velocity_scale") is not None
                 or kwargs.get("hard_prefix") is not None
                 or kwargs.get("step_aware")):
             return orig(*args, **kwargs)
-        bsize = noise.shape[0]; device = noise.device
+        bsize = int(noise.shape[0]); device = noise.device
+        steps = int(num_steps)
         noise_at_one = conv is FlowConvention.NOISE_AT_ONE
-        uniform_dt = (-1.0 if noise_at_one else 1.0) / num_steps
-        G = max(1, min(int(granularity), int(num_steps)))
+        uniform_dt = (-1.0 if noise_at_one else 1.0) / steps
+        G = max(1, min(int(granularity), steps))
+        # The VLA schedule is fixed and batch-shared; one device tensor replaces
+        # one torch.full launch per Euler step.
+        times = torch.tensor(
+            [(1.0 + k * uniform_dt) if noise_at_one else (k * uniform_dt)
+             for k in range(steps)],
+            dtype=torch.float32,
+            device=device,
+        )
 
         def make_chunk(start):
             def chunk(x_t):
-                for k in range(start, min(start + G, num_steps)):
-                    tv = (1.0 + k * uniform_dt) if noise_at_one else (k * uniform_dt)
-                    tt = torch.full((bsize,), tv, dtype=torch.float32, device=device)
-                    x_t = x_t + uniform_dt * denoise_fn(x_t, tt)
+                for k in range(start, min(start + G, steps)):
+                    tt = times[k].expand(bsize)
+                    hidden_or_velocity = denoise_fn(x_t, tt)
+                    if action_head is not None:
+                        if not noise_at_one:
+                            raise RuntimeError("AEEF requires NOISE_AT_ONE convention")
+                        x_t = action_head["op"](
+                            hidden_or_velocity, x_t,
+                            action_head["weight"], action_head["bias"],
+                            uniform_dt,
+                        )
+                    else:
+                        x_t = x_t + uniform_dt * hidden_or_velocity
                 return x_t
             return chunk
 
