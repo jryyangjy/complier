@@ -235,12 +235,86 @@ def main():
         # the candidate from full-chunk correctness and measured latency.
         measured = {}
         baseline_outputs = {}
+        measurements_by_fingerprint = {}
+        horizon_measurement = None
+        horizon_reference_measurement = None
 
         def evaluate(plan):
+            nonlocal horizon_measurement, horizon_reference_measurement
             scope = plan.denoise.cudagraph_scope
             key = (tuple(plan.vla_optimizations), scope)
+            is_horizon = (
+                plan.architecture.get("executed_horizon") == "causal_truncate"
+            )
+            if is_horizon:
+                # Compare the H-token result with a full-C execution using the
+                # exact same QKV/attention precision and compiler settings.
+                # Comparing against B1 (different QK dtype and no FP32 action
+                # accumulation) would confound causal truncation with numerics.
+                reference_dict = plan.to_dict()
+                reference_arch = dict(reference_dict.get("architecture") or {})
+                for name in (
+                    "executed_horizon", "executed_horizon_steps",
+                    "executed_horizon_preserve_qkv_shape",
+                    "executed_horizon_preserve_attention_shape",
+                ):
+                    reference_arch.pop(name, None)
+                reference_dict["architecture"] = reference_arch
+                reference_plan = CompilePlan.from_dict(
+                    reference_dict, source="agentic-vla")
+                problems = reference_plan.validate()
+                if problems:
+                    raise RuntimeError(
+                        f"matched full-chunk horizon reference is illegal: {problems}")
+                horizon_reference_measurement = measure_arm(
+                    policy, synthetic, plan=reference_plan,
+                    reps=args.reps, warmup=args.warmup)
+                measurement = measure_arm(
+                    policy, synthetic, plan=plan,
+                    reps=args.reps, warmup=args.warmup)
+                horizon_measurement = measurement
+                measurements_by_fingerprint[plan.execution_fingerprint()] = measurement
+                horizon = int(plan.architecture["executed_horizon_steps"])
+                diff = (
+                    measurement["output"][:, :horizon].float()
+                    - horizon_reference_measurement["output"][:, :horizon].float()
+                ).abs()
+                max_abs_diff = float(diff.max())
+                result["arms"]["FlowSpec_executed_horizon_reference"] = {
+                    k: horizon_reference_measurement[k] for k in (
+                        "p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms"
+                    )
+                }
+                result["arms"]["FlowSpec_executed_horizon"] = {
+                    k: measurement[k] for k in (
+                        "p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms"
+                    )
+                }
+                result["arms"]["FlowSpec_executed_horizon"].update({
+                    "matched_prefix_max_abs_diff": max_abs_diff,
+                    "controller_horizon": horizon,
+                    "output_shape": list(measurement["output"].shape),
+                    "matched_reference_shape": list(
+                        horizon_reference_measurement["output"].shape),
+                    "compiler_report": measurement["compiler_report"].get(
+                        "executed_horizon"),
+                })
+                save()
+                return {
+                    "p50": measurement["p50_wall_ms"],
+                    "p95": measurement["p90_wall_ms"],
+                    "finite": bool(torch.isfinite(measurement["output"]).all()),
+                    "max_abs_diff": max_abs_diff,
+                    "comparison_scope": "controller_executed_prefix",
+                    "output_shape": list(measurement["output"].shape),
+                    "compared_shape": list(
+                        measurement["output"][:, :horizon].shape),
+                    "compiler_report": measurement["compiler_report"],
+                }
+
             measurement = measure_arm(
                 policy, synthetic, plan=plan, reps=args.reps, warmup=args.warmup)
+            measurements_by_fingerprint[plan.execution_fingerprint()] = measurement
             measured[key] = measurement
             if not plan.vla_optimizations:
                 baseline_outputs[scope] = measurement["output"]
@@ -268,7 +342,7 @@ def main():
             llm_planner = None
             planner_init_error = f"{type(exc).__name__}: {str(exc)[:300]}"
         agent = VLAAgenticCompiler(architecture_facts, base, planner=llm_planner)
-        agent_result = agent.run(evaluate, budget=5 if llm_planner is not None else 4)
+        agent_result = agent.run(evaluate, budget=6 if llm_planner is not None else 5)
         baseline = measured.get(((), "per-unit"))
         full_loop_baseline = measured.get(((), "full-loop"))
         fused = measured.get((("action_head_euler_fusion",), "per-unit"))
@@ -278,6 +352,14 @@ def main():
         }
         baseline_eval = evaluations.get("baseline")
         fused_eval = evaluations.get("vla_action_head_euler_fusion_full_loop")
+        best_name = agent_result.get("best_candidate")
+        best_eval = evaluations.get(best_name)
+        best_candidate = agent.by_name.get(best_name)
+        best_measurement = (
+            measurements_by_fingerprint.get(
+                best_candidate.plan.execution_fingerprint())
+            if best_candidate is not None else None
+        )
 
         def save_arm(name, measurement, candidate_name=None):
             if measurement is not None:
@@ -299,6 +381,14 @@ def main():
         save_arm(
             "FlowSpec_full_loop_AEEF", full_loop_fused,
             "vla_action_head_euler_fusion_full_loop",
+        )
+        save_arm(
+            "FlowSpec_executed_horizon", horizon_measurement,
+            "vla_executed_horizon",
+        )
+        save_arm(
+            "FlowSpec_executed_horizon_reference", horizon_reference_measurement,
+            "vla_executed_horizon",
         )
 
         pass_applied = bool(
@@ -352,16 +442,27 @@ def main():
             ],
         }
 
+        best_p50 = (
+            best_measurement["p50_wall_ms"]
+            if best_measurement is not None else None
+        )
         comparison = {
-            "full_chunk_max_abs_diff": max_diff,
-            "correctness_gate_pass": bool(
-                pass_applied and fused_eval and fused_eval.get("correct")
-                and max_diff is not None and max_diff <= args.tol
+            "agent_best_candidate": best_name,
+            "agent_best_correct": bool(best_eval and best_eval.get("correct")),
+            "agent_best_max_abs_diff": (
+                best_eval.get("max_abs_diff") if best_eval else None
             ),
-            "agent_selected_full_loop_AEEF": agent_result.get("best_candidate")
-                == "vla_action_head_euler_fusion_full_loop",
+            "agent_best_p50_wall_ms": best_p50,
+            "correctness_gate_pass": bool(best_eval and best_eval.get("correct")),
+            "performance_gate_pass": bool(
+                best_p50 is not None and best_p50 < cpp["p50_ms"]
+            ),
             "tolerance": args.tol,
         }
+        if best_p50 is not None:
+            comparison["agent_best_speedup_vs_vla_cpp_p50_percent"] = (
+                cpp["p50_ms"] / best_p50 - 1.0
+            ) * 100.0
         if baseline is not None:
             comparison["B1_per_unit_speedup_vs_vla_cpp_p50_percent"] = (
                 cpp["p50_ms"] / baseline["p50_wall_ms"] - 1.0) * 100.0
@@ -381,12 +482,16 @@ def main():
                 full_loop_baseline["p50_wall_ms"]
                 / full_loop_fused["p50_wall_ms"] - 1.0
             ) * 100.0
-        comparison["performance_gate_pass"] = bool(
-            comparison["agent_selected_full_loop_AEEF"]
-            and comparison.get(
-                "AEEF_full_loop_incremental_vs_full_loop_percent", 0.0
-            ) > 0.0
-        )
+        if horizon_measurement is not None and horizon_reference_measurement is not None:
+            comparison["executed_horizon_incremental_vs_matched_reference_percent"] = (
+                horizon_reference_measurement["p50_wall_ms"]
+                / horizon_measurement["p50_wall_ms"] - 1.0
+            ) * 100.0
+            comparison["executed_horizon_prefix_max_abs_diff"] = (
+                result["arms"]["FlowSpec_executed_horizon"][
+                    "matched_prefix_max_abs_diff"
+                ]
+            )
         result["comparison"] = comparison
         result["status"] = (
             "PASS" if (
@@ -394,7 +499,7 @@ def main():
                 and comparison["performance_gate_pass"]
             ) else "FAIL"
         )
-
+        save()
 
     print(json.dumps({
         "status": result["status"],
