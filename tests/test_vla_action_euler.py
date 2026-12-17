@@ -492,18 +492,21 @@ def test_agent_discovers_and_measures_action_head_euler_fusion():
             for opt in plan.vla_optimizations
         ]
         return {
-            "p50": 20.0 if name == "baseline" else 18.8,
+            "p50": (
+                20.0 if name == "baseline" else
+                19.5 if name == "vla_action_gemm" else 18.8
+            ),
             "p95": 22.0 if name == "baseline" else 20.0,
             "finite": True,
             "max_abs_diff": 1e-5,
             "compiler_report": {"vla_passes": passes},
         }
 
-    result = agent.run(evaluator, budget=2)
+    result = agent.run(evaluator, budget=3)
     assert [row["candidate"] for row in result["evaluations"]] == [
-        "baseline", "vla_action_head_euler_fusion"
+        "baseline", "vla_action_gemm", "vla_action_head_euler_fusion"
     ]
-    assert result["evaluations"][1]["correct"] is True
+    assert result["evaluations"][-1]["correct"] is True
     assert result["best_candidate"] == "vla_action_head_euler_fusion"
 
 
