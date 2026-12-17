@@ -17,7 +17,7 @@ RUN="$1"
 D="$FLOWSPEC_DATA/artifacts/libero_demo"
 V="$FLOWSPEC_DATA/environments/flowspec_libero_demo/bin/python"
 export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
-export PYTHONPATH="$RUN/code:$FLOWSPEC_HOME/third_party/lerobot/src:\${PYTHONPATH:-}"
+export PYTHONPATH="$RUN/code:$FLOWSPEC_HOME/third_party/lerobot/src:${PYTHONPATH:-}"
 export TORCHINDUCTOR_CACHE_DIR="$RUN/inductor_cache"
 export FLOWSPEC_PIN_CACHE_BASE="$RUN/pin_cache"
 export FLOWSPEC_ARTIFACTS="$RUN/ir"
