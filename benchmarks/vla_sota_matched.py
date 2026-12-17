@@ -204,7 +204,12 @@ def main():
         },
         "reps": args.reps,
         "warmup": args.warmup,
-        "external_vla_cpp": cpp,
+        "external_vla_cpp": {
+            **cpp,
+            "commit": os.environ.get("FLOWSPEC_VLA_CPP_COMMIT"),
+            "binary_sha256": os.environ.get("FLOWSPEC_VLA_CPP_BINARY_SHA256"),
+            "gguf_sha256": os.environ.get("FLOWSPEC_VLA_CPP_GGUF_SHA256"),
+        },
         "arms": {},
     }
 
