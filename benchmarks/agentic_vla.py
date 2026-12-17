@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "benchmarks"))
 
 from ai_compiler.agentic import analyze_vla, VLAAgenticCompiler
 from ai_compiler.ai_strategy import profile_context_info
+from ai_compiler.llm_planner import planner_from_env
 from ai_compiler.plan import CompilePlan
 from p2_multilevel import CKPT
 
@@ -191,8 +192,16 @@ def main():
         architecture, indent=2, default=str), flush=True)
     del policy
 
+    planner_init_error = None
+    try:
+        planner = planner_from_env()
+    except Exception as exc:
+        planner = None
+        planner_init_error = f"{type(exc).__name__}: {str(exc)[:300]}"
+    planner_name = getattr(planner, "name", "structural") if planner else "structural"
     agent = VLAAgenticCompiler(
-        architecture, baseline, correctness_gate=float(args.tol))
+        architecture, baseline, planner=planner,
+        correctness_gate=float(args.tol))
     tag = args.tag or f"B{args.batch}_s{architecture['flow_matching_steps']}"
     run_stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     worker_dir = (
@@ -225,6 +234,8 @@ def main():
         "reps": args.reps,
         "device": gpu_inventory,
         "correctness_tolerance": float(args.tol),
+        "planner": planner_name,
+        "planner_init_error": planner_init_error,
         "candidate_process_isolation": True,
         "worker_timeout_s": int(args.worker_timeout),
         "worker_dir": str(worker_dir.relative_to(ROOT)),
