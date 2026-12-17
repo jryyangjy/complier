@@ -199,9 +199,9 @@ def measure(policy, batch, noise, plan, warm=4, iters=30, ref=None,
                 f"full-chunk shape mismatch: output={tuple(o.shape)}, reference={tuple(ref.shape)}")
         xs = sorted(ts)
         wall_xs = sorted(walls)
-        return {"p50": round(xs[len(xs) // 2], 3),
+        return {"p50": round(statistics.median(xs), 3),
                 "p95": round(xs[int(0.95 * len(xs))], 3),
-                "wall_p50_ms": round(wall_xs[len(wall_xs) // 2] * 1000, 3),
+                "wall_p50_ms": round(statistics.median(walls) * 1000, 3),
                 "wall_p95_ms": round(wall_xs[int(0.95 * len(wall_xs))] * 1000, 3),
                 "finite": bool(torch.isfinite(o).all()),
                 "max_abs_diff": (round(float((compare_o - compare_ref).abs().max()), 6)
