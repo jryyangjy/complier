@@ -16,7 +16,6 @@ source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/co
 conda activate /cluster/data/users/yjy/FlowSpec/tools/vla_cpp_env
 export HF_HUB_OFFLINE=1
 export LD_LIBRARY_PATH="/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/build-cuda:/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/build-cuda/bin:$CONDA_PREFIX/targets/x86_64-linux/lib:$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
-python -c 'import torch; print("torch", torch.__version__, "cuda", torch.version.cuda)'
 MODEL="$FLOWSPEC_DATA/checkpoints/vla_cpp/smolvla-libero.gguf"
 BIN="/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/build-cuda/vla-bench"
 OUT="$FLOWSPEC_DATA/results/vla_cpp_rtx5090_20261217.log"
