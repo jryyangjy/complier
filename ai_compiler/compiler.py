@@ -1489,28 +1489,53 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                             raise RuntimeError(f"unknown request-prefix input tag: {tag}")
                     return tuple(vals)
 
-                def licm_denoise_step(prefix_pad_masks, past_key_values, x_t, timestep):
+                def prepare_solver_context(prefix_pad_masks, past_key_values):
                     if state["pkv"] is not past_key_values:
-                        # NEW observation request: recompute hoisted projections in the
-                        # eager preheader (small GEMMs) — outside the 10-step loop.
+                        # Per-request preheader: this runs before the compiled
+                        # Euler graph and refreshes tensors for every observation.
                         prefix_live = _live_prefix(past_key_values)
-                        # each pre_gm consumes ONLY its own prefix tensor
                         sources = tuple(
                             past_key_values.layers[key[0]].keys if key[1] == "k"
                             else past_key_values.layers[key[0]].values
                             for key in licm["hoist_order"])
-                        prepared = getattr(past_key_values, "_flowspec_projected_prefix", None)
-                        hoist_live = (prepared if prepared is not None else
-                                      tuple(grouped_fn(*sources)) if grouped_fn is not None
-                                      else tuple(licm["pre_gms"][key](x)
-                                                 for key, x in zip(licm["hoist_order"], sources)))
+                        prepared = getattr(
+                            past_key_values, "_flowspec_projected_prefix", None)
+                        hoist_live = (
+                            prepared if prepared is not None
+                            else tuple(grouped_fn(*sources)) if grouped_fn is not None
+                            else tuple(
+                                licm["pre_gms"][key](x)
+                                for key, x in zip(licm["hoist_order"], sources)
+                            )
+                        )
                         state["pkv"] = past_key_values
                         state["prefix_vals"] = prefix_live
                         state["hoist_vals"] = hoist_live
-                        state["condition_vals"] = (tuple(condition_preheader(prefix_pad_masks)) if condition_preheader is not None else ())
-                    return cgm(x_t, timestep, prefix_pad_masks,
-                               *state["prefix_vals"], *state["hoist_vals"], *state["condition_vals"])
+                        state["condition_vals"] = (
+                            tuple(condition_preheader(prefix_pad_masks))
+                            if condition_preheader is not None else ()
+                        )
+                    return (
+                        prefix_pad_masks,
+                        *state["prefix_vals"],
+                        *state["hoist_vals"],
+                        *state["condition_vals"],
+                    )
 
+                def compiled_solver_step(x_t, timestep, *context):
+                    return cgm(x_t, timestep, *context)
+
+                def licm_denoise_step(prefix_pad_masks, past_key_values, x_t, timestep):
+                    context = prepare_solver_context(prefix_pad_masks, past_key_values)
+                    return compiled_solver_step(x_t, timestep, *context)
+
+                # chunk_euler extracts these two hooks from SmolVLA's denoise_fn
+                # closure. It executes the request preheader eagerly, then passes
+                # all request-dependent tensors as explicit graph inputs. This
+                # avoids capturing stale K/V or tracing Python identity checks
+                # inside the 10-step fullgraph.
+                licm_denoise_step._flowspec_prepare_solver_context = prepare_solver_context
+                licm_denoise_step._flowspec_compiled_solver_step = compiled_solver_step
                 model.denoise_step = licm_denoise_step
                 used_ir = True
                 report["ir_graph"] = True
