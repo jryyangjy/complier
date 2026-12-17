@@ -283,8 +283,9 @@ candidate for paired confirmation.
 - Paired validation completed for both batch sizes in Slurm jobs 33066/33067;
   those artifacts belong to the earlier projection-collapse/grouped-5
   interaction, not FS-APE.
-- New FS-APE + action-GEMM ABBA/BAAB confirmation jobs 33230/33231 are queued:
-  five pairs, 40 CUDA-event iterations per measurement, fixed input/noise,
-  full 50-action numerical gate.
+- The first proposed ABBA/BAAB jobs 33230/33231 were cancelled after adding
+  the tuned action-time fused candidate; paired confirmation will target the
+  winner of the expanded five-plan search rather than prematurely validating
+  the older FS-APE + action-GEMM plan.
 - Cross-step cache follow-up jobs 33074/33075 did not reach candidate
   measurement because the CUDA process segfaulted after baseline measurement.
