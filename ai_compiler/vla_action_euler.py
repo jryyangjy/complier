@@ -219,6 +219,7 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
     original_forward_override = projection.__dict__.get("forward")
     original_forward = projection.forward
     original_integrate = modeling_module.euler_integrate
+    schedule_cache = {}
     if getattr(model, "_flowspec_action_head_euler_fusion", False):
         raise RuntimeError("action_head_euler_fusion is already installed")
 
@@ -272,11 +273,15 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
         # The NOISE_AT_ONE schedule is uniform and shared across the batch.
         # Materialize it once, matching LeRobot's precompute_times semantics,
         # instead of launching one torch.full kernel for every Euler step.
-        times = torch.tensor(
-            [1.0 + step * dt for step in range(steps)],
-            dtype=torch.float32,
-            device=noise.device,
-        )
+        schedule_key = (str(noise.device), steps)
+        times = schedule_cache.get(schedule_key)
+        if times is None:
+            times = torch.tensor(
+                [1.0 + step * dt for step in range(steps)],
+                dtype=torch.float32,
+                device=noise.device,
+            )
+            schedule_cache[schedule_key] = times
         for step in range(steps):
             timestep = times[step].expand(batch_size)
             suffix_hidden = denoise_fn(x_t, timestep)
