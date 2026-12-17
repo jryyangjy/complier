@@ -2,11 +2,47 @@
 
 Status: research framing and executable prototype. The FS-APE pass is not a validated performance claim until the full 301-sample replay and closed-loop LIBERO evaluation complete.
 
-## 1. One-sentence thesis
+## 1. Course-project thesis and system boundary
 
-FlowSpec is an AI-assisted compiler for flow-matching VLA inference. Its research contribution is a VLA-specific finite-step action-time partial-evaluation lowering: it exploits the fixed Euler schedule and the split between a known timestep condition and a changing continuous action latent to generate a stage-specialized action projection. The AI planner proposes a one-shot typed CompilePlan; the deterministic compiler checks legality, installs the lowering, and verifies numerical behavior.
+FlowSpec is an **Agentic AI compiler specialized for iterative VLA inference**.
+It is a compiler-system project for the compiler course, not a new robot
+policy, a VLA training method, or a generic CUDA-kernel collection.
 
-Do not describe FlowSpec as a new robot policy, a trained acceleration model, or a general-purpose compiler SOTA.
+The system pipeline is:
+
+1. **VLA analyzer:** inspect the instantiated model, exported FX graph, action
+   chunk, flow-matching schedule, shared timestep, cross-attention/cache
+   structure, tensor shapes, and measured hardware bottlenecks.
+2. **Planner / agent:** construct architecture-legal compiler plans, use
+   measured mechanism history, and choose which candidate to evaluate next.
+3. **Compiler executor:** lower graph, region, runtime, and kernel decisions
+   through the deterministic compiler; unsupported specializations fall back.
+4. **Critic:** verify that the requested pass actually executed, check the
+   complete action chunk against the reference, measure end-to-end latency,
+   and reject regressions.
+5. **Feedback:** persist candidate evidence and use it to guide the next
+   compile/measure/critique round.
+
+The primary VLA-specific lowering is finite-step action-time partial
+evaluation (FS-APE). Request-scoped cross-step expert K/V reuse is a second
+VLA-specific pass; action-chunk GEMM lowering is supporting backend work.
+The contribution is the VLA-aware agent/compiler/critic system and its
+verified optimization decisions, not the existence of affine fusion or a
+Triton kernel by itself.
+
+**Implementation status must be described accurately:** `VLAAgenticCompiler`
+currently performs architecture-aware closed-loop search over a bounded,
+code-defined legal candidate set. The repository's `ai_strategy.py` provides
+a separate one-shot LLM planning interface; it is not yet called from inside
+the closed-loop agent. Therefore the current prototype is an autonomous
+compiler agent with an AI-assisted planner interface, not yet an
+LLM-in-the-loop system equivalent to AgentCompile. The 2026 comparison set
+and fair head-to-head protocol are maintained in
+[`docs/vla_baselines_and_sota.md`](vla_baselines_and_sota.md).
+
+Do not describe FlowSpec as a new robot policy, a trained acceleration model,
+or a general-purpose compiler SOTA. Do not claim to beat 2026 SOTA until the
+same-device, same-workload external comparison and correctness gates pass.
 
 ## 2. Why VLA is not just LLM or VLM
 
@@ -60,6 +96,15 @@ The lowering has four required properties:
 This is a compiler lowering, not a claim that affine composition or constant folding are new in general. The research novelty is the VLA finite-horizon dependency analysis, the stage-indexed action-time representation, the legality conditions, and the measured gain on the actual action-generation path.
 
 The previous `solver_affine.py` is the legacy prototype. It uses a runtime timestep-to-index lookup and is retained as a matched ablation. FS-APE is the CompilePlan-integrated version with static stage dispatch and a strict installation gate.
+
+## 4. What is existing infrastructure versus our contribution
+
+The distinction is important for the course defense: FlowSpec's main artifact
+is the **agentic compiler system**, while FS-APE is its main VLA-specific
+lowering used to demonstrate that the agent can exploit VLA semantics. The
+compiler's multilevel plan, legality checks, critic, measured feedback, and
+candidate-selection trace must be evaluated as system behavior. A faster
+single kernel alone does not establish the agentic-compiler contribution.
 
 ## 4. What is existing infrastructure versus our contribution
 
