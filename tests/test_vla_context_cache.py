@@ -108,16 +108,6 @@ def test_cross_step_cache_projects_prefix_once_and_reuses_it():
     report = {}
     original_forward = vlm.forward
     original_cross = vlm.forward_cross_attn_layer
-    undo = install_cross_step_expert_kv_cache(model, report, solver_steps=10)
-
-    counts = {}
-    for layer_idx in (1, 3):
-        layer = vlm.lm_expert.layers[layer_idx]
-        counts[layer_idx] = {"k": 0, "v": 0}
-        layer.self_attn.k_proj.register_forward_hook(
-            lambda m, i, o, idx=layer_idx: counts[idx].__setitem__("k", counts[idx]["k"] + 1))
-        layer.self_attn.v_proj.register_forward_hook(
-            lambda m, i, o, idx=layer_idx: counts[idx].__setitem__("v", counts[idx]["v"] + 1))
 
     prefix = torch.randn(2, 7, 8)
     suffix = torch.randn(2, 5, 8)
@@ -138,6 +128,16 @@ def test_cross_step_cache_projects_prefix_once_and_reuses_it():
             model_layers, [None, suffix], layer_idx, position_ids,
             mask, 2, 2, use_cache=True,
             past_key_values=reference_cache)[0][0].clone()
+
+    undo = install_cross_step_expert_kv_cache(model, report, solver_steps=10)
+    counts = {}
+    for layer_idx in (1, 3):
+        layer = vlm.lm_expert.layers[layer_idx]
+        counts[layer_idx] = {"k": 0, "v": 0}
+        layer.self_attn.k_proj.register_forward_hook(
+            lambda m, i, o, idx=layer_idx: counts[idx].__setitem__("k", counts[idx]["k"] + 1))
+        layer.self_attn.v_proj.register_forward_hook(
+            lambda m, i, o, idx=layer_idx: counts[idx].__setitem__("v", counts[idx]["v"] + 1))
 
     _, cache = vlm.forward(
         attention_mask=torch.ones(2, 7, 7),
