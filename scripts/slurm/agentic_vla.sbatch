@@ -20,5 +20,6 @@ python benchmarks/agentic_vla.py \
   --budget "${VLA_BUDGET:-8}" \
   --iters "${VLA_ITERS:-30}" \
   --warmup "${VLA_WARMUP:-5}" \
+  --reps "${VLA_REPS:-5}" \
   --ckpt "${VLA_CKPT:-$FLOWSPEC_DATA/checkpoints/smolvla_base}" \
   --tag "${VLA_TAG:-}"
