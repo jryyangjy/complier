@@ -1580,6 +1580,12 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             report["regions"]["denoise"] = {"strategy": "ir" if used_ir else "none",
                                             "cudagraph_scope": den.cudagraph_scope, "ir": used_ir}
 
+        if "action_head_euler_fusion" in plan.vla_optimizations:
+            report["action_head_euler_fusion"]["capture_scope"] = den.cudagraph_scope
+            report["action_head_euler_fusion"]["custom_op_captured"] = (
+                den.cudagraph_scope in ("grouped", "full-loop", "full-chunk")
+            )
+
         if architecture.get("prefix_graph"):
             from .exact_prefix_graph import install_exact_prefix
             report["exact_prefix_graph"], undo = install_exact_prefix(model, "vlm")
