@@ -78,7 +78,7 @@ transfer validation and the vla.cpp external-runtime comparison. Baseline defini
 systems, VLA-vs-LLM/VLM distinctions, and the fair SOTA protocol are in
 [docs/vla_baselines_and_sota.md](docs/vla_baselines_and_sota.md).
 
-### New focused agentic screen (SmolVLA base, 2026-12-17)
+### Initial four-plan agentic screen (SmolVLA base, 2026-12-17)
 
 | Batch | Frozen FlowSpec | Action GEMM + FS-APE | Host-wall gain |
 |---|---:|---:|---:|
@@ -90,7 +90,7 @@ input/noise, full 50-action output. Maximum full-chunk errors are 0.016608
 (B=1) and 0.014856 (B=2), both below the 0.03 gate. FS-APE alone does not
 improve latency; its combination with action-expert GEMM adds another
 0.608% (B=1) and 0.689% (B=2) over GEMM alone. These are screening medians,
-not ABBA/BAAB confidence intervals or external SOTA claims. See
+not ABBA/BAAB confidence intervals or external SOTA claims. The expanded five-plan search now adds the tuned action-time fused kernel (1.325×/3.187× isolated-kernel speedup for B=1/B=2); its full-policy results are pending. See
 [the detailed experiment record](docs/vla_agentic_compiler.md) and
 [the baseline protocol](docs/vla_baselines_and_sota.md).
 
