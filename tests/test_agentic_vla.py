@@ -22,6 +22,7 @@ def _facts():
     return {
         "flow_matching_steps": 10,
         "action_chunk_tokens": 50,
+        "controller_horizon": 50,
         "action_hidden": 16,
         "action_time_mlp": {
             "partial_eval_eligible": True,
@@ -79,8 +80,17 @@ def test_agent_feedback_changes_next_action():
             {"name": opt, "legal": True} for opt in plan.vla_optimizations],
             "kernel_tier": {"tier": plan.kernel_tier,
                             "patched": 1 if plan.kernel_tier.startswith("triton_vla") else 0}}
+        if "finite_step_action" in name:
+            report["finite_step_action"] = {
+                "enabled": True, "runtime_timestep_index_lookup": True,
+                "action_input_projection_preserved": True,
+                "time_branch_precomputed": True, "solver_steps_preserved": True,
+                "full_action_chunk_preserved": True, "weights_changed": False,
+                "steps": 10, "controller_horizon": 50,
+            }
         return {"p50": p50, "p95": p50 + 1, "finite": True,
                 "max_abs_diff": diff, "mae": diff / 2,
+                "comparison_scope": "full_chunk",
                 "compiler_report": report}
     result = agent.run(evaluator, budget=7)
     assert [x["candidate"] for x in result["evaluations"]] == [
@@ -323,8 +333,17 @@ def test_agent_explores_projection_collapse_gemm_interaction():
                            for name in plan.vla_optimizations],
             "kernel_tier": {"patched": 1 if plan.kernel_tier.startswith("triton_vla") else 0},
         }
+        if "finite_step_action" in candidate.name:
+            report["finite_step_action"] = {
+                "enabled": True, "runtime_timestep_index_lookup": True,
+                "action_input_projection_preserved": True,
+                "time_branch_precomputed": True, "solver_steps_preserved": True,
+                "full_action_chunk_preserved": True, "weights_changed": False,
+                "steps": 10, "controller_horizon": 50,
+            }
         return {"p50": p50, "p95": p50 + 1, "finite": True,
-                "max_abs_diff": diff, "compiler_report": report}
+                "max_abs_diff": diff, "comparison_scope": "full_chunk",
+                "compiler_report": report}
     result = agent.run(evaluator, budget=9)
     names = [r["candidate"] for r in result["evaluations"]]
     assert "vla_action_gemm+projection_collapse" in names
