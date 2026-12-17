@@ -96,6 +96,8 @@ def main():
     assert not per_unit_fused.validate(), per_unit_fused.validate()
 
     full_loop_dict = base.to_dict()
+    # A per-unit autotune pin is not valid for a different full-loop graph.
+    full_loop_dict["autotune_pin"] = ""
     full_loop_dict["denoise"]["cudagraph_scope"] = "full-loop"
     full_loop_dict["denoise"]["granularity"] = 10
     full_loop_dict["denoise"]["cudagraph"] = True
