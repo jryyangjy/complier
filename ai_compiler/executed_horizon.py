@@ -9,6 +9,9 @@ than C, preserving all flow-matching steps and all weights.
 """
 from __future__ import annotations
 
+import torch
+import torch.nn.functional as F
+
 
 def _resolve_horizons(controller_horizon, full_chunk, compute_horizon=None):
     controller_horizon = int(controller_horizon)
@@ -84,9 +87,6 @@ def install_executed_horizon(
     # selecting a different BF16 kernel for H versus C rows, which otherwise
     # causes shape-dependent rounding drift in the action prefix.
     import torch
-    import torch
-import torch.nn.functional as F
-
     expert = model.vlm_with_expert.lm_expert
     restored_forwards = []
     if preserve_projection_shape:
