@@ -209,7 +209,7 @@ class VLAAgenticCompiler:
             head_p = CompilePlan.from_dict(head_d, source="agentic-vla")
             candidates.append(Candidate(
                 "vla_action_head_euler_fusion", head_p,
-                "Fuse SmolVLA action_out_proj with the fixed NOISE_AT_ONE Euler update; preserve every solver step and action token."))
+                "Fuse the SmolVLA action projection into the fixed NOISE_AT_ONE Euler epilogue and hoist its shared timestep schedule; preserve all solver steps and all 50 action tokens."))
 
         # VLA-specific semantic specialization: the controller consumes only
         # H actions from a C-token causal action chunk. Keep the VLM/prefill
