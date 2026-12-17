@@ -142,6 +142,7 @@ def time_inference(policy, batch, noise, args, device):
             call = policy.predict_action_chunk
 
     times_ms = []
+    wall_times_ms = []
     first_call_ms = None
     warm_start = time.perf_counter()
     graph_breaks_before = _graph_break_count()
@@ -166,10 +167,12 @@ def time_inference(policy, batch, noise, args, device):
             _reset_request(policy)
             start_event = torch.cuda.Event(enable_timing=True)
             end_event = torch.cuda.Event(enable_timing=True)
+            wall_start = time.perf_counter()
             start_event.record()
             out = call(batch, noise=noise)
             end_event.record()
             torch.cuda.synchronize()
+            wall_times_ms.append((time.perf_counter() - wall_start) * 1e3)
             times_ms.append(float(start_event.elapsed_time(end_event)))
         peak_alloc = int(torch.cuda.max_memory_allocated())
         peak_reserved = int(torch.cuda.max_memory_reserved())
@@ -224,6 +227,11 @@ def time_inference(policy, batch, noise, args, device):
                 "min": round(xs[0], 4),
                 "max": round(xs[-1], 4),
                 "std": round(statistics.pstdev(xs), 4),
+            },
+            "host_wall_latency_ms": {
+                "mean": round(statistics.mean(wall_times_ms), 4),
+                "p50": round(sorted(wall_times_ms)[len(wall_times_ms)//2], 4),
+                "p95": round(sorted(wall_times_ms)[min(len(wall_times_ms)-1, int(0.95*len(wall_times_ms)))], 4),
             },
             "peak_alloc_bytes": peak_alloc,
             "peak_reserved_bytes": peak_reserved,
