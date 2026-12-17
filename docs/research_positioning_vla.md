@@ -1,148 +1,115 @@
-# VLA-specific research positioning and defense plan
+# VLA-specific compiler contribution and evaluation
 
-Status: research framing and executable prototype. The FS-APE pass is not a validated performance claim until the full 301-sample replay and closed-loop LIBERO evaluation complete.
+Status: the new action-head/Euler lowering is implemented and its unit tests pass. RTX 5090 replay and matched external-runtime measurements are queued; no SOTA claim is made before those results complete.
 
-## 1. One-sentence thesis
+## 1. Thesis
 
-FlowSpec is an AI-assisted compiler for flow-matching VLA inference. Its research contribution is a VLA-specific finite-step action-time partial-evaluation lowering: it exploits the fixed Euler schedule and the split between a known timestep condition and a changing continuous action latent to generate a stage-specialized action projection. The AI planner proposes a one-shot typed CompilePlan; the deterministic compiler checks legality, installs the lowering, and verifies numerical behavior.
+FlowSpec is an AI-assisted compiler for Vision-Language-Action inference. Its current primary VLA-specific transformation is **Action-Head/Euler Epilogue Fusion (AEEF)**: compile the final action projection and the finite-step flow-matching update as one solver-boundary operation, while hoisting the shared timestep schedule. The compiler agent detects when the transformation is legal, proposes it, and accepts or rejects it using full-action numerical checks and measured latency.
 
-Do not describe FlowSpec as a new robot policy, a trained acceleration model, or a general-purpose compiler SOTA.
+This is not a new robot policy, a quantization project, or a generic LLM compiler. The contribution is an execution-structure-aware compiler transformation for continuous action generation.
 
-## 2. Why VLA is not just LLM or VLM
+## 2. Why VLA is a different compilation target
 
-| Property | Autoregressive LLM | VLM encoder/prefill | Flow-matching VLA (SmolVLA) |
+| Property | Autoregressive LLM | VLM encoder/prefill | Flow-matching VLA |
 |---|---|---|---|
-| Input objects | Token IDs / embeddings | Image patches plus text | Multi-camera image patches, language tokens, proprioceptive state |
-| Output object | Next-token distribution | Text or visual representation | Continuous action chunk, shape [batch, horizon, action_dim] |
-| Main dependency | New token depends on previous tokens | Encoder/prefill is mostly one-shot | One observation conditions a finite Euler loop over a changing action latent |
-| Iteration state | Growing token prefix and KV cache | Usually no continuous action solver | Fixed timestep index plus loop-carried action latent |
-| Reuse opportunity | Prefix KV across autoregressive decoding | Reuse encoded image features | Within one action request, observation context is invariant while action latent changes; timestep is known from the finite solver schedule |
-| Control consequence | Token quality / decoding throughput | Representation quality | Small numerical drift can change a gripper or robot trajectory |
+| Input | Token sequence | Images and text | Multi-camera images, language and proprioception |
+| Output | Next-token distribution | Representation or text | Continuous action chunk |
+| Repeated computation | One step per generated token | Usually one-shot encoding | A finite Euler loop over a changing action latent |
+| Loop-carried state | Growing token prefix/KV | Usually none | Action latent (x_k) |
+| Stage-known data | Token position | Mostly static encoder inputs | Euler timestep (t_k) from a fixed finite schedule |
+| Control consequence | Token quality/throughput | Representation quality | Numerical drift can change a robot action |
 
-The relevant SmolVLA execution is:
+For SmolVLA, one observation is encoded into multimodal context; the action expert then predicts a velocity for a 50-token action chunk over 10 Euler steps. The action latent changes at every step, while the solver schedule is known and the final action projection has the same structure at each step.
 
-1. Encode the current camera images, instruction and robot state into a multimodal context.
-2. Build the action expert's context KV for this request.
-3. Initialize a continuous noisy action chunk.
-4. Run the fixed Euler flow-matching solver. At step k, the action latent x_k changes, but t_k is a known member of the finite solver grid.
-5. Return an action chunk; the robot executes the configured horizon and obtains a new observation.
+## 3. Primary method: Action-Head/Euler Epilogue Fusion (AEEF)
 
-The VLA-specific compiler problem is therefore not next-token decoding. It is how to compile a finite, repeated continuous-action solver with request-invariant multimodal context and stage-known time conditioning.
+Let (h_k) be the action-expert hidden state at Euler stage (k), and let the final action projection be (W_a,b_a). The ordinary implementation materializes the projected velocity and then launches separate elementwise operations:
 
-## 3. Core new method: FS-APE
+[
+v_k = W_a h_k+b_a,qquad
+x_{k+1}=x_k+Delta t_k v_k.
+]
 
-**Finite-Step Action-Time Partial Evaluation (FS-APE)**
+AEEF lowers the composition directly:
 
-For the SmolVLA suffix embedding, let A be the action input projection, T the action/time input projection, and phi(t_k) the sinusoidal embedding of the fixed Euler stage:
+[
+x_{k+1}=x_k+Delta t_k(W_a h_k+b_a).
+]
 
-    z_k = T([A(x_k), phi(t_k)])
+A Triton GEMM epilogue computes the projection and Euler update in one kernel. It avoids materializing the velocity, scaled-velocity and updated-action intermediates as separate tensors. The transformation is applied at the VLA action-head/solver boundary, not indiscriminately to arbitrary linear layers.
 
-Split T's weight into action and time columns:
+AEEF also precomputes the uniform (	exttt{NOISE_AT_ONE}) timestep schedule once on the target device. Each solver iteration uses a view of the shared schedule instead of launching a separate `torch.full` operation for each timestep.
 
-    z_k = W_ta (W_a x_k + b_a) + W_tt phi(t_k) + b_t
+**Semantics preserved**
+- All 10 Euler steps execute.
+- All 50 action tokens and all action dimensions are retained.
+- No velocity reuse, solver-step skipping, token pruning, weight update, GT input, or action approximation is introduced.
+- The full action chunk is checked against the unmodified path; installation is rolled back if the legality or numerical gate fails.
+- RTC/debug-guidance paths are excluded because their update semantics differ from the fixed Euler path.
 
-Since t_k is fixed by the finite solver schedule, precompute:
+**Legality conditions**
+- SmolVLA's final `action_out_proj` is a linear projection with the expected expert-hidden and action dimensions.
+- The active solver convention is `NOISE_AT_ONE` with a fixed finite Euler schedule.
+- The model is in inference mode and RTC/debug guidance is inactive.
+- The denoise execution scope is per-unit, so the installed solver wrapper and compiled action head have a well-defined lifetime.
 
-    W_f = W_ta W_a
-    b_k = W_tt phi(t_k) + W_ta b_a + b_t
+## 4. Agentic compiler loop
 
-Then each runtime stage evaluates:
+The agent analyzes the instantiated VLA rather than treating it as an arbitrary transformer. It checks the action-head dimensions, solver convention, step count, RTC state and compile scope. When AEEF is eligible, it creates a typed CompilePlan candidate.
 
-    z_k = W_f x_k + b_k
-    suffix_k = action_time_mlp_out(SiLU(z_k))
+The deterministic compiler then:
+1. validates the candidate's structural preconditions;
+2. installs the action-head/Euler lowering and the shared timestep schedule;
+3. runs the same inputs and initial noise through the candidate;
+4. checks the complete action chunk against the baseline;
+5. measures latency and retains the candidate only when correctness and performance gates pass.
 
-The lowering has four required properties:
-- It uses the actual captured Euler schedule, not a guessed time grid.
-- It uses the host-side solver stage index to select b_k; it does not launch a GPU argmin/gather to recover the stage from a floating-point timestep.
-- It preserves all Euler steps and all action-expert evaluations. No approximate velocity reuse, skipped steps, token pruning, or weight updates.
-- It checks each captured stage against the original suffix embedding before installation and rolls back all patches on failure.
+The agent is evaluated on its actual candidate decision, not merely on whether a manually authored plan can execute. The matched benchmark records the candidate evaluations and the selected plan.
 
-This is a compiler lowering, not a claim that affine composition or constant folding are new in general. The research novelty is the VLA finite-horizon dependency analysis, the stage-indexed action-time representation, the legality conditions, and the measured gain on the actual action-generation path.
+## 5. Existing infrastructure versus contribution
 
-The previous `solver_affine.py` is the legacy prototype. It uses a runtime timestep-to-index lookup and is retained as a matched ablation. FS-APE is the CompilePlan-integrated version with static stage dispatch and a strict installation gate.
-
-## 4. What is existing infrastructure versus our contribution
-
-| Component | Role in the paper | Novelty claim |
+| Component | Role | Claim |
 |---|---|---|
-| TorchInductor / CUDA Graph | Compiler and runtime substrate | Existing framework |
-| Per-request LICM / grouped preheader | Generic compiler baseline for invariant context projections | Not individually novel |
-| Static camera-body graph | Supporting VLA perception-path optimization | Not individually novel |
-| Request-local K/V consumer layout | Exactness-oriented interface lowering | Supporting architecture-specific engineering |
-| DP-Cache-like velocity reuse | Related-work baseline / ablation | Not our invention |
-| FP8 stage sensitivity | Hardware diagnostic; retain only if it passes speed and quality gates | Not a contribution unless a new safe schedule is demonstrated |
-| **FS-APE** | **Main VLA-specific compiler contribution** | **Our proposed method** |
-| One-shot AI CompilePlan | Strategy proposal; deterministic legality and execution | Separate system contribution, not autonomous search |
+| TorchInductor / CUDA Graph | Compiler/runtime substrate | Existing infrastructure |
+| Per-request LICM and shared-input linear fusion | Strong generic compiler baseline | Not individually novel |
+| Static camera-body graph | Supporting perception-path optimization | Not the main contribution |
+| Request-local KV layout | Architecture-specific supporting optimization | Not the main contribution |
+| **AEEF** | **Action projection + Euler update fusion, with timestep-schedule hoisting** | **Primary VLA-specific compiler contribution** |
+| FS-APE / legacy affine-stage lowering | Separate ablation and prior candidate | Not the current headline method |
+| Agentic CompilePlan search and measured accept/reject loop | System contribution | Must be demonstrated with actual agent evaluations |
 
-Do not show every experimental pass as a separate contribution. The main story is: VLA workload characterization -> FS-APE -> verified incremental gain.
+## 6. Baselines and 2026 SOTA protocol
 
-## 5. Baseline hierarchy and SOTA protocol
+### Internal matched baselines
 
-### Matched baselines on RTX 5090
+The primary increment is AEEF versus the same FlowSpec B1 plan without AEEF. Additional controls include eager SmolVLA and the official LeRobot/TorchInductor path. All arms must use the same checkpoint, device, observation tensors, initial noise, action chunk, solver steps, precision flags and timed API boundary.
 
-All comparisons must use the same SmolVLA checkpoint, two-camera observation protocol as configured by the benchmark, same LIBERO initial states, same input tensors, same initial noise, batch size 1, 10 Euler steps, FP32/TF32 flags, and timed API boundary.
+### External 2026 systems
 
-- B0: official eager SmolVLA.
-- B1: official LeRobot `torch.compile` entrypoint.
-- B2: TorchInductor default and reduce-overhead.
-- B3: per-step denoise compilation.
-- B4: existing FlowSpec architecture plan without FS-APE.
-- B5: B4 plus FS-APE.
+- **vla.cpp (2026)** is the direct same-policy runtime baseline. Its SmolVLA benchmark exposes the RTX 5090 configuration and deterministic synthetic input recipe. FlowSpec's matched harness reproduces the two 512×512 views, 16 language tokens, state, initial noise, 50×32 action chunk and 10-step solver, then compares wall-clock P50/P90 against a locally built vla.cpp runtime using a GGUF conversion of the same HF checkpoint.
+- **FlashRT / FlashRT-PAI (2026)** are important high-performance VLA runtime/compiler references, but their published headline results use different policies and workloads. They are contextual SOTA, not a same-model result unless reproduced on the same SmolVLA checkpoint and input protocol.
+- **FlashVLA (2026)** and **Reflex (ICML 2026)** are relevant VLA execution/serving baselines. Their reported gains must be labeled with their own model, hardware, precision, task and latency boundary.
+- **ActionCache** and reduced-step methods change action-generation reuse or solver budget. They are useful algorithmic comparisons, but must not be described as semantics-preserving compiler transformations.
 
-The primary increment is B5 versus B4. B0-B3 establish the quality of the compiler baseline; they are not our claimed contribution.
+Published speedups from different GPUs, checkpoints, image sizes, view counts, precision modes or solver budgets must never be combined into a false same-condition ranking.
 
-### External related work
+## 7. Evaluation gates
 
-- EfficientVLA (NeurIPS 2025): language-layer pruning, task-aware visual-token selection, and temporal feature caching; reports 1.93x on CogACT / SIMPLER. Different model and benchmark.
-- Characterizing VLA Models across XPUs (ICML 2026): DP-Cache reduces diffusion redundancy; V-AEFusion overlaps VLM and action-expert phases. Different optimization objective from exact finite-step lowering.
-- Reflex (ICML 2026): partitions static, sliding and dynamic attention context for streaming flow-matching VLA inference, with asynchronous execution and numerical stabilization.
-- FlashVLA (CoRL 2026): streaming/asynchronous action decoding; compare reaction latency and throughput, not only synchronous model-call latency.
-- When One Step Is Enough (CoRL 2026): tests reducing Euler integration steps. Must be compared at matched one-step and ten-step budgets; it changes the solver budget, while FS-APE does not.
-- OxyGen (NeurIPS 2026): cross-task KV sharing and cross-frame continuous batching under multi-task parallelism; primarily a serving/concurrency baseline.
-- vla.cpp (2026): portable C++ VLA runtime with explicit SmolVLA and RTX 5090 support; valuable external runtime baseline, but match input resolution, view count, checkpoint/quantization and solver steps before quoting a direct comparison.
+### Real-input replay
+- Freeze the 301 recorded input/noise pairs and their hashes.
+- Report full-action and executed-horizon errors separately.
+- Report max absolute error, P50/P95 CUDA-event latency, wall latency, memory and setup/compile time.
+- Require rollback to reproduce the original path exactly.
+- Keep AEEF separate from FS-APE and other legacy candidates.
 
-Published speedups from different GPUs, checkpoints, image sizes, view counts, and task protocols must be labeled as reported results, never combined into a false same-condition ranking. Do not claim global SOTA until the closest open implementations are reproduced under the matched protocol.
-
-## 6. Required evaluation
-
-### Offline paired numerical replay
-- Freeze the 301 recorded chunks and their SHA256 hashes before candidate execution.
-- Same process/device, identical checkpoint, inputs, noise, solver grid and TF32-disabled reference math.
-- Report full-action and executed-horizon error separately.
-- Report max absolute error, P50/P95 CUDA-event latency, wall latency, peak allocated/reserved memory, and setup/compile time.
-- Require rollback output to be exactly equal to the original path.
-- Keep the legacy affine lookup arm separate from FS-APE.
+### Matched vla.cpp comparison
+- Same RTX 5090, same SmolVLA HF checkpoint (converted to GGUF for vla.cpp), two 512×512 views, 16 tokens, same state/noise recipe, 50×32 chunk and 10 Euler steps.
+- Report both runtimes' P50/P90 and the exact input/precision/runtime configuration.
+- If output preprocessing or precision cannot be matched, disclose the difference and do not call it a strict apples-to-apples result.
 
 ### Closed-loop LIBERO
-- Evaluate Spatial, Object, Goal and 10-task suites with the official checkpoint and fixed seeds.
-- Report expected/completed episodes, success rate and confidence interval; aborted or gate-failed episodes are not silently removed.
-- A first-observation gate is not a substitute for full-horizon numerical checks or closed-loop success.
-- If FS-APE changes success, do not promote it solely because offline latency improves.
-
-### External baseline
-Reproduce at least one close public implementation (vla.cpp or FlashVLA) on the same RTX 5090 workload before making a direct external SOTA claim. If the exact checkpoint or precision cannot be matched, present it only as contextual evidence.
-
-## 7. Defense figures
-
-### Figure 4: architecture difference
-Show three side-by-side execution graphs:
-- LLM: token-by-token autoregressive decode.
-- VLM: image/text encoding and representation.
-- SmolVLA: multimodal observation prefill -> fixed Euler loop over a continuous action chunk -> robot executes an action horizon.
-Mark the exact static and dynamic tensors: observation context/KV, timestep t_k, action latent x_k, output action chunk.
-
-### Figure 7: FlowSpec overview
-Limit the main method diagram to:
-1. VLA workload/IR analysis: identify request-invariant context and finite solver-stage constants.
-2. FS-APE: compile a stage-indexed action affine table and lower the suffix embedding.
-3. AI one-shot CompilePlan + deterministic legality, numerical gate and rollback.
-Move generic LICM, camera graph, CUDA Graph and kernel options into a small supporting-baselines panel.
-
-### Figure 12: incremental contribution
-Use a waterfall or paired bars:
-B0 eager -> best official compile baseline -> B4 FlowSpec without FS-APE -> B5 FlowSpec + FS-APE.
-For every step show P50/P95 latency, max action error, full/horizon gate pass, peak memory, and closed-loop success. Highlight B5-B4 as the new-method increment. Do not use a single final speedup number without this decomposition.
+Offline latency is not sufficient. Evaluate task success and confidence intervals under the official checkpoint and fixed seeds. If AEEF changes closed-loop success, do not promote it solely because latency improves.
 
 ## 8. Claim discipline
 
-Until the 301-sample and closed-loop experiments finish, FS-APE is a candidate method, not a validated SOTA result. If its incremental speedup is within measurement noise, the method is not strong enough as the headline contribution and must be redesigned or demoted to an optimization detail.
+AEEF is implemented and unit-tested, but it is not a validated performance win until the real-input replay and matched vla.cpp run finish. Do not claim global SOTA from an internal B1 speedup or from published results on different models. The headline claim must be the measured incremental gain of AEEF over the strongest matched compiler baseline, with correctness and task-success evidence.
