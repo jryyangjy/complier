@@ -440,6 +440,46 @@ def test_agent_does_not_propose_unverified_horizon_without_action_expert_layers(
     assert "vla_executed_horizon" not in agent.by_name
 
 
+def test_agent_widens_causal_horizon_only_when_minimum_prefix_fails():
+    facts = dict(_facts())
+    facts["controller_horizon"] = 10
+    agent = VLAAgenticCompiler(facts, _baseline())
+    assert agent.by_name["vla_executed_horizon_H16"].plan.architecture[
+        "executed_horizon_steps"] == 16
+    assert agent.by_name["vla_executed_horizon_H20"].plan.architecture[
+        "executed_horizon_steps"] == 20
+
+    def evaluator(plan):
+        horizon = plan.architecture.get("executed_horizon_steps")
+        if horizon is None:
+            return {"p50": 20.0, "p95": 21.0, "finite": True,
+                    "max_abs_diff": 0.0, "compiler_report": {}}
+        diff = 0.02 if horizon == 10 else 0.005 if horizon == 16 else 0.002
+        report = {"executed_horizon": {
+            "enabled": True, "causal_mask_verified": True,
+            "executed_horizon": horizon, "controller_horizon": 10,
+            "solver_steps_preserved": 10,
+            "removed_action_tokens_per_solver_step": 50 - horizon,
+            "rtc_enabled": False, "expert_weights_changed": False,
+            "action_weights_changed": False,
+            "attention_shape_preserved": True}}
+        return {
+            "p50": 17.0 if horizon == 10 else 17.5,
+            "p95": 18.0, "finite": True, "max_abs_diff": diff,
+            "comparison_scope": "controller_executed_prefix",
+            "output_shape": [1, horizon, 7],
+            "compared_shape": [1, 10, 7],
+            "compiler_report": report,
+        }
+
+    result = agent.run(evaluator, budget=3)
+    assert [row["candidate"] for row in result["evaluations"]] == [
+        "baseline", "vla_executed_horizon", "vla_executed_horizon_H16"]
+    assert result["evaluations"][1]["correct"] is False
+    assert result["evaluations"][2]["correct"] is True
+    assert result["best_candidate"] == "vla_executed_horizon_H16"
+
+
 def test_agent_rejects_horizon_without_causal_mask_proof():
     facts = dict(_facts())
     facts["controller_horizon"] = 10
