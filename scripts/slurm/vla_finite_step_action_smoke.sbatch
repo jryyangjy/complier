@@ -12,6 +12,7 @@ cd /cluster/home/yjy/FlowSpec
 source scripts/env.sh
 source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh
 conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
+export PYTHONPATH="$PWD:$PWD/third_party/lerobot/src:${PYTHONPATH:-}"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONUNBUFFERED=1
 D="$FLOWSPEC_DATA/artifacts/libero_demo"
 python benchmarks/vla_finite_step_action.py \
