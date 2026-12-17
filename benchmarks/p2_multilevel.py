@@ -150,7 +150,8 @@ def _env_snapshot():
 
 @torch.inference_mode()
 def measure(policy, batch, noise, plan, warm=4, iters=30, ref=None,
-            compare_prefix_length=None, return_output=False):
+            compare_prefix_length=None, return_output=False, before_call=None,
+            include_output_transfer=False):
     """One measurement of one plan.
 
     Phase VI Task 0: cleanup is guaranteed via try/finally (a failed measurement
@@ -168,17 +169,27 @@ def measure(policy, batch, noise, plan, warm=4, iters=30, ref=None,
     install_s = round(_time.perf_counter() - t0, 2)
     try:
         t_first = _time.perf_counter()
+        if before_call is not None:
+            before_call()
         out = run_fn()                       # first call: compile + CG capture (combined)
         torch.cuda.synchronize()
         first_call_s = round(_time.perf_counter() - t_first, 2)
         for _ in range(max(0, warm - 1)):
+            if before_call is not None:
+                before_call()
             run_fn()
         torch.cuda.synchronize()
         ts, walls = [], []
         for _ in range(iters):
             s, e = torch.cuda.Event(True), torch.cuda.Event(True); s.record()
             tw = _time.perf_counter()
-            out = run_fn(); e.record(); torch.cuda.synchronize()
+            if before_call is not None:
+                before_call()
+            out = run_fn()
+            e.record()
+            if include_output_transfer:
+                _ = out.detach().cpu()
+            torch.cuda.synchronize()
             walls.append(_time.perf_counter() - tw)
             ts.append(s.elapsed_time(e))
         o = out.detach().cpu().float()
