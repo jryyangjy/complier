@@ -72,5 +72,6 @@ fi
   "${QKV_LAYER_ARGS[@]}" \
   ${FLOWSPEC_PRESERVE_QKV_SHAPE:+--preserve-qkv-shape} \
   ${FLOWSPEC_PRESERVE_ATTENTION_SHAPE:+--preserve-attention-shape} \
+  ${FLOWSPEC_INCLUDE_CROSS_STEP_CACHE:+--include-cross-step-cache} \
   ${FLOWSPEC_COMPARE_NATIVE_QKV:+--compare-native-qkv} \
   --output "$RUN/causal_action_window_301.json"
