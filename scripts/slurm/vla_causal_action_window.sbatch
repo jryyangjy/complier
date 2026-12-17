@@ -5,7 +5,7 @@
 #SBATCH --gres=gpu:rtx_5090:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
-#SBATCH --time=00:30:00
+#SBATCH --time=00:15:00
 set -Eeuo pipefail
 cd /cluster/home/yjy/FlowSpec
 source scripts/env.sh
