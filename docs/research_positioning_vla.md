@@ -125,7 +125,7 @@ The agent is evaluated on its actual candidate decision, not merely on whether a
 
 ### Internal matched baselines
 
-The primary increment is AEEF versus the same FlowSpec B1 plan without AEEF. Additional controls include eager SmolVLA and the official LeRobot/TorchInductor path. All arms must use the same checkpoint, device, observation tensors, initial noise, action chunk, solver steps, precision flags and timed API boundary.
+The primary increment is the fastest numerically correct VLA-aware plan versus the same frozen FlowSpec B1 plan. Causal-prefix lowering, cross-step K/V reuse and AEEF are measured independently and in legal combinations. Additional controls include eager SmolVLA and the official LeRobot/TorchInductor path. All arms must use the same checkpoint, device, observation tensors, initial noise, action chunk, solver steps, precision flags and timed API boundary.
 
 ### External 2026 systems
 
