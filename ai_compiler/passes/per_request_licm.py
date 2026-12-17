@@ -77,8 +77,9 @@ def _resolve(gm, attr_map, target):
     return None
 
 
-def _find_prefix_attr_nodes(gm, prefix_k_by_layer, prefix_v_by_layer):
-    """get_attr node name -> (li, 'k'|'v') for nodes whose value IS a prefix tensor.
+def _find_prefix_attr_nodes(gm, prefix_k_by_layer, prefix_v_by_layer,
+                            expert_cross_kv_by_layer=None):
+    """get_attr node name -> (li, tag) for request-local prefix/cache tensors.
 
     Matched by (data_ptr, shape, dtype) first; falls back to a same-shape value probe
     (first-16 sample, then full equality) for exported clones."""
@@ -93,6 +94,16 @@ def _find_prefix_attr_nodes(gm, prefix_k_by_layer, prefix_v_by_layer):
         by_ptr[(v.data_ptr(), tuple(v.shape), v.dtype)] = (li, "v")
         by_shape.setdefault(tuple(v.shape), []).append(
             (li, "v", v, v.detach().reshape(-1)[:16].cpu()))
+    # VLA cross-attention expert K/V are derived from the fixed VLM prefix
+    # once per observation. They are request-local too: promote them exactly
+    # like raw prefix K/V so the compiled denoise graph never captures one
+    # observation's projected context as a constant.
+    for li, pair in (expert_cross_kv_by_layer or {}).items():
+        ek, ev = pair
+        for tag, tensor in (("expert_k", ek), ("expert_v", ev)):
+            by_ptr[(tensor.data_ptr(), tuple(tensor.shape), tensor.dtype)] = (li, tag)
+            by_shape.setdefault(tuple(tensor.shape), []).append(
+                (li, tag, tensor, tensor.detach().reshape(-1)[:16].cpu()))
     found = {}
     for n in gm.graph.nodes:
         if n.op != "get_attr":
@@ -172,7 +183,8 @@ def _analyze(gm, ctx):
         return False, "ctx missing prefix_k_by_layer / prefix_v_by_layer", None
 
     placeholders = [n.name for n in gm.graph.nodes if n.op == "placeholder"]
-    prefix_attrs = _find_prefix_attr_nodes(gm, pk, pv)
+    prefix_attrs = _find_prefix_attr_nodes(
+        gm, pk, pv, ctx.get("expert_cross_kv_by_layer"))
     if not prefix_attrs:
         return False, "no prefix K/V constants found in graph (capture mismatch?)", None
 

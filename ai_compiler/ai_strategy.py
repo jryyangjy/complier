@@ -208,18 +208,21 @@ _ARM_SCOPE = {
     "ai-kernel": ["kernel_schedule", "kernel_tier", "fp32_precision",
                   "attention_qk_dtype"],
     "ai-runtime": ["mark_step_begin", "kv_clone"],
+    "ai-vla": ["kernel_tier", "vla_optimizations", "denoise"],
     "ai-full":   ["graph_passes", "licm", "prefill", "denoise",
                   "vision_batch_cameras", "kernel_schedule", "kernel_tier",
                   "fp32_precision", "attention_qk_dtype", "mark_step_begin",
-                  "kv_clone", "autotune_pin", "architecture"],
+                  "kv_clone", "autotune_pin", "architecture",
+                  "vla_optimizations"],
 }
 
 
 def render_prompt(ctx, arm, baseline):
     scope = _ARM_SCOPE[arm]
     scope_desc = {
-        "architecture": ("Optional VLA-specific plan object: prefix_graph (bool), camera_body (bool), grouped_preheader (off/eager/compiled), exact_action (bool), request_region (off/compiled/exact_layout), finite_step_action (off/affine), executed_horizon (off/causal_truncate). The main VLA-specific candidate is executed_horizon=causal_truncate: when the policy executes only the first H actions of a C-token chunk, verify that the suffix attention mask is strictly causal, then run the original model on H action tokens only. The first H outputs are independent of tokens H..C-1; this preserves the executed actions, all solver steps, and all weights. It can compose with request_region=exact_layout and requires eval mode, RTC disabled, FP32 attention, no denoise compile/CUDA graph, no grouped_preheader, no exact_action, and no compiled request_region. At runtime verify the actual action mask and report full-chunk and executed-horizon metrics separately. The secondary experimental finite_step_action=affine option partially evaluates the fixed Euler timestep branch and uses host-side static stage dispatch; it does not skip solver steps but is not promoted until full-chunk and closed-loop gates pass. Existing LICM, camera graph, grouped preheader, and request-region layout are supporting baselines, not the main new contribution. Validate dependencies and omit any option without matching workload evidence."),
+        "architecture": ("Optional VLA-specific plan object: prefix_graph (bool), camera_body (bool), grouped_preheader (off/eager/compiled), exact_action (bool), request_region (off/compiled/exact_layout), finite_step_action (off/affine), executed_horizon (off/causal_truncate), executed_horizon_preserve_qkv_shape (bool), action_qkv_fp32 (float32 outputs), action_qkv_fp32_accum (float32 accumulation with native BF16 outputs), action_qkv_fp32_layers (list). The main VLA-specific candidate is executed_horizon=causal_truncate: when the policy executes only the first H actions of a C-token chunk, verify that the suffix attention mask is strictly causal, then run the original model on H action tokens only. The first H outputs are independent of tokens H..C-1; this preserves the executed actions, all solver steps, and all weights. It can compose with request_region=exact_layout and requires eval mode, RTC disabled, a verified causal action mask, FP32 QK attention, and per-unit denoise capture. It composes with compiled VLM prefill, camera batching, LICM/shared-input fusion, and per-unit denoise CUDA graphs; it does not compose with request_region, exact_action, finite_step_action, or grouped denoise capture. Optionally preserve the original QKV projection sequence length with executed_horizon_preserve_qkv_shape when the numeric gate requires it. It keeps every flow-matching solver step and only removes the action suffix that the controller never executes. At runtime verify the actual action mask and compare the consumed H-token prefix against the full-chunk reference over the complete replay set. The secondary experimental finite_step_action=affine option partially evaluates the fixed Euler timestep branch and uses host-side static stage dispatch; it does not skip solver steps but is not promoted until full-chunk and closed-loop gates pass. Existing LICM, camera graph, grouped preheader, and request-region layout are supporting baselines, not the main new contribution. Validate dependencies and omit any option without matching workload evidence."),
         "graph_passes": "the ordered list of graph passes to apply (from legal_passes)",
+        "vla_optimizations": ("VLA-semantic rewrites, not generic kernel knobs. For SmolVLA, action_time_partial_eval factors the shared per-step timestep projection out of the action chunk before graph capture."),
         "licm": ("knob of the per_request_licm pass: {\"hoist_chains\": bool}. "
                  "Only meaningful when graph_passes contains "
                  "'per_request_licm' (executor: ai_compiler/compiler.py — "
@@ -325,10 +328,15 @@ def render_prompt(ctx, arm, baseline):
                             "num_stages are the fallback tile; shapes with no ops entry keep "
                             "the P1.3 measured winner. Use kernel_verdicts to avoid configs "
                             "already measured slower; you MAY also explore new configs."),
-        "kernel_tier": ("the low-level kernel choice for the hot vision-tower Linears: "
-                        "'default' (stock cuBLAS/addmm) or 'triton_vision' "
-                        "(P1.3-tuned Triton GEMM; measured per-shape verdicts are in "
-                        "the context's kernel_verdicts when available)"),
+        "kernel_tier": ("the low-level kernel lowering. For ai-vla ONLY choose "
+                        "'default', 'triton_vla_action' (measured BF16 small-M "
+                        "Action Expert GEMMs after export/shared-input fusion), "
+                        "'triton_vla_vision' (camera-batched SigLIP GEMMs), or "
+                        "'triton_vla' (both). Do not choose generic triton_vision "
+                        "for this arm. Batch-specific winners come from the "
+                        "matching vla_action_gemm_v2_B{batch}.json artifact; "
+                        "the compiler falls back to stock F.linear outside the "
+                        "measured action-token M and rejects missing artifacts."),
         "autotune_pin": ("path (repo-relative) to a captured autotune pin table "
                          "(context: pin_tables), or \"\" for native stochastic "
                          "autotune. Setting it REQUIRES denoise.mode = "
@@ -464,9 +472,18 @@ def render_prompt(ctx, arm, baseline):
                          "PinPipeline — never assume a stale table is "
                          "additive on a new structure."),
     }
+    decision_instruction = (
+        "You are the VLA-specific proposal agent inside an iterative compiler loop. "
+        "Use the measured SmolVLA structure, batch-specific kernel evidence and "
+        "prior critic feedback in CONTEXT. Propose only one legal CompilePlan for "
+        "this round; the orchestrator will compile it, measure it, check numerical "
+        "equivalence, and return the result for the next round."
+        if arm == "ai-vla" else
+        "Make a ONE-SHOT compilation decision. No tools, no iteration; output one JSON plan."
+    )
     lines = [
         "You are the strategy generator for an application-specific VLA inference compiler.",
-        "Make a ONE-SHOT compilation decision. No tools, no iteration; output one JSON plan.",
+        decision_instruction,
         f"ARM = {arm}. You may ONLY set: {scope}. Other fields stay at baseline.",
         "",
         "DECISION SCOPE for this arm:",
@@ -523,10 +540,17 @@ def parse_plan(raw, arm, baseline: CompilePlan) -> CompilePlan:
             plan.kernel_schedule = KernelSchedule.from_dict(merged)
         elif k == "kernel_tier":
             plan.kernel_tier = str(v)      # membership checked by plan.validate()
+            if arm == "ai-vla" and plan.kernel_tier not in {
+                    "default", "triton_vla_action", "triton_vla_vision", "triton_vla"}:
+                raise ValueError(
+                    "ai-vla kernel_tier must be default or a VLA-specific "
+                    "triton_vla_action/triton_vla_vision/triton_vla lowering")
         elif k == "autotune_pin":
             plan.autotune_pin = str(v)     # mode coupling checked by plan.validate()
         elif k == "graph_passes":
             plan.graph_passes = list(v)
+        elif k == "vla_optimizations":
+            plan.vla_optimizations = list(v)
         # ---- Phase VIII §2 (§10.89): Runtime + Numerical + Region axes ----
         elif k == "mark_step_begin":
             plan.mark_step_begin = bool(v)
@@ -540,6 +564,10 @@ def parse_plan(raw, arm, baseline: CompilePlan) -> CompilePlan:
             plan.fp32_precision = str(v)   # membership checked by plan.validate()
         elif k == "attention_qk_dtype":
             plan.attention_qk_dtype = str(v)  # membership checked by validate()
+        elif k == "vla_optimizations":
+            if not isinstance(v, list):
+                raise ValueError("vla_optimizations must be a list")
+            plan.vla_optimizations = list(v)
         elif k == "architecture":
             if not isinstance(v, dict):
                 raise ValueError("architecture must be an object")

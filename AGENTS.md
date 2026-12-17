@@ -15,9 +15,12 @@ compilation strategies.
 
 **HARD BOUNDARIES (do not cross):**
 - Do **NOT** train or fine-tune any model. Inference / compilation / benchmarking only.
-- Do **NOT** build an Agentic Loop, RSI, or multi-agent autonomous search.
-  AI produces a **one-shot offline compilation strategy**; a deterministic
-  compiler then executes it.
+- The user has explicitly superseded the original one-shot-only boundary:
+  build a **bounded, VLA-specific compile agent** that analyzes the instantiated
+  SmolVLA graph, proposes legal compiler transformations, compiles/measures them,
+  and uses a numerical/performance critic to choose the next experiment.
+  Keep the compiler deterministic and every candidate reproducible. Do not
+  build RSI, train a planner, or add a multi-agent search framework.
 - Do **NOT** modify the original SmolVLA computation. Correctness must be preserved.
 - Reuse mature frameworks (PyTorch, LeRobot, TorchInductor, TileLang) aggressively.
 

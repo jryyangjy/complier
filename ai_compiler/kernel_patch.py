@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 P13_RESULTS = ROOT / "results" / "p1_triton_gemm.json"
 VISION_SHAPES_NK = ((768, 768), (3072, 768), (768, 3072))   # (out,in) = (N,K)
-KERNEL_TIERS = {"default", "triton_vision"}
+KERNEL_TIERS = {"default", "triton_vision", "triton_vla", "triton_vla_action", "triton_vla_vision"}
 
 
 def load_winning_configs(results_path=None):

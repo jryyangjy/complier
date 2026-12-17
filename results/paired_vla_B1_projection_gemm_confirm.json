@@ -1,0 +1,320 @@
+{
+  "format": "flowspec-vla-paired-validation-v1",
+  "batch": 1,
+  "pairs": 5,
+  "iters": 40,
+  "warmup": 8,
+  "result_source": "results/agentic_vla_B1_vla_projection_gemm_v1.json",
+  "candidate": "vla_action_gemm+projection_collapse",
+  "candidate_fingerprint": "30dc1e789ca1e4db",
+  "baseline_fingerprint": "e9db1f89f9781943",
+  "baseline_p50_median_ms": 16.6085,
+  "candidate_p50_median_ms": 16.1505,
+  "paired_speedup_median_pct": 2.9225101390049746,
+  "paired_speedup_mean_pct": 2.8517641279018724,
+  "paired_speedup_bootstrap_95pct_ci": [
+    2.2966729976750955,
+    3.4208601070184086
+  ],
+  "candidate_max_abs_diff": 0.017632,
+  "correctness_pass": true,
+  "pairs_detail": [
+    {
+      "pair": 1,
+      "order": [
+        "baseline",
+        "candidate",
+        "candidate",
+        "baseline"
+      ],
+      "baseline_p50_ms": 16.6085,
+      "candidate_p50_ms": 16.0755,
+      "delta_ms": 0.5329999999999977,
+      "speedup_pct": 3.315604491306634,
+      "measurements": [
+        {
+          "arm": "baseline",
+          "p50_ms": 16.611,
+          "p95_ms": 16.702,
+          "max_abs_diff": 0.022117,
+          "mae": 0.004876,
+          "finite": true,
+          "peak_mem_mb": 1174.5,
+          "install_s": 41.95,
+          "first_call_s": 22.4
+        },
+        {
+          "arm": "candidate",
+          "p50_ms": 16.109,
+          "p95_ms": 16.243,
+          "max_abs_diff": 0.012499,
+          "mae": 0.004374,
+          "finite": true,
+          "peak_mem_mb": 1272.2,
+          "install_s": 6.89,
+          "first_call_s": 21.54
+        },
+        {
+          "arm": "candidate",
+          "p50_ms": 16.042,
+          "p95_ms": 16.235,
+          "max_abs_diff": 0.015614,
+          "mae": 0.004325,
+          "finite": true,
+          "peak_mem_mb": 1274.3,
+          "install_s": 6.96,
+          "first_call_s": 6.45
+        },
+        {
+          "arm": "baseline",
+          "p50_ms": 16.606,
+          "p95_ms": 16.705,
+          "max_abs_diff": 0.019423,
+          "mae": 0.004331,
+          "finite": true,
+          "peak_mem_mb": 1271.2,
+          "install_s": 6.56,
+          "first_call_s": 3.82
+        }
+      ]
+    },
+    {
+      "pair": 2,
+      "order": [
+        "candidate",
+        "baseline",
+        "baseline",
+        "candidate"
+      ],
+      "baseline_p50_ms": 16.576999999999998,
+      "candidate_p50_ms": 16.238,
+      "delta_ms": 0.33899999999999864,
+      "speedup_pct": 2.0876955290060284,
+      "measurements": [
+        {
+          "arm": "candidate",
+          "p50_ms": 16.349,
+          "p95_ms": 18.368,
+          "max_abs_diff": 0.015456,
+          "mae": 0.004445,
+          "finite": true,
+          "peak_mem_mb": 1274.5,
+          "install_s": 6.68,
+          "first_call_s": 6.35
+        },
+        {
+          "arm": "baseline",
+          "p50_ms": 16.594,
+          "p95_ms": 16.714,
+          "max_abs_diff": 0.017148,
+          "mae": 0.00449,
+          "finite": true,
+          "peak_mem_mb": 1271.4,
+          "install_s": 6.91,
+          "first_call_s": 3.83
+        },
+        {
+          "arm": "baseline",
+          "p50_ms": 16.56,
+          "p95_ms": 16.717,
+          "max_abs_diff": 0.018663,
+          "mae": 0.004462,
+          "finite": true,
+          "peak_mem_mb": 1181.0,
+          "install_s": 6.82,
+          "first_call_s": 4.53
+        },
+        {
+          "arm": "candidate",
+          "p50_ms": 16.127,
+          "p95_ms": 16.239,
+          "max_abs_diff": 0.017494,
+          "mae": 0.00378,
+          "finite": true,
+          "peak_mem_mb": 1344.2,
+          "install_s": 5.98,
+          "first_call_s": 6.4
+        }
+      ]
+    },
+    {
+      "pair": 3,
+      "order": [
+        "baseline",
+        "candidate",
+        "candidate",
+        "baseline"
+      ],
+      "baseline_p50_ms": 16.6225,
+      "candidate_p50_ms": 16.1505,
+      "delta_ms": 0.47199999999999775,
+      "speedup_pct": 2.9225101390049746,
+      "measurements": [
+        {
+          "arm": "baseline",
+          "p50_ms": 16.586,
+          "p95_ms": 16.702,
+          "max_abs_diff": 0.022994,
+          "mae": 0.005037,
+          "finite": true,
+          "peak_mem_mb": 1277.6,
+          "install_s": 6.82,
+          "first_call_s": 3.87
+        },
+        {
+          "arm": "candidate",
+          "p50_ms": 16.214,
+          "p95_ms": 16.408,
+          "max_abs_diff": 0.013227,
+          "mae": 0.00479,
+          "finite": true,
+          "peak_mem_mb": 1274.4,
+          "install_s": 6.64,
+          "first_call_s": 6.02
+        },
+        {
+          "arm": "candidate",
+          "p50_ms": 16.087,
+          "p95_ms": 16.271,
+          "max_abs_diff": 0.015978,
+          "mae": 0.004635,
+          "finite": true,
+          "peak_mem_mb": 1438.7,
+          "install_s": 6.04,
+          "first_call_s": 6.3
+        },
+        {
+          "arm": "baseline",
+          "p50_ms": 16.659,
+          "p95_ms": 16.767,
+          "max_abs_diff": 0.020843,
+          "mae": 0.004364,
+          "finite": true,
+          "peak_mem_mb": 1280.3,
+          "install_s": 6.65,
+          "first_call_s": 3.94
+        }
+      ]
+    },
+    {
+      "pair": 4,
+      "order": [
+        "candidate",
+        "baseline",
+        "baseline",
+        "candidate"
+      ],
+      "baseline_p50_ms": 16.5945,
+      "candidate_p50_ms": 16.244,
+      "delta_ms": 0.35050000000000026,
+      "speedup_pct": 2.157719773454825,
+      "measurements": [
+        {
+          "arm": "candidate",
+          "p50_ms": 16.294,
+          "p95_ms": 16.485,
+          "max_abs_diff": 0.017632,
+          "mae": 0.005087,
+          "finite": true,
+          "peak_mem_mb": 1274.4,
+          "install_s": 6.88,
+          "first_call_s": 5.81
+        },
+        {
+          "arm": "baseline",
+          "p50_ms": 16.67,
+          "p95_ms": 16.771,
+          "max_abs_diff": 0.017592,
+          "mae": 0.004203,
+          "finite": true,
+          "peak_mem_mb": 1201.0,
+          "install_s": 6.57,
+          "first_call_s": 4.53
+        },
+        {
+          "arm": "baseline",
+          "p50_ms": 16.519,
+          "p95_ms": 17.132,
+          "max_abs_diff": 0.014916,
+          "mae": 0.003994,
+          "finite": true,
+          "peak_mem_mb": 1243.4,
+          "install_s": 5.78,
+          "first_call_s": 4.57
+        },
+        {
+          "arm": "candidate",
+          "p50_ms": 16.194,
+          "p95_ms": 16.362,
+          "max_abs_diff": 0.015302,
+          "mae": 0.004421,
+          "finite": true,
+          "peak_mem_mb": 1274.4,
+          "install_s": 6.83,
+          "first_call_s": 5.9
+        }
+      ]
+    },
+    {
+      "pair": 5,
+      "order": [
+        "baseline",
+        "candidate",
+        "candidate",
+        "baseline"
+      ],
+      "baseline_p50_ms": 16.644,
+      "candidate_p50_ms": 16.0385,
+      "delta_ms": 0.6054999999999993,
+      "speedup_pct": 3.7752907067369,
+      "measurements": [
+        {
+          "arm": "baseline",
+          "p50_ms": 16.631,
+          "p95_ms": 16.739,
+          "max_abs_diff": 0.014222,
+          "mae": 0.004015,
+          "finite": true,
+          "peak_mem_mb": 1221.9,
+          "install_s": 6.8,
+          "first_call_s": 4.64
+        },
+        {
+          "arm": "candidate",
+          "p50_ms": 16.068,
+          "p95_ms": 16.25,
+          "max_abs_diff": 0.01337,
+          "mae": 0.004072,
+          "finite": true,
+          "peak_mem_mb": 1345.5,
+          "install_s": 10.02,
+          "first_call_s": 6.33
+        },
+        {
+          "arm": "candidate",
+          "p50_ms": 16.009,
+          "p95_ms": 16.207,
+          "max_abs_diff": 0.013953,
+          "mae": 0.004368,
+          "finite": true,
+          "peak_mem_mb": 1442.1,
+          "install_s": 5.95,
+          "first_call_s": 6.78
+        },
+        {
+          "arm": "baseline",
+          "p50_ms": 16.657,
+          "p95_ms": 18.464,
+          "max_abs_diff": 0.013913,
+          "mae": 0.004839,
+          "finite": true,
+          "peak_mem_mb": 1276.6,
+          "install_s": 6.79,
+          "first_call_s": 3.96
+        }
+      ]
+    }
+  ],
+  "device": "NVIDIA GeForce RTX 5090",
+  "protocol": "fixed seed/input/noise; ABBA/BAAB alternating paired order; CUDA-event steady-state P50"
+}

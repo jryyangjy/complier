@@ -78,11 +78,15 @@ CACHE_FUNC = {"none", "static_cache", "fixed_buffer"}
 # begin / KV-boundary clone) got its own AI arm alongside Graph/Region/Kernel
 # (the §5 11-method comparison needs AI-Runtime as a distinct decision space).
 PLAN_SOURCES = {"rules", "ai-graph", "ai-region", "ai-kernel", "ai-runtime",
-                "ai-full", "autotune"}
+                "ai-full", "ai-vla", "agentic-vla", "autotune"}
+VLA_OPTIMIZATIONS = {"action_time_partial_eval", "action_time_fused_triton",
+                     "action_projection_collapse",
+                     "action_projection_collapse_fused_triton",
+                     "cross_step_expert_kv_cache"}
 # Phase V kernel tier: which low-level GEMM implementation the hot vision-tower
 # Linears use (measured verdicts in results/p1_triton_gemm.json; executor:
 # ai_compiler/kernel_patch.py). "default" = stock cuBLAS/addmm path.
-KERNEL_TIERS = {"default", "triton_vision"}
+KERNEL_TIERS = {"default", "triton_vision", "triton_vla", "triton_vla_action", "triton_vla_vision"}
 # Phase VI Task 20 (§10.28): fp32-matmul precision axis. "high" allows TF32
 # tensor cores for fp32 GEMMs (torch.backends.cuda.matmul.allow_tf32=True —
 # the exact lever the Task-20 probe toggled): the eager-attention fp32 QK^T
@@ -293,6 +297,8 @@ class CompilePlan:
     robust: RobustSpec = field(default_factory=RobustSpec)
     source: str = "rules"
     architecture: dict = field(default_factory=dict)
+    # VLA semantic rewrites, distinct from generic FX graph passes.
+    vla_optimizations: list = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, d, source=None):
@@ -315,6 +321,7 @@ class CompilePlan:
             robust=RobustSpec.from_dict(d.get("robust")),
             source=str(source or d.get("source", "rules")),
             architecture=dict(d.get("architecture") or {}),
+            vla_optimizations=list(d.get("vla_optimizations", [])),
         )
 
     def to_dict(self):
@@ -332,7 +339,8 @@ class CompilePlan:
                 "autotune_pin": self.autotune_pin,
                 "robust": self.robust.to_dict(),
                 "kernel_schedule": self.kernel_schedule.to_dict(),
-                **({"architecture": dict(self.architecture)} if self.architecture else {})}
+                **({"architecture": dict(self.architecture)} if self.architecture else {}),
+                "vla_optimizations": list(self.vla_optimizations)}
 
     def execution_dict(self):
         """Execution-affecting parameters only — metadata like `source` excluded
@@ -373,7 +381,8 @@ class CompilePlan:
                 # different schedules run different kernels and MUST get distinct
                 # fingerprints — never merge them into one measurement.
                 "kernel_schedule": self.kernel_schedule.to_dict(),
-                **({"architecture": dict(self.architecture)} if self.architecture else {})}
+                "architecture": dict(self.architecture),
+                "vla_optimizations": list(self.vla_optimizations)}
 
     def execution_fingerprint(self):
         """Canonical 16-hex fingerprint of the execution-relevant parameters."""
@@ -392,6 +401,9 @@ class CompilePlan:
             unknown = [p for p in self.graph_passes if p not in REGISTERED_PASS_NAMES]
             if unknown:
                 problems.append(f"unregistered graph_passes: {unknown}")
+        unknown_vla = [p for p in self.vla_optimizations if p not in VLA_OPTIMIZATIONS]
+        if unknown_vla:
+            problems.append(f"unregistered vla_optimizations: {unknown_vla}")
         if self.source not in PLAN_SOURCES:
             problems.append(f"unknown source: {self.source}")
         if self.kernel_tier not in KERNEL_TIERS:
@@ -474,26 +486,42 @@ class CompilePlan:
             problems.append(f"kernel_schedule.num_stages={ks.num_stages} must be in [1,8]")
         a = self.architecture
         if a:
-            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action","executed_horizon","executed_horizon_steps","action_attention_fp32","action_qkv_fp32","action_qkv_fp32_layers"}
+            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action","executed_horizon", "executed_horizon_steps","executed_horizon_preserve_qkv_shape",
+                       "action_attention_fp32","action_qkv_fp32",
+                       "action_qkv_fp32_accum","action_qkv_fp32_layers"}
             if set(a)-allowed:
                 problems.append(f"unknown architecture keys: {sorted(set(a)-allowed)}")
-            for k in ("prefix_graph","camera_body","exact_action","action_attention_fp32","action_qkv_fp32"):
+            for k in ("prefix_graph","camera_body","exact_action","action_attention_fp32",
+                      "action_qkv_fp32","action_qkv_fp32_accum",
+                      "executed_horizon_preserve_qkv_shape"):
                 if k in a and type(a[k]) is not bool:
                     problems.append(f"architecture.{k} must be bool")
             if a.get("action_attention_fp32") and self.attention_qk_dtype != "fp32":
                 problems.append("action_attention_fp32 requires FP32 QK attention")
-            if a.get("action_qkv_fp32") and self.attention_qk_dtype != "fp32":
-                problems.append("action_qkv_fp32 requires FP32 QK attention")
+            if (a.get("action_qkv_fp32") or a.get("action_qkv_fp32_accum")) and self.attention_qk_dtype != "fp32":
+                problems.append("action QKV FP32 accumulation requires FP32 QK attention")
+            if a.get("action_qkv_fp32") and a.get("action_qkv_fp32_accum"):
+                problems.append("action_qkv_fp32 and action_qkv_fp32_accum are mutually exclusive")
             if "action_qkv_fp32_layers" in a:
                 layers = a["action_qkv_fp32_layers"]
-                if (not a.get("action_qkv_fp32") or not isinstance(layers, list)
+                if (not (a.get("action_qkv_fp32") or a.get("action_qkv_fp32_accum")) or not isinstance(layers, list)
                         or not layers or any(type(i) is not int or i < 0 or i > 255 for i in layers)
                         or len(set(layers)) != len(layers)):
-                    problems.append("architecture.action_qkv_fp32_layers must be a non-empty unique integer list in [0,255] and requires action_qkv_fp32")
+                    problems.append("architecture.action_qkv_fp32_layers must be a non-empty unique integer list in [0,255] and requires an action QKV FP32 mode")
             if a.get("grouped_preheader","off") not in ("off","eager","compiled"):
                 problems.append("invalid architecture.grouped_preheader")
-            if (a.get("prefix_graph") or a.get("camera_body") or a.get("exact_action") or a.get("request_region","off")!="off" or a.get("finite_step_action","off")!="off" or a.get("executed_horizon","off")!="off") and (self.prefill.compile or self.prefill.vision!="off" or self.vision_batch_cameras or self.autotune_pin or self.cache.functionalize!="static_cache"):
-                problems.append("architecture graphs require eager unpinned static-cache prefill, no vision batching")
+            # Prefix/camera/request-region rewrites replace the VLM prefix
+            # producer and therefore require an eager, unpinned static cache.
+            # Executed-horizon slicing touches only the causal action suffix;
+            # it is independent of the vision/prefix execution path and must
+            # remain composable with the strongest compiled VLM baseline.
+            if (a.get("prefix_graph") or a.get("camera_body") or a.get("exact_action")
+                    or a.get("request_region","off")!="off"
+                    or a.get("finite_step_action","off")!="off") and (
+                    self.prefill.compile or self.prefill.vision!="off"
+                    or self.vision_batch_cameras or self.autotune_pin
+                    or self.cache.functionalize!="static_cache"):
+                problems.append("prefix/camera/request graph rewrites require eager unpinned static-cache prefill and no vision batching")
             if a.get("grouped_preheader","off")!="off" and ("per_request_licm" not in self.graph_passes or not self.licm.hoist_chains):
                 problems.append("grouped_preheader requires hoisting LICM")
             if a.get("exact_action") and (self.graph_passes or self.denoise.compile or self.denoise.cudagraph or self.denoise.cudagraph_scope!="per-unit" or self.attention_qk_dtype!="fp32"):
@@ -519,6 +547,8 @@ class CompilePlan:
                     problems.append("architecture.executed_horizon_steps must be an integer in [1,256]")
                 if executed_horizon != "causal_truncate":
                     problems.append("executed_horizon_steps requires executed_horizon=causal_truncate")
+            if a.get("executed_horizon_preserve_qkv_shape") and executed_horizon != "causal_truncate":
+                problems.append("executed_horizon_preserve_qkv_shape requires executed_horizon=causal_truncate")
             if executed_horizon=="causal_truncate":
                 if (self.denoise.cudagraph_scope!="per-unit"
                         or self.attention_qk_dtype!="fp32"):
@@ -537,5 +567,9 @@ class CompilePlan:
                     problems.append("compiled request region requires default no-graph step IR and hoisting LICM")
                 if region=="exact_layout" and (self.denoise.compile or self.graph_passes):
                     problems.append("exact layout requires original uncompiled expert")
+        unknown_vla = [name for name in self.vla_optimizations
+                       if name not in VLA_OPTIMIZATIONS]
+        if unknown_vla:
+            problems.append(f"unknown vla_optimizations: {unknown_vla}")
         problems.extend(validate_kernel_schedule(ks))
         return problems

@@ -8088,3 +8088,99 @@ The previous course-delivery phase remains frozen as recorded above. The user ex
 3. Report P50/P95 CUDA-event and wall latency, setup time, peak allocated/reserved memory, and the incremental B5-vs-B4 gain.
 4. Only after offline replay passes, run closed-loop LIBERO Spatial/Object/Goal/10-task evaluation with fixed seeds and report success rate plus confidence intervals.
 5. If the incremental gain is within measurement noise or closed-loop success degrades, FS-APE is not promoted as the headline contribution. No global SOTA claim without a matched external baseline.
+
+
+### 2026-12-17 — VLA agentic compiler, action-suffix specialization
+
+The user explicitly requested a VLA-specific agentic compiler, superseding
+the earlier one-shot-only project boundary. The bounded agent now analyzes the
+instantiated SmolVLA model, proposes VLA-specific compiler candidates, runs
+the deterministic compiler, checks numerical legality, and uses measured
+end-to-end latency to choose the next candidate. It does not train weights,
+quantize, skip Euler steps, or alter the policy action semantics.
+
+New VLA-specific work:
+- Action-expert FX GEMM lowering after torch.export and shared-input fusion.
+  Only measured action-token shapes M=B*C are patched; all other shapes fall
+  back to F.linear. Per-batch winners are loaded from CUDA-graph microbenchmarks.
+- Action/time projection collapse for SmolVLA embed_suffix.
+- One-kernel collapsed action/time projection + SiLU Triton custom op, with
+  an export-safe fake implementation and BF16 rounding before SiLU.
+- Agentic interaction search over GEMM, projection collapse, grouped-5 capture,
+  and the one-kernel suffix alternative.
+- Alternating ABBA/BAAB paired validator for final baseline-vs-agent comparison.
+
+RTX 5090 screening results (5 repeated per-arm measurements, CUDA-event P50):
+- B=1 baseline 17.041 ms; best measured candidate
+  vla_action_gemm+projection_collapse 16.548 ms (2.89% lower),
+  max_abs_diff=0.016189; 52 FX linears patched.
+- B=2 baseline 23.734 ms; agent-selected
+  vla_action_gemm+grouped_5 22.333 ms (5.90% lower),
+  max_abs_diff=0.014364; 50 FX linears patched.
+- B=2 projection-collapse+GEMM+grouped-5 measured 22.230 ms but was only
+  0.46% faster than the simpler GEMM+grouped-5 plan; the agent's predeclared
+  0.5% near-tie rule therefore retained the simpler plan.
+- These are screening measurements, not a global SOTA claim. Paired alternating
+  replay is required before the final performance claim.
+
+Correctness:
+- scripts/run_tests_inline.py: 174/174 PASS (27 files), including GPU
+  numerical validation of the new collapsed action/time Triton op.
+- Jobs 33018/33019 completed. Follow-up eight-candidate runs 33020/33021
+  include the one-kernel action-suffix candidate.
+
+
+## §10.113 VLA 专用 Agentic 编译加速：双批次配对验证通过（2026-12-17）
+
+本节是用户要求的 VLA 编译课程研究扩展，独立于前述冻结交付基线。
+所有延迟均在 RTX 5090、相同 SmolVLA checkpoint / 输入 / noise 上测量。
+
+### 方法增量
+
+- **Action-chunk small-M GEMM lowering**：在 torch.export 与 shared-input
+  fusion 后，只对动作专家中精确匹配 M=B×C 的线性层应用测量过的
+  Triton BF16 GEMM；FP32 累加，非动作 token / 不匹配形状回退到
+  F.linear。
+- **Action projection collapse**：合成 SmolVLA 相邻的
+  action_in_proj 与 action_time_mlp_in 动作分支仿射映射，去掉
+  中间 H 维激活及每动作 token 的 H→H 投影；仍保留每个 flow step
+  共享 timestep 的语义。
+- **Agentic critic**：从实际模型结构读取 action chunk、action/expert
+  宽度、solver steps 和 attention mode；按批次选择候选；每个候选均
+  经过完整动作输出 finite / max_abs_diff≤0.03 门控。0.5% 内近似平局
+  优先选择更简单的 plan。
+
+### 五轮交替配对结果
+
+采用 ABBA/BAAB 顺序，每批 5 对，每次 40 个 CUDA-event 迭代；
+对照为 configs/final_plans/B{1,2}.json 冻结的最强 FlowSpec 栈。
+
+| Batch | Agent 选择的 VLA plan | Baseline P50 | Candidate P50 | 配对加速 | 95% bootstrap CI |
+|---|---|---:|---:|---:|---:|
+| B=1 | Action GEMM + Projection Collapse | 16.6085 ms | 16.1505 ms | **2.92%** | [2.30%, 3.42%] |
+| B=2 | Action GEMM + Grouped-5 | 23.7245 ms | 22.4685 ms | **5.59%** | [5.11%, 6.03%] |
+
+数值门控均通过：B=1 max_abs_diff=0.017632；B=2=0.014458；
+阈值 0.03。结果文件：
+- results/paired_vla_B1_projection_gemm_confirm.json
+- results/paired_vla_B2_projection_gemm_confirm.json
+
+### 明确未采纳项
+
+- Vision GEMM 虽有 B=1 单 kernel 提升，但端到端 vision-only 没有胜过
+  baseline，combined 相对 action GEMM 的增量低于 0.5%，已从 agent 搜索
+  中剔除。
+- Cross-step expert K/V cache 是结构上合法的 VLA 候选，但本轮独立配对
+  job 在 baseline 后发生 CUDA 进程 segmentation fault，未测到 candidate；
+  不列为已验证贡献。
+- 长预算多候选 Agentic 运行也有 CUDA 进程 segmentation fault，独立配对
+  验证本身已完成。后续需隔离每个 candidate 进程并逐候选 checkpoint，
+  才能把长搜索稳定性纳入交付。
+
+### 结论边界
+
+已证明新 VLA 专用编译设计相对冻结 FlowSpec 强基线在 B=1/B=2 都有
+统计上为正的端到端收益；尚未证明超过外部发表的 VLA SOTA。
+外部 SOTA 比较必须对齐 checkpoint、硬件、chunk、precision、solver
+steps 和 latency protocol，不能把 kernel 微基准或不同设置的论文数字
+混成一个结论。

@@ -1,0 +1,150 @@
+# VLA-specific agentic compiler
+
+## Target and compiler boundary
+
+FlowSpec compiles the inference program of Hugging Face LeRobot SmolVLA on one
+RTX 5090. It does not train or alter the policy weights. The agent is a
+bounded compile-time controller: inspect the concrete VLA architecture, form
+compiler candidates, execute them with the same deterministic compiler,
+measure end-to-end latency, reject numerical failures, and choose the next
+candidate from observed feedback.
+
+The distinction from an LLM/VLM compiler is structural. The VLM computes a
+multimodal prefix once per observation. SmolVLA then runs a continuous
+flow-matching action expert repeatedly over a fixed-size action chunk. In the
+current checkpoint the action chunk has 50 tokens, action width 32, expert
+width 720, and 10 solver steps. The timestep embedding is shared across all
+50 action tokens within one solver step; the action latent changes between
+solver steps. This creates a stable action-token GEMM shape and a shared
+timestep branch that ordinary sequence-length tuning does not capture.
+
+## Agent observations and actions
+
+analyze_vla() reads the instantiated model and reports:
+- VLM/expert depth and hidden widths;
+- action chunk, controller horizon, action dimension, and solver steps;
+- camera count, image shapes, patch size, and vision tower shape;
+- actual action-expert linear shapes;
+- available denoise-region profile data.
+
+The candidate generator is restricted to legal plans:
+1. frozen strongest FlowSpec plan;
+2. action-expert small-M GEMM lowering;
+3. shared-timestep/action fusion;
+4. cross-step expert K/V reuse only when the instantiated VLA has cross-attention
+   expert layers and a request-scoped prefix cache;
+5. optional camera-batched vision GEMM only when a measured artifact exists;
+6. grouped-5 capture only after a single candidate has been measured;
+7. action projection collapse;
+8. projection-collapse x action-GEMM interaction, with grouped capture
+   tested only if the combined candidate beats baseline;
+8. a one-kernel collapsed action-suffix Triton op that combines the action
+   affine, shared timestep affine, BF16 rounding boundary, and SiLU.
+
+The critic requires finite output and max_abs_diff <= 0.03, verifies that
+the requested VLA compiler pass actually ran, and compares steady-state
+end-to-end P50. Near ties within 0.5% prefer the simpler plan.
+
+## VLA-specific lowering
+
+### Action-chunk small-M GEMM
+
+After torch.export and the shared-input fusion pass, the FX lowering replaces
+only measured aten.linear nodes whose runtime shape is exactly M=B*C and
+whose (N,K) shape has a measured winner. The Triton kernel uses BF16 inputs
+and outputs with FP32 accumulation. It falls back to stock F.linear for
+other shapes, dtypes, or action-token counts. The patch is applied to the
+exported denoise graph, not to module forward before FakeTensor tracing.
+
+### Shared-timestep/action fusion
+
+The suffix path is [action_token, timestep] -> Linear -> SiLU. The timestep
+is identical for all action tokens in a denoise step. The fused kernel avoids
+the expanded [B,C,2H] concatenation and computes the action projection,
+shared timestep contribution, and SiLU in one kernel.
+
+### Cross-step expert K/V reuse
+
+SmolVLA's VLM prefix is computed once for an observation and then consumed by
+the action expert across all flow-matching denoise steps. In the alternating
+cross-attention layers, the expert-side k_proj and v_proj operate on the same
+prefix K/V every step; only the action queries change. The pass precomputes
+those expert K/V projections once per request and reuses them in subsequent
+cross-attention calls. For 8 cross-attention layers and 10 solver steps, this
+reduces the repeated projection count from 160 to 16 per action chunk (144
+projection calls avoided). The cache lives on that request's DynamicCache,
+so a new observation cannot reuse stale context. The agent prunes the pass for
+models without cross-attention expert layers or without use_cache=True.
+
+The VLA-specific pass is kept separate from generic per-request LICM: the
+expert K/V projections are consumed through the VLA cross-attention path and
+are not represented as ordinary single-user linear chains in the denoise FX
+graph. The cache candidate therefore retains shared-input fusion but removes
+the unrelated generic LICM rewrite.
+
+### Action projection collapse
+
+The adjacent affine maps in the action input path can be composed:
+W_eff = W_time_action @ W_action and
+b_eff = W_time_action @ b_action + b_time. This removes the intermediate
+hidden-width action activation and its per-token hidden-to-hidden projection.
+The shared timestep branch remains one projection per denoise step. The
+transformation is accepted only under the same end-to-end numerical gate.
+
+## Paired end-to-end validation (2026-12-17)
+
+The agent's screening runs selected one VLA-specific plan per batch. These
+selections were then checked in a separate alternating ABBA/BAAB paired
+experiment: five pairs, 40 CUDA-event iterations per measurement, fixed model,
+input and noise, with the frozen strongest FlowSpec plan as the control.
+
+| Batch | Selected VLA plan | Baseline P50 | Candidate P50 | Paired speedup | 95% bootstrap CI |
+|---|---|---:|---:|---:|---:|
+| 1 | action-expert GEMM + action-projection collapse | 16.6085 ms | 16.1505 ms | 2.92% | [2.30%, 3.42%] |
+| 2 | action-expert GEMM + grouped-5 denoising | 23.7245 ms | 22.4685 ms | 5.59% | [5.11%, 6.03%] |
+
+Numerical gate: all candidate outputs finite; maximum absolute error was
+0.017632 for B=1 and 0.014458 for B=2 (threshold 0.03). The candidate and
+baseline execution fingerprints differ. The paired results are archived at
+results/paired_vla_B1_projection_gemm_confirm.json and
+results/paired_vla_B2_projection_gemm_confirm.json.
+
+The B=1 winning interaction composes the adjacent action-input and
+action-time affine maps, removes the intermediate H-wide action activation,
+then applies measured small-M GEMM schedules to the action expert. B=2's
+agent selected the simpler action-expert GEMM plus grouped-5 capture; the
+more complex projection-collapse interaction was inside the 0.5% near-tie
+band and was not preferred. This is batch-aware plan selection, not a
+single fixed pass stack.
+
+These are statistically positive gains over the frozen FlowSpec internal
+baseline. They are NOT yet a claim of beating every published external VLA
+compiler or inference-acceleration SOTA; that requires matched hardware,
+model checkpoint, action chunk, precision, and end-to-end protocol.
+
+### Rejected or unconfirmed branches
+
+- Camera-batched SigLIP GEMMs had strong isolated B=1 kernel results, but the
+  end-to-end vision-only arm did not beat baseline and the combined arm did
+  not add at least 0.5% over action GEMM. The agent therefore prunes vision
+  GEMM from the current search.
+- The action-suffix one-kernel Triton fusion and cross-step expert K/V cache
+  remain experimental. The latter's generic LICM dependency was removed:
+  its VLA runtime cache is now tested independently of generic LICM. The
+  latest paired jobs hit a CUDA process segmentation fault after the baseline
+  arm, before a candidate result was recorded; no performance claim is made.
+- Multi-candidate agentic Slurm runs also showed process segmentation faults
+  after a measured action-GEMM arm. The independent paired validation above
+  completed successfully for both selected plans. The search harness still
+  needs per-candidate process isolation/checkpointing before long search
+  budgets are considered robust.
+
+## Current validation
+
+- scripts/run_tests_inline.py: 180/180 tests passed after the VLA action GEMM
+  FX lowering and the LICM-independent cross-step cache candidate change.
+- Paired validation completed for both batch sizes in Slurm jobs 33066/33067.
+- The selected plans and paired metrics are stored in the two
+  paired_vla_*_projection_gemm_confirm.json artifacts.
+- Cross-step cache follow-up jobs 33074/33075 did not reach candidate
+  measurement because the CUDA process segfaulted after baseline measurement.

@@ -9,7 +9,8 @@ def main():
     baseline=CompilePlan.from_dict(json.loads(Path(os.environ["FLOWSPEC_MANIPULATION_PLAN"]).read_text()))
     proposals=json.loads(Path(os.environ["FLOWSPEC_ARCH_PROPOSALS"]).read_text())
     assert not baseline.validate(), baseline.validate()
-    assert "architecture" not in baseline.execution_dict()
+    assert "architecture" in baseline.execution_dict()
+    assert baseline.execution_dict()["architecture"] == {}
     assert "architecture" not in baseline.to_dict()
     for arm,proposal in proposals.items():
         p=parse_plan(proposal,"ai-full",baseline)
@@ -22,12 +23,33 @@ def main():
     # verified best compiler plan (LICM + fused shared input linears +
     # torch.compile/reduce-overhead + per-unit CUDA graph).
     horizon_best_dict=baseline.to_dict()
-    horizon_best_dict["architecture"]={"executed_horizon":"causal_truncate","executed_horizon_steps":20,"action_qkv_fp32":True,"action_qkv_fp32_layers":[8,9,10,11,12,13,14,15]}
+    horizon_best_dict["architecture"]={
+        "executed_horizon":"causal_truncate",
+        "executed_horizon_steps":20,
+        "executed_horizon_preserve_qkv_shape":True,
+        "action_qkv_fp32_accum":True,
+        "action_qkv_fp32_layers":[8,9,10,11,12,13,14,15],
+    }
     horizon_best=CompilePlan.from_dict(horizon_best_dict)
     assert not horizon_best.validate(), horizon_best.validate()
     assert horizon_best.denoise.compile and horizon_best.denoise.cudagraph
     assert "per_request_licm" in horizon_best.graph_passes
     print("best-plan + causal-horizon legality PASS",flush=True)
+
+    # Executed-horizon slicing is action-suffix-only and must compose with the
+    # strongest compiled prefill/VLM baseline (unlike prefix graph rewrites).
+    final_plan_path=Path(__file__).resolve().parents[1] / "configs" / "final_plans" / "B1.json"
+    if final_plan_path.exists():
+        final_plan=CompilePlan.from_dict(json.loads(final_plan_path.read_text()))
+        final_dict=final_plan.to_dict()
+        final_dict["autotune_pin"]=""
+        final_dict["attention_qk_dtype"]="fp32"
+        final_dict["architecture"]={"executed_horizon":"causal_truncate",
+                                    "executed_horizon_steps":10}
+        composed=CompilePlan.from_dict(final_dict)
+        assert not composed.validate(), composed.validate()
+        assert composed.prefill.compile
+        print("compiled-prefill + causal-horizon composition PASS",flush=True)
 
     for proposal in (
         {"architecture":{"camera_body":"yes"}},
@@ -44,6 +66,8 @@ def main():
         {"architecture":{"finite_step_action":"affine","request_region":"compiled"},
          "prefill":{"compile":False,"vision":"off"},
          "denoise":{"compile":False,"cudagraph":False,"cudagraph_scope":"per-unit"}},
+        {"architecture":{"action_qkv_fp32":True,"action_qkv_fp32_accum":True}},
+        {"architecture":{"executed_horizon_preserve_qkv_shape":True}},
     ):
         try:
             parse_plan(proposal,"ai-full",baseline)

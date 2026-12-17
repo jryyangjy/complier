@@ -149,7 +149,8 @@ def _env_snapshot():
 
 
 @torch.inference_mode()
-def measure(policy, batch, noise, plan, warm=4, iters=30, ref=None):
+def measure(policy, batch, noise, plan, warm=4, iters=30, ref=None,
+            compare_prefix_length=None):
     """One measurement of one plan.
 
     Phase VI Task 0: cleanup is guaranteed via try/finally (a failed measurement
@@ -181,16 +182,35 @@ def measure(policy, batch, noise, plan, warm=4, iters=30, ref=None):
             walls.append(_time.perf_counter() - tw)
             ts.append(s.elapsed_time(e))
         o = out.detach().cpu().float()
+        compare_o, compare_ref = o, ref
+        comparison_scope = "full_chunk"
+        if compare_prefix_length is not None:
+            h = int(compare_prefix_length)
+            if (o.ndim != 3 or ref is None or ref.ndim != 3
+                    or o.shape[1] != h or ref.shape[1] < h
+                    or o.shape[0] != ref.shape[0] or o.shape[2] != ref.shape[2]):
+                raise RuntimeError(
+                    f"executed-prefix shape mismatch: output={tuple(o.shape)}, "
+                    f"reference={tuple(ref.shape) if ref is not None else None}, H={h}")
+            compare_o, compare_ref = o[:, :h], ref[:, :h]
+            comparison_scope = "controller_executed_prefix"
+        elif ref is not None and tuple(o.shape) != tuple(ref.shape):
+            raise RuntimeError(
+                f"full-chunk shape mismatch: output={tuple(o.shape)}, reference={tuple(ref.shape)}")
         xs = sorted(ts)
         return {"p50": round(xs[len(xs) // 2], 3),
                 "p95": round(xs[int(0.95 * len(xs))], 3),
                 "wall_p50_ms": round(statistics.median(walls) * 1000, 3),
                 "finite": bool(torch.isfinite(o).all()),
-                "max_abs_diff": (round(float((o - ref).abs().max()), 6)
-                                 if ref is not None else None),
-                "mae": (round(float((o - ref).abs().mean()), 6)
-                        if ref is not None else None),
+                "max_abs_diff": (round(float((compare_o - compare_ref).abs().max()), 6)
+                                 if compare_ref is not None else None),
+                "mae": (round(float((compare_o - compare_ref).abs().mean()), 6)
+                        if compare_ref is not None else None),
+                "comparison_scope": comparison_scope,
+                "output_shape": list(o.shape),
+                "compared_shape": list(compare_o.shape),
                 "peak_mem_mb": round(torch.cuda.max_memory_allocated() / 1e6, 1),
+                "compiler_report": report,
                 "kernel_tier": plan.kernel_tier,
                 "patched_linears": (report.get("kernel_tier") or {}).get("patched"),
                 "timings": {"install_s": install_s, "first_call_s": first_call_s,

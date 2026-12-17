@@ -1,0 +1,16 @@
+#!/bin/bash
+#SBATCH --job-name=fs_vla_gemm2
+#SBATCH --partition=compute
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=48G
+#SBATCH --gres=gpu:rtx_5090:1
+#SBATCH --time=00:45:00
+#SBATCH --output=/cluster/data/users/yjy/FlowSpec/logs/vla_action_gemm_v2_%j.out
+set -euo pipefail
+source /cluster/home/yjy/FlowSpec/scripts/env.sh
+source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh
+conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
+cd /cluster/home/yjy/FlowSpec
+python benchmarks/vla_action_gemm_v2.py --batch "${VLA_BATCH:-1}"

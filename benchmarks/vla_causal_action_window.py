@@ -64,13 +64,17 @@ def main():
     parser.add_argument("--action-expert-fp32", action="store_true")
     parser.add_argument("--fp32-attention", action="store_true")
     parser.add_argument("--fp32-qkv", action="store_true")
+    parser.add_argument("--fp32-qkv-accum", action="store_true")
+    parser.add_argument("--preserve-qkv-shape", action="store_true")
     parser.add_argument("--fp32-qkv-layers", default="")
     parser.add_argument("--compare-native-qkv", action="store_true")
     parser.add_argument("--exact-vlm-prefix", action="store_true")
     parser.add_argument("--grouped-preheader", choices=("off", "eager", "compiled"), default="off")
     args = parser.parse_args()
-    if args.fp32_qkv_layers and not args.fp32_qkv:
-        raise ValueError("--fp32-qkv-layers requires --fp32-qkv")
+    if args.fp32_qkv and args.fp32_qkv_accum:
+        raise ValueError("--fp32-qkv and --fp32-qkv-accum are mutually exclusive")
+    if args.fp32_qkv_layers and not (args.fp32_qkv or args.fp32_qkv_accum):
+        raise ValueError("--fp32-qkv-layers requires --fp32-qkv or --fp32-qkv-accum")
 
     assert torch.cuda.is_available()
     assert "5090" in torch.cuda.get_device_name(0)
@@ -103,6 +107,9 @@ def main():
         base_arch["action_attention_fp32"] = True
     if args.fp32_qkv:
         base_arch["action_qkv_fp32"] = True
+    if args.fp32_qkv_accum:
+        base_arch["action_qkv_fp32_accum"] = True
+    if args.fp32_qkv or args.fp32_qkv_accum:
         if args.fp32_qkv_layers:
             base_arch["action_qkv_fp32_layers"] = [
                 int(x) for x in args.fp32_qkv_layers.split(",") if x
@@ -164,6 +171,8 @@ def main():
         "action_expert_fp32": args.action_expert_fp32,
         "fp32_attention": args.fp32_attention,
         "fp32_qkv": args.fp32_qkv,
+        "fp32_qkv_accum": args.fp32_qkv_accum,
+        "preserve_qkv_shape": args.preserve_qkv_shape,
         "compare_native_qkv": args.compare_native_qkv,
         "fp32_qkv_layers": (
             [int(x) for x in args.fp32_qkv_layers.split(",") if x]
@@ -172,7 +181,8 @@ def main():
         "exact_vlm_prefix": args.exact_vlm_prefix,
         "grouped_preheader": args.grouped_preheader,
         "action_expert_qkv_dtype": (
-            "mixed" if args.fp32_qkv_layers else
+            "mixed_fp32_accum_bf16_out" if args.fp32_qkv_accum else
+            "mixed_fp32_out" if args.fp32_qkv_layers else
             "torch.float32" if args.fp32_qkv else
             str(model.vlm_with_expert.lm_expert.layers[0].self_attn.q_proj.weight.dtype)
         ),
@@ -194,11 +204,13 @@ def main():
     with torch.inference_mode():
         native_refs = None
         if args.compare_native_qkv:
-            if not args.fp32_qkv:
-                raise ValueError("--compare-native-qkv requires --fp32-qkv")
+            if not (args.fp32_qkv or args.fp32_qkv_accum):
+                raise ValueError("--compare-native-qkv requires --fp32-qkv or --fp32-qkv-accum")
             native_arch = dict(base.architecture)
             native_arch.pop("action_qkv_fp32", None)
+            native_arch.pop("action_qkv_fp32_accum", None)
             native_arch.pop("action_qkv_fp32_layers", None)
+            native_arch.pop("executed_horizon_preserve_qkv_shape", None)
             native_plan_dict = base.to_dict()
             native_plan_dict["architecture"] = native_arch
             native_plan = CompilePlan.from_dict(native_plan_dict)
@@ -282,6 +294,8 @@ def main():
                 **base.architecture,
                 "executed_horizon": "causal_truncate",
                 "executed_horizon_steps": horizon,
+                **({"executed_horizon_preserve_qkv_shape": True}
+                   if args.preserve_qkv_shape else {}),
             }
             plan = CompilePlan.from_dict(plan_dict)
             assert not plan.validate(), plan.validate()

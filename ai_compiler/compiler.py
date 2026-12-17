@@ -923,6 +923,38 @@ def _gemm_node_count(gm):
                if n.op == "call_function" and _GEMM_PAT.search(_opname(n.target)))
 
 
+def _fx_linear_inventory(gm):
+    """Return weight/input shapes for exported linear nodes to audit VLA lowering."""
+    rows = []
+    for n in gm.graph.nodes:
+        if n.op != "call_function" or "linear" not in str(n.target).lower():
+            continue
+        weight_shape = None
+        if len(n.args) > 1 and getattr(n.args[1], "op", None) == "get_attr":
+            try:
+                obj = gm
+                for part in str(n.args[1].target).split("."):
+                    obj = getattr(obj, part)
+                weight_shape = list(obj.shape) if hasattr(obj, "shape") else None
+            except Exception:
+                pass
+        input_shape = None
+        if n.args:
+            meta = getattr(n.args[0], "meta", {})
+            val = meta.get("val")
+            if val is None:
+                val = meta.get("example_value")
+            if val is not None and hasattr(val, "shape"):
+                input_shape = list(val.shape)
+            else:
+                tm = meta.get("tensor_meta")
+                if tm is not None and hasattr(tm, "shape"):
+                    input_shape = list(tm.shape)
+        rows.append({"node": n.name, "target": str(n.target),
+                     "weight_shape": weight_shape, "input_shape": input_shape})
+    return rows
+
+
 def _capture_ir(policy, batch, noise, explicit_pfm=False, capture_out=None):
     """Export one denoise step on the real FX graph; return (gm, prefix_k, prefix_v).
 
@@ -954,6 +986,11 @@ def _capture_ir(policy, batch, noise, explicit_pfm=False, capture_out=None):
     pfm, pkv, x_t, ts = cap["ctx"]
     if capture_out is not None:
         capture_out.update({"pfm": pfm, "pkv": pkv, "x_t": x_t, "ts": ts})
+        # The VLA cross-step cache is attached to this request's DynamicCache
+        # by the prefix-forward wrapper. The FX pass promotes these tensors to
+        # explicit inputs alongside raw prefix K/V; no observation is frozen.
+        capture_out["expert_cross_kv_by_layer"] = dict(
+            getattr(pkv, "_flowspec_expert_cross_kv", {}) or {})
 
     if explicit_pfm:
         class _Step(torch.nn.Module):
@@ -996,7 +1033,9 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         problems = plan.validate()
         if problems:
             raise ValueError("illegal architecture plan: " + "; ".join(problems))
-        noncomposable_architecture = set(architecture) - {"action_attention_fp32", "action_qkv_fp32", "action_qkv_fp32_layers", "executed_horizon", "executed_horizon_steps"}
+        noncomposable_architecture = set(architecture) - {"action_attention_fp32", "action_qkv_fp32", "action_qkv_fp32_accum",
+                   "action_qkv_fp32_layers", "executed_horizon", "executed_horizon_steps",
+                   "executed_horizon_preserve_qkv_shape"}
         if (fuse_prefix_bridge or prune_prefix_abi or hoist_request_condition
                 or extend_licm_transport or grouped_attention != "off"
                 or (grouped_preheader != "off" and noncomposable_architecture)):
@@ -1004,8 +1043,8 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         grouped_preheader = architecture.get("grouped_preheader", grouped_preheader)
     torch._dynamo.reset()
 
-    report = {"source": plan.source, "passes": [], "regions": {},
-              "stale_cache_caveat": False}
+    report = {"source": plan.source, "passes": [], "vla_passes": [],
+              "regions": {}, "stale_cache_caveat": False}
 
     # Task 25z48 (§10.88): enforce the private inductor cache protocol at
     # the unified entry — pinned plans get the fresh private dir established
@@ -1018,6 +1057,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
     orig_denoise = model.denoise_step
     orig_vlmf = model.vlm_with_expert.forward
     orig_embed = model.embed_prefix
+    orig_embed_suffix = model.embed_suffix
     orig_pac = policy.predict_action_chunk   # Task 15: msB wrapper target
     orig_tf32 = torch.backends.cuda.matmul.allow_tf32   # Task 20: fp32 axis
     # Task 24: attention QK^T dtype axis target (bound method, pre-swap)
@@ -1039,6 +1079,7 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         model.denoise_step = orig_denoise
         model.vlm_with_expert.forward = orig_vlmf
         model.embed_prefix = orig_embed
+        model.embed_suffix = orig_embed_suffix
         policy.predict_action_chunk = orig_pac
         torch.backends.cuda.matmul.allow_tf32 = orig_tf32
         model.vlm_with_expert.get_attention_interface = orig_attention_iface
@@ -1074,6 +1115,24 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                 model, plan.kernel_schedule, report, winners=winners)
             report["kernel_tier"] = {"tier": "triton_vision", "mode": "schedule",
                                      "patched": n_patched, "winners": len(winners)}
+        elif plan.kernel_tier in ("triton_vla", "triton_vla_vision"):
+            # Vision modules are compiled with torch.compile, so their tuned
+            # Triton linears are installed before prefill capture. Action
+            # expert linears are deferred until after torch.export + FX fusion.
+            from .vla_kernel_patch import patch_vla_vision_linears
+            n_vision, restore_kernel = patch_vla_vision_linears(
+                model, batch_size=int(noise.shape[0]), report=report)
+            report["kernel_tier"] = {"tier": plan.kernel_tier,
+                                     "patched": n_vision,
+                                     "vision_patched": n_vision,
+                                     "action_fx_patched": 0,
+                                     "deferred_action_to_fx": plan.kernel_tier == "triton_vla"}
+        elif plan.kernel_tier == "triton_vla_action":
+            # Action linears are rewritten on the exported FX graph only.
+            report["kernel_tier"] = {"tier": "triton_vla_action",
+                                     "patched": 0, "vision_patched": 0,
+                                     "action_fx_patched": 0,
+                                     "deferred_action_to_fx": True}
         else:
             report["kernel_tier"] = {"tier": plan.kernel_tier, "patched": 0}
 
@@ -1172,9 +1231,9 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             from .grouped_attention import install_grouped_attention
             report["grouped_attention"] = install_grouped_attention(model, grouped_attention)
 
+        qkv_layers = architecture.get("action_qkv_fp32_layers")
         if architecture.get("action_qkv_fp32", False):
             from .executed_horizon import install_fp32_action_qkv
-            qkv_layers = architecture.get("action_qkv_fp32_layers")
             undo = install_fp32_action_qkv(model, layer_indices=qkv_layers)
             _architecture_cleanups.append(undo)
             selected_count = (
@@ -1182,7 +1241,22 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                 if qkv_layers is None else len(qkv_layers)
             )
             report["action_qkv_fp32"] = {
-                "enabled": True,
+                "enabled": True, "output_dtype": "float32",
+                "layers": list(range(len(model.vlm_with_expert.lm_expert.layers)))
+                    if qkv_layers is None else list(qkv_layers),
+                "modules": 3 * selected_count,
+            }
+        elif architecture.get("action_qkv_fp32_accum", False):
+            from .executed_horizon import install_fp32_action_qkv_accum
+            undo = install_fp32_action_qkv_accum(model, layer_indices=qkv_layers)
+            _architecture_cleanups.append(undo)
+            selected_count = (
+                len(model.vlm_with_expert.lm_expert.layers)
+                if qkv_layers is None else len(qkv_layers)
+            )
+            report["action_qkv_fp32_accum"] = {
+                "enabled": True, "accumulation_dtype": "float32",
+                "output_dtype": "native_bf16",
                 "layers": list(range(len(model.vlm_with_expert.lm_expert.layers)))
                     if qkv_layers is None else list(qkv_layers),
                 "modules": 3 * selected_count,
@@ -1209,9 +1283,39 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             from .executed_horizon import install_executed_horizon
             compute_horizon = architecture.get("executed_horizon_steps")
             report["executed_horizon"], undo = install_executed_horizon(
-                policy, model, horizon=compute_horizon
+                policy, model, horizon=compute_horizon,
+                preserve_qkv_shape=bool(
+                    architecture.get("executed_horizon_preserve_qkv_shape", False))
             )
             _architecture_cleanups.append(undo)
+
+        # VLA semantic rewrites must be installed BEFORE FX export / Dynamo capture.
+        for vla_opt in plan.vla_optimizations:
+            if vla_opt == "action_time_partial_eval":
+                from .vla_passes import install_action_time_partial_eval
+                install_action_time_partial_eval(model, report)
+                _saved_attrs.append((model, "embed_suffix", orig_embed_suffix))
+            elif vla_opt == "action_time_fused_triton":
+                # Defer this rewrite until after torch.export. The FX pass replaces
+                # cat -> action_time_mlp_in -> SiLU with an opaque custom Triton op.
+                pass
+            elif vla_opt == "action_projection_collapse":
+                from .vla_passes import install_action_projection_collapse
+                install_action_projection_collapse(model, report)
+                _saved_attrs.append((model, "embed_suffix", orig_embed_suffix))
+            elif vla_opt == "action_projection_collapse_fused_triton":
+                from .vla_passes import install_action_projection_collapse_fused_triton
+                install_action_projection_collapse_fused_triton(
+                    model, report, batch_size=int(noise.shape[0]))
+                _saved_attrs.append((model, "embed_suffix", orig_embed_suffix))
+            elif vla_opt == "cross_step_expert_kv_cache":
+                # Install after _install_prefill_scope below. That lets the
+                # prefill compiler keep compiling the original VLM forward;
+                # the wrapper then computes expert K/V from the returned,
+                # ownership-safe prefix cache outside the captured prefill graph.
+                pass
+            else:
+                raise RuntimeError(f"unimplemented VLA optimization: {vla_opt}")
 
         # Phase VI Task 6 ordering: when the vision-tower BODY is compiled
         # (plan.prefill.vision in {inductor, cg}), the kernel tier must be applied
@@ -1220,6 +1324,8 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         # torch.compile would invalidate dynamo guards and force recompile /
         # re-capture churn. Without the vision axis the historical order is kept.
         _vision_active = getattr(plan.prefill, "vision", "off") in _VISION_INSTALLABLE
+        if plan.kernel_tier in ("triton_vla", "triton_vla_vision") and not _vision_active:
+            raise RuntimeError("VLA vision GEMM tier requires an installable compiled vision region")
         if _vision_active:
             _apply_kernel_tier()
 
@@ -1227,6 +1333,15 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         _install_prefill_scope(model, plan.prefill, report, _saved_layers,
                                _saved_attrs, batch=batch, noise=noise,
                                policy=policy)
+
+        # Install cross-step VLA expert-K/V reuse AFTER prefill compilation:
+        # precompute from the returned per-request prefix cache outside the
+        # compiled/captured VLM prefill graph, then reuse inside each denoise step.
+        if "cross_step_expert_kv_cache" in plan.vla_optimizations:
+            from .vla_context_cache import install_cross_step_expert_kv_cache
+            undo = install_cross_step_expert_kv_cache(
+                model, report, solver_steps=int(policy.config.num_steps))
+            _architecture_cleanups.append(undo)
 
         # 2a) Phase VI Task 22: cross-camera vision batching (plan axis).
         # Installed AFTER the prefill scope so it wraps whatever embed_prefix
@@ -1246,16 +1361,22 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
         den = plan.denoise
         ctx = {"model": model}
         used_ir = False
+        if plan.kernel_tier in ("triton_vla", "triton_vla_action") and not plan.graph_passes:
+            raise RuntimeError("VLA action GEMM tier requires an exported denoise FX graph")
         if plan.graph_passes:
             licm_plan = "per_request_licm" in plan.graph_passes
             capture_noise = noise
             if (architecture.get("executed_horizon","off") == "causal_truncate"
                     and torch.is_tensor(noise)):
                 capture_noise = noise[:, :int(model.config.chunk_size), :]
-            gm, pk_by, pv_by = _capture_ir(policy, batch, capture_noise,
-                                           explicit_pfm=licm_plan)
+            capture_details = {}
+            gm, pk_by, pv_by = _capture_ir(
+                policy, batch, capture_noise, explicit_pfm=licm_plan,
+                capture_out=capture_details)
             ctx["prefix_k_by_layer"] = pk_by
             ctx["prefix_v_by_layer"] = pv_by
+            ctx["expert_cross_kv_by_layer"] = capture_details.get(
+                "expert_cross_kv_by_layer", {})
             ctx["licm_hoist_chains"] = plan.licm.hoist_chains if licm_plan else True
             ctx["licm_extend_transport"] = bool(extend_licm_transport)
             ctx["licm_prune_prefix_abi"] = bool(prune_prefix_abi)
@@ -1284,6 +1405,20 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                     condition_preheader = torch.compile(condition_preheader, mode="default")
             report["fx_nodes_after"] = len(list(gm.graph.nodes))
             report["fx_gemm_nodes_after"] = _gemm_node_count(gm)
+            if "action_time_fused_triton" in plan.vla_optimizations:
+                from .vla_kernel_patch import apply_action_time_fused_fx
+                apply_action_time_fused_fx(
+                    gm, report, batch_size=int(noise.shape[0]))
+            if plan.kernel_tier in ("triton_vla", "triton_vla_action"):
+                report["fx_linear_inventory"] = _fx_linear_inventory(gm)
+                from .vla_kernel_patch import apply_vla_gemm_fx
+                n_vla = apply_vla_gemm_fx(
+                    gm, batch_size=int(noise.shape[0]),
+                    chunk_size=int(policy.config.chunk_size), report=report)
+                report["kernel_tier"]["action_fx_patched"] = n_vla
+                report["kernel_tier"]["patched"] += n_vla
+                report["kernel_tier"]["winners"] = len(
+                    report.get("vla_fx_gemm", {}).get("winners", {}))
             if "licm" in ctx:
                 # ---- Phase VI Task 1.3: per-request LICM execution ----------------
                 # The compiled loop graph takes explicit per-request inputs; hoisted
@@ -1327,9 +1462,19 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
 
                 def _live_prefix(past_key_values, licm=licm):
                     vals = []
+                    expert_cache = getattr(
+                        past_key_values, "_flowspec_expert_cross_kv", {}) or {}
                     for li, tag in licm["prefix_order"]:
-                        layer = past_key_values.layers[li]
-                        vals.append(layer.keys if tag == "k" else layer.values)
+                        if tag == "k":
+                            vals.append(past_key_values.layers[li].keys)
+                        elif tag == "v":
+                            vals.append(past_key_values.layers[li].values)
+                        elif tag == "expert_k":
+                            vals.append(expert_cache[li][0])
+                        elif tag == "expert_v":
+                            vals.append(expert_cache[li][1])
+                        else:
+                            raise RuntimeError(f"unknown request-prefix input tag: {tag}")
                     return tuple(vals)
 
                 def licm_denoise_step(prefix_pad_masks, past_key_values, x_t, timestep):

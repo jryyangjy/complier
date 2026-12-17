@@ -5,8 +5,61 @@ Inference** — USTC Compiler Course H final project.
 
 We study an application-specific **AI compiler** for the iterative flow-matching
 denoising loop of **SmolVLA** (Hugging Face LeRobot) on a single **NVIDIA RTX 5090**.
-This is a *compiler* project, not a robot-model project: no training, no agentic loop.
-Read **[AGENTS.md](AGENTS.md)** first.
+This is a *compiler* project, not a robot-model project: no VLA training or
+weight updates. The active extension adds a bounded, VLA-specific
+compile-measure-critic agent; it changes compiler plans and generated kernels,
+not the policy's learned parameters. Read **[AGENTS.md](AGENTS.md)** first.
+
+## VLA-specific agentic compiler extension (2026-12-17)
+
+The active compiler agent targets the structure that distinguishes flow-matching
+VLAs from LLM/VLM inference: a fixed visual-language prefix conditions a
+continuous action chunk, and the action expert is re-executed at every Euler
+solver step. For the instantiated SmolVLA checkpoint on RTX 5090, the agent
+reads the actual action chunk, controller horizon, expert width, camera layout,
+and exported FX shapes before proposing compiler plans.
+
+Its VLA-specific transformations are:
+- **Action-chunk small-M GEMM lowering**: per-batch Triton schedules for the
+  repeated action-expert linears at M=B*C, installed after export and
+  shared-input fusion. Other shapes/dtypes fall back to stock F.linear.
+- **Shared-timestep/action fusion**: exploit that one flow-matching timestep
+  vector is broadcast over all action tokens; fuse the action projection,
+  timestep projection, and SiLU without materializing [B,C,2H].
+- **Action projection collapse**: compose the adjacent action-input and
+  action-time affine maps at compile time, preserving the separate shared-time
+  branch. Its interaction with action GEMM lowering is under live evaluation.
+- **Cross-step expert K/V reuse**: in SmolVLA's alternating cross-attention
+  expert layers, the VLM prefix is fixed for an observation while the action
+  expert runs 10 flow-matching steps. Precompute the expert-side K/V projections
+  of that prefix once per request and reuse them across denoise steps. For the
+  current 16-layer / every-2-self-attention layout, this targets 8 cross layers:
+  160 repeated K/V projections become 16 per action chunk (144 avoided). The
+  cache is attached to that request's DynamicCache and is never shared across
+  observations. The agent only enables it when the instantiated model reports
+  cross-attention layers and use_cache=True.
+
+The agent uses the same frozen per-batch FlowSpec plan as its baseline, applies
+a strict max_abs_diff <= 0.03 correctness gate, and only promotes measured
+candidates. No quantization, weight updates, denoising-step skipping, or
+algorithmic action changes are used.
+
+**Pilot end-to-end evidence (single-process repeated medians; not an external
+SOTA claim):**
+
+| Batch | Frozen FlowSpec baseline | Best VLA agent candidate | Change |
+|---|---:|---:|---:|
+| 1 | 17.041 ms | 16.548 ms | 2.89% faster |
+| 2 | 23.734 ms | 22.333 ms | 5.90% faster |
+
+Both selected candidates passed the current numerical gate (B=1 max error
+0.016189; B=2 max error 0.014364). B=1 selects the projection-collapse x GEMM
+interaction; B=2 selects the simpler GEMM x grouped-5 plan because the more
+complex projection-collapse x GEMM x grouped-5 result is within the agent's
+0.5% near-tie band. A one-kernel collapsed action-suffix candidate is under
+a second agentic search. Paired alternating replay is still required before
+final performance claims. See docs/vla_agentic_compiler.md and
+results/agentic_vla_B{1,2}_agentic_current_20261217.json.
 
 ## Current architecture-specialization study (2026-12-16)
 
