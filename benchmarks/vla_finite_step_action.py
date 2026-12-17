@@ -1,9 +1,9 @@
-"""Matched RTX 5090 replay of the finite-step VLA compiler pass.
+"""Matched RTX 5090 replay of the VLA action compiler candidates.
 
-The native arm is the selected strong FlowSpec B1/B2 plan. The candidate adds
-only finite-step action-time partial evaluation. Every arm uses identical
-recorded observations, initial noise, checkpoint, solver steps, and TF32 policy.
-Both full-chunk and controller-consumed-prefix equivalence are reported.
+Arms: frozen FlowSpec plan, action-GEMM support tier, FS-APE alone, and their
+interaction. Every arm uses identical recorded observations, initial noise,
+checkpoint, solver steps, and TF32 policy. Full-chunk and controller-prefix
+equivalence are both reported; plan selection uses host-wall P50.
 """
 import argparse
 import copy
@@ -17,7 +17,6 @@ import torch
 
 from ai_compiler.plan import CompilePlan
 from ai_compiler.compiler import execute_plan
-from ai_compiler.finite_step_action import capture_solver_steps
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
 
 
