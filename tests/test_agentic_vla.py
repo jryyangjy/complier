@@ -321,3 +321,69 @@ def test_agent_explores_projection_collapse_gemm_interaction():
     assert "vla_action_suffix_fused" in names
     assert "vla_action_gemm+projection_collapse+grouped_5" in names
     assert result["best_candidate"] == "vla_action_gemm+projection_collapse+grouped_5"
+
+def test_agent_integrates_scoped_llm_proposal_and_measured_critic():
+    facts = dict(_facts())
+    facts["action_time_mlp"] = {"partial_eval_eligible": False}
+    prompts = []
+
+    def fake_llm(prompt):
+        prompts.append(prompt)
+        return {"vla_optimizations": ["action_time_partial_eval"]}
+
+    agent = VLAAgenticCompiler(facts, _baseline(), planner=fake_llm)
+
+    def evaluator(plan):
+        applied = list(plan.vla_optimizations)
+        report = {"vla_passes": [
+            {"name": name, "legal": True} for name in applied
+        ]}
+        is_llm = bool(applied)
+        return {
+            "p50": 17.0 if is_llm else 20.0,
+            "p95": 18.0 if is_llm else 21.0,
+            "finite": True,
+            "max_abs_diff": 0.001 if is_llm else 0.0,
+            "compiler_report": report,
+        }
+
+    result = agent.run(evaluator, budget=2)
+    assert len(prompts) == 1
+    assert "action_head_euler_fusion" in prompts[0]
+    assert result["planner_status"]["enabled"] is True
+    assert result["planner_status"]["attempted"] is True
+    assert result["planner_status"]["used"] is True
+    assert result["evaluations"][1]["candidate"] == "llm_vla_plan"
+    assert result["evaluations"][1]["correct"] is True
+    assert result["best_candidate"] == "llm_vla_plan"
+
+
+def test_agent_rejects_out_of_scope_llm_plan_and_falls_back_to_structural_candidate():
+    facts = dict(_facts())
+    facts["action_head_euler_fusion_eligible"] = True
+
+    def invalid_llm(_prompt):
+        return {"graph_passes": ["per_request_licm"]}
+
+    agent = VLAAgenticCompiler(facts, _baseline(), planner=invalid_llm)
+
+    def evaluator(plan):
+        report = {"vla_passes": [
+            {"name": name, "legal": True} for name in plan.vla_optimizations
+        ]}
+        return {
+            "p50": 18.0 if plan.vla_optimizations else 20.0,
+            "p95": 19.0 if plan.vla_optimizations else 21.0,
+            "finite": True,
+            "max_abs_diff": 0.001 if plan.vla_optimizations else 0.0,
+            "compiler_report": report,
+        }
+
+    result = agent.run(evaluator, budget=2)
+    assert result["planner_status"]["attempted"] is True
+    assert result["planner_status"]["used"] is False
+    assert "ValueError" in result["planner_status"]["error"]
+    assert [row["candidate"] for row in result["evaluations"]] == [
+        "baseline", "vla_action_head_euler_fusion"
+    ]
+
