@@ -11,7 +11,7 @@ set -Eeuo pipefail
 source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh
 conda activate /cluster/data/users/yjy/FlowSpec/tools/vla_cpp_env
 export PATH="$CONDA_PREFIX/bin:$PATH"
-export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:$LD_LIBRARY_PATH"
+export LD_LIBRARY_PATH="/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/build-cuda:/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/build-cuda/bin:$CONDA_PREFIX/targets/x86_64-linux/lib:$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 BIN=/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/build-cuda/vla-bench
 CKPT=/cluster/data/users/yjy/FlowSpec/checkpoints/smolvla-libero.gguf
 OUT=/cluster/data/users/yjy/FlowSpec/results/vla_cpp_smolvla_5090_20261217.txt
