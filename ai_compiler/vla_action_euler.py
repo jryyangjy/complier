@@ -160,6 +160,8 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
 
     FlowConvention = getattr(modeling_module, "FlowConvention", None)
     if FlowConvention is None:
+        FlowConvention = getattr(modeling_module, "FlowConvention", None)
+    if FlowConvention is None:
         from lerobot.policies.common.flow_matching import FlowConvention
 
     projection = getattr(model, "action_out_proj", None)
