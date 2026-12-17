@@ -865,7 +865,9 @@ class VLAAgenticCompiler:
                 "status": status, "correct": bool(correct),
                 "error": metrics.get("error"),
                 "max_abs_diff": diff, "finite": finite, "p50": p50,
-                "p95": metrics.get("p95"), "mae": metrics.get("mae"),
+                "p95": metrics.get("p95"),
+                "wall_p50_ms": metrics.get("wall_p50_ms"),
+                "mae": metrics.get("mae"),
                 "comparison_scope": metrics.get("comparison_scope", "full_chunk"),
                 "output_shape": metrics.get("output_shape"),
                 "compared_shape": metrics.get("compared_shape"),
@@ -911,6 +913,13 @@ class VLAAgenticCompiler:
             })
         baseline = self._record("baseline")
         valid = [r for r in self.history if r.get("correct") and r.get("p50") is not None]
+        wall_valid = [
+            r for r in self.history
+            if r.get("correct") and r.get("wall_p50_ms") is not None
+        ]
+        wall_best = min(
+            wall_valid, key=lambda row: float(row["wall_p50_ms"])
+        ) if wall_valid else None
         best = self.best
         selection_policy = {
             "near_tie_relative_tolerance": 0.005,
@@ -951,8 +960,11 @@ class VLAAgenticCompiler:
             "decisions": self.decisions,
             "planner_status": self.planner_status,
             "baseline_p50_ms": baseline.get("p50") if baseline else None,
+            "baseline_wall_p50_ms": baseline.get("wall_p50_ms") if baseline else None,
             "best_candidate": best.get("candidate") if best else None,
             "best_p50_ms": best.get("p50") if best else None,
+            "best_wall_candidate": wall_best.get("candidate") if wall_best else None,
+            "best_wall_p50_ms": wall_best.get("wall_p50_ms") if wall_best else None,
             "best_plan": best.get("plan") if best else None,
             "selection_policy": selection_policy,
             "search_wall_s": round(time.perf_counter() - started, 3),
