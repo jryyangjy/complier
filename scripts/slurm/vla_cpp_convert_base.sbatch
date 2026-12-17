@@ -13,7 +13,7 @@ hostname
 source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh
 conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
 export PYTHONUNBUFFERED=1
-export PYTHONPATH="/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/scripts:${PYTHONPATH:-}"
+export PYTHONPATH="/cluster/data/users/yjy/FlowSpec/tools/vla.cpp/scripts:/cluster/data/users/yjy/FlowSpec/tools/llama.cpp-src/gguf-py:${PYTHONPATH:-}"
 
 CKPT="$FLOWSPEC_DATA/checkpoints/smolvla_base"
 OUT="$FLOWSPEC_DATA/checkpoints/vla_cpp/smolvla-base-bf16.gguf"
