@@ -21,6 +21,24 @@ The timing boundary starts after image preprocessing and ends when the complete 
 
 ## Baseline hierarchy
 
+The project contract already defines five PyTorch baselines. Use these exact
+labels in the course report; do not confuse them with `configs/final_plans/B1.json`
+and `B2.json`, where B1/B2 denote batch sizes:
+
+| Label | Baseline definition |
+|---|---|
+| B0 | Official eager SmolVLA `predict_action_chunk` |
+| B1 | Official LeRobot `torch.compile` entrypoint, using the checkpoint's configured compile mode |
+| B2 | TorchInductor `mode="default"` |
+| B3 | TorchInductor `mode="reduce-overhead"` (CUDA Graph path) |
+| B4 | Step-wise compilation: compile one denoise step and loop over the fixed solver steps |
+
+The frozen FlowSpec B1/B2 plans are the strongest in-project compiled
+deliverables for batch sizes one and two; call them **FlowSpec-Batch1** and
+**FlowSpec-Batch2** in plots/tables to avoid colliding with baseline labels B1
+and B2.
+
+
 The paper must distinguish an internal ablation baseline from external systems. The following are the comparison set, not interchangeable labels.
 
 | Baseline | Why it belongs | Fair comparison rule |
@@ -36,9 +54,17 @@ The paper must distinguish an internal ablation baseline from external systems. 
 
 ### Public evidence and limits
 
+The historical [`docs/baseline_report.md`](baseline_report.md) measured the
+older `smolvla_base` checkpoint with three 256×256 camera views and six action
+dimensions. Its eager/Inductor timings are useful historical evidence, but are
+**not numerically comparable** to the current `smolvla_libero` workload (two
+512×512 views, seven task action dimensions, same 50-token/10-step action
+structure). Do not copy those historical values into the current SOTA table.
+
+
 - [VLA-Triage / Where Is VLA Inference Time Spent?](https://arxiv.org/abs/2611.06710) evaluates eager, CUDA graphs, and `torch.compile` across seven VLAs and four GPU families. It specifically reports that whole-call `torch.compile` does not help SmolVLA because image-dependent token selection has a runtime-dependent shape; it compiles the denoising step instead. It also warns that gains measured against unfused attention can overstate gains over a production FlashAttention/SDPA path.
 - [VLA-HWBench](https://arxiv.org/abs/2610.34717) benchmarks 18 VLA models and uses a seven-stage breakdown. Its common observation uses two 256×256 views; its Jetson/AMD results are methodology references, not same-device RTX 5090 results.
-- [vla.cpp](https://github.com/VinRobotics/vla.cpp) supports SmolVLA on CUDA and other backends. Its [RTX 5090 report](https://github.com/VinRobotics/vla.cpp/blob/main/docs/benchmark/rtx-5090.md) lists SmolVLA at two 512px views, 50 actions, and 10 flow steps, but explicitly labels the result as author-reported and not re-measured. We must reproduce it locally before using it as a numerical SOTA claim.
+- [vla.cpp](https://github.com/VinRobotics/vla.cpp) supports SmolVLA on CUDA and other backends. Its [RTX 5090 report](https://github.com/VinRobotics/vla.cpp/blob/main/docs/benchmark/rtx-5090.md) lists SmolVLA at two 512px views, 50 actions, and 10 flow steps, but explicitly labels the result as author-reported and not re-measured. It uses a GGUF conversion: the source checkpoint hash and GGUF quantization must be verified before treating it as a same-precision direct comparison. We must reproduce it locally before using it as a numerical SOTA claim.
 - [ExecuTorch-TensorRT](https://pytorch.org/blog/executorch-tensorrt-pytorch-robot-policies-at-nvidia-tensorrt-speed/) compares SmolVLA, π0.5, and GR00T across eager, `torch.compile`, Torch-TensorRT, ONNX-TensorRT, and ExecuTorch-TensorRT on Jetson Orin Nano and AGX Thor. This establishes a current deployment baseline family; its Jetson numbers must not be compared numerically with our RTX 5090 results.
 - [VLA-Cache (NeurIPS 2025)](https://proceedings.neurips.cc/paper_files/paper/2025/hash/f062da1973ac9ac61fc6d44dd7fa309f-Abstract-Conference.html) reuses static visual-token K/V across adjacent observations and selectively recomputes task-relevant tokens. Its reported up-to-1.7× CUDA speedup is a temporal/closed-loop result, not an action-expert microbenchmark.
 
