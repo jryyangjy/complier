@@ -181,7 +181,7 @@ A same-process agentic screening run on the primary `smolvla_base` checkpoint
 used 5 repeated measurements per candidate, 30 timed iterations per
 measurement, the same fixed input/noise, and full 50-action output comparison:
 
-| Candidate | P50 | Max absolute output error | Decision |
+| Candidate | CUDA-event P50 | Max absolute output error | Decision |
 |---|---:|---:|---|
 | Frozen FlowSpec baseline | 17.092 ms | 0 | Control |
 | Action-chunk GEMM | 16.841 ms | 0.017632 | Faster; retain as supporting kernel |
@@ -192,8 +192,10 @@ FS-APE passed the complete output gate and its compiler report confirmed the
 10-point schedule table was installed. The first screening does **not** show
 a meaningful end-to-end gain from FS-APE alone. The next agent search now
 tests the interaction `action GEMM + FS-APE`, rather than presenting the
-operation-count reduction as a speedup. These screening values are not paired
-ABBA/BAAB confidence-interval results and are not an external SOTA claim.
+operation-count reduction as a speedup. Host-wall P50 was not retained by this first screen; subsequent runs use wall
+P50 for agent selection and keep CUDA-event P50 as a device diagnostic. These
+screening values are not paired ABBA/BAAB confidence-interval results and are
+not an external SOTA claim.
 
 ## Current validation
 
