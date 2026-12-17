@@ -52,6 +52,30 @@ def analyze_vla(policy, profile=None):
     action_linear = model.action_time_mlp_in
     hidden = int(ve.expert_hidden_size)
     action_dim = int(model.action_in_proj.in_features)
+    out_projection = getattr(model, "action_out_proj", None)
+    try:
+        import torch.nn as nn
+        rtc_enabled = bool(model._rtc_enabled()) if callable(
+            getattr(model, "_rtc_enabled", None)) else False
+        rtc_processor = getattr(model, "rtc_processor", None)
+        rtc_debug = bool(
+            rtc_processor is not None
+            and callable(getattr(rtc_processor, "is_debug_enabled", None))
+            and rtc_processor.is_debug_enabled())
+        action_head_euler_eligible = bool(
+            isinstance(out_projection, nn.Linear)
+            and int(out_projection.in_features) == hidden
+            and int(out_projection.out_features) == int(
+                getattr(cfg, "max_action_dim", out_projection.out_features))
+            and not bool(getattr(model, "training", False))
+            and not rtc_enabled and not rtc_debug)
+        action_head_shape = {
+            "hidden_width": int(out_projection.in_features),
+            "action_dim": int(out_projection.out_features),
+        } if isinstance(out_projection, nn.Linear) else None
+    except Exception:
+        action_head_euler_eligible = False
+        action_head_shape = None
     chunk = int(getattr(cfg, "chunk_size", 1))
     raw_controller_horizon = getattr(cfg, "n_action_steps", None)
     controller_horizon = int(raw_controller_horizon if raw_controller_horizon is not None else chunk)
@@ -118,6 +142,8 @@ def analyze_vla(policy, profile=None):
         "unused_action_suffix_tokens": max(0, chunk - controller_horizon),
         "causal_horizon_eligible": 0 < controller_horizon < chunk,
         "action_dim": action_dim,
+        "action_head_euler_fusion_eligible": action_head_euler_eligible,
+        "action_head": action_head_shape,
         "flow_matching_steps": steps,
         "expert_width_multiplier": round(
             hidden / max(1, int(ve.config.text_config.hidden_size)), 4),
@@ -176,6 +202,14 @@ class VLAAgenticCompiler:
             "baseline", base,
             "Frozen FlowSpec strongest per-batch deliverable, including adopted autotune pins.")]
         facts = self.architecture
+
+        if facts.get("action_head_euler_fusion_eligible"):
+            head_d = base.to_dict()
+            head_d["vla_optimizations"] = ["action_head_euler_fusion"]
+            head_p = CompilePlan.from_dict(head_d, source="agentic-vla")
+            candidates.append(Candidate(
+                "vla_action_head_euler_fusion", head_p,
+                "Fuse SmolVLA action_out_proj with the fixed NOISE_AT_ONE Euler update; preserve every solver step and action token."))
 
         # VLA-specific semantic specialization: the controller consumes only
         # H actions from a C-token causal action chunk. Keep the VLM/prefill
@@ -355,6 +389,12 @@ class VLAAgenticCompiler:
     def _next_candidate(self):
         if not self.history:
             return self.by_name.get("baseline"), "Establish same-process VLA baseline."
+
+        head_candidate = self.by_name.get("vla_action_head_euler_fusion")
+        if head_candidate and self._record(head_candidate.name) is None:
+            return head_candidate, (
+                "The instantiated SmolVLA has a terminal action projection followed "
+                "by a fixed Euler residual update; measure the fused compiler epilogue first.")
 
         horizon_candidate = self.by_name.get("vla_executed_horizon")
         if horizon_candidate and self._record("vla_executed_horizon") is None:
