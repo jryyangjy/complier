@@ -242,7 +242,7 @@ def self_test():
     schedule = torch.linspace(1.0, 0.1, steps)
     time_emb = create_sinusoidal_pos_embedding(
         schedule, hidden, 4e-3, 4.0, device=schedule.device
-    )
+    ).to(dtype=action_in.weight.dtype)
     wa, wt = time_in.weight.detach().float().split(hidden, dim=1)
     bi = action_in.bias.detach().float()
     bt = time_in.bias.detach().float()
@@ -258,7 +258,7 @@ def self_test():
         action_emb = action_in(x)
         time = create_sinusoidal_pos_embedding(
             t, hidden, 4e-3, 4.0, device=t.device
-        ).unsqueeze(1).expand_as(action_emb)
+        ).to(dtype=action_emb.dtype).unsqueeze(1).expand_as(action_emb)
         ref = time_out(F.silu(time_in(torch.cat((action_emb, time), dim=-1))))
         out, pad, att = lowered.forward_timestep(x, t)
         torch.testing.assert_close(out, ref, atol=2e-5, rtol=2e-5)
