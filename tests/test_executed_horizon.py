@@ -93,6 +93,29 @@ def test_shape_preserving_cached_self_attention_pads_suffix_after_prefix():
         cleanup()
 
 
+def test_shape_preserving_self_attention_is_fullgraph_traceable():
+    if not hasattr(torch, "compile"):
+        return
+    expert = _Expert()
+    model = SimpleNamespace(vlm_with_expert=expert)
+    query = torch.randn(1, 2, 3, 4)
+    key = torch.randn(1, 7, 2, 4)
+    value = torch.randn(1, 7, 2, 4)
+    mask = torch.tensor([[[1, 1, 1, 1, 1, 1, 0],
+                          [1, 1, 1, 1, 1, 1, 1]]], dtype=torch.bool)
+    cleanup = install_shape_preserving_attention(model, full_chunk=5)
+    try:
+        compiled = torch.compile(
+            expert.forward_attn_layer, backend="eager", fullgraph=True)
+        output = compiled(mask, 1, 4, query, key, value)
+        assert tuple(output.shape) == tuple(query.shape)
+        assert expert.observed["query_shape"] == (1, 5, 3, 4)
+        assert expert.observed["key_shape"] == (1, 10, 2, 4)
+        assert expert.observed["mask_shape"] == (1, 5, 10)
+    finally:
+        cleanup()
+
+
 def test_shape_preserving_cross_attention_pads_queries_but_not_cached_prefix_kv():
     expert = _Expert()
     model = SimpleNamespace(vlm_with_expert=expert)
