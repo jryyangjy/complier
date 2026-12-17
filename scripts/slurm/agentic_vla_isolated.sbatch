@@ -30,6 +30,6 @@ bash -n scripts/slurm/agentic_vla_isolated.sbatch
 "$V" -m pytest -q -p no:cacheprovider   tests/test_agentic_vla.py   tests/test_agentic_vla_isolation.py   tests/test_vla_action_euler.py   tests/test_vla_passes.py \
   tests/test_vla_sota_matched.py
 
-"$V" benchmarks/agentic_vla.py   --batch "${VLA_BATCH:-1}"   --budget "${VLA_BUDGET:-8}"   --iters "${VLA_ITERS:-30}"   --warmup "${VLA_WARMUP:-5}"   --reps "${VLA_REPS:-3}"   --tag "iso_${SLURM_JOB_ID}"   --worker-timeout "${VLA_WORKER_TIMEOUT:-3600}"   --tol "${VLA_TOL:-0.03}"
+"$V" benchmarks/agentic_vla.py   --batch "${VLA_BATCH:-1}"   --budget "${VLA_BUDGET:-10}"   --iters "${VLA_ITERS:-30}"   --warmup "${VLA_WARMUP:-5}"   --reps "${VLA_REPS:-3}"   --tag "iso_${SLURM_JOB_ID}"   --worker-timeout "${VLA_WORKER_TIMEOUT:-3600}"   --tol "${VLA_TOL:-0.03}"
 
 cp "results/agentic_vla_iso_${SLURM_JOB_ID}.json" "$RUN/agentic_vla_isolated.json"
