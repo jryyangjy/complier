@@ -350,7 +350,7 @@ def main():
         agent = VLAAgenticCompiler(architecture_facts, base, planner=llm_planner)
         # Include both VLA-specific action-prefix candidates in every run;
         # otherwise the default budget stops immediately before the main result.
-        agent_result = agent.run(evaluate, budget=7)
+        agent_result = agent.run(evaluate, budget=10)
         result["agent_run"] = {
             "planner_status": agent_result.get("planner_status"),
             "best_candidate": agent_result.get("best_candidate"),
