@@ -49,8 +49,9 @@ one-kernel suffix fusion as later ablations. They are not the main contribution
 and are not promoted without an independent correctness and paired-latency win.
 
 The critic requires finite output and max_abs_diff <= 0.03, verifies that
-the requested VLA compiler pass actually ran, and compares steady-state
-end-to-end P50. Near ties within 0.5% prefer the simpler plan.
+the requested VLA compiler pass actually ran, and selects by steady-state
+host-wall P50. CUDA-event P50 is retained as a device-time diagnostic. Near
+ties within 0.5% prefer the simpler plan.
 
 ## VLA-specific lowering
 
