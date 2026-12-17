@@ -536,9 +536,9 @@ class CompilePlan:
                 if self.denoise.cudagraph_scope!="per-unit":
                     problems.append("finite_step_action currently requires per-unit denoise capture")
                 if (a.get("exact_action")
-                        or a.get("request_region","off")!="off"
+                        or a.get("request_region","off") not in ("off", "exact_layout")
                         or a.get("grouped_preheader","off")!="off"):
-                    problems.append("finite_step_action is exclusive with exact_action, request_region, and grouped_preheader")
+                    problems.append("finite_step_action composes only with request_region=exact_layout, not exact_action, compiled request_region, or grouped_preheader")
             executed_horizon=a.get("executed_horizon","off")
             if executed_horizon not in ("off","causal_truncate"):
                 problems.append("invalid architecture.executed_horizon")
