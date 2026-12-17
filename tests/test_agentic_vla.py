@@ -311,6 +311,10 @@ def test_agent_accepts_finite_step_specialization_only_with_full_chunk_proof():
     assert fsape["correct"] is True
     assert fsape["comparison_scope"] == "full_chunk"
     assert result["best_candidate"] == "vla_finite_step_action"
+    assert result["evaluations"][0]["p50_gpu_ms"] == 18.0
+    assert result["evaluations"][0]["wall_p50_ms"] == 20.0
+    assert result["evaluations"][0]["per_rep_p50_gpu_ms"] == [18.0, 18.1, 17.9]
+    assert snapshots[-1]["best_p50_gpu_ms"] == 17.9
 
 
 def test_agent_rejects_finite_step_specialization_with_prefix_only_proof():
@@ -367,6 +371,20 @@ def test_agent_checkpoints_each_completed_round():
                 "vla_finite_step_action": 18.0,
                 "vla_action_gemm+finite_step_action": 17.0,
             }[candidate.name],
+            "wall_p50_ms": {
+                "baseline": 20.0,
+                "vla_action_gemm": 19.0,
+                "vla_finite_step_action": 18.0,
+                "vla_action_gemm+finite_step_action": 17.0,
+            }[candidate.name],
+            "p50_gpu_ms": {
+                "baseline": 18.0,
+                "vla_action_gemm": 17.0,
+                "vla_finite_step_action": 17.9,
+                "vla_action_gemm+finite_step_action": 16.8,
+            }[candidate.name],
+            "p95_gpu_ms": 19.0,
+            "per_rep_p50_gpu_ms": [18.0, 18.1, 17.9],
             "finite": True,
             "max_abs_diff": 0.0,
             "comparison_scope": "full_chunk",
