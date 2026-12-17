@@ -341,7 +341,18 @@ def main():
             "AEEF_full_loop_incremental_vs_full_loop_percent": (
                 full_loop_baseline["p50_wall_ms"] / full_loop_fused["p50_wall_ms"] - 1.0) * 100.0,
         }
-        result["status"] = "PASS" if result["comparison"]["correctness_gate_pass"] else "FAIL"
+        result["comparison"]["performance_gate_pass"] = bool(
+            result["comparison"]["agent_selected_full_loop_AEEF"]
+            and result["comparison"][
+                "AEEF_full_loop_incremental_vs_full_loop_percent"
+            ] > 0.0
+        )
+        result["status"] = (
+            "PASS" if (
+                result["comparison"]["correctness_gate_pass"]
+                and result["comparison"]["performance_gate_pass"]
+            ) else "FAIL"
+        )
         save()
 
     print(json.dumps({
