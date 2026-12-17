@@ -10,6 +10,14 @@ class _Expert:
     def __init__(self):
         self.observed = {}
 
+    def forward_attn_layer(
+        self, attention_mask, batch_size, head_dim,
+        query_states, key_states, value_states,
+    ):
+        return self.eager_attention_forward(
+            attention_mask, batch_size, head_dim,
+            query_states, key_states, value_states)
+
     def eager_attention_forward(
         self, attention_mask, batch_size, head_dim,
         query_states, key_states, value_states,
@@ -49,6 +57,38 @@ def test_shape_preserving_self_attention_restores_full_horizon_qkv_and_mask():
         assert torch.equal(expert.observed["mask"][:, :2, :2], mask)
         assert not bool(expert.observed["mask"][:, 2:, :].any())
         assert not bool(expert.observed["mask"][:, :, 2:].any())
+    finally:
+        cleanup()
+
+
+def test_shape_preserving_cached_self_attention_pads_suffix_after_prefix():
+    expert = _Expert()
+    model = SimpleNamespace(vlm_with_expert=expert)
+    query = torch.randn(1, 2, 3, 4)
+    key = torch.randn(1, 7, 2, 4)
+    value = torch.randn(1, 7, 2, 4)
+    # Five cached prefix tokens followed by a two-token causal action suffix.
+    mask = torch.tensor([[[1, 1, 1, 1, 1, 1, 0],
+                          [1, 1, 1, 1, 1, 1, 1]]], dtype=torch.bool)
+
+    cleanup = install_shape_preserving_attention(model, full_chunk=5)
+    try:
+        output = expert.forward_attn_layer(mask, 1, 4, query, key, value)
+        assert tuple(output.shape) == tuple(query.shape)
+        assert expert.observed["query_shape"] == (1, 5, 3, 4)
+        assert expert.observed["key_shape"] == (1, 10, 2, 4)
+        assert expert.observed["value_shape"] == (1, 10, 2, 4)
+        assert expert.observed["mask_shape"] == (1, 5, 10)
+        assert torch.equal(expert.observed["query"][:, :2], query)
+        assert torch.equal(expert.observed["key"][:, :5], key[:, :5])
+        assert torch.equal(expert.observed["key"][:, 5:7], key[:, 5:])
+        assert torch.equal(expert.observed["value"][:, :5], value[:, :5])
+        assert torch.equal(expert.observed["value"][:, 5:7], value[:, 5:])
+        assert not bool(expert.observed["key"][:, 7:].any())
+        assert not bool(expert.observed["value"][:, 7:].any())
+        assert torch.equal(expert.observed["mask"][:, :2, :7], mask)
+        assert not bool(expert.observed["mask"][:, :, 7:].any())
+        assert not bool(expert.observed["mask"][:, 2:, :].any())
     finally:
         cleanup()
 
