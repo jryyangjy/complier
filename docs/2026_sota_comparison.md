@@ -129,12 +129,14 @@ caches. The baseline candidate's compiled output is frozen and reused as the
 numerical reference for every later candidate.
 
 The run also records the vla.cpp source commit, executable SHA-256 and GGUF
-SHA-256. The agentic search includes the conservative causal action-prefix
-candidate and two compact variants that shrink attention and QKV to the
-controller-consumed horizon. The correctness critic gates every adoption.
+SHA-256. The 11-candidate agentic search evaluates the conservative causal action-prefix
+candidate, two compact variants that shrink attention and QKV to the
+controller-consumed horizon, the previously validated action-GEMM plus
+action/time projection-collapse interaction, cross-step prefix K/V reuse,
+and the AEEF controls. The correctness critic gates every adoption.
 
-- Target repository commit: `75d9b6205c10800612e2221ec44ed638653868f3`
-- RTX 5090 Slurm job: `33745` (queued for priority at the time of this update)
+- Target repository commit: `a76db889d7726f04b424f5ba1ec0ea78dd2e7a1e`
+- RTX 5090 Slurm job: `33746` (queued for priority at the time of this update)
 - Regression tests before submission: **50 passed, 2 skipped**
 
 No external-SOTA win is claimed until the job finishes and the matched
