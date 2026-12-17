@@ -225,7 +225,7 @@ def time_inference(policy, batch, noise, args, device):
             "max_action_dim": int(policy.config.max_action_dim),
             "image_shapes": {
                 k: list(v.shape) for k, v in batch.items()
-                if torch.is_tensor(v) and v.ndim == 5
+                if torch.is_tensor(v) and v.ndim == 4
             },
             "language_active_tokens_per_sample": (
                 next((v.sum(dim=-1).detach().cpu().tolist()
