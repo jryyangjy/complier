@@ -44,9 +44,24 @@ def build_comparison(cpp_p50s: list[float], agentic: dict,
         row for row in evaluations
         if row.get("correct") and row.get("wall_p50_ms") is not None
     ]
-    best_wall = min(
-        wall_valid, key=lambda row: float(row["wall_p50_ms"])
-    ) if wall_valid else None
+    # vla.cpp's published/runtime benchmark computes the full 50-token chunk.
+    # Compare it only with FlowSpec candidates that also compute the full chunk.
+    # Controller-horizon candidates execute fewer tokens and are reported
+    # separately; they are not used to claim a full-chunk SOTA win.
+    full_chunk_valid = [
+        row for row in wall_valid
+        if row.get("comparison_scope", "full_chunk") == "full_chunk"
+    ]
+    horizon_valid = [
+        row for row in wall_valid
+        if row.get("comparison_scope") == "controller_executed_prefix"
+    ]
+    best_full = min(
+        full_chunk_valid, key=lambda row: float(row["wall_p50_ms"])
+    ) if full_chunk_valid else None
+    best_horizon = min(
+        horizon_valid, key=lambda row: float(row["wall_p50_ms"])
+    ) if horizon_valid else None
 
     cpp_median = sorted(float(x) for x in cpp_p50s)[len(cpp_p50s) // 2]
     batch = provenance.get("batch")
@@ -58,11 +73,12 @@ def build_comparison(cpp_p50s: list[float], agentic: dict,
     )
 
     baseline_wall = baseline.get("wall_p50_ms") if baseline else None
-    best_wall_ms = best_wall.get("wall_p50_ms") if best_wall else None
-    best_correct = bool(best_wall and best_wall.get("correct"))
-    best_speedup = _speedup_percent(cpp_median, best_wall_ms)
+    best_full_ms = best_full.get("wall_p50_ms") if best_full else None
+    best_horizon_ms = best_horizon.get("wall_p50_ms") if best_horizon else None
+    best_full_correct = bool(best_full and best_full.get("correct"))
+    best_speedup = _speedup_percent(cpp_median, best_full_ms)
     baseline_speedup = _speedup_percent(cpp_median, baseline_wall)
-    incremental = _speedup_percent(baseline_wall, best_wall_ms)
+    incremental = _speedup_percent(baseline_wall, best_full_ms)
 
     return {
         "format": "flowspec-vla-cpp-matched-comparison-v1",
@@ -98,27 +114,36 @@ def build_comparison(cpp_p50s: list[float], agentic: dict,
                 "max_abs_diff_vs_eager": baseline.get("max_abs_diff") if baseline else None,
                 "correct": bool(baseline and baseline.get("correct")),
             },
-            "best_wall_candidate": best_wall.get("candidate") if best_wall else None,
-            "best_wall_p50_ms": best_wall_ms,
-            "best_wall_p50_gpu_ms": best_wall.get("p50") if best_wall else None,
-            "best_wall_max_abs_diff_vs_baseline": (
-                best_wall.get("max_abs_diff") if best_wall else None
+            "best_full_chunk_candidate": best_full.get("candidate") if best_full else None,
+            "best_full_chunk_wall_p50_ms": best_full_ms,
+            "best_full_chunk_gpu_p50_ms": best_full.get("p50") if best_full else None,
+            "best_full_chunk_max_abs_diff_vs_baseline": (
+                best_full.get("max_abs_diff") if best_full else None
             ),
-            "best_wall_correct": best_correct,
+            "best_full_chunk_correct": best_full_correct,
+            "best_controller_horizon_candidate": (
+                best_horizon.get("candidate") if best_horizon else None
+            ),
+            "best_controller_horizon_wall_p50_ms": best_horizon_ms,
+            "best_controller_horizon_max_abs_diff_vs_baseline": (
+                best_horizon.get("max_abs_diff") if best_horizon else None
+            ),
             "agent_selected_candidate": agentic.get("best_candidate"),
             "agent_selected_p50_gpu_ms": agentic.get("best_p50_ms"),
         },
         "comparison": {
             "flowspec_baseline_speedup_vs_vla_cpp_percent": baseline_speedup,
-            "flowspec_best_wall_speedup_vs_vla_cpp_percent": best_speedup,
-            "flowspec_incremental_speedup_vs_own_baseline_percent": incremental,
-            "beats_vla_cpp_on_matched_wall_latency": bool(
-                matched and best_correct and best_speedup is not None and best_speedup > 0
+            "flowspec_best_full_chunk_speedup_vs_vla_cpp_percent": best_speedup,
+            "flowspec_incremental_full_chunk_speedup_vs_own_baseline_percent": incremental,
+            "beats_vla_cpp_on_matched_full_chunk_wall_latency": bool(
+                matched and best_full_correct and best_speedup is not None and best_speedup > 0
             ),
+            "controller_horizon_result_excluded_from_full_chunk_sota_claim": True,
         },
         "limitations": [
             "Synthetic engine-only latency; this is not LIBERO closed-loop task success.",
-            "The vla.cpp checkpoint is a GGUF conversion of the same local SmolVLA checkpoint; its weight storage dtype must be reported with the GGUF metadata before making a same-precision claim.",
+            "Controller-horizon candidates execute fewer action tokens than the full-chunk vla.cpp baseline; they are reported separately and excluded from the full-chunk SOTA comparison.",
+            "The vla.cpp checkpoint is a GGUF conversion of the same local SmolVLA checkpoint; weight storage dtype is preserved by the converter but should be checked against the source checkpoint metadata.",
         ],
     }
 
