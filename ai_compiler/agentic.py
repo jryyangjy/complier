@@ -63,16 +63,28 @@ def analyze_vla(policy, profile=None):
             rtc_processor is not None
             and callable(getattr(rtc_processor, "is_debug_enabled", None))
             and rtc_processor.is_debug_enabled())
+        action_head_weight_fp32 = bool(
+            isinstance(out_projection, nn.Linear)
+            and out_projection.weight.dtype == torch.float32
+            and (out_projection.bias is None
+                 or out_projection.bias.dtype == torch.float32)
+        )
         action_head_euler_eligible = bool(
             isinstance(out_projection, nn.Linear)
             and int(out_projection.in_features) == hidden
             and int(out_projection.out_features) == int(
                 getattr(cfg, "max_action_dim", out_projection.out_features))
+            and action_head_weight_fp32
             and not bool(getattr(model, "training", False))
             and not rtc_enabled and not rtc_debug)
         action_head_shape = {
             "hidden_width": int(out_projection.in_features),
             "action_dim": int(out_projection.out_features),
+            "weight_dtype": str(out_projection.weight.dtype),
+            "bias_dtype": (
+                str(out_projection.bias.dtype) if out_projection.bias is not None else None
+            ),
+            "fp32_kernel_eligible": action_head_weight_fp32,
         } if isinstance(out_projection, nn.Linear) else None
     except Exception:
         action_head_euler_eligible = False
