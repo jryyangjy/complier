@@ -91,7 +91,9 @@ def capture_solver_steps(policy, model, batch, noise):
     return captured
 
 
-def install_finite_step_action(model, captured_steps, max_abs_tolerance=0.03):
+def install_finite_step_action(
+    model, captured_steps, max_abs_tolerance=0.03, mode="affine"
+):
     """Install the step-indexed action affine lowering and return (stats, undo)."""
     from lerobot.policies.smolvla.modeling_smolvla import create_sinusoidal_pos_embedding
 
@@ -120,25 +122,45 @@ def install_finite_step_action(model, captured_steps, max_abs_tolerance=0.03):
         raise ValueError("action and time projections must have the same dtype")
 
     dtype = action_in.weight.dtype
-    wa, wt = time_in.weight.detach().float().split(h, dim=1)
-    wi = action_in.weight.detach().float()
-    bi = (action_in.bias.detach().float() if action_in.bias is not None
-          else torch.zeros(h, device=wi.device, dtype=torch.float32))
-    bt = (time_in.bias.detach().float() if time_in.bias is not None
-          else torch.zeros(h, device=wi.device, dtype=torch.float32))
+    if mode not in ("affine", "time_branch"):
+        raise ValueError(f"unsupported finite-step action mode: {mode}")
 
     time_emb = create_sinusoidal_pos_embedding(
         schedule, h, model.config.min_period, model.config.max_period,
         device=schedule.device,
     ).to(dtype=dtype)
 
-    # The time-dependent half is evaluated once for each fixed Euler step.
-    # The dynamic action path becomes a single narrow affine projection.
-    weight = (wa @ wi).to(dtype).contiguous()
-    bias_table = (F.linear(time_emb.float(), wt, bt) + wa @ bi).to(dtype).contiguous()
-    lowered = FiniteStepActionAffine(
-        weight, bias_table, time_out, steps, model.config.chunk_size
-    )
+    if mode == "affine":
+        # Legacy fully composed action projection; retained as an ablation.
+        wa, wt = time_in.weight.detach().float().split(h, dim=1)
+        wi = action_in.weight.detach().float()
+        bi = (action_in.bias.detach().float() if action_in.bias is not None
+              else torch.zeros(h, device=wi.device, dtype=torch.float32))
+        bt = (time_in.bias.detach().float() if time_in.bias is not None
+              else torch.zeros(h, device=wi.device, dtype=torch.float32))
+        weight = (wa @ wi).to(dtype).contiguous()
+        bias_table = (F.linear(time_emb.float(), wt, bt) + wa @ bi).to(dtype).contiguous()
+        lowered = FiniteStepActionAffine(
+            time_out, steps, model.config.chunk_size,
+            mode="affine", weight=weight, bias_table=bias_table,
+        )
+        static_precompute_macs = steps * 2 * h * h
+        time_table_bytes = int(bias_table.numel() * bias_table.element_size())
+    else:
+        # FS-APE time-branch hoisting: retain the original dynamic action
+        # projections and their rounding boundaries. Precompute only W_t phi(t_k);
+        # the time branch is then broadcast over all C action tokens.
+        action_weight = time_in.weight.detach()[:, :h].contiguous()
+        time_weight = time_in.weight.detach()[:, h:].contiguous()
+        time_table = F.linear(time_emb, time_weight, None).detach().contiguous()
+        bias = time_in.bias.detach().clone() if time_in.bias is not None else None
+        lowered = FiniteStepActionAffine(
+            time_out, steps, model.config.chunk_size,
+            mode="time_branch", action_in=action_in,
+            action_weight=action_weight, time_table=time_table, bias=bias,
+        )
+        static_precompute_macs = steps * h * h
+        time_table_bytes = int(time_table.numel() * time_table.element_size())
 
     original_sample = model.sample_actions
     original_step = model.denoise_step
@@ -212,9 +234,15 @@ def install_finite_step_action(model, captured_steps, max_abs_tolerance=0.03):
 
     chunk = int(model.config.chunk_size)
     old_macs = chunk * (action_dim * h + 2 * h * h)
-    new_macs = chunk * action_dim * h
+    if mode == "affine":
+        new_macs = chunk * action_dim * h
+    else:
+        new_macs = chunk * (action_dim * h + h * h)
     stats = {
         "method": "finite_step_action_time_partial_evaluation",
+        "mode": mode,
+        "action_projection_composed": mode == "affine",
+        "time_branch_precomputed": mode == "time_branch",
         "steps": steps,
         "schedule": schedule.tolist(),
         "action_dim": action_dim,
@@ -228,7 +256,8 @@ def install_finite_step_action(model, captured_steps, max_abs_tolerance=0.03):
         "affine_macs_before_per_step": old_macs,
         "affine_macs_after_per_step": new_macs,
         "affine_macs_saved_per_chunk": steps * (old_macs - new_macs),
-        "bias_table_bytes": bias_table.numel() * bias_table.element_size(),
+        "static_precompute_macs": static_precompute_macs,
+        "time_table_bytes": time_table_bytes,
     }
 
     def cleanup():
