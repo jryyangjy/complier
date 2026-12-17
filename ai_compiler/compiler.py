@@ -1588,10 +1588,13 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             from .vision_static import install_static_camera_graph
             report["camera_graph"], undo = install_static_camera_graph(model, "body")
             _architecture_cleanups.append(undo)
-        if architecture.get("finite_step_action","off") == "affine":
+        finite_step_mode = architecture.get("finite_step_action", "off")
+        if finite_step_mode != "off":
             from .finite_step_action import capture_solver_steps, install_finite_step_action
             captured_steps = capture_solver_steps(policy, model, batch, noise)
-            report["finite_step_action"], undo = install_finite_step_action(model, captured_steps)
+            report["finite_step_action"], undo = install_finite_step_action(
+                model, captured_steps, mode=finite_step_mode
+            )
             _architecture_cleanups.append(undo)
         if architecture.get("exact_action"):
             from .exact_prefix_graph import install_exact_action_graph
