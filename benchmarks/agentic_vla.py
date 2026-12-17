@@ -66,7 +66,7 @@ def main():
     architecture["checkpoint_name"] = checkpoint_name
     image_inputs = {
         key: value for key, value in batch.items()
-        if torch.is_tensor(value) and value.ndim == 5
+        if torch.is_tensor(value) and value.ndim == 4
     }
     architecture["runtime_input"] = {
         "image_tensors": {key: list(value.shape) for key, value in image_inputs.items()},
