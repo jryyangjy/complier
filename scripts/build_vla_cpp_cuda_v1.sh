@@ -5,7 +5,7 @@ set -Eeuo pipefail
 CODE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$CODE_ROOT/scripts/env.sh"
 source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh
-conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
+conda activate /cluster/data/users/yjy/FlowSpec/tools/vla_cpp_env
 
 CUDA_ENV=/cluster/data/users/yjy/FlowSpec/tools/vla_cpp_env
 VLA_SRC=/cluster/data/users/yjy/FlowSpec/artifacts/external_vla_cpp/source
@@ -16,6 +16,7 @@ export PATH="$CUDA_ENV/bin:$PATH"
 export CC="$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-gcc"
 export CXX="$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-g++"
 export NVCC_PREPEND_FLAGS="-ccbin=$CXX"
+export CMAKE_MAKE_PROGRAM="$CUDA_ENV/bin/ninja"
 
 test -x "$CUDA_ENV/bin/nvcc"
 test -f "$VLA_SRC/CMakeLists.txt"
@@ -26,7 +27,8 @@ test -f "$LLAMA_SRC/ggml/src/ggml-cuda/ggml-cuda.cu"
 python "$VLA_SRC/scripts/patch_ggml_cuda_ext_hook.py" "$LLAMA_SRC"
 grep -q "vla.cpp: CUDA extension hook" "$LLAMA_SRC/ggml/src/ggml-cuda/ggml-cuda.cu"
 
-cmake -S "$VLA_SRC" -B "$BUILD" \
+cmake -S "$VLA_SRC" -B "$BUILD" -G Ninja \
+  -DCMAKE_MAKE_PROGRAM="$CMAKE_MAKE_PROGRAM" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER="$CC" \
   -DCMAKE_CXX_COMPILER="$CXX" \
