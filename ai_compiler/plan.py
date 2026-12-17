@@ -487,14 +487,15 @@ class CompilePlan:
             problems.append(f"kernel_schedule.num_stages={ks.num_stages} must be in [1,8]")
         a = self.architecture
         if a:
-            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action","executed_horizon", "executed_horizon_steps","executed_horizon_preserve_qkv_shape",
+            allowed={"prefix_graph","camera_body","grouped_preheader","exact_action","request_region","finite_step_action","executed_horizon", "executed_horizon_steps","executed_horizon_preserve_qkv_shape","executed_horizon_preserve_attention_shape",
                        "action_attention_fp32","action_qkv_fp32",
                        "action_qkv_fp32_accum","action_qkv_fp32_layers"}
             if set(a)-allowed:
                 problems.append(f"unknown architecture keys: {sorted(set(a)-allowed)}")
             for k in ("prefix_graph","camera_body","exact_action","action_attention_fp32",
                       "action_qkv_fp32","action_qkv_fp32_accum",
-                      "executed_horizon_preserve_qkv_shape"):
+                      "executed_horizon_preserve_qkv_shape",
+                      "executed_horizon_preserve_attention_shape"):
                 if k in a and type(a[k]) is not bool:
                     problems.append(f"architecture.{k} must be bool")
             if a.get("action_attention_fp32") and self.attention_qk_dtype != "fp32":
@@ -550,6 +551,11 @@ class CompilePlan:
                     problems.append("executed_horizon_steps requires executed_horizon=causal_truncate")
             if a.get("executed_horizon_preserve_qkv_shape") and executed_horizon != "causal_truncate":
                 problems.append("executed_horizon_preserve_qkv_shape requires executed_horizon=causal_truncate")
+            if a.get("executed_horizon_preserve_attention_shape") and executed_horizon != "causal_truncate":
+                problems.append("executed_horizon_preserve_attention_shape requires executed_horizon=causal_truncate")
+            if (a.get("executed_horizon_preserve_attention_shape")
+                    and not a.get("executed_horizon_preserve_qkv_shape")):
+                problems.append("executed_horizon_preserve_attention_shape requires executed_horizon_preserve_qkv_shape")
             if executed_horizon=="causal_truncate":
                 if (self.denoise.cudagraph_scope!="per-unit"
                         or self.attention_qk_dtype!="fp32"):
