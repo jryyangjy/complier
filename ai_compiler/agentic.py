@@ -678,6 +678,11 @@ class VLAAgenticCompiler:
                         applied and cache_report.get("enabled")
                         and cache_report.get("runtime_populated")
                         and int(cache_report.get("n_cached_layers", 0)) > 0)
+                if (expected_pass == "action_head_euler_fusion"
+                        and candidate.plan.denoise.cudagraph_scope in (
+                            "grouped", "full-loop", "full-chunk")):
+                    head_report = compiler_report.get("action_head_euler_fusion") or {}
+                    applied = bool(applied and head_report.get("custom_op_captured"))
                 correct = correct and applied
                 if not applied and status == "measured":
                     status = "pass_not_observed"
@@ -711,6 +716,7 @@ class VLAAgenticCompiler:
                     "executed_horizon": compiler_report.get("executed_horizon"),
                     "action_qkv_fp32_accum": compiler_report.get("action_qkv_fp32_accum"),
                     "mark_step_begin": compiler_report.get("mark_step_begin"),
+                    "action_head_euler_fusion": compiler_report.get("action_head_euler_fusion"),
                 }),
                 "plan": candidate.plan.to_dict(),
                 "execution_fingerprint": candidate.plan.execution_fingerprint(),
