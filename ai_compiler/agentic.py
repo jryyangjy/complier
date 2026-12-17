@@ -666,13 +666,30 @@ class VLAAgenticCompiler:
                     f"Measure {name}: future action tokens are causally irrelevant "
                     "to the controller-consumed prefix; the numerical critic decides adoption.")
 
-        # The two main VLA compiler mechanisms are evaluated before generic
-        # GEMM/temporal tuning or the lower-yield Euler-fusion ablation.
-        for name in ("vla_action_gemm", "cross_step_expert_kv_cache"):
-            candidate = self.by_name.get(name)
-            if candidate and self._record(name) is None:
-                return candidate, (
-                    f"Measure {name} independently against the frozen same-batch baseline.")
+        # Reproduce the strongest previously paired FlowSpec interaction
+        # early: action-expert GEMM lowering plus the VLA action/time affine
+        # collapse. It must pass the same frozen-baseline critic.
+        action_gemm = self.by_name.get("vla_action_gemm")
+        if action_gemm and self._record("vla_action_gemm") is None:
+            return action_gemm, (
+                "Measure the VLA action-expert small-M GEMM lowering independently.")
+        base = self._record("baseline")
+        action_row = self._record("vla_action_gemm")
+        known_interaction = self.by_name.get("vla_action_gemm+projection_collapse")
+        if (known_interaction and self._record(known_interaction.name) is None
+                and base and base.get("correct")
+                and action_row and action_row.get("correct")
+                and action_row.get("p50") is not None
+                and base.get("p50") is not None
+                and action_row["p50"] < base["p50"] * 0.995):
+            return known_interaction, (
+                "Cross the measured VLA action-GEMM lowering with the previously "
+                "validated action/time projection-collapse rewrite.")
+
+        cache_candidate = self.by_name.get("cross_step_expert_kv_cache")
+        if cache_candidate and self._record(cache_candidate.name) is None:
+            return cache_candidate, (
+                "Measure exact request-scoped expert prefix K/V reuse independently.")
 
         cache_row = self._record("cross_step_expert_kv_cache")
         if cache_row and cache_row.get("correct"):
