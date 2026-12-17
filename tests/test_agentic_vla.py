@@ -72,7 +72,7 @@ def test_agent_feedback_changes_next_action():
     }
     def evaluator(plan):
         name = next(c.name for c in agent.candidates
-                    if c.plan.execution_fingerprint() == plan.execution_fingerprint())
+                    if c.plan is plan)
         p50, diff = synthetic[name]
         report = {"vla_passes": [
             {"name": opt, "legal": True} for opt in plan.vla_optimizations],
@@ -180,7 +180,7 @@ def test_agent_measures_cross_step_cache_and_its_action_gemm_interaction():
 
     def evaluator(plan):
         candidate = next(c for c in agent.candidates
-                         if c.plan.execution_fingerprint() == plan.execution_fingerprint())
+                         if c.plan is plan)
         report = {
             "vla_passes": [{"name": name, "legal": True}
                            for name in plan.vla_optimizations],
@@ -235,7 +235,7 @@ def test_agent_prefers_simpler_plan_within_noise_band():
     }
     def evaluator(plan):
         name = next(c.name for c in agent.candidates
-                    if c.plan.execution_fingerprint() == plan.execution_fingerprint())
+                    if c.plan is plan)
         report = {"vla_passes": [
             {"name": opt, "legal": True} for opt in plan.vla_optimizations],
             "kernel_tier": {"patched": 1 if plan.kernel_tier.startswith("triton_vla") else 0}}
@@ -314,7 +314,7 @@ def test_agent_explores_projection_collapse_gemm_interaction():
     }
     def evaluator(plan):
         candidate = next(c for c in agent.candidates
-                         if c.plan.execution_fingerprint() == plan.execution_fingerprint())
+                         if c.plan is plan)
         p50, diff = values[candidate.name]
         report = {
             "vla_passes": [{"name": name, "legal": True}
@@ -340,7 +340,7 @@ def test_agent_accepts_finite_step_specialization_only_with_full_chunk_proof():
 
     def evaluator(plan):
         candidate = next(c for c in agent.candidates
-                         if c.plan.execution_fingerprint() == plan.execution_fingerprint())
+                         if c.plan is plan)
         report = {
             "vla_passes": [],
             "kernel_tier": {"patched": 1 if plan.kernel_tier.startswith("triton_vla") else 0},
@@ -376,7 +376,7 @@ def test_agent_rejects_finite_step_specialization_with_prefix_only_proof():
 
     def evaluator(plan):
         candidate = next(c for c in agent.candidates
-                         if c.plan.execution_fingerprint() == plan.execution_fingerprint())
+                         if c.plan is plan)
         report = {"vla_passes": [], "kernel_tier": {"patched": 1}}
         scope = "full_chunk"
         if candidate.name == "vla_finite_step_action":
