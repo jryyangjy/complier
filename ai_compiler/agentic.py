@@ -606,42 +606,78 @@ class VLAAgenticCompiler:
                 "Evaluate the scoped LLM proposal against the measured same-process baseline; "
                 "the deterministic critic still owns legality, numerical correctness and adoption.")
 
+        horizon_candidates = sorted(
+            [
+                c for c in self.candidates
+                if (c.name == "vla_executed_horizon"
+                    or c.name.startswith("vla_executed_horizon_H"))
+            ],
+            key=lambda c: int(c.plan.architecture.get(
+                "executed_horizon_steps", 0)),
+        )
+        # Adaptive precision search: start with the controller prefix. Only
+        # widen to H16/H20 if the preceding candidate fails the strict gate.
+        for index, candidate in enumerate(horizon_candidates):
+            if self._record(candidate.name) is None:
+                if index == 0:
+                    return candidate, (
+                        "Test the minimum causal action prefix with full-shape "
+                        "attention and the strict consumed-prefix correctness gate.")
+                previous = self._record(horizon_candidates[index - 1].name)
+                if previous is not None and not previous.get("correct"):
+                    return candidate, (
+                        "The smaller causal prefix missed numerical equivalence; "
+                        "widen the executed action tile while retaining the same controller prefix.")
+                break
+
+        # The two main VLA compiler mechanisms are evaluated before generic
+        # GEMM/temporal tuning or the lower-yield Euler-fusion ablation.
+        for name in ("vla_action_gemm", "cross_step_expert_kv_cache"):
+            candidate = self.by_name.get(name)
+            if candidate and self._record(name) is None:
+                return candidate, (
+                    f"Measure {name} independently against the frozen same-batch baseline.")
+
+        cache_row = self._record("cross_step_expert_kv_cache")
+        if cache_row and cache_row.get("correct"):
+            for horizon_candidate in horizon_candidates:
+                horizon_row = self._record(horizon_candidate.name)
+                if horizon_row and horizon_row.get("correct"):
+                    compute_horizon = int(
+                        horizon_candidate.plan.architecture["executed_horizon_steps"])
+                    cache_name = (
+                        "vla_executed_horizon+cross_step_expert_kv_cache"
+                        if horizon_candidate.name == "vla_executed_horizon"
+                        else f"{horizon_candidate.name}+cross_step_expert_kv_cache")
+                    cache_candidate = self.by_name.get(cache_name)
+                    if cache_candidate and self._record(cache_name) is None:
+                        return cache_candidate, (
+                            f"Compose the verified H={compute_horizon} causal prefix "
+                            "with exact cross-denoise prefix K/V reuse.")
+                    break
+
+        # Keep AEEF and full-loop Euler as secondary ablations. They must not
+        # consume the search budget before the causal-prefix/cache contribution.
         head_candidate = self.by_name.get("vla_action_head_euler_fusion")
         if head_candidate and self._record(head_candidate.name) is None:
             return head_candidate, (
-                "The instantiated SmolVLA has a terminal action projection followed "
-                "by a fixed Euler residual update; measure the fused compiler epilogue first.")
+                "Measure the terminal action-projection/Euler epilogue as a secondary VLA ablation.")
 
         for name in ("vla_full_loop_euler",
                      "vla_action_head_euler_fusion_full_loop"):
             candidate = self.by_name.get(name)
             if candidate and self._record(candidate.name) is None:
                 return candidate, (
-                    "Compare the full-loop CUDA-graph solver against the same-scope "
-                    "baseline, then measure AEEF inside that graph.")
+                    "Compare the full-loop CUDA-graph solver and its fused epilogue "
+                    "against the same-scope baseline.")
 
-        horizon_candidate = self.by_name.get("vla_executed_horizon")
-        if horizon_candidate and self._record("vla_executed_horizon") is None:
-            return horizon_candidate, "The controller consumes only a causal prefix; test action-horizon specialization before kernel-level tuning."
         horizon_fused = self.by_name.get("vla_executed_horizon_AEEF")
-        if horizon_fused and self._record("vla_executed_horizon_AEEF") is None:
-            return horizon_fused, "Test the measured causal action prefix together with the fused action-head/Euler epilogue in a single full-loop replay."
+        if horizon_fused and self._record(horizon_fused.name) is None:
+            return horizon_fused, (
+                "Measure causal-prefix execution with the action-head/Euler epilogue "
+                "only after the standalone prefix and cache mechanisms.")
 
-        horizon_cache = self.by_name.get(
-            "vla_executed_horizon+cross_step_expert_kv_cache")
-        if horizon_cache and self._record(horizon_cache.name) is None:
-            horizon_row = self._record("vla_executed_horizon")
-            cache_row = self._record("cross_step_expert_kv_cache")
-            if (horizon_row and horizon_row.get("correct")
-                    and cache_row and cache_row.get("correct")):
-                return horizon_cache, (
-                    "Both causal-prefix execution and exact cross-denoise prefix K/V "
-                    "reuse passed independently; measure their VLA-specific interaction "
-                    "against a full-chunk reference with the same cache.")
-
-        # Measure each architecture-matched VLA kernel component separately.
-        for name in ("vla_action_gemm", "cross_step_expert_kv_cache",
-                     "vla_action_time_fused", "vla_vision_gemm",
+        for name in ("vla_action_time_fused", "vla_vision_gemm",
                      "vla_combined_gemm"):
             candidate = self.by_name.get(name)
             if candidate and self._record(name) is None:
