@@ -223,6 +223,18 @@ class VLAAgenticCompiler:
         facts = self.architecture
         steps = int(facts.get("flow_matching_steps", 0))
         action_time = facts.get("action_time_mlp") or {}
+        if action_time.get("shared_timestep_per_action_chunk"):
+            fused_time_dict = action_plan.to_dict()
+            fused_time_dict["vla_optimizations"] = ["action_time_fused_triton"]
+            fused_time_plan = CompilePlan.from_dict(
+                fused_time_dict, source="agentic-vla"
+            )
+            candidates.append(Candidate(
+                "vla_action_time_fused", fused_time_plan,
+                "Fuse the shared-timestep action-time projection and SiLU into one "
+                "tuned Triton kernel, retaining action-GEMM lowering for the "
+                "remaining action-expert linears."
+            ))
         if action_time.get("partial_eval_eligible"):
             fsape_dict = base.to_dict()
             fsape_arch = dict(fsape_dict.get("architecture") or {})
@@ -299,6 +311,7 @@ class VLAAgenticCompiler:
         # action-GEMM lowering. Never truncate the action chunk or remove steps.
         for name in (
             "vla_action_gemm",
+            "vla_action_time_fused",
             "vla_finite_step_action",
             "vla_action_gemm+finite_step_action",
             "cross_step_expert_kv_cache",
@@ -430,6 +443,21 @@ class VLAAgenticCompiler:
                         applied and cache_report.get("enabled")
                         and cache_report.get("runtime_populated")
                         and int(cache_report.get("n_cached_layers", 0)) > 0)
+                correct = correct and applied
+                if not applied and status == "measured":
+                    status = "pass_not_observed"
+            if "action_time_fused_triton" in candidate.plan.vla_optimizations:
+                fused_time = compiler_report.get("vla_action_time_fused") or {}
+                fused_patches = fused_time.get("patched") or []
+                tuning = fused_time.get("tuning") or {}
+                expected_batch = int(self.architecture.get("batch_size", -1))
+                applied = bool(
+                    int(fused_time.get("n_patched", 0)) > 0
+                    and tuning.get("used") is True
+                    and int(fused_time.get("batch_size", -2)) == expected_batch
+                    and fused_patches
+                    and all(p.get("shared_time_proven_by_export") for p in fused_patches)
+                )
                 correct = correct and applied
                 if not applied and status == "measured":
                     status = "pass_not_observed"
