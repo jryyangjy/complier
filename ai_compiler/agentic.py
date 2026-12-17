@@ -220,6 +220,33 @@ class VLAAgenticCompiler:
                 "vla_action_head_euler_fusion", head_p,
                 "Fuse the SmolVLA action projection into the fixed NOISE_AT_ONE Euler epilogue and hoist its shared timestep schedule; preserve all solver steps and all 50 action tokens."))
 
+            # Full-loop capture moves the Triton epilogue into the same CUDA
+            # graph as all 10 dependent denoise steps. A per-unit pin table is
+            # not valid for this different capture scope, so do not reuse it.
+            if (base.denoise.compile
+                    and base.denoise.mode in ("reduce-overhead", "max-autotune")):
+                loop_d = base.to_dict()
+                loop_d["autotune_pin"] = ""
+                loop_d["denoise"]["cudagraph_scope"] = "full-loop"
+                loop_d["denoise"]["granularity"] = int(
+                    facts.get("flow_matching_steps", 0) or 1)
+                loop_d["denoise"]["cudagraph"] = True
+                loop_p = CompilePlan.from_dict(loop_d, source="agentic-vla")
+                if not loop_p.validate():
+                    candidates.append(Candidate(
+                        "vla_full_loop_euler", loop_p,
+                        "Capture the complete fixed-step SmolVLA Euler dependency chain in one CUDA graph; retain the original action projection and update arithmetic."))
+
+                    loop_fused_d = loop_p.to_dict()
+                    loop_fused_d["vla_optimizations"] = ["action_head_euler_fusion"]
+                    loop_fused_p = CompilePlan.from_dict(
+                        loop_fused_d, source="agentic-vla")
+                    if not loop_fused_p.validate():
+                        candidates.append(Candidate(
+                            "vla_action_head_euler_fusion_full_loop",
+                            loop_fused_p,
+                            "Place the fused action projection/Euler Triton custom op inside the captured full-loop graph, eliminating the separate velocity/update materializations and host launches."))
+
         # VLA-specific semantic specialization: the controller consumes only
         # H actions from a C-token causal action chunk. Keep the VLM/prefill
         # stack from the strongest plan; specialize only the action suffix.
@@ -509,6 +536,14 @@ class VLAAgenticCompiler:
             return head_candidate, (
                 "The instantiated SmolVLA has a terminal action projection followed "
                 "by a fixed Euler residual update; measure the fused compiler epilogue first.")
+
+        for name in ("vla_full_loop_euler",
+                     "vla_action_head_euler_fusion_full_loop"):
+            candidate = self.by_name.get(name)
+            if candidate and self._record(candidate.name) is None:
+                return candidate, (
+                    "Compare the full-loop CUDA-graph solver against the same-scope "
+                    "baseline, then measure AEEF inside that graph.")
 
         horizon_candidate = self.by_name.get("vla_executed_horizon")
         if horizon_candidate and self._record("vla_executed_horizon") is None:
