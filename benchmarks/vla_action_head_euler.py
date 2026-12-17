@@ -1,9 +1,10 @@
-"""Paired recorded-LIBERO benchmark for SmolVLA action-head/Euler fusion.
+"""Paired 301-sample SmolVLA AEEF benchmark.
 
-Both arms use the same frozen checkpoint, recorded observations, initial noise,
-solver-step count, and B1 compiler plan. The optimized arm changes only the
-terminal action projection / Euler epilogue. Full 50-token output equivalence
-is checked; no controller-prefix-only correctness shortcut is used.
+Compares the existing B1 per-unit compiler baseline with the same baseline
+using action-head/Euler epilogue fusion, then repeats the comparison with a
+single captured full-loop Euler graph. The full-loop fused arm places the
+Triton epilogue inside the compiled CUDA graph through a registered custom op.
+All 50 action tokens are checked against the matching execution-scope baseline.
 """
 import argparse
 import hashlib
@@ -25,6 +26,16 @@ def percentile(values, q):
     return ordered[min(len(ordered) - 1, int(q * (len(ordered) - 1)))]
 
 
+def bootstrap_median_ci(values, rounds=2000, seed=0):
+    rng = random.Random(seed)
+    n = len(values)
+    medians = []
+    for _ in range(rounds):
+        sample = [values[rng.randrange(n)] for _ in range(n)]
+        medians.append(statistics.median(sample))
+    return [percentile(medians, 0.025), percentile(medians, 0.975)]
+
+
 def load_samples(args):
     roots = [(args.replay, seed, task)
              for seed in (44, 45) for task in range(10)]
@@ -41,16 +52,6 @@ def load_samples(args):
         assert candidates, root
         files.extend(candidates)
     return files
-
-
-def bootstrap_median_ci(values, rounds=2000, seed=0):
-    rng = random.Random(seed)
-    n = len(values)
-    medians = []
-    for _ in range(rounds):
-        sample = [values[rng.randrange(n)] for _ in range(n)]
-        medians.append(statistics.median(sample))
-    return [percentile(medians, 0.025), percentile(medians, 0.975)]
 
 
 def main():
@@ -83,16 +84,29 @@ def main():
     assert full_chunk == 50, f"expected C=50, got {full_chunk}"
     assert original_horizon == 10, f"expected H=10, got {original_horizon}"
 
-    base = CompilePlan.from_dict(json.loads(args.plan.read_text()))
-    base_dict = base.to_dict()
+    base_dict = json.loads(args.plan.read_text())
     base_dict["vla_optimizations"] = []
     base = CompilePlan.from_dict(base_dict)
     assert not base.validate(), base.validate()
 
-    optimized_dict = base.to_dict()
-    optimized_dict["vla_optimizations"] = ["action_head_euler_fusion"]
-    optimized = CompilePlan.from_dict(optimized_dict, source="agentic-vla")
-    assert not optimized.validate(), optimized.validate()
+    per_unit_fused_dict = base.to_dict()
+    per_unit_fused_dict["vla_optimizations"] = ["action_head_euler_fusion"]
+    per_unit_fused = CompilePlan.from_dict(
+        per_unit_fused_dict, source="agentic-vla")
+    assert not per_unit_fused.validate(), per_unit_fused.validate()
+
+    full_loop_dict = base.to_dict()
+    full_loop_dict["denoise"]["cudagraph_scope"] = "full-loop"
+    full_loop_dict["denoise"]["granularity"] = 10
+    full_loop_dict["denoise"]["cudagraph"] = True
+    full_loop = CompilePlan.from_dict(full_loop_dict, source="agentic-vla")
+    assert not full_loop.validate(), full_loop.validate()
+
+    full_loop_fused_dict = full_loop.to_dict()
+    full_loop_fused_dict["vla_optimizations"] = ["action_head_euler_fusion"]
+    full_loop_fused = CompilePlan.from_dict(
+        full_loop_fused_dict, source="agentic-vla")
+    assert not full_loop_fused.validate(), full_loop_fused.validate()
 
     def get_inputs(index):
         item = data[index]
@@ -122,7 +136,7 @@ def main():
         wall_ms = (time.perf_counter() - wall_start) * 1000.0
         return output.detach().cpu().clone(), gpu_ms, wall_ms
 
-    def run_arm(plan, collect_outputs):
+    def run_arm(plan, collect_outputs=True):
         _, report, cleanup = execute_plan(
             policy, *get_inputs(0), plan, grouped_preheader="off")
         try:
@@ -148,6 +162,86 @@ def main():
             torch.cuda.synchronize()
             torch.cuda.empty_cache()
 
+    def arm_metrics(arm):
+        gpu = [x for row in arm["gpu_by_sample"] for x in row]
+        wall = [x for row in arm["wall_by_sample"] for x in row]
+        return {
+            "p50_gpu_ms": statistics.median(gpu),
+            "p95_gpu_ms": percentile(gpu, 0.95),
+            "p50_wall_ms": statistics.median(wall),
+            "p95_wall_ms": percentile(wall, 0.95),
+        }
+
+    def compare_pair(baseline_pre, optimized, baseline_post, name):
+        base_pre_gpu = [statistics.median(row) for row in baseline_pre["gpu_by_sample"]]
+        base_post_gpu = [statistics.median(row) for row in baseline_post["gpu_by_sample"]]
+        opt_gpu = [statistics.median(row) for row in optimized["gpu_by_sample"]]
+        base_by_sample = [statistics.median([a, b])
+                          for a, b in zip(base_pre_gpu, base_post_gpu)]
+        paired = [(b / o) - 1.0 for b, o in zip(base_by_sample, opt_gpu) if o > 0]
+        diffs = [
+            (opt.float() - ref.float()).abs()
+            for ref, opt in zip(baseline_pre["outputs"], optimized["outputs"])
+        ]
+        all_diffs = torch.cat([x.reshape(-1) for x in diffs])
+        prefix_diffs = torch.cat([
+            x[:, :original_horizon].reshape(-1) for x in diffs
+        ])
+        baseline_all = [
+            x for arm in (baseline_pre, baseline_post)
+            for row in arm["gpu_by_sample"] for x in row
+        ]
+        optimized_all = [x for row in optimized["gpu_by_sample"] for x in row]
+        base_pre_p50 = statistics.median([
+            x for row in baseline_pre["gpu_by_sample"] for x in row])
+        base_post_p50 = statistics.median([
+            x for row in baseline_post["gpu_by_sample"] for x in row])
+        base_p50 = statistics.median(baseline_all)
+        opt_p50 = statistics.median(optimized_all)
+        max_abs = max(float(x.max()) for x in diffs)
+        finite = all(torch.isfinite(x).all().item() for x in diffs)
+        report = optimized["report"]
+        pass_applied = bool(
+            report.get("action_head_euler_fusion", {}).get("enabled")
+            and any(
+                row.get("name") == "action_head_euler_fusion" and row.get("legal")
+                for row in report.get("vla_passes", [])
+            )
+        )
+        gate = bool(pass_applied and finite and max_abs <= args.tol)
+        return {
+            "candidate": name,
+            "samples": len(diffs),
+            "full_chunk_max_abs_diff": max_abs,
+            "full_chunk_p99_abs_diff": percentile(all_diffs.tolist(), 0.99),
+            "full_chunk_mean_abs_diff": float(all_diffs.mean()),
+            "controller_prefix_max_abs_diff": max(
+                float(x[:, :original_horizon].max()) for x in diffs),
+            "controller_prefix_p99_abs_diff": percentile(prefix_diffs.tolist(), 0.99),
+            "finite": finite,
+            "pass_applied": pass_applied,
+            "correctness_gate_pass": gate,
+            "baseline_p50_gpu_ms": base_p50,
+            "baseline_p95_gpu_ms": percentile(baseline_all, 0.95),
+            "optimized_p50_gpu_ms": opt_p50,
+            "optimized_p95_gpu_ms": percentile(optimized_all, 0.95),
+            "speedup_percent": (base_p50 / opt_p50 - 1.0) * 100.0,
+            "paired_sample_speedup_percent_median": statistics.median(paired) * 100.0,
+            "paired_sample_speedup_95pct_bootstrap_ci_percent": [
+                x * 100.0 for x in bootstrap_median_ci(paired)
+            ],
+            "baseline_pre_p50_gpu_ms": base_pre_p50,
+            "baseline_post_p50_gpu_ms": base_post_p50,
+            "baseline_drift_percent": (
+                abs(base_pre_p50 - base_post_p50)
+                / max(1e-9, (base_pre_p50 + base_post_p50) / 2.0) * 100.0
+            ),
+            "baseline_pre_p50_wall_ms": statistics.median([
+                x for row in baseline_pre["wall_by_sample"] for x in row]),
+            "optimized_p50_wall_ms": statistics.median([
+                x for row in optimized["wall_by_sample"] for x in row]),
+        }
+
     args.output.parent.mkdir(parents=True, exist_ok=True)
     result = {
         "status": "RUNNING",
@@ -167,6 +261,7 @@ def main():
             for path in files
         ],
         "arms": {},
+        "comparisons": {},
     }
 
     def save():
@@ -176,126 +271,50 @@ def main():
         temp.replace(args.output)
 
     with torch.inference_mode():
-        baseline_pre = run_arm(base, collect_outputs=True)
-        result["arms"]["baseline_pre"] = {
-            "p50_gpu_ms": statistics.median([
-                x for row in baseline_pre["gpu_by_sample"] for x in row]),
-            "p95_gpu_ms": percentile([
-                x for row in baseline_pre["gpu_by_sample"] for x in row], 0.95),
-            "compiler_report": {
-                "kernel_tier": baseline_pre["report"].get("kernel_tier"),
-                "regions": baseline_pre["report"].get("regions"),
-            },
-        }
+        per_unit_pre = run_arm(base)
+        result["arms"]["B1_per_unit_pre"] = arm_metrics(per_unit_pre)
         save()
 
-        optimized_result = run_arm(optimized, collect_outputs=True)
-        optimized_report = optimized_result["report"]
-        pass_applied = bool(
-            optimized_report.get("action_head_euler_fusion", {}).get("enabled")
-            and any(
-                item.get("name") == "action_head_euler_fusion" and item.get("legal")
-                for item in optimized_report.get("vla_passes", [])
-            )
-        )
-        result["arms"]["action_head_euler_fusion"] = {
-            "p50_gpu_ms": statistics.median([
-                x for row in optimized_result["gpu_by_sample"] for x in row]),
-            "p95_gpu_ms": percentile([
-                x for row in optimized_result["gpu_by_sample"] for x in row], 0.95),
-            "pass_applied": pass_applied,
-            "compiler_report": optimized_report.get("action_head_euler_fusion"),
-        }
+        full_loop_pre = run_arm(full_loop)
+        result["arms"]["full_loop_pre"] = arm_metrics(full_loop_pre)
         save()
 
-        baseline_post = run_arm(base, collect_outputs=False)
-        baseline_pre_gpu = [
-            statistics.median(row) for row in baseline_pre["gpu_by_sample"]]
-        baseline_post_gpu = [
-            statistics.median(row) for row in baseline_post["gpu_by_sample"]]
-        optimized_gpu = [
-            statistics.median(row) for row in optimized_result["gpu_by_sample"]]
-        baseline_per_sample = [
-            statistics.median([a, b])
-            for a, b in zip(baseline_pre_gpu, baseline_post_gpu)
-        ]
-        paired_speedups = [
-            (base_ms / opt_ms) - 1.0
-            for base_ms, opt_ms in zip(baseline_per_sample, optimized_gpu)
-            if opt_ms > 0
-        ]
-        baseline_all = [
-            x for arm in (baseline_pre, baseline_post)
-            for row in arm["gpu_by_sample"] for x in row
-        ]
-        optimized_all = [
-            x for row in optimized_result["gpu_by_sample"] for x in row
-        ]
-        baseline_pre_p50 = statistics.median([
-            x for row in baseline_pre["gpu_by_sample"] for x in row])
-        baseline_post_p50 = statistics.median([
-            x for row in baseline_post["gpu_by_sample"] for x in row])
-        baseline_p50 = statistics.median(baseline_all)
-        optimized_p50 = statistics.median(optimized_all)
-        drift_pct = (
-            abs(baseline_pre_p50 - baseline_post_p50)
-            / max(1e-9, (baseline_pre_p50 + baseline_post_p50) / 2.0)
-            * 100.0
+        per_unit_fused = run_arm(per_unit_fused)
+        result["arms"]["AEEF_per_unit"] = arm_metrics(per_unit_fused)
+        result["arms"]["AEEF_per_unit"]["compiler_report"] = (
+            per_unit_fused["report"].get("action_head_euler_fusion"))
+        save()
+
+        full_loop_fused = run_arm(full_loop_fused)
+        result["arms"]["AEEF_full_loop"] = arm_metrics(full_loop_fused)
+        result["arms"]["AEEF_full_loop"]["compiler_report"] = (
+            full_loop_fused["report"].get("action_head_euler_fusion"))
+        result["arms"]["AEEF_full_loop"]["denoise_region"] = (
+            full_loop_fused["report"].get("regions", {}).get("denoise"))
+        save()
+
+        full_loop_post = run_arm(full_loop, collect_outputs=False)
+        result["arms"]["full_loop_post"] = arm_metrics(full_loop_post)
+        save()
+
+        per_unit_post = run_arm(base, collect_outputs=False)
+        result["arms"]["B1_per_unit_post"] = arm_metrics(per_unit_post)
+        save()
+
+        result["comparisons"]["AEEF_per_unit_vs_B1"] = compare_pair(
+            per_unit_pre, per_unit_fused, per_unit_post, "AEEF_per_unit")
+        result["comparisons"]["AEEF_full_loop_vs_full_loop_baseline"] = compare_pair(
+            full_loop_pre, full_loop_fused, full_loop_post, "AEEF_full_loop")
+        result["status"] = (
+            "PASS" if all(x["correctness_gate_pass"]
+                          for x in result["comparisons"].values()) else "FAIL"
         )
-
-        differences = [
-            (optimized_output.float() - baseline_output.float()).abs()
-            for baseline_output, optimized_output
-            in zip(baseline_pre["outputs"], optimized_result["outputs"])
-        ]
-        finite = all(torch.isfinite(x).all().item() for x in differences)
-        all_diffs = torch.cat([x.reshape(-1) for x in differences])
-        prefix_diffs = torch.cat([
-            x[:, :original_horizon].reshape(-1) for x in differences
-        ])
-        max_full = max(float(x.max()) for x in differences)
-        max_prefix = max(float(x[:, :original_horizon].max()) for x in differences)
-        gate_pass = bool(pass_applied and finite and max_full <= args.tol)
-
-        result["comparison"] = {
-            "scope": "full_action_chunk",
-            "compared_samples": len(differences),
-            "output_shape": list(baseline_pre["outputs"][0].shape),
-            "max_abs_diff_full": max_full,
-            "p99_abs_diff_full": percentile(all_diffs.tolist(), 0.99),
-            "mean_abs_diff_full": float(all_diffs.mean()),
-            "max_abs_diff_controller_prefix": max_prefix,
-            "p99_abs_diff_controller_prefix": percentile(prefix_diffs.tolist(), 0.99),
-            "finite": finite,
-            "pass_applied": pass_applied,
-            "correctness_gate_pass": gate_pass,
-        }
-        result["paired_performance"] = {
-            "baseline_p50_gpu_ms": baseline_p50,
-            "baseline_p95_gpu_ms": percentile(baseline_all, 0.95),
-            "optimized_p50_gpu_ms": optimized_p50,
-            "optimized_p95_gpu_ms": percentile(optimized_all, 0.95),
-            "speedup_percent": (baseline_p50 / optimized_p50 - 1.0) * 100.0,
-            "paired_sample_speedup_percent_median": statistics.median(paired_speedups) * 100.0,
-            "paired_sample_speedup_95pct_bootstrap_ci_percent": [
-                x * 100.0 for x in bootstrap_median_ci(paired_speedups)
-            ],
-            "baseline_pre_p50_gpu_ms": baseline_pre_p50,
-            "baseline_post_p50_gpu_ms": baseline_post_p50,
-            "baseline_drift_percent": drift_pct,
-            "baseline_pre_p50_wall_ms": statistics.median([
-                x for row in baseline_pre["wall_by_sample"] for x in row]),
-            "optimized_p50_wall_ms": statistics.median([
-                x for row in optimized_result["wall_by_sample"] for x in row]),
-        }
-        result["status"] = "PASS" if gate_pass else "FAIL"
         save()
 
     print(json.dumps({
         "status": result["status"],
         "samples": result["samples"],
-        "comparison": result["comparison"],
-        "paired_performance": result["paired_performance"],
+        "comparisons": result["comparisons"],
     }, indent=2), flush=True)
 
 
