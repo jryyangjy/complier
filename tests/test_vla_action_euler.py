@@ -193,20 +193,38 @@ def test_full_loop_licm_context_is_prepared_outside_graph_and_passed_as_inputs(m
     uninstall = chunk_euler.install_chunk_euler("eager", 10)
     try:
         noise = torch.randn(2, 5, 4)
-        expected = noise.clone()
         dt = -0.1
-        for step in range(10):
-            timestep = torch.full((2,), 1.0 + step * dt)
-            hidden = compiled_solver_step(
-                expected, timestep, prefix_pad_masks, past_key_values["token"])
-            expected = expected + dt * F.linear(hidden, weight, bias)
 
+        def reference(prefix, cache):
+            expected = noise.clone()
+            for step in range(10):
+                timestep = torch.full((2,), 1.0 + step * dt)
+                hidden = compiled_solver_step(
+                    expected, timestep, prefix, cache["token"])
+                expected = expected + dt * F.linear(hidden, weight, bias)
+            return expected
+
+        expected = reference(prefix_pad_masks, past_key_values)
         actual = chunk_euler._ms.euler_integrate(
             denoise_fn, noise, 10,
             convention=chunk_euler.FlowConvention.NOISE_AT_ONE,
         )
         assert torch.equal(actual, expected)
-        assert counters == {"prepare": 1, "compiled_step": 20, "wrapper": 0}
+
+        # A new observation gets a new prefix cache. The same compiled solver
+        # must consume the new K/V-derived tensors rather than captured values.
+        prefix_pad_masks_2 = torch.tensor([0.0, 1.0])
+        past_key_values_2 = {"token": torch.tensor([-0.25, 0.75])}
+        denoise_fn_2 = make_denoise_fn(
+            model, prefix_pad_masks_2, past_key_values_2)
+        expected_2 = reference(prefix_pad_masks_2, past_key_values_2)
+        actual_2 = chunk_euler._ms.euler_integrate(
+            denoise_fn_2, noise, 10,
+            convention=chunk_euler.FlowConvention.NOISE_AT_ONE,
+        )
+        assert torch.equal(actual_2, expected_2)
+        assert not torch.equal(actual_2, actual)
+        assert counters == {"prepare": 2, "compiled_step": 40, "wrapper": 0}
     finally:
         uninstall()
 
