@@ -37,7 +37,7 @@ def _args():
 def test_aggregate_measurements_uses_median_and_worst_numerical_error():
     rows = [
         {
-            "p50": 10.0, "p95": 12.0, "finite": True,
+            "p50": 10.0, "p95": 12.0, "wall_p50_ms": 10.5, "finite": True,
             "max_abs_diff": 0.001, "mae": 0.0001,
             "comparison_scope": "full_chunk",
             "output_shape": [1, 50, 32], "compared_shape": [1, 50, 32],
@@ -46,7 +46,7 @@ def test_aggregate_measurements_uses_median_and_worst_numerical_error():
             "timings": {"install_s": 1.0, "first_call_s": 2.0},
         },
         {
-            "p50": 12.0, "p95": 14.0, "finite": True,
+            "p50": 12.0, "p95": 14.0, "wall_p50_ms": 12.5, "finite": True,
             "max_abs_diff": 0.003, "mae": 0.0002,
             "comparison_scope": "full_chunk",
             "output_shape": [1, 50, 32], "compared_shape": [1, 50, 32],
@@ -58,6 +58,7 @@ def test_aggregate_measurements_uses_median_and_worst_numerical_error():
     result = aggregate_measurements(rows, requested_reps=2)
     assert result["p50"] == 11.0
     assert result["p95"] == 13.0
+    assert result["wall_p50_ms"] == 11.5
     assert result["max_abs_diff"] == 0.003
     assert result["peak_mem_mb"] == 550.0
     assert result["reps"] == 2
