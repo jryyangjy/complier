@@ -42,6 +42,7 @@ def parse_args():
         choices=[
             "eager", "compile", "inductor", "reduce-overhead",
             "stepwise", "stepwise-reduce-overhead",
+            "stepwise-max-autotune",
         ],
     )
     p.add_argument("--batch", type=int, choices=[1, 2], default=1)
@@ -145,9 +146,13 @@ def time_inference(policy, batch, noise, args, device):
         elif mode == "reduce-overhead":
             call = torch.compile(policy.predict_action_chunk, mode="reduce-overhead")
             compile_target = "full_policy:reduce-overhead"
-        elif mode in ("stepwise", "stepwise-reduce-overhead"):
+        elif mode in ("stepwise", "stepwise-reduce-overhead", "stepwise-max-autotune"):
             original = policy.model.denoise_step
-            compile_mode = "default" if mode == "stepwise" else "reduce-overhead"
+            compile_mode = {
+                "stepwise": "default",
+                "stepwise-reduce-overhead": "reduce-overhead",
+                "stepwise-max-autotune": "max-autotune",
+            }[mode]
             policy.model.denoise_step = torch.compile(original, mode=compile_mode)
             restore_denoise = original
             compile_target = f"single_denoise_step:{compile_mode}"
