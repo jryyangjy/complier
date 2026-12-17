@@ -265,9 +265,12 @@ class VLAAgenticCompiler:
         # stack from the strongest plan; specialize only the action suffix.
         horizon = int(facts.get("controller_horizon", 0))
         chunk = int(facts.get("action_chunk_tokens", 0))
-        if 0 < horizon < chunk:
+        action_qkv_layers = [
+            int(i) for i in facts.get("cross_attention_expert_layers", [])
+        ]
+        if 0 < horizon < chunk and action_qkv_layers:
             hd = base.to_dict()
-            hd["autotune_pin"] = ""  # full-chunk pin table cannot certify H-token shapes
+            hd["autotune_pin"] = ""  # the B1 pin does not certify FP32/H-token shapes
             hd["attention_qk_dtype"] = "fp32"
             hd["denoise"]["cudagraph_scope"] = "per-unit"
             arch = dict(hd.get("architecture") or {})
@@ -275,6 +278,9 @@ class VLAAgenticCompiler:
                         "request_region", "finite_step_action", "grouped_preheader"):
                 arch.pop(key, None)
             arch.update({
+                "action_attention_fp32": True,
+                "action_qkv_fp32_accum": True,
+                "action_qkv_fp32_layers": action_qkv_layers,
                 "executed_horizon": "causal_truncate",
                 "executed_horizon_steps": horizon,
                 "executed_horizon_preserve_qkv_shape": True,
@@ -284,7 +290,7 @@ class VLAAgenticCompiler:
             hp = CompilePlan.from_dict(hd, source="agentic-vla")
             candidates.append(Candidate(
                 "vla_executed_horizon", hp,
-                f"Compile only the controller-consumed H={horizon} actions from the C={chunk} causal chunk; verify prefix equivalence on the full replay set."))
+                f"Exploit SmolVLA's causal action suffix: compute only controller-consumed H={horizon} of C={chunk} tokens, while retaining native QKV/attention reduction shapes and FP32 accumulation on the actual action-expert layers; preserve all Euler steps and verify every consumed action against a matched full-chunk reference."))
 
         action_d = base.to_dict()
         action_d["kernel_tier"] = "triton_vla_action"
