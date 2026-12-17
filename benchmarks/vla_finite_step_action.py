@@ -76,14 +76,30 @@ def main():
     base_dict = json.loads(args.plan.read_text())
     base = CompilePlan.from_dict(base_dict)
     assert not base.validate(), base.validate()
-    new_dict = base.to_dict()
-    new_dict["architecture"] = {**base.architecture, "finite_step_action": "affine"}
-    new_plan = CompilePlan.from_dict(new_dict)
-    assert not new_plan.validate(), new_plan.validate()
+    action_dict = base.to_dict()
+    action_dict["kernel_tier"] = "triton_vla_action"
+    action_plan = CompilePlan.from_dict(action_dict)
+    assert not action_plan.validate(), action_plan.validate()
+
+    fsape_dict = base.to_dict()
+    fsape_dict["architecture"] = {
+        **base.architecture, "finite_step_action": "affine"
+    }
+    fsape_plan = CompilePlan.from_dict(fsape_dict)
+    assert not fsape_plan.validate(), fsape_plan.validate()
+
+    combo_dict = action_plan.to_dict()
+    combo_dict["architecture"] = {
+        **action_plan.architecture, "finite_step_action": "affine"
+    }
+    combo_plan = CompilePlan.from_dict(combo_dict)
+    assert not combo_plan.validate(), combo_plan.validate()
 
     plans = {
         "native_control": base,
-        "finite_step_action": new_plan,
+        "action_gemm": action_plan,
+        "finite_step_action": fsape_plan,
+        "action_gemm_finite_step_action": combo_plan,
     }
 
     policy = SmolVLAPolicy.from_pretrained(args.policy).to("cuda").eval()
@@ -261,24 +277,54 @@ def main():
             print(json.dumps({arm: row}, default=str), flush=True)
 
     baseline = result["arms"]["native_control"]
-    candidate = result["arms"]["finite_step_action"]
+    candidate_names = (
+        "action_gemm", "finite_step_action", "action_gemm_finite_step_action"
+    )
     result["acceptance"] = {
         "baseline_full_chunk_gate": bool(baseline["gate_pass"]),
-        "candidate_full_chunk_gate": bool(candidate["gate_pass"]),
-        "candidate_vs_baseline_full_chunk_gate": bool(candidate["observable_gate_pass"]),
         "baseline_rollback_exact": baseline["rollback_max_abs"] == 0.0,
-        "candidate_rollback_exact": candidate["rollback_max_abs"] == 0.0,
+        "candidates": {},
     }
-    accepted = all(result["acceptance"].values())
-    result["incremental_speedup"] = (
-        1.0 - candidate["p50_gpu_ms"] / baseline["p50_gpu_ms"]
-        if accepted else None
+    result["incremental_speedup"] = {}
+    accepted_rows = [("native_control", baseline)]
+    for name in candidate_names:
+        row = result["arms"][name]
+        accepted = bool(
+            row["accepted_gate_pass"]
+            and row["rollback_max_abs"] == 0.0
+        )
+        result["acceptance"]["candidates"][name] = {
+            "accepted": accepted,
+            "full_chunk_gate": bool(row["gate_pass"]),
+            "incremental_full_gate": bool(row["incremental_full_gate_pass"]),
+            "controller_prefix_gate": bool(row["controller_prefix_gate_pass"]),
+            "rollback_exact": row["rollback_max_abs"] == 0.0,
+            "max_abs": row["max_abs"],
+            "baseline_full_max_abs": row["baseline_full_max_abs"],
+        }
+        result["incremental_speedup"][name + "_vs_native"] = (
+            1.0 - row["p50_gpu_ms"] / baseline["p50_gpu_ms"]
+        )
+        if accepted:
+            accepted_rows.append((name, row))
+    if "action_gemm_finite_step_action" in result["arms"]:
+        result["incremental_speedup"]["action_gemm_plus_fsape_vs_action_gemm"] = (
+            1.0
+            - result["arms"]["action_gemm_finite_step_action"]["p50_gpu_ms"]
+            / result["arms"]["action_gemm"]["p50_gpu_ms"]
+        )
+    selected_name, selected_row = min(
+        accepted_rows, key=lambda item: item[1]["p50_gpu_ms"]
     )
-    result["status"] = "COMPLETED_ACCEPTED" if accepted else "COMPLETED_REJECTED"
+    result["selected_candidate"] = selected_name
+    result["selected_p50_gpu_ms"] = selected_row["p50_gpu_ms"]
+    result["status"] = "COMPLETED"
     save()
     print(json.dumps({
         "status": result["status"],
         "acceptance": result["acceptance"],
+        "selected_candidate": result["selected_candidate"],
+        "selected_p50_gpu_ms": result["selected_p50_gpu_ms"],
         "incremental_speedup": result["incremental_speedup"],
     }, indent=2), flush=True)
 
