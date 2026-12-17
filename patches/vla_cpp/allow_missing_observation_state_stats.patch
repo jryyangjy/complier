@@ -1,6 +1,6 @@
 --- a/scripts/gguf_blocks.py
 +++ b/scripts/gguf_blocks.py
-@@ -409,6 +409,12 @@
+@@ -411,3 +411,9 @@
              if got is None:
                  got = _legacy(pfx, dim)
          if got is None:
