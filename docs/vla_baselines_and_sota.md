@@ -99,6 +99,65 @@ mixed with the base-checkpoint rows.
 - [ExecuTorch-TensorRT](https://pytorch.org/blog/executorch-tensorrt-pytorch-robot-policies-at-nvidia-tensorrt-speed/) compares SmolVLA, π0.5, and GR00T across eager, `torch.compile`, Torch-TensorRT, ONNX-TensorRT, and ExecuTorch-TensorRT on Jetson Orin Nano and AGX Thor. This establishes a current deployment baseline family; its Jetson numbers must not be compared numerically with our RTX 5090 results.
 - [VLA-Cache (NeurIPS 2025)](https://proceedings.neurips.cc/paper_files/paper/2025/hash/f062da1973ac9ac61fc6d44dd7fa309f-Abstract-Conference.html) reuses static visual-token K/V across adjacent observations and selectively recomputes task-relevant tokens. Its reported up-to-1.7× CUDA speedup is a temporal/closed-loop result, not an action-expert microbenchmark.
 
+## 2026 SOTA map: separate compiler systems from policy acceleration
+
+The current-year comparison set has two different layers. A VLA compiler must be
+compared against compiler/runtime systems on a matched workload, while
+algorithmic VLA accelerators are quality/latency reference points. Their
+published headline speedups are not interchangeable.
+
+| 2026 work | Main idea and published result | How FlowSpec should compare |
+|---|---|---|
+| [vla.cpp (arXiv:2606.08094)](https://arxiv.org/abs/2606.08094) | Portable C++ VLA runtime spanning seven architectures; its IMMA ladder GEMM reports 4.5x lower BitVLA per-step latency. | **Direct external runtime baseline** when the same SmolVLA checkpoint, precision, inputs, RTX 5090 and observation-to-action boundary are matched. Keep its published BitVLA number as context only. |
+| [AgentCompile (arXiv:2606.07665)](https://arxiv.org/abs/2606.07665) | LLM-guided CUDA inference compiler: bounded compiler-derived candidates, LLM advice/kernel generation, correctness gates and measured admission; reports 2.23--6.98x over eager and 1.04--1.16x over vLLM across six transformer families. | **Direct compiler-agent design baseline**, not a same-model speed baseline. Compare planner autonomy, candidate legality, verifier coverage, measured selection, fallback behavior, search cost and portability. Its LLM-serving throughput must not be compared numerically with SmolVLA latency. |
+| [CIRBench (ICML 2026)](https://proceedings.mlr.press/v306/yang26m.html) | 800 LLVM-IR tasks covering analysis, repair, refactor and transform, with verifier/equivalence/performance checks. | **Compiler evaluation methodology baseline**: report valid rewrite rate, semantic gate pass rate and performance after verification, not just generated plans or kernel speed. |
+| [SP-VLA (ICLR 2026)](https://proceedings.iclr.cc/paper_files/paper/2026/file/4072543747a14bbed76284cf2c04b9e9-Paper-Conference.pdf) | Action-aware model scheduling plus spatial/semantic token pruning; reports 1.5x lossless acceleration on LIBERO, 2.4x on SIMPLER, and 2.5x end-to-end on real robot with about 1% accuracy drop. | **VLA algorithmic SOTA reference**. Compare only after matching the model/task and explicitly reporting any scheduler or token-pruning quality changes; it is not an accuracy-neutral compiler pass. |
+| [AC2-VLA (IJCAI 2026)](https://ijcai.org/proceedings/2026/228) | Action-context-aware cognition reuse, token pruning and layer skipping; reports up to 1.79x speedup and 29.4% of dense FLOPs with comparable task success. | **VLA adaptive-computation SOTA reference**. Its action-conditioned sparsification and task-success tradeoff must be reported separately from exact compiler lowering. |
+| [DP-Cache / V-AEFusion (ICML 2026)](https://proceedings.mlr.press/v306/zhou26e.html) | Reduces diffusion redundancy and overlaps VLM/action-expert execution asynchronously; reports up to 2.9x on GPUs and 6x on edge NPUs with marginal success degradation. | **Closest VLA systems/runtime reference** for reuse and asynchronous scheduling. Compare the cache/pipeline components and closed-loop success under a matched deployment; do not attribute their headline gains to a compiler pass. |
+| [VLA-HWBench (arXiv:2610.34717)](https://arxiv.org/abs/2610.34717) | 18 VLA models, Jetson AGX Thor and AMD Ryzen AI Max+ PRO 395, seven-stage breakdown; fused 4-bit paths report 2.6--2.9x over PyTorch + `torch.compile` for `pi_0.5` and GR00T N1.7 on Jetson. | **Benchmark and profiling baseline**. Reuse its stage-level accounting and report CPU preprocessing, VLM, action expert and postprocessing. Jetson/AMD numbers are not RTX 5090 head-to-head results; low-bit paths are separate precision/quality points. |
+| [VLA-Triage (arXiv:2611.06710)](https://arxiv.org/abs/2611.06710) | Measures seven VLAs across four GPU families and studies interactions among compilation, CUDA Graphs, token pruning and quantization. | **Compiler/optimization interaction baseline**. Match its per-stage and cross-device methodology; do not infer that a method composes additively from isolated gains. |
+| [Beyond LLM Serving (arXiv:2610.05062)](https://arxiv.org/abs/2610.05062) | Characterizes batch-1 VLA workloads on an edge GPU server and two onboard SoCs, including 43,200 closed-loop episodes and stage-level profiling. | **Workload/SLO methodology baseline**. Report deadline misses and closed-loop behavior in addition to isolated inference latency. |
+
+### Required comparison matrix for the course project
+
+1. **Same-device compiler baseline (RTX 5090, same SmolVLA checkpoint):**
+   eager; official LeRobot `torch.compile`; Inductor default; reduce-overhead /
+   CUDA Graph; step-wise max-autotune; frozen strongest FlowSpec plan; and the
+   Agentic FlowSpec plan. This is the primary quantitative table.
+2. **Same-device external runtime:** `vla.cpp` on the same checkpoint family,
+   input resolution/camera count, language length, action chunk, solver steps,
+   tensor precision and observation-to-action timing boundary. Record loaded
+   tensor types and conversion provenance. If exact matching is impossible,
+   label it as a separate workload, not a win/loss.
+3. **Agentic compiler comparison:** compare FlowSpec's planner/executor/critic
+   against AgentCompile's bounded-candidate + LLM-guidance design. Use the same
+   compiler task where possible; report candidate validity, numerical gate
+   pass rate, accepted-plan speedup, search/compile cost, fallback correctness,
+   and whether the planner adapts to prior measurements.
+4. **VLA algorithmic SOTA comparison:** SP-VLA, AC2-VLA, DP-Cache/V-AEFusion
+   are separate reference points. A direct numerical comparison requires a
+   common model, benchmark episodes, hardware, action horizon and success
+   metric. If their code does not support SmolVLA, report the published
+   result in a related-work table and do not claim FlowSpec beats it.
+5. **Correctness and control:** for semantics-preserving compiler passes,
+   compare the full action chunk against the same eager reference. For any
+   approximation (quantization, token pruning, layer skipping, fewer solver
+   steps, velocity reuse), add LIBERO/SIMPLER or real-robot task success,
+   action quality and control-deadline metrics. A max-absolute-error gate alone
+   is not enough for approximate policy transformations.
+
+### Current system gap that must remain explicit
+
+The current `VLAAgenticCompiler` is an architecture-aware closed-loop
+controller: it extracts VLA facts, builds legal candidates, invokes the
+deterministic compiler, verifies that a pass ran, and selects using measured
+latency and full-chunk numerical feedback. Its current candidate order is
+code-defined; it does not call an LLM inside the closed loop. The repository's
+`ai_strategy.py` is a separate one-shot LLM planning interface. Therefore,
+do not describe the present implementation as an LLM-driven autonomous agent
+until those two paths are integrated and evaluated. This distinction matters
+when comparing with AgentCompile.
+
 ## What is specifically different about VLA execution
 
 | LLM | VLM | SmolVLA |
