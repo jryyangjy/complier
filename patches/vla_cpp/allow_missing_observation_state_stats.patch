@@ -1,6 +1,41 @@
 --- a/scripts/gguf_blocks.py
 +++ b/scripts/gguf_blocks.py
-@@ -409,5 +409,16 @@
+@@ -363,12 +363,18 @@
+     with safe_open(str(sf_path), framework="pt") as f:
+         keys = set(f.keys())
+         mk, sk = f"{key}.mean", f"{key}.std"
+-        if mk not in keys or sk not in keys:
++        if mk not in keys and sk not in keys:
+             print(f"  stats: {sf_path.name} lacks {mk}/{sk}")
+             return None
++        if mk not in keys or sk not in keys:
++            raise SystemExit(f"incomplete {key} mean/std pair in {sf_path.name}")
+         mean = f.get_tensor(mk).float().numpy().reshape(-1)
+         std  = f.get_tensor(sk).float().numpy().reshape(-1)
+ 
+     if mean.size != dim or std.size != dim:
+-        print(f"  stats: {mk} dim mismatch ({mean.size} vs {dim}) in {sf_path.name}")
+-        return None
++        raise SystemExit(f"{mk} dim mismatch ({mean.size} vs {dim}) in {sf_path.name}")
+     print(f"  stats: loaded {key} from {sf_path.name} ({mk}/{sk})")
+     return mean.astype(np.float32, copy=False), std.astype(np.float32, copy=False)
+@@ -383,11 +389,11 @@
+     def _legacy(pfx: str, dim: int):
+         mk, sk = f"{pfx}.mean", f"{pfx}.std"
+-        if mk not in keys or sk not in keys:
++        if mk not in keys and sk not in keys:
+             return None
++        if mk not in keys or sk not in keys:
++            raise SystemExit(f"incomplete legacy {mk}/{sk} pair in model.safetensors")
+         mean = sf.get_tensor(mk).float().numpy().reshape(-1)
+         std  = sf.get_tensor(sk).float().numpy().reshape(-1)
+         if mean.size != dim or std.size != dim:
+-            print(f"  stats: legacy {mk} dim mismatch ({mean.size} vs {dim})")
+-            return None
++            raise SystemExit(f"legacy {mk} dim mismatch ({mean.size} vs {dim})")
+         print(f"  stats: loaded {pfx} from model.safetensors [legacy]")
+         return mean.astype(np.float32, copy=False), std.astype(np.float32, copy=False)
+@@ -409,5 +415,16 @@
              if got is None:
                  got = _legacy(pfx, dim)
          if got is None:
@@ -8,12 +43,14 @@
 +                (ftype == "STATE" and key == "observation.state" and registry == "normalizer_processor")
 +                or (ftype == "ACTION" and key == "action" and registry == "unnormalizer_processor")
 +            ):
-+                # LeRobot's NormalizerProcessorStep/UnnormalizerProcessorStep
-+                # passes a feature through unchanged when that feature has no
-+                # entry in _tensor_stats. This checkpoint has no state stats
-+                # in the input normalizer and no action stats in the output
-+                # unnormalizer, so identity exactly matches Python inference.
++                # Python LeRobot's _apply_transform returns the original tensor
++                # when the feature key is absent from _tensor_stats. This
++                # checkpoint has no observation.state.* or action.* entries
++                # (it only has robot-specific so100*.buffer.action stats), so
++                # identity is the exact processor behavior. Partial or
++                # dimension-mismatched stats are rejected above, not bypassed.
 +                print(f"  stats: {key} absent; matching LeRobot pass-through identity")
 +                continue
              raise SystemExit(f"no {key} mean/std in {meta_json} or model.safetensors ({', '.join(legacy)}); "
                               f"refusing to bake identity stats for MEAN_STD {ftype}")
+         out[f"{dst}_mean"], out[f"{dst}_std"] = got
