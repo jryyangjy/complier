@@ -90,6 +90,40 @@ def test_analyze_vla_gates_action_head_fusion_on_real_parameter_dtype():
     assert facts["action_head"]["fp32_kernel_eligible"] is False
 
 
+def test_agent_builds_progressively_compact_causal_action_variants():
+    facts = {
+        **_facts(),
+        "controller_horizon": 10,
+        "cross_step_kv_cache_eligible": True,
+    }
+    agent = VLAAgenticCompiler(facts, _baseline())
+    attention = agent.by_name["vla_executed_horizon_compact_attention"].plan
+    compact = agent.by_name["vla_executed_horizon_compact_qkv_attention"].plan
+
+    assert attention.architecture["executed_horizon_steps"] == 10
+    assert attention.architecture["executed_horizon_preserve_qkv_shape"] is True
+    assert attention.architecture["executed_horizon_preserve_attention_shape"] is False
+    assert compact.architecture["executed_horizon_preserve_qkv_shape"] is False
+    assert compact.architecture["executed_horizon_preserve_attention_shape"] is False
+    assert compact.architecture["action_qkv_fp32_accum"] is True
+    assert compact.architecture["action_attention_fp32"] is True
+    assert not attention.validate()
+    assert not compact.validate()
+
+    agent.history.append({"candidate": "baseline", "correct": True, "p50": 20.0})
+    candidate, _ = agent._next_candidate()
+    assert candidate.name == "vla_executed_horizon"
+    agent.history.append({"candidate": "vla_executed_horizon", "correct": True, "p50": 19.0})
+    candidate, _ = agent._next_candidate()
+    assert candidate.name == "vla_executed_horizon_compact_attention"
+    agent.history.append({
+        "candidate": "vla_executed_horizon_compact_attention",
+        "correct": True, "p50": 18.0,
+    })
+    candidate, _ = agent._next_candidate()
+    assert candidate.name == "vla_executed_horizon_compact_qkv_attention"
+
+
 def test_candidate_plans_are_vla_specific_and_legal():
     agent = VLAAgenticCompiler(_facts(), _baseline())
     names = {c.name for c in agent.candidates}
