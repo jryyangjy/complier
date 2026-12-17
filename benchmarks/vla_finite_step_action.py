@@ -260,6 +260,12 @@ def main():
                     "p95_wall_ms": percentile(wall_ms, 0.95),
                     "peak_alloc_bytes": torch.cuda.max_memory_allocated(),
                     "compile_setup_s": time.perf_counter() - setup_start,
+                    "kernel_tier_patched": int(
+                        (report.get("kernel_tier") or {}).get("patched", 0)
+                    ),
+                    "finite_step_action_enabled": bool(
+                        (report.get("finite_step_action") or {}).get("enabled")
+                    ),
                     "report": report,
                 }
             finally:
@@ -292,6 +298,14 @@ def main():
         accepted = bool(
             row["accepted_gate_pass"]
             and row["rollback_max_abs"] == 0.0
+            and (
+                not name.startswith("action_gemm")
+                or row["kernel_tier_patched"] > 0
+            )
+            and (
+                "finite_step_action" not in name
+                or row["finite_step_action_enabled"]
+            )
         )
         result["acceptance"]["candidates"][name] = {
             "accepted": accepted,
