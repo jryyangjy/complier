@@ -255,9 +255,12 @@ the policy call and CPU action handoff; CUDA-event latency is reported
 separately. The vla.cpp arm runs three independent 30-repetition rounds, and
 FlowSpec evaluates each candidate in three isolated 30-iteration repetitions.
 
-The matched run compares the frozen FlowSpec B1 plan and the fastest
-numerically correct agent candidate against a local vla.cpp build using a
-GGUF conversion of the same SmolVLA checkpoint. It records the vla.cpp source
+The matched full-chunk SOTA comparison uses the frozen FlowSpec B1 plan and
+the fastest numerically correct full-chunk agent candidate against a local
+vla.cpp build using a GGUF conversion of the same SmolVLA checkpoint.
+Controller-horizon candidates execute fewer action tokens, so they are
+reported separately and excluded from the full-chunk SOTA claim. It records
+the vla.cpp source
 commit, binary SHA-256 and GGUF SHA-256. The run is queued on the RTX 5090;
 no external-SOTA win is claimed until the measurements and correctness report
 are complete.
