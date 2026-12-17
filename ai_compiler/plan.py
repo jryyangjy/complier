@@ -557,9 +557,13 @@ class CompilePlan:
                     and not a.get("executed_horizon_preserve_qkv_shape")):
                 problems.append("executed_horizon_preserve_attention_shape requires executed_horizon_preserve_qkv_shape")
             if executed_horizon=="causal_truncate":
-                if (self.denoise.cudagraph_scope!="per-unit"
+                aeef_composition = "action_head_euler_fusion" in self.vla_optimizations
+                allowed_horizon_scopes = ("per-unit", "full-loop") if aeef_composition else ("per-unit",)
+                if (self.denoise.cudagraph_scope not in allowed_horizon_scopes
                         or self.attention_qk_dtype!="fp32"):
-                    problems.append("executed_horizon requires per-unit denoise scope and FP32 attention")
+                    problems.append(
+                        "executed_horizon requires per-unit denoise scope, or full-loop "
+                        "when composed with action_head_euler_fusion, and FP32 attention")
                 if (a.get("exact_action") or a.get("request_region","off") not in ("off","exact_layout")
                         or a.get("grouped_preheader","off")!="off"
                         or a.get("finite_step_action","off")!="off"):
@@ -584,13 +588,15 @@ class CompilePlan:
                         "per-unit", "grouped", "full-loop", "full-chunk")):
                 problems.append(
                     "action_head_euler_fusion requires a compiled per-unit or chunk-Euler denoise region")
-            if (a.get("executed_horizon", "off") != "off"
+            horizon_composition = a.get("executed_horizon", "off") == "causal_truncate"
+            if ((horizon_composition and self.denoise.cudagraph_scope != "full-loop")
                     or a.get("request_region", "off") != "off"
                     or a.get("finite_step_action", "off") != "off"
                     or a.get("exact_action")
                     or a.get("grouped_preheader", "off") != "off"):
                 problems.append(
-                    "action_head_euler_fusion is exclusive with action-horizon, "
-                    "request-region, finite-step, exact-action, and grouped-preheader rewrites")
+                    "action_head_euler_fusion composes with causal action-horizon only "
+                    "inside a full-loop denoise graph; it is exclusive with request-region, "
+                    "finite-step, exact-action, and grouped-preheader rewrites")
         problems.extend(validate_kernel_schedule(ks))
         return problems
