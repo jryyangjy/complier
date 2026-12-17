@@ -10,6 +10,7 @@ compiler feedback; no oracle or test-set best is consumed.
 from __future__ import annotations
 
 import copy
+import json
 import time
 from dataclasses import dataclass
 from typing import Callable
@@ -184,9 +185,16 @@ class VLAAgenticCompiler:
     """Closed-loop VLA compiler agent: analyze -> plan -> compile -> critique -> replan."""
 
     def __init__(self, architecture: dict, baseline: CompilePlan,
-                 correctness_gate: float = 0.03):
+                 correctness_gate: float = 0.03,
+                 planner: Callable[[str], str | dict] | None = None):
         self.architecture = copy.deepcopy(architecture)
         self.correctness_gate = float(correctness_gate)
+        self.planner = planner
+        self.planner_status = {
+            "enabled": planner is not None,
+            "attempted": False,
+            "used": False,
+        }
         self.history = []
         self.decisions = []
         self.candidates = self._build_candidates(baseline)
@@ -383,12 +391,112 @@ class VLAAgenticCompiler:
                     "reason": "CompilePlan legality: " + "; ".join(problems)})
         return legal
 
+    def _propose_llm_candidate(self):
+        """Ask the scoped ai-vla strategy planner for one legal plan after baseline.
+
+        The callback is injectable: production may use an OpenAI-compatible
+        Responses client, while tests can use a deterministic fake. The LLM
+        never executes code; its JSON is scope-masked and validated before the
+        deterministic compiler sees it.
+        """
+        if self.planner is None or self.planner_status.get("attempted"):
+            return
+        self.planner_status["attempted"] = True
+        try:
+            from .ai_strategy import build_context, parse_plan, render_prompt
+
+            facts = self.architecture
+            baseline = self.by_name["baseline"].plan
+            baseline_record = self._record("baseline") or {}
+            chunk = int(facts.get("action_chunk_tokens", facts.get("chunk_size", 50)) or 50)
+            action_dim = int(facts.get("max_action_dim", facts.get("action_dim", 32)) or 32)
+            expert_hidden = int(facts.get("expert_hidden_size", facts.get("hidden_size", 0)) or 0)
+            shapes = {
+                "action_chunk": [1, chunk, action_dim],
+                "action_head": [expert_hidden, action_dim],
+            }
+            context = build_context(
+                ir_summary={
+                    "model": facts.get("model", "SmolVLA"),
+                    "vla_architecture": facts,
+                    "repeated_region": "flow_matching_action_denoise",
+                },
+                shapes=shapes,
+                region_times_ms={
+                    "baseline_p50_ms": baseline_record.get("p50"),
+                    "baseline_p95_ms": baseline_record.get("p95"),
+                },
+                hw=facts.get("hardware", {}),
+                historical_perf=[
+                    {
+                        "candidate": row.get("candidate"),
+                        "p50_ms": row.get("p50"),
+                        "correct": row.get("correct"),
+                        "status": row.get("status"),
+                    }
+                    for row in self.history
+                ],
+            )
+            prompt = render_prompt(context, "ai-vla", baseline)
+            raw = self.planner(prompt)
+            payload = json.loads(raw) if isinstance(raw, str) else raw
+            plan = parse_plan(payload, "ai-vla", baseline)
+            errors = plan.validate()
+            if errors:
+                raise ValueError(f"LLM plan failed CompilePlan validation: {errors}")
+
+            def plan_key(candidate_plan):
+                data = candidate_plan.to_dict()
+                data.pop("source", None)
+                data.pop("name", None)
+                return json.dumps(data, sort_keys=True, default=str)
+
+            proposed_key = plan_key(plan)
+            duplicate = next(
+                (candidate for candidate in self.candidates
+                 if plan_key(candidate.plan) == proposed_key),
+                None,
+            )
+            if duplicate is not None:
+                self.planner_status.update({
+                    "used": False,
+                    "duplicate_of": duplicate.name,
+                    "prompt_chars": len(prompt),
+                })
+                return
+
+            candidate = Candidate(
+                "llm_vla_plan",
+                plan,
+                "Scoped ai-vla LLM proposal; legality and measured acceptance remain the compiler agent's responsibility.",
+            )
+            self.candidates.append(candidate)
+            self.by_name[candidate.name] = candidate
+            self.planner_status.update({
+                "used": True,
+                "candidate": candidate.name,
+                "prompt_chars": len(prompt),
+            })
+        except Exception as exc:
+            self.planner_status.update({
+                "used": False,
+                "error": f"{type(exc).__name__}: {str(exc)[:400]}",
+            })
+
     def _record(self, name):
         return next((r for r in self.history if r["candidate"] == name), None)
 
     def _next_candidate(self):
         if not self.history:
             return self.by_name.get("baseline"), "Establish same-process VLA baseline."
+
+        if self.planner is not None and not self.planner_status.get("attempted"):
+            self._propose_llm_candidate()
+        llm_candidate = self.by_name.get("llm_vla_plan")
+        if llm_candidate and self._record(llm_candidate.name) is None:
+            return llm_candidate, (
+                "Evaluate the scoped LLM proposal against the measured same-process baseline; "
+                "the deterministic critic still owns legality, numerical correctness and adoption.")
 
         head_candidate = self.by_name.get("vla_action_head_euler_fusion")
         if head_candidate and self._record(head_candidate.name) is None:
@@ -621,6 +729,7 @@ class VLAAgenticCompiler:
             "budget": int(budget),
             "evaluations": self.history,
             "decisions": self.decisions,
+            "planner_status": self.planner_status,
             "baseline_p50_ms": baseline.get("p50") if baseline else None,
             "best_candidate": best.get("candidate") if best else None,
             "best_p50_ms": best.get("p50") if best else None,
