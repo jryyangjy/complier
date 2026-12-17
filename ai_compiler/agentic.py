@@ -527,6 +527,11 @@ class VLAAgenticCompiler:
                     status = "pass_not_observed"
             if candidate.plan.architecture.get("finite_step_action") == "affine":
                 fsape = compiler_report.get("finite_step_action") or {}
+                expected_saved_macs = (
+                    (self.architecture.get("action_time_mlp") or {}).get(
+                        "action_suffix_linear_macs_saved_per_chunk"
+                    )
+                )
                 applied = bool(
                     fsape.get("enabled")
                     and fsape.get("runtime_timestep_index_lookup")
@@ -535,6 +540,12 @@ class VLAAgenticCompiler:
                     and fsape.get("solver_steps_preserved")
                     and fsape.get("full_action_chunk_preserved")
                     and fsape.get("weights_changed") is False
+                    and (
+                        expected_saved_macs is None
+                        or int(fsape.get(
+                            "action_suffix_linear_macs_saved_per_chunk", -1
+                        )) == int(expected_saved_macs)
+                    )
                     and int(fsape.get("steps", -1))
                         == int(self.architecture.get("flow_matching_steps", -2))
                     and int(fsape.get("controller_horizon", -1))
