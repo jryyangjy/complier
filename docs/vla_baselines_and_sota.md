@@ -31,6 +31,14 @@ action chunk is returned. Report both CUDA-event device latency and host wall
 latency. Never compare a denoise-only number against a full observation-to-action
 number.
 
+The primary PyTorch workloads keep the policy's native 48-token padded language
+tensor with 8 active tokens. The separate matched vla.cpp control uses an
+8-token unpadded synthetic prompt, matching the C++ engine's `--tokens 8`
+interface; its PyTorch counterpart explicitly uses an 8-token tensor. Keep this
+engine-comparison table separate from the native-policy B0–B4 table.
+
+
+
 
 ## Baseline hierarchy
 
@@ -82,7 +90,7 @@ mixed with the base-checkpoint rows.
 
 - [VLA-Triage / Where Is VLA Inference Time Spent?](https://arxiv.org/abs/2611.06710) evaluates eager, CUDA graphs, and `torch.compile` across seven VLAs and four GPU families. It specifically reports that whole-call `torch.compile` does not help SmolVLA because image-dependent token selection has a runtime-dependent shape; it compiles the denoising step instead. It also warns that gains measured against unfused attention can overstate gains over a production FlashAttention/SDPA path.
 - [VLA-HWBench](https://arxiv.org/abs/2610.34717) benchmarks 18 VLA models and uses a seven-stage breakdown. Its common observation uses two 256×256 views; its Jetson/AMD results are methodology references, not same-device RTX 5090 results.
-- [vla.cpp](https://github.com/VinRobotics/vla.cpp) supports SmolVLA on CUDA and other backends. Its [RTX 5090 report](https://github.com/VinRobotics/vla.cpp/blob/main/docs/benchmark/rtx-5090.md) lists two 512px views, 50 actions, and 10 flow steps; that published number is author-reported and not re-measured, and its image resolution is not our current 256px workload. The GGUF model card identifies `HuggingFaceVLA/smolvla_libero` as its base model. Our local runner therefore overrides vla.cpp to two 256px views, eight active language tokens, 50 actions, and 10 steps; it records the GGUF SHA-256 and runtime-reported dimensions before any direct comparison.
+- [vla.cpp](https://github.com/VinRobotics/vla.cpp) supports SmolVLA on CUDA and other backends. Its [RTX 5090 report](https://github.com/VinRobotics/vla.cpp/blob/main/docs/benchmark/rtx-5090.md) publishes an engine-only SmolVLA row at two 512px views, 16 synthetic language tokens, 50 actions, and 10 flow steps (38.2 ms); the maintainers explicitly say that row was author-reported and not re-measured. We run two distinct controls: (a) reproduce the published 512px/16-token protocol, and (b) match the local `smolvla_libero` 256px/8-token input geometry for direct cross-runtime comparison. The [GGUF model card](https://huggingface.co/vrfai/smolvla-libero-gguf) identifies `HuggingFaceVLA/smolvla_libero` as its source checkpoint, but does not expose the quantization variant; do not call the result same-precision SOTA until the runtime's loaded tensor types are verified. The transferred GGUF is SHA-256 `6fb2d475c98b4c2cef3e27c4eff4e67b483740cbf983fff320a3b8a5e5f74fe8`.
 - [ExecuTorch-TensorRT](https://pytorch.org/blog/executorch-tensorrt-pytorch-robot-policies-at-nvidia-tensorrt-speed/) compares SmolVLA, π0.5, and GR00T across eager, `torch.compile`, Torch-TensorRT, ONNX-TensorRT, and ExecuTorch-TensorRT on Jetson Orin Nano and AGX Thor. This establishes a current deployment baseline family; its Jetson numbers must not be compared numerically with our RTX 5090 results.
 - [VLA-Cache (NeurIPS 2025)](https://proceedings.neurips.cc/paper_files/paper/2025/hash/f062da1973ac9ac61fc6d44dd7fa309f-Abstract-Conference.html) reuses static visual-token K/V across adjacent observations and selectively recomputes task-relevant tokens. Its reported up-to-1.7× CUDA speedup is a temporal/closed-loop result, not an action-expert microbenchmark.
 
