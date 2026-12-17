@@ -64,7 +64,7 @@ and selects the next candidate from observed results. Each completed round is
 checkpointed so a later CUDA process failure cannot erase earlier evidence.
 The agent changes compile plans/kernels, not the learned policy.
 
-### Current paired internal evidence (not an external SOTA claim)
+### Earlier paired internal evidence (not attributed to FS-APE)
 
 | Batch size | Frozen FlowSpec plan | Previously selected VLA plan | Paired CUDA-event speedup |
 |---|---:|---:|---:|
@@ -77,6 +77,23 @@ attributed to FS-APE. The separate `smolvla_libero` workload is used for
 transfer validation and the vla.cpp external-runtime comparison. Baseline definitions, external
 systems, VLA-vs-LLM/VLM distinctions, and the fair SOTA protocol are in
 [docs/vla_baselines_and_sota.md](docs/vla_baselines_and_sota.md).
+
+### New focused agentic screen (SmolVLA base, 2026-12-17)
+
+| Batch | Frozen FlowSpec | Action GEMM + FS-APE | Host-wall gain |
+|---|---:|---:|---:|
+| B=1 | 16.720 ms | **16.338 ms** | 2.285% |
+| B=2 | 23.790 ms | **22.781 ms** | 4.241% |
+
+Five independent repeats of 50 timed inferences per candidate, fixed
+input/noise, full 50-action output. Maximum full-chunk errors are 0.016608
+(B=1) and 0.014856 (B=2), both below the 0.03 gate. FS-APE alone does not
+improve latency; its combination with action-expert GEMM adds another
+0.608% (B=1) and 0.689% (B=2) over GEMM alone. These are screening medians,
+not ABBA/BAAB confidence intervals or external SOTA claims. See
+[the detailed experiment record](docs/vla_agentic_compiler.md) and
+[the baseline protocol](docs/vla_baselines_and_sota.md).
+
 
 ## Current architecture-specialization study (2026-12-16)
 
@@ -288,8 +305,10 @@ python benchmarks/run_smolvla.py --mode eager --iters 50 --warmup 10
 
 ## What we found (source-verified)
 - SmolVLA = frozen SmolVLM2-500M VLM + narrower action expert, cross-attention coupled.
-- Inference = one-time prefix prefill (fills KV cache) + a **10-step** Euler denoise loop.
-- **Two confirmed, high-value, low-risk optimization targets**:
-  1. Cross-attn **KV-projection hoisting** (160 → 16 GEMMs).
-  2. **Temporal partial evaluation** in `embed_suffix`.
-  Details + more: **[docs/optimization_opportunities.md](docs/optimization_opportunities.md)**.
+- Inference = one-time prefix prefill (fills KV cache) + a **10-step** Euler denoise loop over a fixed action chunk.
+- **Current VLA-specific compiler contributions**:
+  1. **Finite-step action-time partial evaluation (FS-APE)**: precompute the shared timestep branch for the fixed Euler schedule without removing solver steps, actions, or changing weights.
+  2. **Action-expert small-M GEMM lowering**: measured BF16 I/O / FP32-accumulation kernels for the repeated action-chunk shapes; no quantization.
+  3. **Agentic plan selection**: measure each pass and the FS-APE × action-GEMM interaction under a full-action numerical gate.
+- Cross-step expert K/V reuse remains experimental; it is not claimed as an adopted end-to-end speedup.
+- Baselines, limitations, and external comparison protocol: **[docs/vla_baselines_and_sota.md](docs/vla_baselines_and_sota.md)**.
