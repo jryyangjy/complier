@@ -176,11 +176,14 @@ model checkpoint, action chunk, precision, and end-to-end protocol.
   its VLA runtime cache is now tested independently of generic LICM. The
   latest paired jobs hit a CUDA process segmentation fault after the baseline
   arm, before a candidate result was recorded; no performance claim is made.
-- Multi-candidate agentic Slurm runs also showed process segmentation faults
-  after a measured action-GEMM arm. The independent paired validation above
-  completed successfully for both selected plans. The search harness still
-  needs per-candidate process isolation/checkpointing before long search
-  budgets are considered robust.
+- Earlier multi-candidate runs crashed after the baseline/action-GEMM arm.
+  The search harness now launches every candidate in a fresh Python/CUDA
+  process and gives each candidate separate Inductor, Pin Cache and IR
+  directories. A frozen compiled-baseline output is handed to later workers,
+  so every candidate is checked against the same B1 plan rather than against
+  an unrelated eager output. This removes cross-candidate CUDA/graph state
+  contamination; the matched 5090 run is still required to validate runtime
+  behavior and performance.
 
 ## Current validation
 
@@ -191,3 +194,63 @@ model checkpoint, action chunk, precision, and end-to-end protocol.
   paired_vla_*_projection_gemm_confirm.json artifacts.
 - Cross-step cache follow-up jobs 33074/33075 did not reach candidate
   measurement because the CUDA process segfaulted after baseline measurement.
+
+
+## 2026-12-18 compiler and evaluation update
+
+### Causal action-prefix lowering
+
+SmolVLA's action suffix uses a verified causal mask. If the controller consumes
+only the first H actions of a C-token chunk, those first H outputs cannot
+depend on future action tokens H..C-1. The agent now tests three increasingly
+aggressive implementations while retaining all flow-matching solver steps:
+
+1. **Shape-preserving prefix:** execute H action tokens, retain full-chunk QKV
+   projection and attention reduction shapes as the numerical control.
+2. **Compact attention:** retain full-row QKV projections, but shrink attention
+   query work to H.
+3. **Compact QKV + attention:** shrink both QKV projection rows and attention
+   to H, using FP32 QKV accumulation and FP32 action attention before casting
+   back to the model dtype.
+
+The pass verifies the actual suffix mask is lower triangular, rejects RTC and
+per-request horizon overrides, and restores every patched module on cleanup.
+The agent's critic compares only the controller-consumed prefix for these
+candidates, while full-chunk candidates retain full-chunk comparison. The
+compact variants are measured candidates, not assumed wins.
+
+### Isolated candidate execution and numerical reference
+
+Each candidate now runs in a new process with independent CUDA, TorchInductor,
+Pin Cache and IR state. The baseline worker saves the actual B1 compiled
+output; all later candidates load that frozen tensor and compare their
+consumed actions against it. The baseline itself is checked against eager
+SmolVLA using the established 0.03 max-absolute-error gate. This prevents
+baseline rounding drift from incorrectly rejecting all candidates under a
+stricter 0.01 gate and prevents one candidate's CUDA Graph state from leaking
+into another.
+
+### Matched external runtime protocol
+
+The B=1 agentic worker now uses the deterministic input recipe from
+`vla.cpp/src/serving/vla-bench.cpp`: two 512x512 RGB views, token IDs 1..16,
+the real 8-D state padded by the model to 32, a 50x32 initial-noise tensor,
+and 10 Euler steps. State and noise are generated with float32 arithmetic to
+match the C++ reference. The measured host wall time includes input refresh,
+the policy call and CPU action handoff; CUDA-event latency is reported
+separately. The vla.cpp arm runs three independent 30-repetition rounds, and
+FlowSpec evaluates each candidate in three isolated 30-iteration repetitions.
+
+The matched run compares the frozen FlowSpec B1 plan and the fastest
+numerically correct agent candidate against a local vla.cpp build using a
+GGUF conversion of the same SmolVLA checkpoint. It records the vla.cpp source
+commit, binary SHA-256 and GGUF SHA-256. The run is queued on the RTX 5090;
+no external-SOTA win is claimed until the measurements and correctness report
+are complete.
+
+### Latest code validation
+
+At commit `75d9b6205c10800612e2221ec44ed638653868f3`, the targeted VLA
+compiler, isolation, action-Euler, pass, matched-runtime and comparison tests
+passed: **50 passed, 2 skipped**. This is unit/regression validation, not a
+latency result.
