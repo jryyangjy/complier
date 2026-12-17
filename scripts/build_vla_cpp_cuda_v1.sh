@@ -5,6 +5,7 @@ set -Eeuo pipefail
 CODE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$CODE_ROOT/scripts/env.sh"
 source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/conda.sh
+export NVCC_PREPEND_FLAGS=""
 conda activate /cluster/data/users/yjy/FlowSpec/tools/vla_cpp_env
 
 CUDA_ENV=/cluster/data/users/yjy/FlowSpec/tools/vla_cpp_env
