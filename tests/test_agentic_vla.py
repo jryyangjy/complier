@@ -593,6 +593,6 @@ def test_agent_rejects_out_of_scope_llm_plan_and_falls_back_to_structural_candid
     assert result["planner_status"]["used"] is False
     assert "ValueError" in result["planner_status"]["error"]
     assert [row["candidate"] for row in result["evaluations"]] == [
-        "baseline", "vla_action_head_euler_fusion"
+        "baseline", "vla_action_gemm"
     ]
 
