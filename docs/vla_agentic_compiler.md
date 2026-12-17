@@ -31,19 +31,22 @@ analyze_vla() reads the instantiated model and reports:
 - actual action-expert linear shapes;
 - available denoise-region profile data.
 
-The candidate generator is restricted to legal plans:
-1. frozen strongest FlowSpec plan;
-2. action-expert small-M GEMM lowering;
-3. shared-timestep/action fusion;
-4. cross-step expert K/V reuse only when the instantiated VLA has cross-attention
-   expert layers and a request-scoped prefix cache;
-5. optional camera-batched vision GEMM only when a measured artifact exists;
-6. grouped-5 capture only after a single candidate has been measured;
-7. action projection collapse;
-8. projection-collapse x action-GEMM interaction, with grouped capture
-   tested only if the combined candidate beats baseline;
-8. a one-kernel collapsed action-suffix Triton op that combines the action
-   affine, shared timestep affine, BF16 rounding boundary, and SiLU.
+The candidate generator is architecture-gated and deliberately has a
+small primary search path:
+
+1. **Frozen FlowSpec plan** — same-batch control.
+2. **Action-chunk GEMM lowering** — supporting kernel optimization for the
+   measured B×C action-expert shapes.
+3. **FS-APE (primary new pass)** — partial-evaluate the shared timestep branch
+   over the fixed Euler schedule; preserve all solver steps and the full action
+   chunk.
+4. **Cross-step expert K/V reuse (secondary candidate)** — reuse the fixed
+   request prefix inside the repeated action-expert loop; only enabled when
+   cross-attention layers and request-scoped caching are present.
+
+The agent keeps grouped capture, camera GEMM, action-projection collapse, and
+one-kernel suffix fusion as later ablations. They are not the main contribution
+and are not promoted without an independent correctness and paired-latency win.
 
 The critic requires finite output and max_abs_diff <= 0.03, verifies that
 the requested VLA compiler pass actually ran, and compares steady-state
