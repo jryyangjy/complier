@@ -188,12 +188,13 @@ The next gate is paired confirmation and same-hardware external comparison.
 
 ### External baseline status
 
-- `vla.cpp` has been built for RTX 5090 (SM120). The matched 256px/8-token
-  LIBERO run and its PyTorch counterpart are queued. The published 512px/16-token
-  reproduction is deferred; the published 38.2 ms value remains context, not
-  our measurement. A separate conversion of the primary `smolvla_base`
-  checkpoint to GGUF is queued so the C++ runtime can also be compared on the
-  primary three-camera workload.
+- `vla.cpp` has been built for RTX 5090 (SM120). The primary
+  `smolvla_base` checkpoint conversion to GGUF and its three-camera/256px/
+  eight-token C++ baseline are queued; this is the external comparison that
+  matches the main agentic search. The secondary LIBERO 256px/8-token C++
+  and PyTorch controls are prepared but deferred to prioritize paired
+  confirmation. The published 512px/16-token reproduction is also deferred;
+  38.2 ms remains author-reported context, not our measurement.
 - The PyTorch B0-B4 runner now includes full-policy eager/compile/Inductor,
   step-wise default, reduce-overhead, and max-autotune modes. The full sweep is
   deferred until the paired FS-APE confirmation completes. Full-policy
