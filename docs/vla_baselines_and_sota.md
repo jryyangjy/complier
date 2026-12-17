@@ -191,7 +191,13 @@ The next gate is paired confirmation and same-hardware external comparison.
 - `vla.cpp` has been built for RTX 5090 (SM120). The primary
   `smolvla_base` checkpoint conversion to GGUF and its three-camera/256px/
   eight-token C++ baseline are queued; this is the external comparison that
-  matches the main agentic search. The secondary LIBERO 256px/8-token C++
+  matches the main agentic search.
+  The base checkpoint's normalizer file has action statistics but no
+  `observation.state` statistics. LeRobot's own normalizer passes a feature
+  through unchanged when that feature has no statistics, so the converter
+  applies the same identity behavior for state rather than inventing values.
+  This semantics-preserving upstream patch is versioned at
+  `patches/vla_cpp/allow_missing_observation_state_stats.patch`. The secondary LIBERO 256px/8-token C++
   and PyTorch controls are prepared but deferred to prioritize paired
   confirmation. The published 512px/16-token reproduction is also deferred;
   38.2 ms remains author-reported context, not our measurement.
