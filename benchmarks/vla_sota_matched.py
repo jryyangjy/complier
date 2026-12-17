@@ -369,7 +369,7 @@ def main():
         except Exception as exc:
             llm_planner = None
             planner_init_error = f"{type(exc).__name__}: {str(exc)[:300]}"
-        agent = VLAAgenticCompiler(architecture_facts, base, planner=llm_planner)
+        agent = VLAAgenticCompiler(architecture_facts, base, planner=llm_planner, correctness_gate=args.tol)
         # Include both VLA-specific action-prefix candidates in every run;
         # otherwise the default budget stops immediately before the main result.
         agent_result = agent.run(evaluate, budget=10)
