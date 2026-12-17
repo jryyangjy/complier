@@ -290,8 +290,19 @@ def self_test():
     bi = action_in.bias.detach().float()
     bt = time_in.bias.detach().float()
     w = (wa @ action_in.weight.detach().float()).contiguous()
-    bias = (F.linear(time_emb.float(), wt, bt) + wa @ bi).contiguous()
-    lowered = FiniteStepActionAffine(w, bias, time_out, steps, chunk)
+    bias_table = (F.linear(time_emb.float(), wt, bt) + wa @ bi).contiguous()
+    legacy = FiniteStepActionAffine(
+        time_out, steps, chunk, mode="affine",
+        weight=w, bias_table=bias_table,
+    )
+    action_weight = time_in.weight.detach()[:, :hidden].contiguous()
+    time_weight = time_in.weight.detach()[:, hidden:].contiguous()
+    time_table = F.linear(time_emb, time_weight, None)
+    time_branch = FiniteStepActionAffine(
+        time_out, steps, chunk, mode="time_branch",
+        action_in=action_in, action_weight=action_weight,
+        time_table=time_table, bias=time_in.bias.detach(),
+    )
 
     for index in range(steps):
         x = torch.randn(batch, chunk, action_dim)
@@ -301,10 +312,11 @@ def self_test():
             t, hidden, 4e-3, 4.0, device=t.device
         ).to(dtype=a.dtype).unsqueeze(1).expand_as(a)
         ref = time_out(F.silu(time_in(torch.cat((a, te), dim=-1))))
-        out, pad, att = lowered.forward_step(x, index)
-        torch.testing.assert_close(out, ref, atol=2e-5, rtol=2e-5)
-        assert pad.all() and att.all()
-    print("finite-step action affine self-test PASS", flush=True)
+        for lowered in (legacy, time_branch):
+            out, pad, att = lowered.forward_step(x, index)
+            torch.testing.assert_close(out, ref, atol=2e-5, rtol=2e-5)
+            assert pad.all() and att.all()
+    print("finite-step affine + time-branch self-test PASS", flush=True)
 
 
 if __name__ == "__main__":
