@@ -1,5 +1,9 @@
 # VLA-specific agentic compiler
 
+> Baseline selection, VLA/LLM/VLM distinctions, contribution boundary, and
+> fair SOTA protocol: [`docs/vla_baselines_and_sota.md`](vla_baselines_and_sota.md).
+
+
 ## Target and compiler boundary
 
 FlowSpec compiles the inference program of Hugging Face LeRobot SmolVLA on one
