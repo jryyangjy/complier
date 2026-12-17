@@ -148,6 +148,8 @@ def test_cross_step_cache_projects_prefix_once_and_reuses_it():
     )
     assert report["cross_step_expert_kv_cache"]["cached_layers"] == [1, 3]
     assert report["cross_step_expert_kv_cache"]["runtime_populated"] is True
+    assert report["cross_step_expert_kv_cache"]["prefix_tokens"] == 7
+    assert report["cross_step_expert_kv_cache"]["cache_bytes"] > 0
     assert counts == {1: {"k": 1, "v": 1}, 3: {"k": 1, "v": 1}}
 
     for layer_idx in (1, 3):
