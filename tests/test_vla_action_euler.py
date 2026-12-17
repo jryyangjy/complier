@@ -74,6 +74,60 @@ def test_action_head_euler_custom_op_is_torch_compile_graphable():
     assert torch.equal(graph_result, expected)
 
 
+def test_full_loop_chunk_euler_runs_action_head_custom_op_inside_compiled_chunk(monkeypatch):
+    if _action_head_euler_custom_op is None:
+        pytest.skip("PyTorch custom_op API unavailable")
+    from ai_compiler import chunk_euler
+
+    if not chunk_euler._HAS:
+        pytest.skip("LeRobot flow integrator unavailable")
+
+    torch.manual_seed(172)
+    weight = torch.randn(4, 8)
+    bias = torch.randn(4)
+    calls = {"original": 0}
+
+    def original(*args, **kwargs):
+        calls["original"] += 1
+        raise AssertionError("full-loop compiler bypassed the original Python Euler loop")
+
+    original._flowspec_action_head_euler = {
+        "op": _action_head_euler_custom_op,
+        "weight": weight,
+        "bias": bias,
+    }
+    monkeypatch.setattr(chunk_euler._ms, "euler_integrate", original)
+
+    # Keep the test CPU-only while still tracing the entire solver chunk.
+    real_compile = torch.compile
+    monkeypatch.setattr(
+        torch, "compile",
+        lambda fn, mode=None: real_compile(fn, backend="eager", mode=mode),
+    )
+    uninstall = chunk_euler.install_chunk_euler("eager", 10)
+    try:
+        noise = torch.randn(2, 5, 4)
+
+        def denoise_fn(x_t, timestep):
+            return torch.cat([x_t, x_t], dim=-1) + timestep[:, None, None]
+
+        expected = noise.clone()
+        dt = -0.1
+        for step in range(10):
+            timestep = torch.full((2,), 1.0 + step * dt)
+            hidden = denoise_fn(expected, timestep)
+            expected = expected + dt * F.linear(hidden, weight, bias)
+
+        actual = chunk_euler._ms.euler_integrate(
+            denoise_fn, noise, 10,
+            convention=chunk_euler.FlowConvention.NOISE_AT_ONE,
+        )
+        assert torch.equal(actual, expected)
+        assert calls["original"] == 0
+    finally:
+        uninstall()
+
+
 def test_installed_integrator_preserves_all_euler_steps_and_rolls_back():
     torch.manual_seed(18)
     module = SimpleNamespace(
