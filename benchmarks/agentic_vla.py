@@ -142,9 +142,12 @@ def main():
                             iters=args.iters, ref=reference,
                             compare_prefix_length=horizon)
                 reps.append(m)
-                print(f"  rep={rep+1}/{args.reps} p50={m['p50']:.3f} "
-                      f"p95={m['p95']:.3f} max_abs={m['max_abs_diff']:.6f}",
-                      flush=True)
+                print(
+                    f"  rep={rep+1}/{args.reps} wall_p50={m['wall_p50_ms']:.3f} "
+                    f"gpu_p50={m['p50']:.3f} wall_p95={m['wall_p95_ms']:.3f} "
+                    f"max_abs={m['max_abs_diff']:.6f}",
+                    flush=True,
+                )
             except Exception as exc:
                 msg = f"{type(exc).__name__}: {str(exc)[:500]}"
                 print(f"  rep={rep+1}/{args.reps} ERROR {msg}", flush=True)
@@ -154,12 +157,23 @@ def main():
             raise RuntimeError("all repeated measurements failed: " +
                                "; ".join(m["error"] for m in reps))
         worst = max(ok, key=lambda m: m.get("max_abs_diff") or 0.0)
+        wall_p50s = [m["wall_p50_ms"] for m in ok]
+        wall_p95s = [m["wall_p95_ms"] for m in ok]
+        gpu_p50s = [m["p50"] for m in ok]
+        gpu_p95s = [m["p95"] for m in ok]
         return {
-            "p50": round(statistics.median(m["p50"] for m in ok), 3),
-            "p95": round(statistics.median(m["p95"] for m in ok), 3),
-            "p50_min": min(m["p50"] for m in ok),
-            "p50_max": max(m["p50"] for m in ok),
-            "per_rep_p50": [m["p50"] for m in reps if "p50" in m],
+            # Agent selection uses host wall latency, the end-to-end quantity
+            # comparable with vla.cpp and user-visible control latency.
+            "p50": round(statistics.median(wall_p50s), 3),
+            "p95": round(statistics.median(wall_p95s), 3),
+            "wall_p50_ms": round(statistics.median(wall_p50s), 3),
+            "wall_p95_ms": round(statistics.median(wall_p95s), 3),
+            "p50_min": min(wall_p50s),
+            "p50_max": max(wall_p50s),
+            "per_rep_p50": wall_p50s,
+            "p50_gpu_ms": round(statistics.median(gpu_p50s), 3),
+            "p95_gpu_ms": round(statistics.median(gpu_p95s), 3),
+            "per_rep_p50_gpu_ms": gpu_p50s,
             "reps": len(ok), "finite": all(m["finite"] for m in ok),
             "max_abs_diff": worst.get("max_abs_diff"),
             "mae": worst.get("mae"),
@@ -174,6 +188,8 @@ def main():
             },
         }
 
+    tag = args.tag or f"{checkpoint_name}_B{args.batch}_s{policy.config.num_steps}"
+    out = ROOT / "results" / f"agentic_vla_{tag}.json"
     tag = args.tag or f"{checkpoint_name}_B{args.batch}_s{policy.config.num_steps}"
     out = ROOT / "results" / f"agentic_vla_{tag}.json"
     partial_out = out.with_name(out.stem + ".partial.json")
