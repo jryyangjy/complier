@@ -746,7 +746,9 @@ class VLAAgenticCompiler:
                     applied = bool(
                         applied and cache_report.get("enabled")
                         and cache_report.get("runtime_populated")
-                        and int(cache_report.get("n_cached_layers", 0)) > 0)
+                        and int(cache_report.get("n_cached_layers", 0)) > 0
+                        and int(cache_report.get("prefix_tokens") or 0) > 0
+                        and int(cache_report.get("cache_bytes") or 0) > 0)
                 if (expected_pass == "action_head_euler_fusion"
                         and candidate.plan.denoise.cudagraph_scope in (
                             "grouped", "full-loop", "full-chunk")):
