@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Run the autonomous VLA-aware compiler agent on a real SmolVLA workload."""
 from __future__ import annotations
-import argparse, json, socket, subprocess, sys, statistics
+import argparse, json, os, socket, subprocess, sys, statistics
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,7 +12,7 @@ import torch
 from ai_compiler.agentic import analyze_vla, VLAAgenticCompiler
 from ai_compiler.ai_strategy import profile_context_info
 from ai_compiler.plan import CompilePlan
-from p2_multilevel import load_policy, measure
+from p2_multilevel import measure
 from run_smolvla import build_batch
 
 
@@ -24,6 +24,13 @@ def main():
     ap.add_argument("--warmup", type=int, default=5)
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument(
+        "--ckpt",
+        default=os.path.join(
+            os.environ.get("FLOWSPEC_DATA", "/cluster/data/users/yjy/FlowSpec"),
+            "checkpoints", "smolvla_base",
+        ),
+    )
     ap.add_argument("--tag", default="")
     args = ap.parse_args()
 
@@ -42,7 +49,11 @@ def main():
     torch.manual_seed(args.seed)
     torch.cuda.manual_seed_all(args.seed)
     generator = torch.Generator().manual_seed(args.seed)
-    policy = load_policy()
+    from lerobot.policies.smolvla import SmolVLAPolicy
+    policy = SmolVLAPolicy.from_pretrained(args.ckpt).to("cuda")
+    policy.config.device = "cuda"
+    policy.eval()
+    checkpoint_name = Path(args.ckpt).name
     batch, noise = build_batch(policy, "cuda", generator, B=args.batch)
     with torch.inference_mode():
         reference = policy.predict_action_chunk(batch, noise=noise).detach().cpu()
@@ -50,7 +61,9 @@ def main():
     plan_path = ROOT / "configs" / "final_plans" / f"B{args.batch}.json"
     raw = json.loads(plan_path.read_text())
     baseline = CompilePlan.from_dict(raw, source="agentic-vla")
-    architecture = analyze_vla(policy, profile=profile_context_info())
+    profile = profile_context_info() if checkpoint_name == "smolvla_base" else None
+    architecture = analyze_vla(policy, profile=profile)
+    architecture["checkpoint_name"] = checkpoint_name
     image_inputs = {
         key: value for key, value in batch.items()
         if torch.is_tensor(value) and value.ndim == 5
@@ -71,14 +84,18 @@ def main():
     architecture["batch_size"] = int(args.batch)
     try:
         from ai_compiler.vla_kernel_patch import load_vla_vision_winners
-        architecture["vision_gemm_available"] = bool(load_vla_vision_winners(args.batch))
+        architecture["vision_gemm_available"] = (
+            bool(load_vla_vision_winners(args.batch))
+            if checkpoint_name == "smolvla_base" else False
+        )
     except Exception:
         architecture["vision_gemm_available"] = False
     # Reuse prior paired E2E evidence: the B=1 vision-only tier did not beat
     # baseline, and vision+action was within the 0.5% noise band of action-only.
     # Keep the microbench artifact, but prune this component from the next search.
     vision_e2e_path = ROOT / "results" / f"agentic_vla_B{args.batch}_vla_split_v1.json"
-    if architecture["vision_gemm_available"] and vision_e2e_path.exists():
+    if (checkpoint_name == "smolvla_base"
+            and architecture["vision_gemm_available"] and vision_e2e_path.exists()):
         prior = json.loads(vision_e2e_path.read_text())
         rows = {r.get("candidate"): r for r in prior.get("evaluations", [])}
         base = rows.get("baseline", {}).get("p50")
@@ -152,7 +169,7 @@ def main():
             },
         }
 
-    tag = args.tag or f"B{args.batch}_s{policy.config.num_steps}"
+    tag = args.tag or f"{checkpoint_name}_B{args.batch}_s{policy.config.num_steps}"
     out = ROOT / "results" / f"agentic_vla_{tag}.json"
     partial_out = out.with_name(out.stem + ".partial.json")
     provenance = {
@@ -160,6 +177,8 @@ def main():
             ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
             text=True).stdout.strip(),
         "plan_source": str(plan_path.relative_to(ROOT)),
+        "checkpoint": str(args.ckpt),
+        "checkpoint_name": checkpoint_name,
         "batch": args.batch,
         "steps": int(policy.config.num_steps),
         "seed": args.seed,
