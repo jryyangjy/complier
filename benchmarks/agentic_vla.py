@@ -79,6 +79,11 @@ def main():
             key: list(value.shape) for key, value in batch.items()
             if torch.is_tensor(value) and ("language" in key or "token" in key)
         },
+        "language_active_tokens_per_sample": (
+            next((value.sum(dim=-1).detach().cpu().tolist()
+                  for key, value in batch.items()
+                  if torch.is_tensor(value) and "attention_mask" in key), None)
+        ),
         "noise_shape": list(noise.shape),
     }
     architecture["batch_size"] = int(args.batch)
