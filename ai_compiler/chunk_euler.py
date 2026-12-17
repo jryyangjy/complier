@@ -39,6 +39,7 @@ def install_chunk_euler(denoise_mode, granularity):
         raise RuntimeError(
             "full-loop AEEF requires torch.library.custom_op support"
         )
+    schedule_cache = {}
 
     def compiled_euler(*args, **kwargs):
         denoise_fn = args[0]; noise = args[1]
@@ -68,12 +69,16 @@ def install_chunk_euler(denoise_mode, granularity):
         G = max(1, min(int(granularity), steps))
         # The VLA schedule is fixed and batch-shared; one device tensor replaces
         # one torch.full launch per Euler step.
-        times = torch.tensor(
-            [(1.0 + k * uniform_dt) if noise_at_one else (k * uniform_dt)
-             for k in range(steps)],
-            dtype=torch.float32,
-            device=device,
-        )
+        schedule_key = (str(device), steps, noise_at_one)
+        times = schedule_cache.get(schedule_key)
+        if times is None:
+            times = torch.tensor(
+                [(1.0 + k * uniform_dt) if noise_at_one else (k * uniform_dt)
+                 for k in range(steps)],
+                dtype=torch.float32,
+                device=device,
+            )
+            schedule_cache[schedule_key] = times
 
         def make_chunk(start):
             def chunk(x_t):
