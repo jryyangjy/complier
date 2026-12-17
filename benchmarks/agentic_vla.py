@@ -190,8 +190,6 @@ def main():
 
     tag = args.tag or f"{checkpoint_name}_B{args.batch}_s{policy.config.num_steps}"
     out = ROOT / "results" / f"agentic_vla_{tag}.json"
-    tag = args.tag or f"{checkpoint_name}_B{args.batch}_s{policy.config.num_steps}"
-    out = ROOT / "results" / f"agentic_vla_{tag}.json"
     partial_out = out.with_name(out.stem + ".partial.json")
     provenance = {
         "repo_commit": subprocess.run(
@@ -224,12 +222,16 @@ def main():
     partial_out.unlink(missing_ok=True)
     print(json.dumps({
         "best_candidate": result["best_candidate"],
-        "baseline_p50_ms": result["baseline_p50_ms"],
-        "best_p50_ms": result["best_p50_ms"],
+        "baseline_p50_wall_ms": result["baseline_p50_ms"],
+        "best_p50_wall_ms": result["best_p50_ms"],
+        "baseline_p50_gpu_ms": result.get("baseline_p50_gpu_ms"),
+        "best_p50_gpu_ms": result.get("best_p50_gpu_ms"),
         "evaluations": [
-            {k: r.get(k) for k in ("candidate", "status", "correct",
-                                   "max_abs_diff", "p50", "p95",
-                                   "p50_min", "p50_max", "per_rep_p50")}
+            {k: r.get(k) for k in (
+                "candidate", "status", "correct", "max_abs_diff",
+                "p50", "p95", "p50_gpu_ms", "p95_gpu_ms",
+                "p50_min", "p50_max", "per_rep_p50",
+            )}
             for r in result["evaluations"]],
         "output": str(out),
     }, indent=2), flush=True)
