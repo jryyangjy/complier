@@ -18,5 +18,8 @@ D="$FLOWSPEC_DATA/artifacts/libero_demo"
 python benchmarks/vla_finite_step_action.py \
   --replay "$D/fp32_ten_20261215_48cceea" \
   --policy "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
-  --plan configs/final_plans/B1.json \
-  --output results/vla_finite_step_action_smoke_B1_20261217.json
+  --plan configs/libero_stepwise_default.json \
+  --only-fsape \
+  --max-samples 4 \
+  --fail-fast-baseline \
+  --output results/vla_finite_step_action_smoke_libero_20261217.json
