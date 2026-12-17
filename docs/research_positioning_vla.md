@@ -1,10 +1,10 @@
 # VLA-specific compiler contribution and evaluation
 
-Status: the new action-head/Euler lowering is implemented and its unit tests pass. RTX 5090 replay and matched external-runtime measurements are queued; no SOTA claim is made before those results complete.
+Status: causal action-prefix specialization, request-scoped cross-step expert K/V reuse, and action-head/Euler lowering are implemented as compiler candidates. Per-candidate CUDA process isolation and the matched vla.cpp RTX 5090 harness are in place. Targeted tests pass (50 passed, 2 skipped); the matched runtime job is queued. No external-SOTA claim is made before the measurements complete.
 
 ## 1. Thesis
 
-FlowSpec is an AI-assisted compiler for Vision-Language-Action inference. Its current primary VLA-specific transformation is **Action-Head/Euler Epilogue Fusion (AEEF)**: compile the final action projection and the finite-step flow-matching update as one solver-boundary operation, while hoisting the shared timestep schedule. The compiler agent detects when the transformation is legal, proposes it, and accepts or rejects it using full-action numerical checks and measured latency.
+FlowSpec is an AI-assisted compiler for Vision-Language-Action inference. Its VLA-specific compiler contributions exploit three execution invariants that a generic transformer compiler does not see as one unit: **causal action-prefix execution** (future action tokens cannot affect the controller-consumed prefix), **request-scoped cross-step expert K/V reuse** (the multimodal prefix is unchanged across flow-matching steps), and **Action-Head/Euler Epilogue Fusion (AEEF)** (the final action projection is consumed immediately by the Euler residual update). The compiler agent analyzes eligibility, proposes these rewrites and interactions, then accepts or rejects them using matched numerical checks and measured latency.
 
 This is not a new robot policy, a quantization project, or a generic LLM compiler. The contribution is an execution-structure-aware compiler transformation for continuous action generation.
 
@@ -21,7 +21,7 @@ This is not a new robot policy, a quantization project, or a generic LLM compile
 
 For SmolVLA, one observation is encoded into multimodal context; the action expert then predicts a velocity for a 50-token action chunk over 10 Euler steps. The action latent changes at every step, while the solver schedule is known and the final action projection has the same structure at each step.
 
-## 3. Primary method: Action-Head/Euler Epilogue Fusion (AEEF)
+## 3. Core VLA-specific compiler transformations
 
 Let (h_k) be the action-expert hidden state at Euler stage (k), and let the final action projection be (W_a,b_a). The ordinary implementation materializes the projected velocity and then launches separate elementwise operations:
 
@@ -53,9 +53,31 @@ AEEF also precomputes the uniform (	exttt{NOISE_AT_ONE}) timestep schedule once 
 - The model is in inference mode and RTC/debug guidance is inactive.
 - The denoise execution scope is per-unit, so the installed solver wrapper and compiled action head have a well-defined lifetime.
 
+### 3.1 Causal action-prefix specialization
+
+The action expert emits a causal 50-token chunk, but the LIBERO controller
+consumes the first 10 actions before requesting a new observation. The
+compiler verifies the actual action-suffix mask is lower triangular and
+specializes execution to the consumed horizon. It tests a conservative
+shape-preserving version, a compact-attention version, and a compact-QKV plus
+attention version. The latter uses FP32 QKV accumulation and FP32 action
+attention to control numerical drift. All flow-matching steps remain; only
+causally irrelevant future action tokens are removed.
+
+### 3.2 Request-scoped cross-step expert K/V reuse
+
+The multimodal VLM prefix is constant for one observation, while the action
+queries change at each solver step. In the alternating cross-attention expert
+layers, the expert-side prefix K/V projections are therefore loop invariants.
+The VLA pass computes them once per request and reuses them across the
+flow-matching loop. It is separate from generic FX LICM and attaches the
+cache to the request's DynamicCache so it cannot leak into a new observation.
+
+### 3.3 Action-Head/Euler Epilogue Fusion (AEEF)
+
 ## 4. Agentic compiler loop
 
-The agent analyzes the instantiated VLA rather than treating it as an arbitrary transformer. It checks the action-head dimensions, solver convention, step count, RTC state and compile scope. When AEEF is eligible, it creates a typed CompilePlan candidate.
+The agent analyzes the instantiated VLA rather than treating it as an arbitrary transformer. It checks action chunk and controller horizon, causal mask, cross-attention expert layers, request-cache eligibility, action-head dimensions, solver convention, step count, RTC state and compile scope. It creates typed CompilePlan candidates only for transformations whose structural preconditions hold.
 
 An optional `ai-vla` LLM proposal adapter is also wired into this loop. After the baseline is measured, the planner receives the VLA architecture facts, tensor shapes and baseline profile; `parse_plan` applies the `ai-vla` scope mask. The LLM can propose one VLA rewrite, but cannot execute code or bypass validation. The deterministic critic still owns correctness, measured latency and adoption. Without explicit planner configuration and credentials, the structural agent runs and reports that no LLM was used.
 
@@ -118,4 +140,4 @@ Offline latency is not sufficient. Evaluate task success and confidence interval
 
 ## 8. Claim discipline
 
-AEEF is implemented and unit-tested, but it is not a validated performance win until the real-input replay and matched vla.cpp run finish. Do not claim global SOTA from an internal B1 speedup or from published results on different models. The headline claim must be the measured incremental gain of AEEF over the strongest matched compiler baseline, with correctness and task-success evidence.
+The VLA-specific transformations and isolated candidate harness are implemented and regression-tested. The 2026-12-18 matched vla.cpp run is still queued, so no external-SOTA win is established yet. Do not claim global SOTA from the historical internal B1/B2 gains or from published results on different models. The headline claim must be the measured incremental gain of the best numerically correct VLA candidate over both the frozen FlowSpec B1 plan and the matched vla.cpp runtime; closed-loop task success remains a separate requirement.
