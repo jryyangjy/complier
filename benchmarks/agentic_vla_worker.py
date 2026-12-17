@@ -74,6 +74,10 @@ def aggregate_measurements(rows: list[dict], requested_reps: int) -> dict:
         raise RuntimeError(
             f"candidate worker completed {len(valid)}/{requested_reps} reps: {errors}")
     worst = max(valid, key=lambda row: float(row.get("max_abs_diff") or 0.0))
+    wall_p50_values = [
+        float(row["wall_p50_ms"]) for row in valid
+        if row.get("wall_p50_ms") is not None
+    ]
     return {
         "p50": round(statistics.median(float(row["p50"]) for row in valid), 3),
         "p95": round(statistics.median(float(row["p95"]) for row in valid), 3),
@@ -89,9 +93,10 @@ def aggregate_measurements(rows: list[dict], requested_reps: int) -> dict:
         "compared_shape": worst.get("compared_shape"),
         "peak_mem_mb": max(float(row.get("peak_mem_mb") or 0.0)
                            for row in valid),
-        "wall_p50_ms": round(statistics.median(
-            float(row["wall_p50_ms"]) for row in valid
-            if row.get("wall_p50_ms") is not None), 3),
+        "wall_p50_ms": (
+            round(statistics.median(wall_p50_values), 3)
+            if wall_p50_values else None
+        ),
         "compiler_report": _json_safe(valid[-1].get("compiler_report", {})),
         "timings": {
             "install_s_max": max(
