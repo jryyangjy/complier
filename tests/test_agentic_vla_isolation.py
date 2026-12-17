@@ -106,6 +106,34 @@ def test_candidate_is_run_in_fresh_worker_and_result_is_read(monkeypatch, tmp_pa
     assert Path(worker_runs[0]["log"]).exists()
 
 
+def test_baseline_worker_freezes_compiled_reference_for_later_candidates(monkeypatch, tmp_path):
+    plan = _plan()
+    worker_runs = []
+    worker_dir = tmp_path / "workers"
+
+    def fake_run(command, cwd, env, stdout, stderr, text, timeout, check):
+        assert "--save-reference-output" in command
+        reference_path = Path(command[command.index("--save-reference-output") + 1])
+        reference_path.write_bytes(b"compiled baseline tensor")
+        output_path = Path(command[command.index("--output") + 1])
+        output_path.write_text(json.dumps({
+            "status": "COMPLETED",
+            "reference_kind": "eager_diagnostic_for_baseline",
+            "metrics": {
+                "p50": 10.0, "p95": 11.0, "finite": True,
+                "max_abs_diff": 0.02, "compiler_report": {},
+            },
+        }))
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(controller.subprocess, "run", fake_run)
+    metrics = controller.run_isolated_candidate(
+        plan, "baseline", _args(), worker_dir, worker_runs)
+    assert metrics["p50"] == 10.0
+    assert (worker_dir / "baseline_reference.pt").read_bytes() == b"compiled baseline tensor"
+    assert worker_runs[0]["reference_kind"] == "eager_diagnostic_for_baseline"
+
+
 def test_candidate_worker_failure_is_not_silently_accepted(monkeypatch, tmp_path):
     plan = _plan()
     worker_runs = []
