@@ -49,6 +49,15 @@ Its VLA-specific transformations are:
   301-input replay and matched vla.cpp RTX 5090 comparison are in the active
   benchmark queue; no speedup claim is made before those results finish.
 
+- **Optional LLM proposal inside the agent loop**: after the same-process
+  baseline is measured, the `ai-vla` planner receives VLA structure, tensor
+  shapes and baseline profile, then proposes a scope-masked CompilePlan.
+  `ai_strategy.parse_plan` and `CompilePlan.validate` reject illegal output;
+  the compiler's numerical and latency critic alone decides adoption. Enable
+  with `FLOWSPEC_AGENT_PLANNER=openai`, `OPENAI_API_KEY` and
+  `FLOWSPEC_LLM_MODEL`. Without those settings, the agent reports and uses
+  structural candidate generation rather than claiming an LLM run.
+
 The agent uses the same frozen per-batch FlowSpec plan as its baseline, applies
 a strict max_abs_diff <= 0.03 correctness gate, and only promotes measured
 candidates. No quantization, weight updates, denoising-step skipping, or
