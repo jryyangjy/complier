@@ -17,7 +17,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "benchmarks"))
 
-import torch
 from ai_compiler.agentic import analyze_vla, VLAAgenticCompiler
 from ai_compiler.ai_strategy import profile_context_info
 from ai_compiler.plan import CompilePlan
@@ -131,11 +130,12 @@ def main():
             timeout=20).stdout.strip(), flush=True)
     except Exception as exc:
         print("nvidia-smi unavailable:", exc, flush=True)
-    assert torch.cuda.is_available(), "RTX 5090 GPU allocation required"
-    print("torch:", torch.__version__, "capability:",
-          torch.cuda.get_device_capability(0), flush=True)
-
-    torch.manual_seed(args.seed)
+    gpu_inventory = subprocess.run(
+        ["nvidia-smi", "--query-gpu=name,uuid,compute_cap",
+         "--format=csv,noheader"], capture_output=True, text=True,
+        timeout=20).stdout.strip()
+    if "5090" not in gpu_inventory:
+        raise RuntimeError(f"RTX 5090 GPU allocation required, got: {gpu_inventory}")
     plan_path = ROOT / "configs" / "final_plans" / f"B{args.batch}.json"
     raw = json.loads(plan_path.read_text())
     baseline = CompilePlan.from_dict(raw, source="agentic-vla")
@@ -209,7 +209,7 @@ def main():
         "warmup": args.warmup,
         "iters": args.iters,
         "reps": args.reps,
-        "device": torch.cuda.get_device_name(0),
+        "device": gpu_inventory,
         "correctness_tolerance": float(args.tol),
         "candidate_process_isolation": True,
         "worker_timeout_s": int(args.worker_timeout),
