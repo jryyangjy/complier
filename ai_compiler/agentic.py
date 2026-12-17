@@ -311,6 +311,16 @@ class VLAAgenticCompiler:
                 "vla_executed_horizon_AEEF", combo_plan,
                 f"Compose causal H={horizon}/C={chunk} action truncation with the fused FP32 action-head/Euler epilogue inside one full-loop CUDA graph; accept only if the matched full-chunk AEEF reference agrees on every consumed action."))
 
+            if facts.get("cross_step_kv_cache_eligible"):
+                cache_dict = hp.to_dict()
+                cache_dict["vla_optimizations"] = ["cross_step_expert_kv_cache"]
+                cache_plan = CompilePlan.from_dict(
+                    cache_dict, source="agentic-vla")
+                candidates.append(Candidate(
+                    "vla_executed_horizon+cross_step_expert_kv_cache",
+                    cache_plan,
+                    f"Compose causal H={horizon}/C={chunk} action-prefix execution with exact reuse of the unchanged VLM-prefix K/V across all flow-matching steps; compare against a full-C reference with the same cache and precision settings."))
+
         action_d = base.to_dict()
         action_d["kernel_tier"] = "triton_vla_action"
         action_p = CompilePlan.from_dict(action_d, source="agentic-vla")
@@ -590,6 +600,18 @@ class VLAAgenticCompiler:
         horizon_fused = self.by_name.get("vla_executed_horizon_AEEF")
         if horizon_fused and self._record("vla_executed_horizon_AEEF") is None:
             return horizon_fused, "Test the measured causal action prefix together with the fused action-head/Euler epilogue in a single full-loop replay."
+
+        horizon_cache = self.by_name.get(
+            "vla_executed_horizon+cross_step_expert_kv_cache")
+        if horizon_cache and self._record(horizon_cache.name) is None:
+            horizon_row = self._record("vla_executed_horizon")
+            cache_row = self._record("cross_step_expert_kv_cache")
+            if (horizon_row and horizon_row.get("correct")
+                    and cache_row and cache_row.get("correct")):
+                return horizon_cache, (
+                    "Both causal-prefix execution and exact cross-denoise prefix K/V "
+                    "reuse passed independently; measure their VLA-specific interaction "
+                    "against a full-chunk reference with the same cache.")
 
         # Measure each architecture-matched VLA kernel component separately.
         for name in ("vla_action_gemm", "cross_step_expert_kv_cache",
