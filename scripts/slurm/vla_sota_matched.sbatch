@@ -20,6 +20,7 @@ V="$FLOWSPEC_DATA/environments/flowspec_libero_demo/bin/python"
 VLA_CPP_BIN="$(find "$TOOLS/build-cuda-v1" -type f -name vla-bench -perm -111 | head -1)"
 test -x "$VLA_CPP_BIN"
 test -s "$TOOLS/smolvla-libero.gguf"
+export LD_LIBRARY_PATH="$TOOLS/build-cuda-v1:$TOOLS/build-cuda-v1/bin:${LD_LIBRARY_PATH:-}"
 
 export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 export PYTHONPATH="$RUN/code:$FLOWSPEC_HOME/third_party/lerobot/src:\${PYTHONPATH:-}"
