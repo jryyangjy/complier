@@ -282,7 +282,7 @@ def self_test():
             ).to(dtype=action_emb.dtype).unsqueeze(1).expand_as(action_emb)
             ref = time_out(F.silu(time_in(torch.cat((action_emb, time), dim=-1))))
             out, pad, att = lowered.forward_timestep(x, t)
-            error = float((out.float() - ref.float()).abs().max())
+            error = float((out.float() - ref.float()).abs().max().detach())
             max_error = max(max_error, error)
             assert pad.all() and att.all()
         assert max_error <= 0.03, (dtype, max_error)
