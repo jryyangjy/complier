@@ -354,6 +354,24 @@ def test_agent_prefers_simpler_plan_within_noise_band():
     assert result["selection_policy"]["near_tie_relative_tolerance"] == 0.005
 
 
+def test_agent_composes_causal_horizon_with_exact_cross_step_prefix_cache():
+    facts = dict(_facts())
+    facts.update({
+        "controller_horizon": 10,
+        "cross_step_kv_cache_eligible": True,
+        "cross_attention_expert_layers": list(range(8, 16)),
+    })
+    agent = VLAAgenticCompiler(facts, _baseline())
+    candidate = agent.by_name[
+        "vla_executed_horizon+cross_step_expert_kv_cache"]
+    plan = candidate.plan
+    assert plan.architecture["executed_horizon"] == "causal_truncate"
+    assert plan.architecture["executed_horizon_steps"] == 10
+    assert plan.vla_optimizations == ["cross_step_expert_kv_cache"]
+    assert plan.denoise.cudagraph_scope == "per-unit"
+    assert not plan.validate()
+
+
 def test_agent_composes_causal_horizon_with_full_loop_euler_fusion():
     facts = dict(_facts())
     facts.update({
