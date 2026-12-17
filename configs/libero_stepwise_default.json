@@ -1,0 +1,28 @@
+{
+  "_comment": "Minimal numerical control for SmolVLA-LIBERO cross-check: eager VLM prefill, one compiled denoise step, no pin tables, no vision batching, no QK dtype swap, no graph rewrites. FS-APE can be installed before denoise capture.",
+  "graph_passes": [],
+  "prefill": {
+    "compile": false,
+    "mode": "default",
+    "scope": "eager",
+    "vision": "off",
+    "kv_clone": false
+  },
+  "denoise": {
+    "compile": true,
+    "mode": "default",
+    "cudagraph": false,
+    "granularity": 1,
+    "cudagraph_scope": "per-unit"
+  },
+  "cache": "static_cache",
+  "kernel_tier": "default",
+  "mark_step_begin": false,
+  "fp32_precision": "highest",
+  "vision_batch_cameras": false,
+  "attention_qk_dtype": "fp32",
+  "autotune_pin": "",
+  "source": "rules",
+  "architecture": {},
+  "vla_optimizations": []
+}
