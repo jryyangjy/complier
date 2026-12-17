@@ -7,6 +7,7 @@ the same 50x32 initial noise vector. Both runtimes use the same HF checkpoint
 """
 import argparse
 import json
+import math
 import os
 import re
 import statistics
@@ -24,6 +25,19 @@ from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
 def percentile(values, q):
     ordered = sorted(float(x) for x in values)
     return ordered[min(len(ordered) - 1, int(q * (len(ordered) - 1)))]
+
+
+def safe_speedup_percent(reference_ms, candidate_ms):
+    """Return relative latency improvement, or None when either arm is absent."""
+    try:
+        reference = float(reference_ms)
+        candidate = float(candidate_ms)
+    except (TypeError, ValueError):
+        return None
+    if (not math.isfinite(reference) or not math.isfinite(candidate)
+            or reference <= 0.0 or candidate <= 0.0):
+        return None
+    return (reference / candidate - 1.0) * 100.0
 
 
 def make_synthetic_cpu(policy):
@@ -485,9 +499,10 @@ def main():
         }
 
         best_p50 = (
-            best_measurement["p50_wall_ms"]
+            best_measurement.get("p50_wall_ms")
             if best_measurement is not None else None
         )
+        cpp_p50 = cpp.get("p50_ms")
         comparison = {
             "agent_best_candidate": best_name,
             "agent_best_correct": bool(best_eval and best_eval.get("correct")),
@@ -497,42 +512,56 @@ def main():
             "agent_best_p50_wall_ms": best_p50,
             "correctness_gate_pass": bool(best_eval and best_eval.get("correct")),
             "performance_gate_pass": bool(
-                best_p50 is not None and best_p50 < cpp["p50_ms"]
+                best_p50 is not None and cpp_p50 is not None
+                and float(best_p50) < float(cpp_p50)
             ),
             "tolerance": args.tol,
         }
-        if best_p50 is not None:
-            comparison["agent_best_speedup_vs_vla_cpp_p50_percent"] = (
-                cpp["p50_ms"] / best_p50 - 1.0
-            ) * 100.0
+        comparison["agent_best_speedup_vs_vla_cpp_p50_percent"] = (
+            safe_speedup_percent(cpp_p50, best_p50)
+        )
         if baseline is not None:
             comparison["B1_per_unit_speedup_vs_vla_cpp_p50_percent"] = (
-                cpp["p50_ms"] / baseline["p50_wall_ms"] - 1.0) * 100.0
+                safe_speedup_percent(cpp_p50, baseline.get("p50_wall_ms"))
+            )
             comparison["B1_speedup_vs_eager_wall_percent"] = (
-                eager["p50_wall_ms"] / baseline["p50_wall_ms"] - 1.0) * 100.0
+                safe_speedup_percent(
+                    eager.get("p50_wall_ms") if eager else None,
+                    baseline.get("p50_wall_ms"),
+                )
+            )
         if full_loop_baseline is not None:
             comparison["full_loop_speedup_vs_vla_cpp_p50_percent"] = (
-                cpp["p50_ms"] / full_loop_baseline["p50_wall_ms"] - 1.0) * 100.0
+                safe_speedup_percent(
+                    cpp_p50, full_loop_baseline.get("p50_wall_ms"))
+            )
         if full_loop_fused is not None:
             comparison["full_loop_AEEF_speedup_vs_vla_cpp_p50_percent"] = (
-                cpp["p50_ms"] / full_loop_fused["p50_wall_ms"] - 1.0) * 100.0
+                safe_speedup_percent(
+                    cpp_p50, full_loop_fused.get("p50_wall_ms"))
+            )
         if baseline is not None and fused is not None:
             comparison["AEEF_per_unit_incremental_vs_B1_percent"] = (
-                baseline["p50_wall_ms"] / fused["p50_wall_ms"] - 1.0) * 100.0
+                safe_speedup_percent(
+                    baseline.get("p50_wall_ms"), fused.get("p50_wall_ms"))
+            )
         if full_loop_baseline is not None and full_loop_fused is not None:
             comparison["AEEF_full_loop_incremental_vs_full_loop_percent"] = (
-                full_loop_baseline["p50_wall_ms"]
-                / full_loop_fused["p50_wall_ms"] - 1.0
-            ) * 100.0
+                safe_speedup_percent(
+                    full_loop_baseline.get("p50_wall_ms"),
+                    full_loop_fused.get("p50_wall_ms"),
+                )
+            )
         if horizon_measurement is not None and horizon_reference_measurement is not None:
             comparison["executed_horizon_incremental_vs_matched_reference_percent"] = (
-                horizon_reference_measurement["p50_wall_ms"]
-                / horizon_measurement["p50_wall_ms"] - 1.0
-            ) * 100.0
+                safe_speedup_percent(
+                    horizon_reference_measurement.get("p50_wall_ms"),
+                    horizon_measurement.get("p50_wall_ms"),
+                )
+            )
             comparison["executed_horizon_prefix_max_abs_diff"] = (
-                result["arms"]["FlowSpec_executed_horizon"][
-                    "matched_prefix_max_abs_diff"
-                ]
+                result["arms"]["FlowSpec_executed_horizon"].get(
+                    "matched_prefix_max_abs_diff")
             )
         result["comparison"] = comparison
         result["status"] = (
