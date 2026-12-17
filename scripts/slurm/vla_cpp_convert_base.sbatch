@@ -19,7 +19,7 @@ CKPT="$FLOWSPEC_DATA/checkpoints/smolvla_base"
 OUT="$FLOWSPEC_DATA/checkpoints/vla_cpp/smolvla-base-bf16.gguf"
 mkdir -p "$(dirname "$OUT")"
 test -s "$CKPT/model.safetensors"
-python -c 'import torch, safetensors, transformers; print("torch", torch.__version__, "transformers", transformers.__version__)'
+python -c 'import torch, safetensors, transformers, gguf; print("torch", torch.__version__, "transformers", transformers.__version__, "gguf", gguf.__version__)'
 python /cluster/data/users/yjy/FlowSpec/tools/vla.cpp/scripts/convert_smolvla_to_gguf.py \
   --ckpt "$CKPT" \
   --out "$OUT"
