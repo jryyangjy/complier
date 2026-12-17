@@ -35,8 +35,10 @@ original SiLU/output projection.
   259.2M multiply-accumulates from the repeated shared-timestep branch per
   action chunk (operation-count estimate, not a latency claim).
 - The isolated pass self-test is exact for BF16 and has FP32 max absolute
-  error 1.79e-7. Full RTX 5090 replay is queued; no end-to-end FS-APE gain is
-  claimed until that completes.
+  error 1.79e-7. The first same-process B=1 screen passed the full-chunk
+  correctness gate (max abs 0.021184), but FS-APE alone improved P50 by only
+  0.28%, inside the 0.5% near-tie band. The agent now tests FS-APE combined
+  with the measured action-GEMM lowering; no standalone speedup claim is made.
 
 ### Supporting compiler mechanisms
 
@@ -69,8 +71,10 @@ The agent changes compile plans/kernels, not the learned policy.
 | 1 | 16.6085 ms | 16.1505 ms | 2.92% |
 | 2 | 23.7245 ms | 22.4685 ms | 5.59% |
 
-These gains are over our own frozen FlowSpec plans; they are not an external
-SOTA claim and are not attributed to FS-APE. Baseline definitions, external
+These gains are over our own frozen FlowSpec plans on the primary
+`smolvla_base` checkpoint; they are not an external SOTA claim and are not
+attributed to FS-APE. The separate `smolvla_libero` workload is used for
+transfer validation and the vla.cpp external-runtime comparison. Baseline definitions, external
 systems, VLA-vs-LLM/VLM distinctions, and the fair SOTA protocol are in
 [docs/vla_baselines_and_sota.md](docs/vla_baselines_and_sota.md).
 
