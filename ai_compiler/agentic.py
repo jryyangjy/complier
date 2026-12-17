@@ -365,8 +365,8 @@ class VLAAgenticCompiler:
             return horizon_candidate, "The controller consumes only a causal prefix; test action-horizon specialization before kernel-level tuning."
 
         # Measure each architecture-matched VLA kernel component separately.
-        for name in ("vla_action_gemm", "cross_step_expert_kv_cache",
-                     "vla_action_time_fused", "vla_finite_step_action",
+        for name in ("vla_action_gemm", "vla_finite_step_action",
+                     "cross_step_expert_kv_cache", "vla_action_time_fused",
                      "vla_vision_gemm", "vla_combined_gemm"):
             candidate = self.by_name.get(name)
             if candidate and self._record(name) is None:
