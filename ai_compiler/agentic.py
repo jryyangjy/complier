@@ -58,8 +58,29 @@ def analyze_vla(policy, profile=None):
     steps = int(getattr(cfg, "num_steps", 1))
     in_features = int(getattr(action_linear, "in_features", -1))
     out_features = int(getattr(action_linear, "out_features", -1))
-    eligible = (chunk > 1 and in_features == 2 * hidden
-                and out_features == hidden)
+    action_input_hidden = int(getattr(model.action_in_proj, "out_features", -1))
+    action_output_input = int(getattr(model.action_time_mlp_out, "in_features", -1))
+    eligible = (
+        chunk > 1 and steps > 1
+        and in_features == 2 * hidden and out_features == hidden
+        and action_input_hidden == hidden and action_output_input == hidden
+    )
+    # Count multiply-accumulates for the actual action-suffix input path:
+    # action_in_proj (A->H), action_time_mlp_in (2H->H), and
+    # action_time_mlp_out (H->H), repeated over C action tokens and S steps.
+    # FS-APE pre-evaluates the timestep half of action_time_mlp_in for all S
+    # fixed Euler points, leaving only the action-dependent half at runtime.
+    action_input_macs = chunk * action_dim * hidden
+    action_time_mlp_before = chunk * 2 * hidden * hidden
+    action_time_mlp_after = chunk * hidden * hidden
+    action_time_out_macs = chunk * hidden * hidden
+    suffix_before = steps * (
+        action_input_macs + action_time_mlp_before + action_time_out_macs
+    )
+    suffix_after = steps * (
+        action_input_macs + action_time_mlp_after + action_time_out_macs
+    )
+    suffix_saved = suffix_before - suffix_after
     profile_arm = (profile or {}).get("arms", {}).get("pinned_best", {})
     regions = profile_arm.get("region_ms") or {}
     denoise_step_ms = regions.get("denoise_step")
@@ -132,9 +153,17 @@ def analyze_vla(policy, profile=None):
         "action_time_mlp": {
             "in_features": in_features, "out_features": out_features,
             "shared_timestep_per_action_chunk": True,
+            "finite_euler_schedule_points": steps,
             "partial_eval_eligible": eligible,
+            "action_time_mlp_runtime_macs_before_per_step": action_time_mlp_before,
+            "action_time_mlp_runtime_macs_after_per_step": action_time_mlp_after,
+            "timestep_branch_macs_saved_per_step": chunk * hidden * hidden,
+            "action_suffix_linear_macs_before_per_chunk": suffix_before,
+            "action_suffix_linear_macs_after_per_chunk": suffix_after,
+            "action_suffix_linear_macs_saved_per_chunk": suffix_saved,
             "estimated_linear_flop_reduction": (
-                round((chunk - 1) / (2 * chunk), 4) if eligible else 0.0),
+                round(suffix_saved / suffix_before, 6)
+                if eligible and suffix_before else 0.0),
         },
         "profile": {
             "source": (profile or {}).get("artifact"),
@@ -250,9 +279,13 @@ class VLAAgenticCompiler:
             fsape_arch["finite_step_action"] = "affine"
             fsape_d["architecture"] = fsape_arch
             fsape_p = CompilePlan.from_dict(fsape_d, source="agentic-vla")
+            saved_macs = int((facts.get("action_time_mlp") or {}).get(
+                "action_suffix_linear_macs_saved_per_chunk", 0))
+            reduction = float((facts.get("action_time_mlp") or {}).get(
+                "estimated_linear_flop_reduction", 0.0))
             candidates.append(Candidate(
                 "vla_finite_step_action", fsape_p,
-                "Partially evaluate the fixed 10-step Euler timestep branch and collapse the action-time affine path; preserve every solver step and certify the controller-consumed action prefix."))
+                f"Pre-evaluate the shared timestep half of the action-time MLP for all {steps} fixed Euler points; remove {saved_macs:,} runtime MACs per action chunk ({reduction:.1%} of the suffix input-linear path), while preserving all solver steps, all action tokens, and model weights."))
 
         if bool(facts.get("vision_gemm_available", False)):
             vision_d = base.to_dict()
