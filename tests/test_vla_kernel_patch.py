@@ -120,14 +120,15 @@ def test_action_time_fx_fusion_replaces_cat_linear_silu():
     class Root(nn.Module):
         def __init__(self):
             super().__init__()
-            self.time_weight = nn.Parameter(torch.randn(720, 1440))
-            self.time_bias = nn.Parameter(torch.randn(720))
+            self.time_weight = nn.Parameter(torch.randn(720, 1440, dtype=torch.bfloat16))
+            self.time_bias = nn.Parameter(torch.randn(720, dtype=torch.bfloat16))
 
     root = Root()
     graph = torch.fx.Graph()
     action = graph.placeholder("action_emb")
+    action.meta["val"] = torch.empty((1, 50, 720), device="meta", dtype=torch.bfloat16)
     time = graph.placeholder("time_emb_expanded")
-    time.meta["val"] = torch.empty((1, 1, 720), device="meta").expand(1, 50, 720)
+    time.meta["val"] = torch.empty((1, 1, 720), device="meta", dtype=torch.bfloat16).expand(1, 50, 720)
     weight = graph.get_attr("time_weight")
     bias = graph.get_attr("time_bias")
     cat = graph.call_function(torch.ops.aten.cat.default, args=([action, time], -1))
@@ -240,3 +241,35 @@ def test_action_time_tuner_loads_batch_specific_measured_winner():
             raise AssertionError("batch-mismatched tuning artifacts must be rejected")
         except ValueError as exc:
             assert "batch mismatch" in str(exc)
+
+
+def test_action_time_fx_fusion_rejects_fp32_even_when_time_is_shared():
+    import torch
+    from torch import nn
+    from ai_compiler.vla_kernel_patch import apply_action_time_fused_fx
+
+    class Root(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.time_weight = nn.Parameter(torch.randn(8, 16))
+            self.time_bias = nn.Parameter(torch.randn(8))
+
+    root = Root()
+    graph = torch.fx.Graph()
+    action = graph.placeholder("action_emb")
+    action.meta["val"] = torch.empty((1, 4, 8), device="meta", dtype=torch.float32)
+    time = graph.placeholder("time_emb_expanded")
+    time.meta["val"] = torch.empty((1, 1, 8), device="meta", dtype=torch.float32).expand(1, 4, 8)
+    weight = graph.get_attr("time_weight")
+    bias = graph.get_attr("time_bias")
+    cat = graph.call_function(torch.ops.aten.cat.default, args=([action, time], -1))
+    linear = graph.call_function(torch.ops.aten.linear.default, args=(cat, weight, bias))
+    silu = graph.call_function(torch.ops.aten.silu.default, args=(linear,))
+    graph.output(silu)
+    gm = torch.fx.GraphModule(root, graph)
+    report = {}
+    assert apply_action_time_fused_fx(gm, report) == 0
+    assert report["vla_action_time_fused"]["n_patched"] == 0
+    assert report["vla_action_time_fused_skipped"][0]["reason"].startswith(
+        "exported action-time"
+    )
