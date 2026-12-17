@@ -314,10 +314,16 @@ def main():
             full_loop_pre, full_loop_fused, full_loop_post, "AEEF_full_loop")
         # The full-loop graph is the primary contribution; per-unit AEEF is
         # retained as an ablation and cannot veto a correct full-loop result.
+        primary = result["comparisons"][
+            "AEEF_full_loop_vs_full_loop_baseline"
+        ]
+        ci = primary["paired_sample_speedup_95pct_bootstrap_ci_percent"]
+        primary["performance_gate_pass"] = bool(ci and ci[0] > 0.0)
         result["status"] = (
-            "PASS" if result["comparisons"][
-                "AEEF_full_loop_vs_full_loop_baseline"
-            ]["correctness_gate_pass"] else "FAIL"
+            "PASS" if (
+                primary["correctness_gate_pass"]
+                and primary["performance_gate_pass"]
+            ) else "FAIL"
         )
         save()
 
