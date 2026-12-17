@@ -129,6 +129,24 @@ def test_full_loop_chunk_euler_runs_action_head_custom_op_inside_compiled_chunk(
         uninstall()
 
 
+def test_exported_denoise_graph_is_safe_to_inline_into_fullgraph():
+    import torch
+    from torch import nn
+    from ai_compiler.compiler import _compile_safe_export_module
+
+    torch.manual_seed(174)
+    module = nn.Sequential(nn.Linear(8, 16), nn.SiLU(), nn.Linear(16, 8)).eval()
+    sample = torch.randn(2, 8)
+    exported = torch.export.export(module, (sample,))
+    graph = _compile_safe_export_module(exported)
+
+    assert len(graph._forward_pre_hooks) == 0
+    assert len(graph._forward_hooks) == 0
+    compiled = torch.compile(
+        lambda x: graph(x), backend="eager", fullgraph=True)
+    torch.testing.assert_close(compiled(sample), module(sample))
+
+
 def test_full_loop_licm_context_is_prepared_outside_graph_and_passed_as_inputs(monkeypatch):
     if _action_head_euler_custom_op is None:
         pytest.skip("PyTorch custom_op API unavailable")
