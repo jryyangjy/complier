@@ -1309,7 +1309,9 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
             report["executed_horizon"], undo = install_executed_horizon(
                 policy, model, horizon=compute_horizon,
                 preserve_qkv_shape=bool(
-                    architecture.get("executed_horizon_preserve_qkv_shape", False))
+                    architecture.get("executed_horizon_preserve_qkv_shape", False)),
+                preserve_attention_shape=bool(
+                    architecture.get("executed_horizon_preserve_attention_shape", False)),
             )
             _architecture_cleanups.append(undo)
 
