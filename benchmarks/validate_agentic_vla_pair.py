@@ -47,7 +47,7 @@ def main():
     baseline=CompilePlan.from_dict(
         json.loads((ROOT/"configs"/"final_plans"/f"B{a.batch}.json").read_text()),
         source="paired-vla-baseline")
-    candidate=CompilePlan.from_dict(result["best_plan"],source="paired-agent-selected")
+    candidate=CompilePlan.from_dict(result["best_plan"],source="agentic-vla")
     if baseline.execution_fingerprint()==candidate.execution_fingerprint():
         raise RuntimeError("selected candidate is identical to baseline")
 
