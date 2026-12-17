@@ -15,6 +15,10 @@ source /cluster/data/users/yjy/FlowSpec/environments/miniconda3/etc/profile.d/co
 conda activate /cluster/data/users/yjy/FlowSpec/environments/flowspec
 
 VLA_SRC=/cluster/data/users/yjy/FlowSpec/artifacts/external_vla_cpp/source
+LLAMA_SRC=/cluster/data/users/yjy/FlowSpec/artifacts/external_vla_cpp/llama.cpp-v1.0.0
+# The converter imports gguf from the version-matched llama.cpp Python package;
+# use the checked-out source rather than depending on a separately installed pip wheel.
+export PYTHONPATH="$LLAMA_SRC/gguf-py:$VLA_SRC/scripts:${PYTHONPATH:-}"
 PATCH_FILE="$CODE_ROOT/patches/vla_cpp/allow_missing_observation_state_stats.patch"
 CKPT="$FLOWSPEC_DATA/checkpoints/smolvla_base"
 OUT="$FLOWSPEC_DATA/checkpoints/vla_cpp/smolvla-base-v1-mixed.gguf"
