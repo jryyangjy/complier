@@ -347,6 +347,30 @@ class VLAAgenticCompiler:
                         wider_cache_plan,
                         f"Compose the verified H={wider_horizon} causal prefix with exact cross-step VLM-prefix K/V reuse."))
 
+            # More aggressive causal lowering: keep the controller-visible
+            # H-token prefix, but allow the attention reduction itself to shrink.
+            # The first variant retains native QKV GEMM rows to isolate attention;
+            # the second also lowers QKV to H rows with FP32 accumulation.
+            compact_attention_dict = hp.to_dict()
+            compact_attention_dict["architecture"][
+                "executed_horizon_preserve_attention_shape"] = False
+            compact_attention_plan = CompilePlan.from_dict(
+                compact_attention_dict, source="agentic-vla")
+            candidates.append(Candidate(
+                "vla_executed_horizon_compact_attention",
+                compact_attention_plan,
+                f"Exploit causal independence of future action tokens: shrink self/cross-attention query work to H={horizon}, retain full-row QKV GEMM shape as the numerical control, and keep FP32 action attention."))
+
+            compact_qkv_dict = compact_attention_plan.to_dict()
+            compact_qkv_dict["architecture"][
+                "executed_horizon_preserve_qkv_shape"] = False
+            compact_qkv_plan = CompilePlan.from_dict(
+                compact_qkv_dict, source="agentic-vla")
+            candidates.append(Candidate(
+                "vla_executed_horizon_compact_qkv_attention",
+                compact_qkv_plan,
+                f"Lower causal action QKV and attention to H={horizon} rows/queries; FP32 QKV accumulation and action attention protect the consumed prefix while removing future-token projection and attention work."))
+
         action_d = base.to_dict()
         action_d["kernel_tier"] = "triton_vla_action"
         action_p = CompilePlan.from_dict(action_d, source="agentic-vla")
@@ -629,6 +653,18 @@ class VLAAgenticCompiler:
                         "The smaller causal prefix missed numerical equivalence; "
                         "widen the executed action tile while retaining the same controller prefix.")
                 break
+
+        # After the conservative shape-preserving horizon, test two exact
+        # causal specializations that progressively shrink attention and QKV.
+        for name in (
+            "vla_executed_horizon_compact_attention",
+            "vla_executed_horizon_compact_qkv_attention",
+        ):
+            candidate = self.by_name.get(name)
+            if candidate and self._record(name) is None:
+                return candidate, (
+                    f"Measure {name}: future action tokens are causally irrelevant "
+                    "to the controller-consumed prefix; the numerical critic decides adoption.")
 
         # The two main VLA compiler mechanisms are evaluated before generic
         # GEMM/temporal tuning or the lower-yield Euler-fusion ablation.
