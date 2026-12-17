@@ -35,8 +35,8 @@ original SiLU/output projection.
   259.2M multiply-accumulates from the repeated shared-timestep branch per
   action chunk (operation-count estimate, not a latency claim).
 - The isolated pass self-test is exact for BF16 and has FP32 max absolute
-  error 1.79e-7. The first same-process B=1 screen passed the full-chunk
-  correctness gate (max abs 0.021184), but FS-APE alone improved P50 by only
+  error 1.79e-7. The first same-process B=1 screen (CUDA-event P50; host wall was not
+  retained in that run) passed the full-chunk correctness gate (max abs 0.021184), but FS-APE alone improved P50 by only
   0.28%, inside the 0.5% near-tie band. The agent now tests FS-APE combined
   with the measured action-GEMM lowering; no standalone speedup claim is made.
 
