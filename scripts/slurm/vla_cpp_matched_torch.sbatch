@@ -18,7 +18,7 @@ CKPT="$FLOWSPEC_DATA/checkpoints/smolvla_libero"
 OUT="$FLOWSPEC_DATA/results/vla_cpp_matched_torch_20261217"
 mkdir -p "$OUT"
 python -c 'import torch; assert torch.cuda.is_available(); print("torch", torch.__version__, "cuda", torch.version.cuda, "device", torch.cuda.get_device_name(0))'
-for mode in eager compile inductor reduce-overhead stepwise stepwise-reduce-overhead; do
+for mode in eager compile inductor reduce-overhead stepwise stepwise-reduce-overhead stepwise-max-autotune; do
   echo "=== MATCHED vla.cpp SHAPE MODE=$mode ==="
   python benchmarks/run_smolvla.py \
     --ckpt "$CKPT" \
