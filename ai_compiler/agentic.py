@@ -202,7 +202,7 @@ class VLAAgenticCompiler:
     """Closed-loop VLA compiler agent: analyze -> plan -> compile -> critique -> replan."""
 
     def __init__(self, architecture: dict, baseline: CompilePlan,
-                 correctness_gate: float = 0.03,
+                 correctness_gate: float = 0.01,
                  planner: Callable[[str], str | dict] | None = None):
         self.architecture = copy.deepcopy(architecture)
         self.correctness_gate = float(correctness_gate)
@@ -779,7 +779,8 @@ class VLAAgenticCompiler:
                         == int(self.architecture.get("flow_matching_steps", -2))
                     and int(horizon_report.get("removed_action_tokens_per_solver_step", -1))
                         == int(self.architecture.get("action_chunk_tokens", -2))
-                           - int(self.architecture.get("controller_horizon", -3))
+                           - int(candidate.plan.architecture.get(
+                               "executed_horizon_steps", -3))
                     and horizon_report.get("rtc_enabled") is False
                     and horizon_report.get("expert_weights_changed") is False
                     and horizon_report.get("action_weights_changed") is False
