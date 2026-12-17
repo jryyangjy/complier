@@ -281,15 +281,17 @@ def main():
             "architecture_facts": architecture_facts,
             "best_candidate": agent_result.get("best_candidate"),
             "best_p50_ms": agent_result.get("best_p50_ms"),
-            "decision": agent_result.get("decision"),
-            "next_step": agent_result.get("next_step"),
+            "decisions": agent_result.get("decisions", []),
             "evaluations": [
                 {
                     "candidate": row["candidate"],
-                    "p50_ms": row["metrics"]["p50"],
-                    "p95_ms": row["metrics"]["p95"],
+                    "p50_ms": row["p50"],
+                    "p95_ms": row["p95"],
                     "correct": row["correct"],
-                    "speedup_vs_baseline": row["speedup"],
+                    "speedup_vs_baseline_percent": (
+                        (baseline_eval["p50"] / row["p50"] - 1.0) * 100.0
+                        if row.get("p50") else None
+                    ),
                 }
                 for row in agent_result["evaluations"]
             ],
