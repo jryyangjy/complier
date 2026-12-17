@@ -1,0 +1,93 @@
+# VLA compiler: baselines, contribution boundary, and fair SOTA protocol
+
+## Target workload
+
+The controlled target is the Hugging Face LeRobot SmolVLA LIBERO checkpoint on one RTX 5090. The reference request is fixed across systems:
+
+| Field | Fixed value |
+|---|---|
+| Checkpoint | `smolvla_libero` |
+| Cameras | 2 RGB views |
+| Image tensor | 2 × 512 × 512 |
+| Language | 48-token padded input |
+| Robot state | 32 padded dimensions |
+| Action chunk | 50 actions |
+| Action width | 7 task dimensions (32-wide internal padded representation) |
+| Action generation | 10 Euler flow-matching steps |
+| Precision | BF16 model weights/activations, with the same explicitly recorded attention and accumulation policy |
+| Batches | B=1 and B=2, reported separately |
+
+The timing boundary starts after image preprocessing and ends when the complete action chunk is returned. Report both CUDA-event device latency and host wall latency. Never compare a denoise-only number against a full observation-to-action number.
+
+## Baseline hierarchy
+
+The paper must distinguish an internal ablation baseline from external systems. The following are the comparison set, not interchangeable labels.
+
+| Baseline | Why it belongs | Fair comparison rule |
+|---|---|---|
+| PyTorch eager | Numerical reference and unoptimized runtime | Same checkpoint, tensors, initial noise, dtype, and output shape |
+| PyTorch `torch.compile` + CUDA Graph | Strong generic compiler/runtime baseline | For SmolVLA compile the denoising step, not blindly the entire policy: its image-dependent token-selection mask makes the full-call shape dynamic and whole-call compilation can fall back to eager |
+| PyTorch `max-autotune` denoise + CUDA Graph | Stronger generic compiler configuration; tests kernel search as well as launch reduction | Same denoise-region boundary and exact full-chunk output gate |
+| Frozen FlowSpec B1/B2 plans | Strongest existing in-project compiler baseline; the incremental contribution must beat these plans | B1 and B2 are distinct frozen plans; no retuning the baseline while measuring the candidate |
+| `vla.cpp` CUDA runtime | Direct external VLA-specific inference runtime; explicitly supports SmolVLA and publishes RTX 5090 measurements | Rebuild/re-measure on the same RTX 5090 and checkpoint family. The published RTX 5090 SmolVLA value (38.2 ms) is only a historical reference: its report says it was not re-measured by the maintainers and reports a minimum over five alternating rounds, not a p50 |
+| ExecuTorch-TensorRT / ONNX-TensorRT / Torch-TensorRT | Strong production compiler/deployment baselines for LeRobot robot policies | Run on the same hardware if supported; otherwise report as cross-hardware context only. The published Jetson results are not RTX 5090 comparisons |
+| FlashRT / fused low-bit VLA runtimes | Strong specialized-backend baselines in recent VLA systems work | Compare only with the same model, device, precision, and accuracy gate; a quantized or reduced-step result is a separate quality/latency point |
+| VLA-Cache | NeurIPS 2025 VLA-specific temporal visual-token caching baseline | Evaluate on sequential observations/closed-loop episodes. It is not a valid single-request baseline because its reuse depends on the preceding frame |
+
+### Public evidence and limits
+
+- [VLA-Triage / Where Is VLA Inference Time Spent?](https://arxiv.org/abs/2611.06710) evaluates eager, CUDA graphs, and `torch.compile` across seven VLAs and four GPU families. It specifically reports that whole-call `torch.compile` does not help SmolVLA because image-dependent token selection has a runtime-dependent shape; it compiles the denoising step instead. It also warns that gains measured against unfused attention can overstate gains over a production FlashAttention/SDPA path.
+- [VLA-HWBench](https://arxiv.org/abs/2610.34717) benchmarks 18 VLA models and uses a seven-stage breakdown. Its common observation uses two 256×256 views; its Jetson/AMD results are methodology references, not same-device RTX 5090 results.
+- [vla.cpp](https://github.com/VinRobotics/vla.cpp) supports SmolVLA on CUDA and other backends. Its [RTX 5090 report](https://github.com/VinRobotics/vla.cpp/blob/main/docs/benchmark/rtx-5090.md) lists SmolVLA at two 512px views, 50 actions, and 10 flow steps, but explicitly labels the result as author-reported and not re-measured. We must reproduce it locally before using it as a numerical SOTA claim.
+- [ExecuTorch-TensorRT](https://pytorch.org/blog/executorch-tensorrt-pytorch-robot-policies-at-nvidia-tensorrt-speed/) compares SmolVLA, π0.5, and GR00T across eager, `torch.compile`, Torch-TensorRT, ONNX-TensorRT, and ExecuTorch-TensorRT on Jetson Orin Nano and AGX Thor. This establishes a current deployment baseline family; its Jetson numbers must not be compared numerically with our RTX 5090 results.
+- [VLA-Cache (NeurIPS 2025)](https://proceedings.neurips.cc/paper_files/paper/2025/hash/f062da1973ac9ac61fc6d44dd7fa309f-Abstract-Conference.html) reuses static visual-token K/V across adjacent observations and selectively recomputes task-relevant tokens. Its reported up-to-1.7× CUDA speedup is a temporal/closed-loop result, not an action-expert microbenchmark.
+
+## What is specifically different about VLA execution
+
+| LLM | VLM | SmolVLA |
+|---|---|---|
+| Autoregressive token-by-token decode; the next token depends on the previous token and grows the KV cache | Image/text fusion and usually one forward or a text-generation loop; no repeated robot action solver by default | One VLM prefix prefill, followed by a separate action expert that runs repeatedly over the same action chunk |
+| Decode query is typically one/few new tokens | Visual token count is set by image resolution and patching | Action expert sees a fixed 50-token action chunk at every solver step |
+| KV reuse is across generated text tokens | Visual features are generally tied to the current image | Prefix K/V is fixed for one observation and consumed by cross-attention at every action step |
+| No flow-matching timestep branch | No robot action-time conditioning loop | One timestep embedding is shared across all 50 action tokens in a step; the action latent changes at each of the 10 Euler steps |
+| Output is text tokens | Output is text or multimodal features | Output is a complete action chunk; the controller may execute only a prefix, but compiler correctness still requires the full chunk unless truncation is an explicitly separate transformation |
+
+This gives two VLA-specific hot regions:
+
+1. **Repeated action-time path.** The action latent changes every solver step, but the timestep embedding is shared across every token and comes from a finite, fixed Euler schedule. The compiler can pre-evaluate the timestep branch for each legal schedule point and select the corresponding bias table entry at runtime. This is the finite-step action partial-evaluation pass (FS-APE). It does not remove solver steps, alter weights, or truncate the action chunk.
+2. **Observation-to-action prefix reuse.** The VLM prefix is computed once; its K/V is consumed repeatedly by the action expert. The expert-side prefix K/V projections can be request-scoped and reused across denoising steps, provided cache ownership and observation boundaries are enforced. This is separate from generic loop-invariant code motion.
+
+The action-token GEMM lowering and generic graph/region compilation are supporting compiler mechanisms. They are not, by themselves, the novelty claim.
+
+## Contribution boundary
+
+The contribution is not “run several known optimizations on a VLA.” It is a VLA-aware agentic compiler that:
+
+1. inspects the instantiated VLA and discovers the action-chunk, timestep, expert, cross-attention, cache, and controller structure;
+2. derives legal compiler transformations from those structural facts (rather than a fixed hand-written pass list);
+3. specializes the repeated action-time computation to the finite solver schedule (FS-APE), and exposes request-scoped cross-step prefix-K/V reuse as a distinct VLA pass;
+4. evaluates each pass and its interactions through the same deterministic compiler, verifies that the intended pass actually executed, and rejects numerical or performance regressions;
+5. selects a batch- and architecture-specific plan from measured evidence.
+
+The main optimization focus is the repeated flow-matching action path and its cross-step prefix reuse. Generic vision/prefill compilation is retained as a frozen baseline layer; it is not presented as the new VLA contribution.
+
+## Fair evaluation protocol
+
+1. Freeze the checkpoint hash, source commit, CUDA/driver/PyTorch versions, GPU clocks/power mode, image shapes, language tokens, state, action chunk, solver steps, and numerical policy.
+2. Replay identical recorded RGB/state/language tensors and identical initial action noise for every arm. Use B=1 and B=2 separately.
+3. Keep the baseline plan frozen. Measure eager, generic compiled, frozen FlowSpec, each VLA-specific pass alone, and only then selected interactions.
+4. Report at least 200 timed inferences per arm across repeated processes or paired alternating rounds. Report p50, p95, host wall time, peak memory, compile/setup time, and per-stage latency separately.
+5. Require finite output, identical full output shape, and max absolute full-action-chunk error ≤ 0.03 against the reference. For a candidate that claims exact semantics, also report bit-exactness and the error distribution; do not accept a prefix-only check for FS-APE.
+6. Report policy/task success separately for any optimization that changes precision, token count, action chunk, or solver-step count. Such results must not be mixed into the accuracy-neutral compiler table.
+7. Claim “SOTA” only against a same-hardware, same-workload, same-precision, same-timing-boundary external baseline. Cross-device published numbers and single-process minimums are context, not proof.
+
+## Current internal results (not an external SOTA claim)
+
+The already paired FlowSpec results show:
+
+| Batch | Frozen FlowSpec baseline | Selected VLA plan | Paired speedup |
+|---|---:|---:|---:|
+| 1 | 16.6085 ms | 16.1505 ms | 2.92% |
+| 2 | 23.7245 ms | 22.4685 ms | 5.59% |
+
+These establish incremental gains over our own frozen compiler stack only. The FS-APE candidate is under full-action-chunk correctness and RTX 5090 replay; it must not be reported as a gain until that run completes and the external baselines are re-measured.
