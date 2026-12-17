@@ -349,6 +349,9 @@ def test_agent_accepts_finite_step_specialization_only_with_full_chunk_proof():
         if candidate.name == "vla_finite_step_action":
             report["finite_step_action"] = {
                 "enabled": True, "runtime_timestep_index_lookup": True,
+                "action_input_projection_preserved": True,
+                "time_branch_precomputed": True, "solver_steps_preserved": True,
+                "full_action_chunk_preserved": True, "weights_changed": False,
                 "steps": 10, "controller_horizon": 10,
             }
             scope = "full_chunk"
@@ -382,6 +385,9 @@ def test_agent_rejects_finite_step_specialization_with_prefix_only_proof():
         if candidate.name == "vla_finite_step_action":
             report["finite_step_action"] = {
                 "enabled": True, "runtime_timestep_index_lookup": True,
+                "action_input_projection_preserved": True,
+                "time_branch_precomputed": True, "solver_steps_preserved": True,
+                "full_action_chunk_preserved": True, "weights_changed": False,
                 "steps": 10, "controller_horizon": 10,
             }
             scope = "controller_executed_prefix"
