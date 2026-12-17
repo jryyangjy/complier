@@ -1438,7 +1438,15 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                                                    "max-autotune",
                                                    "max-autotune-no-cudagraphs") \
                     else "default"
-                cgm = torch.compile(gm, mode=ir_mode) if den.compile else gm
+                # Chunked/full-loop solver capture owns the denoise compile.
+                # Nesting a separately compiled denoise graph inside the outer
+                # solver graph can force graph breaks and defeats one-graph capture.
+                chunked_solver = den.cudagraph_scope in (
+                    "grouped", "full-loop", "full-chunk")
+                cgm = (
+                    gm if chunked_solver or not den.compile
+                    else torch.compile(gm, mode=ir_mode)
+                )
                 state = {"pkv": None, "prefix_vals": (), "hoist_vals": (), "condition_vals": ()}
                 grouped_fn = None
                 if grouped_preheader != "off":
@@ -1553,7 +1561,12 @@ def execute_plan(policy, batch, noise, plan: CompilePlan, device="cuda", *, grou
                     "per_request_licm was rejected; refusing to run the 3-input "
                     f"export through the 2-arg fallback: {detail}")
             else:
-                cgm = torch.compile(gm, mode="default") if den.compile else gm
+                chunked_solver = den.cudagraph_scope in (
+                    "grouped", "full-loop", "full-chunk")
+                cgm = (
+                    gm if chunked_solver or not den.compile
+                    else torch.compile(gm, mode="default")
+                )
                 model.denoise_step = (lambda prefix_pad_masks, past_key_values,
                                       x_t, timestep: cgm(x_t, timestep))
                 used_ir = True
