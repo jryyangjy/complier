@@ -207,6 +207,7 @@ def test_agent_feedback_changes_next_action():
     synthetic = {
         "baseline": (20.0, 0.0),
         "vla_action_gemm": (18.0, 0.001),
+        "vla_action_gemm+projection_collapse": (16.5, 0.001),
         "vla_action_time_fused": (16.8, 0.001),
         "vla_vision_gemm": (19.0, 0.001),
         "vla_combined_gemm": (17.0, 0.001),
@@ -228,10 +229,10 @@ def test_agent_feedback_changes_next_action():
         return {"p50": p50, "p95": p50 + 1, "finite": True,
                 "max_abs_diff": diff, "mae": diff / 2,
                 "compiler_report": report}
-    result = agent.run(evaluator, budget=6)
+    result = agent.run(evaluator, budget=7)
     assert [x["candidate"] for x in result["evaluations"]] == [
-        "baseline", "vla_action_gemm", "vla_action_time_fused",
-        "vla_vision_gemm", "vla_combined_gemm",
+        "baseline", "vla_action_gemm", "vla_action_gemm+projection_collapse",
+        "vla_action_time_fused", "vla_vision_gemm", "vla_combined_gemm",
         "vla_action_time_fused+grouped_5"]
     assert result["best_candidate"] == "vla_action_time_fused+grouped_5"
     assert result["best_p50_ms"] == 16.0
@@ -315,6 +316,7 @@ def test_agent_measures_cross_step_cache_and_its_action_gemm_interaction():
     values = {
         "baseline": 20.0,
         "vla_action_gemm": 18.0,
+        "vla_action_gemm+projection_collapse": 17.5,
         # Cache alone can be neutral/slightly slower due one-time setup,
         # yet combine with the action GEMM schedule may still win.
         "cross_step_expert_kv_cache": 20.1,
@@ -337,11 +339,12 @@ def test_agent_measures_cross_step_cache_and_its_action_gemm_interaction():
         return {"p50": values[candidate.name], "finite": True,
                 "max_abs_diff": 0.001, "compiler_report": report}
 
-    result = agent.run(evaluator, budget=5)
+    result = agent.run(evaluator, budget=6)
     names = [x["candidate"] for x in result["evaluations"]]
     assert names == [
-        "baseline", "vla_action_gemm", "cross_step_expert_kv_cache",
-        "vla_action_time_fused", "vla_action_gemm+cross_step_expert_kv_cache"]
+        "baseline", "vla_action_gemm", "vla_action_gemm+projection_collapse",
+        "cross_step_expert_kv_cache", "vla_action_time_fused",
+        "vla_action_gemm+cross_step_expert_kv_cache"]
     assert result["best_candidate"] == "vla_action_gemm+cross_step_expert_kv_cache"
 
 def test_plan_roundtrip_carries_vla_pass():
