@@ -213,6 +213,12 @@ def install_finite_step_action(
     chunk = int(model.config.chunk_size)
     old_macs = chunk * (action_dim * hidden + 2 * hidden * hidden)
     new_macs = chunk * (action_dim * hidden + hidden * hidden)
+    suffix_before = steps * chunk * (
+        action_dim * hidden + 3 * hidden * hidden
+    )
+    suffix_after = steps * chunk * (
+        action_dim * hidden + 2 * hidden * hidden
+    )
     stats = {
         "enabled": True,
         "method": "finite_step_action_time_partial_evaluation",
@@ -238,6 +244,13 @@ def install_finite_step_action(
         "affine_macs_before_per_step": old_macs,
         "affine_macs_after_per_step": new_macs,
         "affine_macs_saved_per_chunk": steps * (old_macs - new_macs),
+        "action_suffix_linear_macs_before_per_chunk": suffix_before,
+        "action_suffix_linear_macs_after_per_chunk": suffix_after,
+        "action_suffix_linear_macs_saved_per_chunk": suffix_before - suffix_after,
+        "action_suffix_linear_macs_reduction": (
+            (suffix_before - suffix_after) / suffix_before
+            if suffix_before else 0.0
+        ),
         "bias_table_bytes": bias_table.numel() * bias_table.element_size(),
     }
 
