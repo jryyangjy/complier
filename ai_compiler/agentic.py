@@ -278,6 +278,7 @@ class VLAAgenticCompiler:
                 "executed_horizon": "causal_truncate",
                 "executed_horizon_steps": horizon,
                 "executed_horizon_preserve_qkv_shape": True,
+                "executed_horizon_preserve_attention_shape": True,
             })
             hd["architecture"] = arch
             hp = CompilePlan.from_dict(hd, source="agentic-vla")
