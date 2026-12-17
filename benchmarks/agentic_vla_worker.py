@@ -119,6 +119,8 @@ def main():
     ap.add_argument("--iters", type=int, default=30)
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--candidate", default="unknown")
+    ap.add_argument("--reference-output", type=Path)
+    ap.add_argument("--save-reference-output", type=Path)
     args = ap.parse_args()
 
     result = {
@@ -156,10 +158,22 @@ def main():
 
         with torch.inference_mode():
             reset = getattr(policy, "reset", None)
-            if callable(reset):
-                reset()
-            reference = policy.predict_action_chunk(
-                batch, noise=noise).detach().cpu()
+            if args.reference_output is not None:
+                if not args.reference_output.is_file():
+                    raise FileNotFoundError(
+                        f"frozen baseline reference is missing: {args.reference_output}")
+                reference = torch.load(
+                    args.reference_output, map_location="cpu")
+                reference_kind = "frozen_baseline_plan"
+            elif args.save_reference_output is not None:
+                if callable(reset):
+                    reset()
+                reference = policy.predict_action_chunk(
+                    batch, noise=noise).detach().cpu()
+                reference_kind = "eager_diagnostic_for_baseline"
+            else:
+                raise ValueError(
+                    "candidate worker requires --reference-output or --save-reference-output")
 
             horizon = (
                 int(plan.architecture["executed_horizon_steps"])
@@ -167,6 +181,7 @@ def main():
                 else None
             )
             rows = []
+            baseline_plan_output = None
             for rep in range(args.reps):
                 try:
                     if callable(reset):
@@ -175,7 +190,11 @@ def main():
                         policy, batch, noise, plan,
                         warm=args.warmup, iters=args.iters, ref=reference,
                         compare_prefix_length=horizon,
+                        return_output=args.save_reference_output is not None,
                     )
+                    candidate_output = metrics.pop("_output_cpu", None)
+                    if candidate_output is not None:
+                        baseline_plan_output = candidate_output
                     rows.append(metrics)
                     print(
                         f"candidate={args.candidate} rep={rep + 1}/{args.reps} "
@@ -194,7 +213,21 @@ def main():
                 result["partial_reps"] = _json_safe(rows)
                 _atomic_write(args.output, result)
 
+        if args.save_reference_output is not None:
+            if baseline_plan_output is None:
+                raise RuntimeError("baseline plan produced no output tensor to freeze")
+            args.save_reference_output.parent.mkdir(parents=True, exist_ok=True)
+            reference_tmp = args.save_reference_output.with_suffix(
+                args.save_reference_output.suffix + ".tmp")
+            torch.save(baseline_plan_output, reference_tmp)
+            reference_tmp.replace(args.save_reference_output)
+
         result["metrics"] = aggregate_measurements(rows, args.reps)
+        result["reference_kind"] = reference_kind
+        result["reference_output"] = (
+            str(args.reference_output) if args.reference_output is not None
+            else str(args.save_reference_output)
+        )
         result["status"] = "COMPLETED"
         result["provenance"] = {
             "seed": int(args.seed),
