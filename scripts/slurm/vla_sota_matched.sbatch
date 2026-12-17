@@ -23,7 +23,7 @@ test -s "$TOOLS/smolvla-libero.gguf"
 export LD_LIBRARY_PATH="$TOOLS/build-cuda-v1:$TOOLS/build-cuda-v1/bin:${LD_LIBRARY_PATH:-}"
 
 export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
-export PYTHONPATH="$RUN/code:$FLOWSPEC_HOME/third_party/lerobot/src:\${PYTHONPATH:-}"
+export PYTHONPATH="$RUN/code:$FLOWSPEC_HOME/third_party/lerobot/src:${PYTHONPATH:-}"
 export TORCHINDUCTOR_CACHE_DIR="$RUN/inductor_cache"
 export FLOWSPEC_PIN_CACHE_BASE="$RUN/pin_cache"
 export FLOWSPEC_ARTIFACTS="$RUN/ir"
