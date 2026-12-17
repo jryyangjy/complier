@@ -226,20 +226,22 @@ def main():
         # structure-eligible transformation, compiles it, and accepts/rejects
         # the candidate from full-chunk correctness and measured latency.
         measured = {}
-        baseline_output = None
+        baseline_outputs = {}
 
         def evaluate(plan):
-            nonlocal baseline_output
-            key = tuple(plan.vla_optimizations)
+            scope = plan.denoise.cudagraph_scope
+            key = (tuple(plan.vla_optimizations), scope)
             measurement = measure_arm(
                 policy, synthetic, plan=plan, reps=args.reps, warmup=args.warmup)
             measured[key] = measurement
-            if not key:
-                baseline_output = measurement["output"]
+            if not plan.vla_optimizations:
+                baseline_outputs[scope] = measurement["output"]
                 max_abs_diff = 0.0
             else:
+                baseline_output = baseline_outputs.get(scope)
                 if baseline_output is None:
-                    raise RuntimeError("Agent evaluated a VLA rewrite before the baseline")
+                    raise RuntimeError(
+                        f"Agent evaluated {key} before the matching {scope} baseline")
                 max_abs_diff = float(
                     (measurement["output"].float() - baseline_output.float()).abs().max())
             return {
@@ -258,32 +260,46 @@ def main():
             llm_planner = None
             planner_init_error = f"{type(exc).__name__}: {str(exc)[:300]}"
         agent = VLAAgenticCompiler(architecture_facts, base, planner=llm_planner)
-        agent_result = agent.run(evaluate, budget=3 if llm_planner is not None else 2)
-        baseline = measured[()]
-        fused = measured.get(("action_head_euler_fusion",))
-        if fused is None:
+        agent_result = agent.run(evaluate, budget=5 if llm_planner is not None else 4)
+        baseline = measured.get(((), "per-unit"))
+        full_loop_baseline = measured.get(((), "full-loop"))
+        fused = measured.get((("action_head_euler_fusion",), "per-unit"))
+        full_loop_fused = measured.get((("action_head_euler_fusion",), "full-loop"))
+        if any(x is None for x in (baseline, full_loop_baseline, fused, full_loop_fused)):
             raise RuntimeError(
-                f"Agent did not evaluate action_head_euler_fusion: {agent_result}")
+                f"Agent did not evaluate all AEEF capture scopes: {agent_result}")
         baseline_eval = next(
             row for row in agent_result["evaluations"] if row["candidate"] == "baseline")
         fused_eval = next(
             row for row in agent_result["evaluations"]
-            if row["candidate"] == "vla_action_head_euler_fusion")
+            if row["candidate"] == "vla_action_head_euler_fusion_full_loop")
         pass_applied = bool(
-            fused["compiler_report"].get("action_head_euler_fusion", {}).get("enabled")
+            full_loop_fused["compiler_report"].get("action_head_euler_fusion", {}).get("enabled")
+            and full_loop_fused["compiler_report"].get("action_head_euler_fusion", {}).get("custom_op_captured")
             and any(
                 row.get("name") == "action_head_euler_fusion" and row.get("legal")
-                for row in fused["compiler_report"].get("vla_passes", [])
+                for row in full_loop_fused["compiler_report"].get("vla_passes", [])
             )
         )
-        max_diff = float((fused["output"].float() - baseline["output"].float()).abs().max())
-        result["arms"]["FlowSpec_B1"] = {
+        max_diff = float((
+            full_loop_fused["output"].float()
+            - full_loop_baseline["output"].float()
+        ).abs().max())
+        result["arms"]["FlowSpec_B1_per_unit"] = {
             k: baseline[k] for k in ("p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms")
         }
-        result["arms"]["FlowSpec_B1_plus_action_head_euler_fusion"] = {
+        result["arms"]["FlowSpec_AEEF_per_unit"] = {
             k: fused[k] for k in ("p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms")
         }
-        result["arms"]["FlowSpec_B1_plus_action_head_euler_fusion"]["pass_applied"] = pass_applied
+        result["arms"]["FlowSpec_full_loop"] = {
+            k: full_loop_baseline[k] for k in ("p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms")
+        }
+        result["arms"]["FlowSpec_full_loop_AEEF"] = {
+            k: full_loop_fused[k] for k in ("p50_gpu_ms", "p90_gpu_ms", "p50_wall_ms", "p90_wall_ms")
+        }
+        result["arms"]["FlowSpec_full_loop_AEEF"]["pass_applied"] = pass_applied
+        result["arms"]["FlowSpec_full_loop_AEEF"]["compiler_report"] = (
+            full_loop_fused["compiler_report"].get("action_head_euler_fusion"))
         result["agent"] = {
             "architecture_facts": architecture_facts,
             "planner_status": agent_result.get("planner_status"),
@@ -309,17 +325,21 @@ def main():
             "full_chunk_max_abs_diff": max_diff,
             "correctness_gate_pass": bool(
                 pass_applied and fused_eval["correct"] and max_diff <= args.tol),
-            "agent_selected_fusion": agent_result.get("best_candidate")
-                == "vla_action_head_euler_fusion",
+            "agent_selected_full_loop_AEEF": agent_result.get("best_candidate")
+                == "vla_action_head_euler_fusion_full_loop",
             "tolerance": args.tol,
-            "B1_speedup_vs_vla_cpp_p50_percent": (
+            "B1_per_unit_speedup_vs_vla_cpp_p50_percent": (
                 cpp["p50_ms"] / baseline["p50_wall_ms"] - 1.0) * 100.0,
-            "B1_plus_fusion_speedup_vs_vla_cpp_p50_percent": (
-                cpp["p50_ms"] / fused["p50_wall_ms"] - 1.0) * 100.0,
+            "full_loop_speedup_vs_vla_cpp_p50_percent": (
+                cpp["p50_ms"] / full_loop_baseline["p50_wall_ms"] - 1.0) * 100.0,
+            "full_loop_AEEF_speedup_vs_vla_cpp_p50_percent": (
+                cpp["p50_ms"] / full_loop_fused["p50_wall_ms"] - 1.0) * 100.0,
             "B1_speedup_vs_eager_wall_percent": (
                 eager["p50_wall_ms"] / baseline["p50_wall_ms"] - 1.0) * 100.0,
-            "B1_plus_fusion_speedup_vs_B1_wall_percent": (
+            "AEEF_per_unit_incremental_vs_B1_percent": (
                 baseline["p50_wall_ms"] / fused["p50_wall_ms"] - 1.0) * 100.0,
+            "AEEF_full_loop_incremental_vs_full_loop_percent": (
+                full_loop_baseline["p50_wall_ms"] / full_loop_fused["p50_wall_ms"] - 1.0) * 100.0,
         }
         result["status"] = "PASS" if result["comparison"]["correctness_gate_pass"] else "FAIL"
         save()
