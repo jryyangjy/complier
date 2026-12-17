@@ -146,6 +146,7 @@ def main():
             for index in range(min(10, len(data))):
                 predict(index)
             outputs = [predict(index) for index in range(len(data))] if collect_outputs else None
+            torch.cuda.reset_peak_memory_stats()
             per_sample_gpu = [[] for _ in data]
             per_sample_wall = [[] for _ in data]
             for _ in range(args.reps):
@@ -157,6 +158,8 @@ def main():
                 "outputs": outputs,
                 "gpu_by_sample": per_sample_gpu,
                 "wall_by_sample": per_sample_wall,
+                "peak_allocated_mb": torch.cuda.max_memory_allocated() / (1024 ** 2),
+                "peak_reserved_mb": torch.cuda.max_memory_reserved() / (1024 ** 2),
                 "report": report,
             }
         finally:
@@ -172,6 +175,8 @@ def main():
             "p95_gpu_ms": percentile(gpu, 0.95),
             "p50_wall_ms": statistics.median(wall),
             "p95_wall_ms": percentile(wall, 0.95),
+            "peak_allocated_mb": arm["peak_allocated_mb"],
+            "peak_reserved_mb": arm["peak_reserved_mb"],
         }
 
     def compare_pair(baseline_pre, optimized, baseline_post, name):
