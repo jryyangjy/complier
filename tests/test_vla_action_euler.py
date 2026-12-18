@@ -526,3 +526,23 @@ def test_triton_action_head_euler_kernel_matches_fp32_reference():
     torch.cuda.synchronize()
     assert torch.isfinite(actual).all()
     assert (actual - expected).abs().max().item() < 1e-3
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+@pytest.mark.parametrize("with_bias", [False, True])
+def test_action_euler_compiles_strided_action_suffix_without_copies(with_bias):
+    torch.manual_seed(71)
+    # Slice the last 50 action tokens from a larger expert output. The batch
+    # stride still includes the prefix, and the channel stride is non-unit.
+    hidden = torch.randn(2, 63, 1440, device="cuda")[:, -50:, ::2]
+    x_t = torch.randn(2, 50, 64, device="cuda")[..., ::2]
+    weight = torch.randn(720, 32, device="cuda").t()
+    bias = torch.randn(64, device="cuda")[::2] if with_bias else None
+    assert not hidden.is_contiguous() and not x_t.is_contiguous()
+    assert not weight.is_contiguous()
+    expected = action_head_euler_reference(hidden, x_t, weight, bias, -0.1)
+    actual = fused_action_head_euler(hidden, x_t, weight, bias, -0.1, precision="ieee")
+    torch.cuda.synchronize()
+    assert actual.shape == x_t.shape
+    assert torch.isfinite(actual).all()
+    assert (actual - expected).abs().max().item() < 1e-3
