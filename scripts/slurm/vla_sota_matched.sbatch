@@ -65,6 +65,7 @@ export FLOWSPEC_VLA_CPP_BINARY_SHA256="$(sha256sum "$VLA_CPP_BIN" | cut -d ' ' -
 export FLOWSPEC_VLA_CPP_GGUF_SHA256="$(sha256sum "$TOOLS/smolvla-libero.gguf" | cut -d ' ' -f1)"
 
 "$V" benchmarks/agentic_vla.py \
+  --checkpoint "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
   --batch 1 \
   --budget 11 \
   --iters 30 \
