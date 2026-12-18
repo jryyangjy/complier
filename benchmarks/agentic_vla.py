@@ -48,6 +48,7 @@ def run_isolated_candidate(plan, candidate_name, args, worker_dir, worker_runs):
         "--plan", str(plan_path),
         "--output", str(output_path),
         "--candidate", str(candidate_name),
+        "--checkpoint", str(Path(args.checkpoint).resolve()),
         "--batch", str(args.batch),
         "--seed", str(args.seed),
         "--warmup", str(args.warmup),
@@ -125,6 +126,9 @@ def run_isolated_candidate(plan, candidate_name, args, worker_dir, worker_runs):
             f"status={payload.get('status')}, result={output_path}, "
             f"log={log_path}\n{tail}")
 
+    worker_checkpoint = (payload.get("provenance") or {}).get("checkpoint")
+    if worker_checkpoint != str(Path(args.checkpoint).resolve()):
+        raise RuntimeError(f"isolated worker checkpoint mismatch: {worker_checkpoint!r}")
     metrics = payload.get("metrics")
     if not isinstance(metrics, dict):
         raise RuntimeError(f"isolated worker returned no metrics: {output_path}")
@@ -133,6 +137,7 @@ def run_isolated_candidate(plan, candidate_name, args, worker_dir, worker_runs):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--checkpoint", type=Path, default=Path(CKPT))
     ap.add_argument("--batch", type=int, choices=[1, 2], default=1)
     ap.add_argument("--budget", type=int, default=11)
     ap.add_argument("--iters", type=int, default=30)
@@ -165,8 +170,10 @@ def main():
     # The controller only needs module structure and tensor metadata. Keep its
     # model on CPU; every measured candidate gets a fresh CUDA-owning worker.
     from lerobot.policies.smolvla import SmolVLAPolicy
-    policy = SmolVLAPolicy.from_pretrained(CKPT).to('cpu').eval()
-    architecture = analyze_vla(policy, profile=profile_context_info())
+    checkpoint = args.checkpoint.resolve(strict=True)
+    is_base_checkpoint = checkpoint == Path(CKPT).resolve()
+    policy = SmolVLAPolicy.from_pretrained(str(checkpoint)).to('cpu').eval()
+    architecture = analyze_vla(policy, profile=profile_context_info() if is_base_checkpoint else None)
     architecture["batch_size"] = int(args.batch)
     try:
         from ai_compiler.vla_kernel_patch import load_vla_vision_winners
@@ -179,7 +186,7 @@ def main():
     # baseline, and vision+action was within the 0.5% noise band of action-only.
     vision_e2e_path = (
         ROOT / "results" / f"agentic_vla_B{args.batch}_vla_split_v1.json")
-    if architecture["vision_gemm_available"] and vision_e2e_path.exists():
+    if is_base_checkpoint and architecture["vision_gemm_available"] and vision_e2e_path.exists():
         prior = json.loads(vision_e2e_path.read_text())
         rows = {r.get("candidate"): r for r in prior.get("evaluations", [])}
         base = rows.get("baseline", {}).get("p50")
@@ -236,6 +243,8 @@ def main():
     result["provenance"] = {
         "repo_commit": repo_commit,
         "plan_source": str(plan_path.relative_to(ROOT)),
+        "checkpoint": str(checkpoint),
+        "checkpoint_name": checkpoint.name,
         "batch": args.batch,
         "steps": int(architecture["flow_matching_steps"]),
         "seed": args.seed,
