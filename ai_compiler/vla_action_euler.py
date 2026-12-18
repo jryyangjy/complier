@@ -120,13 +120,15 @@ def fused_action_head_euler(
     if weight.dtype != torch.float32 or (bias is not None and bias.dtype != torch.float32):
         raise ValueError("SmolVLA action_out_proj parameters must be FP32")
 
-    h = hidden if hidden.is_contiguous() else hidden.contiguous()
-    x = x_t if x_t.is_contiguous() else x_t.contiguous()
-    w = weight if weight.is_contiguous() else weight.contiguous()
-    if bias is None:
-        b = torch.empty((0,), device=weight.device, dtype=torch.float32)
-    else:
-        b = bias if bias.is_contiguous() else bias.contiguous()
+    # All three operands already have explicit stride parameters in the
+    # kernel. In particular, the action suffix is often a view of a larger
+    # expert hidden tensor, with a gap between batches. Do not materialize
+    # it at every Euler step: lower the original view directly.
+    h, x, w = hidden, x_t, weight
+    # HAS_BIAS is constexpr, so the weight pointer is never read as bias
+    # in the bias-free case; avoid a separate empty CUDA allocation.
+    b = weight if bias is None else (
+        bias if bias.is_contiguous() else bias.contiguous())
 
     batch, chunk, width = h.shape
     action_dim = int(w.shape[0])
@@ -312,6 +314,7 @@ def install_action_head_euler_fusion(model, report, modeling_module=None):
             "action latent residual add",
         ],
         "removed_intermediates": ["velocity tensor", "scaled velocity tensor"],
+        "layout": "stride-aware input views; no hidden/action/weight contiguous materialization",
         "time_schedule": "precomputed once on target device; shared timestep view per batch",
         "time_fill_kernels_removed_per_inference": solver_steps,
         "kernel": "Triton FP32 GEMM+Euler epilogue; direct per-unit or opaque custom-op inside full-loop capture",
