@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "benchmarks"))
 
 import torch
 from ai_compiler.plan import CompilePlan
-from p2_multilevel import load_policy, measure
+from p2_multilevel import CKPT, measure
 from run_smolvla import build_batch
 from vla_sota_matched import make_synthetic_cpu, make_inputs, make_input_refresher
 
@@ -120,6 +120,7 @@ def _gpu_inventory():
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--checkpoint", type=Path, default=Path(CKPT))
     ap.add_argument("--plan", type=Path, required=True)
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--batch", type=int, choices=[1, 2], default=1)
@@ -153,6 +154,7 @@ def main():
         if "5090" not in device_name:
             raise RuntimeError(f"expected RTX 5090, got {device_name}")
         result["device"] = device_name
+        result["compute_capability"] = list(torch.cuda.get_device_capability(0))
 
         plan = CompilePlan.from_dict(json.loads(args.plan.read_text()))
         problems = plan.validate()
@@ -161,7 +163,9 @@ def main():
 
         torch.manual_seed(args.seed)
         torch.cuda.manual_seed_all(args.seed)
-        policy = load_policy()
+        checkpoint = args.checkpoint.resolve(strict=True)
+        from lerobot.policies.smolvla import SmolVLAPolicy
+        policy = SmolVLAPolicy.from_pretrained(str(checkpoint)).to("cuda").eval()
         if args.batch == 1:
             # Exact deterministic recipe used by vla.cpp src/serving/vla-bench.cpp:
             # 2 x 512 RGB views, tokens 1..16, real state padded to max_state_dim,
@@ -255,6 +259,8 @@ def main():
         result["status"] = "COMPLETED"
         result["provenance"] = {
             "seed": int(args.seed),
+            "checkpoint": str(checkpoint),
+            "checkpoint_name": checkpoint.name,
             "batch": int(args.batch),
             "warmup": int(args.warmup),
             "iters": int(args.iters),
