@@ -54,8 +54,8 @@ for REP in 1 2 3; do
     --images 2 \
     --size 512 \
     --tokens 16 \
-    --warmup 3 \
-    --reps 30 \
+    --warmup "${VLA_WARMUP:-10}" \
+    --reps "${VLA_ITERS:-50}" \
     --label vla.cpp \
     | tee -a "$RUN/vla_cpp_bench.txt"
 done
@@ -67,14 +67,14 @@ export FLOWSPEC_VLA_CPP_GGUF_SHA256="$(sha256sum "$TOOLS/smolvla-libero.gguf" | 
 "$V" benchmarks/agentic_vla.py \
   --checkpoint "$FLOWSPEC_DATA/checkpoints/smolvla_libero" \
   --batch 1 \
-  --budget 11 \
-  --iters 30 \
-  --warmup 3 \
-  --reps 3 \
+  --budget "${VLA_BUDGET:-11}" \
+  --iters "${VLA_ITERS:-50}" \
+  --warmup "${VLA_WARMUP:-10}" \
+  --reps "${VLA_REPS:-3}" \
   --seed 0 \
   --tag "sota_${SLURM_JOB_ID}" \
   --worker-timeout 3600 \
-  --tol 0.03
+  --tol "${VLA_TOL:-0.03}"
 
 "$V" benchmarks/compare_vla_cpp.py \
   --cpp-output "$RUN/vla_cpp_bench.txt" \
