@@ -44,6 +44,8 @@ def test_comparison_uses_correct_wall_time_candidate_and_checks_protocol():
         ],
         "provenance": {
             "batch": 1, "steps": 10,
+            "checkpoint_name": "smolvla_libero",
+            "checkpoint": "/checkpoints/smolvla_libero",
             "input_recipe": "vla.cpp src/serving/vla-bench.cpp exact synthetic recipe",
             "device": "NVIDIA GeForce RTX 5090",
             "repo_commit": "abc123",
@@ -58,7 +60,9 @@ def test_comparison_uses_correct_wall_time_candidate_and_checks_protocol():
     assert result["comparison"]["flowspec_best_full_chunk_speedup_vs_vla_cpp_percent"] == pytest.approx(
         (38.6 / 17.0 - 1.0) * 100.0
     )
-    assert result["comparison"]["beats_vla_cpp_on_matched_full_chunk_wall_latency"] is True
+    assert result["comparison"]["measured_latency_win_on_declared_full_chunk_protocol"] is True
+    assert result["comparison"]["beats_vla_cpp_on_matched_full_chunk_wall_latency"] is False
+    assert result["cross_runtime_action_equivalence_verified"] is False
     assert result["comparison"]["controller_horizon_result_excluded_from_full_chunk_sota_claim"] is True
     assert result["vla_cpp"]["commit"] == "cpp123"
 
@@ -71,3 +75,15 @@ def test_comparison_refuses_unmatched_input_recipe():
     result = build_comparison([40.0], agentic)
     assert result["matched_protocol"] is False
     assert result["comparison"]["beats_vla_cpp_on_matched_full_chunk_wall_latency"] is False
+
+
+def test_base_checkpoint_cannot_be_reported_as_libero_match():
+    agentic = {"provenance": {"batch": 1, "steps": 10,
+        "checkpoint_name": "smolvla_base", "device": "RTX 5090",
+        "input_recipe": "vla.cpp src/serving/vla-bench.cpp exact synthetic recipe"},
+        "evaluations": [{"candidate": "baseline", "correct": True,
+                         "wall_p50_ms": 10.0, "comparison_scope": "full_chunk"}]}
+    result = build_comparison([25.0, 27.0], agentic)
+    assert result["vla_cpp"]["p50_ms_median"] == 26.0
+    assert not result["matched_protocol"]
+    assert not result["comparison"]["measured_latency_win_on_declared_full_chunk_protocol"]
