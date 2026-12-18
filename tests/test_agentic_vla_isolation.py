@@ -31,6 +31,7 @@ def _plan():
 def _args():
     return SimpleNamespace(
         batch=1, seed=17, warmup=2, iters=3, reps=2, worker_timeout=60,
+        checkpoint=Path("/test/checkpoints/smolvla_libero"),
     )
 
 
@@ -80,6 +81,7 @@ def test_candidate_is_run_in_fresh_worker_and_result_is_read(monkeypatch, tmp_pa
         assert command[0] == sys.executable
         assert command[1].endswith("agentic_vla_worker.py")
         assert "--candidate" in command
+        assert command[command.index("--checkpoint") + 1] == str(args.checkpoint.resolve())
         assert "--reference-output" in command
         assert Path(command[command.index("--reference-output") + 1]).read_bytes() == b"frozen baseline"
         output_path = Path(command[command.index("--output") + 1])
@@ -87,6 +89,7 @@ def test_candidate_is_run_in_fresh_worker_and_result_is_read(monkeypatch, tmp_pa
         assert json.loads(plan_path.read_text())["denoise"]["cudagraph_scope"] == "per-unit"
         output_path.write_text(json.dumps({
             "status": "COMPLETED",
+            "provenance": {"checkpoint": str(_args().checkpoint.resolve())},
             "metrics": {
                 "p50": 9.5, "p95": 10.5, "finite": True,
                 "max_abs_diff": 0.002, "compiler_report": {},
@@ -119,6 +122,7 @@ def test_baseline_worker_freezes_compiled_reference_for_later_candidates(monkeyp
         output_path = Path(command[command.index("--output") + 1])
         output_path.write_text(json.dumps({
             "status": "COMPLETED",
+            "provenance": {"checkpoint": str(_args().checkpoint.resolve())},
             "reference_kind": "eager_diagnostic_for_baseline",
             "metrics": {
                 "p50": 10.0, "p95": 11.0, "finite": True,
@@ -155,3 +159,19 @@ def test_candidate_worker_failure_is_not_silently_accepted(monkeypatch, tmp_path
             plan, "candidate_bad", _args(), worker_dir, worker_runs)
     assert worker_runs[0]["return_code"] == 139
     assert worker_runs[0]["worker_status"] == "FAILED"
+
+
+def test_isolated_worker_rejects_a_checkpoint_mismatch(monkeypatch, tmp_path):
+    worker_dir = tmp_path / "workers"
+    worker_dir.mkdir()
+    (worker_dir / "baseline_reference.pt").write_bytes(b"frozen")
+    def fake_run(command, **kwargs):
+        output_path = Path(command[command.index("--output") + 1])
+        output_path.write_text(json.dumps({
+            "status": "COMPLETED", "metrics": {"p50": 9.0},
+            "provenance": {"checkpoint": "/test/checkpoints/smolvla_base"},
+        }))
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(controller.subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError, match="checkpoint mismatch"):
+        controller.run_isolated_candidate(_plan(), "candidate", _args(), worker_dir, [])
