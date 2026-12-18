@@ -8184,3 +8184,13 @@ Correctness:
 外部 SOTA 比较必须对齐 checkpoint、硬件、chunk、precision、solver
 steps 和 latency protocol，不能把 kernel 微基准或不同设置的论文数字
 混成一个结论。
+
+
+## 2026-12-18 — LIBERO checkpoint identity and strided AEEF lowering
+
+- Branched from `e14105ba56c5eeec72638c7468834f7bbbe2e85c`, preserving the parallel agent's candidate search changes. Earlier jobs 33702, 33704, 33705 were cancelled before allocation (elapsed 00:00:00); there is no new GPU latency from those jobs.
+- Fixed a concrete matching bug: the isolated B=1 worker and CPU architecture probe silently loaded the base checkpoint through `p2_multilevel.CKPT` while the external vla.cpp arm used a LIBERO GGUF. Both now receive an explicit checkpoint path and record it; the external comparison selects `smolvla_libero`. Worker results from a different checkpoint are rejected. Base-checkpoint profile/pruning evidence is not transferred to a different checkpoint.
+- The AEEF Triton kernel already accepts explicit strides. The wrapper now passes hidden, action latent and projection-weight views directly rather than materializing them with contiguous copies at each solver step. Bias-free lowering also avoids allocating a redundant empty tensor. This preserves the full solver loop; the added numerical tests cover non-unit strides and bias/no-bias on CUDA.
+- The vla.cpp report distinguishes measured latency on the declared protocol from a verified external SOTA win. Named checkpoints alone cannot prove weight/dtype or numerical equivalence; controller-prefix-only candidates stay excluded. Cross-runtime action comparison and exact GGUF source-weight verification are still needed.
+- Exact tested commit: `8e9a0e23d8848f7b04185576e5fea7578948b1f4`. On the 5090 login node Python environment: **52 passed, 4 skipped** (CUDA-only tests skipped). No GPU kernel or latency result is claimed by the login-node test.
+- Slurm job **33821**: one RTX 5090, up to 2 hours; 6 agent evaluations, 3 reps per candidate, 10 warmup and 50 timed calls for both runtimes, 0.03 numerical gate; queued at submission with Priority. Run: `/cluster/data/users/yjy/FlowSpec/artifacts/libero_demo/vla_libero_equivalent_20261218_8e9a0e2`. The benchmark runs the C++ reference and isolated FlowSpec candidate processes, then writes the structured comparison. The branch is not merged to master pending GPU and fidelity evidence.
