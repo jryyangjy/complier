@@ -6,6 +6,7 @@ import argparse
 import json
 import math
 import re
+import statistics
 from pathlib import Path
 
 
@@ -63,12 +64,16 @@ def build_comparison(cpp_p50s: list[float], agentic: dict,
         horizon_valid, key=lambda row: float(row["wall_p50_ms"])
     ) if horizon_valid else None
 
-    cpp_median = sorted(float(x) for x in cpp_p50s)[len(cpp_p50s) // 2]
+    if not cpp_p50s or not all(math.isfinite(float(x)) and float(x) > 0 for x in cpp_p50s):
+        raise ValueError("vla.cpp latency must be finite and positive")
+    cpp_median = statistics.median(float(x) for x in cpp_p50s)
     batch = provenance.get("batch")
     steps = provenance.get("steps")
     recipe = str(provenance.get("input_recipe") or "")
     matched = (
         batch == 1 and steps == 10
+        and provenance.get("checkpoint_name") == "smolvla_libero"
+        and "5090" in str(provenance.get("device") or "")
         and "vla.cpp src/serving/vla-bench.cpp exact synthetic recipe" in recipe
     )
 
@@ -82,10 +87,12 @@ def build_comparison(cpp_p50s: list[float], agentic: dict,
 
     return {
         "format": "flowspec-vla-cpp-matched-comparison-v2",
-        "status": "COMPLETED",
+        "status": "COMPLETED" if best_full else "INCOMPLETE",
         "matched_protocol": matched,
         "device": provenance.get("device"),
-        "checkpoint": "SmolVLA LIBERO checkpoint (same source checkpoint; GGUF conversion for vla.cpp)",
+        "checkpoint": provenance.get("checkpoint"),
+        "weight_equivalence_verified": False,
+        "cross_runtime_action_equivalence_verified": False,
         "input_recipe": {
             "views": 2,
             "image_size": 512,
@@ -135,15 +142,19 @@ def build_comparison(cpp_p50s: list[float], agentic: dict,
             "flowspec_baseline_speedup_vs_vla_cpp_percent": baseline_speedup,
             "flowspec_best_full_chunk_speedup_vs_vla_cpp_percent": best_speedup,
             "flowspec_incremental_full_chunk_speedup_vs_own_baseline_percent": incremental,
-            "beats_vla_cpp_on_matched_full_chunk_wall_latency": bool(
+            "measured_latency_win_on_declared_full_chunk_protocol": bool(
                 matched and best_full_correct and best_speedup is not None and best_speedup > 0
             ),
+            # Identical checkpoint names and synthetic shapes are insufficient:
+            # prove source-weight identity and cross-runtime action agreement
+            # before promoting a speed result to a SOTA claim.
+            "beats_vla_cpp_on_matched_full_chunk_wall_latency": False,
             "controller_horizon_result_excluded_from_full_chunk_sota_claim": True,
         },
         "limitations": [
             "Synthetic engine-only latency; this is not LIBERO closed-loop task success.",
             "Controller-horizon candidates execute fewer action tokens than the full-chunk vla.cpp baseline; they are reported separately and excluded from the full-chunk SOTA comparison.",
-            "The vla.cpp checkpoint is a GGUF conversion of the same local SmolVLA checkpoint; weight storage dtype is preserved by the converter but should be checked against the source checkpoint metadata.",
+            "The checkpoint name alone does not establish source-weight identity, equivalent precision, or cross-runtime action correctness. Those checks are required before a SOTA claim.",
         ],
     }
 
